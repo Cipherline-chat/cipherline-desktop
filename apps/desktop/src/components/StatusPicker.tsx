@@ -32,6 +32,8 @@ interface StatusPickerProps {
     onSetCustomStatus?: (payload: CustomStatusPayload) => void;
     username: string;
     currentGame?: string | null;
+    /** `currentGame` is an app's status ("In <app>"), not a game. */
+    currentGameApp?: boolean;
     onDismissGame?: () => void;
     /** Current user's avatar attachment id (for the trigger avatar). */
     avatarAttachmentId?: string | null;
@@ -68,6 +70,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
     myStatus,
     onSetStatus,
     currentGame,
+    currentGameApp,
     onDismissGame,
     avatarAttachmentId = null,
     decorationLook = NO_DECORATION_LOOK,
@@ -148,7 +151,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                 <button
                     type="button"
                     onClick={() => setOpen(v => !v)}
-                    title={currentGame ? i18n.t('Playing {currentGame}', { currentGame }) : i18n.t('Status: {cfgLabel}', { cfgLabel: cfg.label })}
+                    title={currentGame ? (currentGameApp ? i18n.t('In {app}', { app: currentGame }) : i18n.t('Playing {currentGame}', { currentGame })) : i18n.t('Status: {cfgLabel}', { cfgLabel: cfg.label })}
                     className="w-10 h-10 p-0 border-none rounded-full overflow-hidden bg-cl-surface has-[img]:bg-transparent cursor-pointer ring-1 ring-white/10 hover:ring-white/25 transition-[box-shadow]"
                 >
                     <EncryptedAvatar

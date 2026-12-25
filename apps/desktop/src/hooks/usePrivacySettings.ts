@@ -120,6 +120,11 @@ export function useShowEmbeds(): boolean {
     return useSyncExternalStore(subscribeEmbeds, showEmbedsEnabled, () => DEFAULTS.showEmbeds);
 }
 
+/** May pictures from the web load by themselves ("Automatically load images" is not Never), live, without the settings hook's account. */
+export function useImagesAutoLoad(): boolean {
+    return useSyncExternalStore(subscribeEmbeds, () => loadSettings().imageAutoLoad !== 'never', () => true);
+}
+
 export function usePrivacySettings() {
     const [settings, setSettings] = useState<PrivacySettings>(loadSettings);
     const { user, token } = useAuth();

@@ -60,7 +60,7 @@ export const DeviceResetBanner: React.FC<Props> = ({ requests, onResolved }) => 
         setError(''); setBusy(req.device_id);
         try {
             await cancelDeviceReset(ctx, req);
-            toast.push({ kind: 'success', title: i18n.t('Device reset cancelled'), message: i18n.t('{device_name} was signed out. If this wasn\'t you, change your password.', { device_name: req.device_name }) });
+            toast.push({ kind: 'success', title: i18n.t('Device reset canceled'), message: i18n.t('{device_name} was signed out. If this wasn\'t you, change your password.', { device_name: req.device_name }) });
             onResolved(req.device_id);
         } catch (e) {
             const d = describeApprovalError(e);

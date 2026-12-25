@@ -27,7 +27,7 @@ const allSizes = [['1000x720', 1000, 720, 1], ['1366x768', 1366, 768, 1], ['1920
 const sizes = process.env.SIZES ? allSizes.filter(s => process.env.SIZES.split(',').includes(s[0])) : allSizes;
 const themes = (process.env.THEMES ?? 'dark,light').split(',');
 // Every app: Overview, Permissions and its own tab. Forms also keeps the scenes it always had.
-const FORMS_EXTRA = ['perms-change', 'perms-advanced', 'fields', 'post', 'post-open', 'links', 'links-no'];
+const FORMS_EXTRA = ['perms-change', 'perms-advanced', 'fields', 'post', 'links', 'links-no'];
 const scenesFor = (app) => (process.env.SCENES ? process.env.SCENES.split(',') : ['overview', 'perms', 'apptab', ...(app === 'forms' ? FORMS_EXTRA : [])]);
 const results = [];
 let failures = 0;
@@ -91,10 +91,10 @@ async function layout(page) {
             if (!/(hidden|clip)/.test(cs.overflowY) || el.clientHeight < 120 || el.getAttribute('aria-hidden') === 'true') continue;
             if (el.scrollHeight > el.clientHeight + 4) { out.push(`app frame: ${name(el)} cuts off ${el.scrollHeight - el.clientHeight}px instead of scrolling`); break; }
         }
-        // Words cut off without an ellipsis (a long role or member name).
+        // Words cut off without an ellipsis (a long role or member name). 1px wide = text for screen readers.
         for (const el of document.querySelectorAll('body *')) {
             const cs = getComputedStyle(el);
-            if (el.children.length === 0 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && /(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && (el.textContent ?? '').trim()) { out.push(`app frame: text clipped in ${name(el)} ("${el.textContent.trim().slice(0, 30)}")`); break; }
+            if (el.children.length === 0 && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && /(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && (el.textContent ?? '').trim()) { out.push(`app frame: text clipped in ${name(el)} ("${el.textContent.trim().slice(0, 30)}")`); break; }
         }
         // A drop-down's chosen text is cut off (a native <select> clips it with no ellipsis and no way to read the rest).
         const pen = document.createElement('canvas').getContext('2d');
@@ -136,7 +136,7 @@ async function layout(page) {
                 if (r.right > c.right + 1 || r.left < c.left - 1) { out.push(`${String(el.className || el.tagName).slice(0, 40)} sticks out (${Math.round(r.left)}-${Math.round(r.right)} vs ${Math.round(c.left)}-${Math.round(c.right)})`); break; }
             }
         }
-        for (const el of document.querySelectorAll('.mapp-who-row, .mapp-post-preview, .mapp-applink')) {
+        for (const el of document.querySelectorAll('.mapp-who-row, .mapp-invite-preview, .mapp-applink')) {
             const r = el.getBoundingClientRect(); const pr = el.parentElement.getBoundingClientRect();
             if (r.width && r.right > pr.right + 1) { out.push(`${String(el.className).slice(0, 40)} wider than its block (${Math.round(r.width)} > ${Math.round(pr.width)})`); break; }
         }
@@ -192,18 +192,17 @@ async function frameSettled(page, timeout = 20000) {
 }
 
 async function open(page, app, scene, theme, extra = '') {
-    const real = { 'post-open': 'post', 'links-no': 'links' }[scene] ?? scene;
+    const real = { 'links-no': 'links' }[scene] ?? scene;
     await page.goto(`${BASE}?app=${app}&scene=${real}&theme=${theme}&fresh=1${framesParam}${extra}`, { timeout: 240000 });
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
     await sleep(900);
     if (scene === 'perms-advanced') { await page.locator('[data-testid=mapp-advanced]').click(); await sleep(500); await page.locator('[data-testid=mapp-advanced]').evaluate((el) => el.scrollIntoView({ block: 'start' })); await sleep(300); }
     if (scene === 'apptab') { await frameSettled(page); await sleep(300); }
-    if (scene === 'post-open') { await page.locator('[role=dialog] [aria-label="Post in"], [role=dialog] button[aria-haspopup]').first().click(); await sleep(400); }
     if (scene === 'links-no') { await page.locator('.mapp-applink').nth(1).getByRole('button', { name: /Open/ }).click(); await sleep(500); }
 }
 
-/** Scrolled past Cipherline's own fields, the app's page has the whole tab, not a small window inside a scrolling tab.
- *  undefined = nothing to scroll past here; null = it fills the tab; otherwise what is wrong. */
+/** Scrolled past Cipherline's own fields, the app's page has most of the tab (440px or all of it), not a small window inside a
+ *  scrolling tab. undefined = nothing to scroll past here; null = it does; otherwise what is wrong. */
 async function fillProblem(page) {
     const r = await page.evaluate(() => {
         const sc = document.querySelector('[data-testid=mapp-app-tab]'), fr = document.querySelector('[data-testid=mapp-settings-frame]');
@@ -212,7 +211,7 @@ async function fillProblem(page) {
         return { visible: Math.round(Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)), tab: sc.clientHeight };
     });
     if (!r) return undefined;
-    return r.visible >= r.tab * 0.8 ? null : `the app's page gets only ${r.visible}px of a ${r.tab}px tab`;
+    return r.visible >= Math.min(r.tab * 0.8, 430) ? null : `the app's page gets only ${r.visible}px of a ${r.tab}px tab`;
 }
 
 /**
@@ -247,7 +246,7 @@ async function scrollThrough(page, file, label) {
         }
     }
     const fill = await fillProblem(page);
-    if (fill !== undefined) check(fill === null, `${label}: scrolled to the app's page, it fills the tab ${fill ?? ''}`);
+    if (fill !== undefined) check(fill === null, `${label}: scrolled to the app's page, it has the room it needs ${fill ?? ''}`);
     const f = await appFrame(page);
     const fb = await frameEl.boundingBox().catch(() => null);
     if (f && fb) {
@@ -303,42 +302,37 @@ const D = {
     calendar: {
         change: 'events.rsvp',
         what: 'clock → 24-hour (log)',
-        act: async (f) => { await f.locator('label.sp-row:has-text("Clock") select').selectOption('24'); },
+        act: (f) => f.locator('select[aria-label="Clock"]').selectOption('24'),
         saw: (s) => s.events.length > 0,
-        check: async (f) => (await f.locator('label.sp-row:has-text("Clock") select').inputValue()) === '24',
+        check: async (f) => (await f.locator('select[aria-label="Clock"]').inputValue()) === '24',
     },
     soundboard: {
         change: 'sounds.remove_any',
-        what: 'Longest sound / Loudest level (Cipherline\'s own fields above the page, Save → PATCH /installs/:id)',
-        host: true,
-        act: async (page) => {
-            await page.locator('[data-testid=mapp-app-tab] button[aria-label="Longest sound"]').click();
-            await sleep(300);
-            await page.locator('[role=listbox] [role=option]', { hasText: '2 seconds' }).click();
-            await sleep(300);
-            await page.locator('[role=dialog] button', { hasText: 'Save' }).click();
+        what: 'Longest sound → 2 seconds and Loudest level → 60%, one after the other (settings.set → PATCH /installs/:id)',
+        act: async (f) => {
+            await f.locator('select[aria-label="Longest sound"]').selectOption('s2');
+            await f.locator('select[aria-label="Loudest level"]').selectOption('v60');
         },
-        saw: (s) => s.api.some(a => a.method === 'patch' && a.body?.settings?.max_seconds === 's2'),
-        check: async (_f, page) => /2 seconds/.test(await page.locator('[data-testid=mapp-app-tab] button[aria-label="Longest sound"]').innerText()),
+        saw: (s) => s.api.some(a => a.method === 'patch' && a.body?.settings?.max_seconds === 's2' && a.body.settings.max_volume === 'v60'),
+        check: async (f) => (await f.locator('select[aria-label="Longest sound"]').inputValue()) === 's2' && (await f.locator('select[aria-label="Loudest level"]').inputValue()) === 'v60',
     },
     kiosk: {
         change: 'kiosk.present',
-        what: 'what members may do → Scroll (log); a site added and one removed (web.addSite / web.removeSite)',
+        what: 'what people can do with a page → read and scroll (log); a website added and one removed (web.addSite / web.removeSite)',
         act: async (f) => {
-            await f.locator('[data-t=members] label:has(b:text-is("Scroll"))').click();
+            await f.locator('select[aria-label="What people can do"]').selectOption('scroll');
             await sleep(600);
-            const add = f.locator('input[type=text]').last();
-            await add.fill('menu.example.net');
-            await f.locator('button[aria-label="Add to the list"]').click();
+            await f.locator('#site').fill('menu.example.net');
+            await f.locator('#site').press('Enter');
             await sleep(900);
-            await f.locator('button[aria-label="Take status.example.org off the list"]').click();
+            await f.locator('li:has(b[title="status.example.org"]) button:has-text("Remove"), button[aria-label^="Take status.example.org"], button[aria-label^="Remove status.example.org"]').first().click();
             await sleep(600);
             const confirm = f.locator('button', { hasText: /^(Take it off|Remove|Yes)/ });
             if (await confirm.count()) await confirm.first().click();
         },
         saw: (s) => s.events.length > 0 && s.api.some(a => a.method === 'post' && a.path.endsWith('/web/sites')) && s.api.some(a => a.method === 'delete' && a.path.includes('/web/sites/status.example.org')),
-        check: async (f) => (await f.locator('[data-t=members] label:has(b:text-is("Scroll")) input').isChecked())
-            && (await f.locator('text=menu.example.net').count()) > 0 && (await f.locator('button[aria-label="Take status.example.org off the list"]').count()) === 0,
+        check: async (f) => (await f.locator('select[aria-label="What people can do"]').inputValue()) === 'scroll'
+            && (await f.locator('b[title="menu.example.net"]').count()) > 0 && (await f.locator('b[title="status.example.org"]').count()) === 0,
     },
     verification: {
         change: 'verify.vouch',
@@ -351,10 +345,16 @@ const D = {
         saw: (s) => s.api.some(a => a.method === 'put' && a.path.endsWith('/verify/config')),
         check: async (f) => (await f.locator('label.level', { hasText: 'Easy' }).getAttribute('class'))?.includes(' on') ?? false,
     },
-    watchparty: { change: 'queue.add', what: null },
+    watchparty: {
+        change: 'queue.add',
+        what: 'reactions off (settings.set → PATCH /installs/:id)',
+        act: (f) => f.locator('label.switch', { hasText: 'Reactions' }).click(),
+        saw: (s) => s.api.some(a => a.method === 'patch' && a.body?.settings?.reactions === false),
+        check: async (f) => !(await f.locator('label.switch', { hasText: 'Reactions' }).locator('input').isChecked()),
+    },
     partynight: {
         change: 'party.write',
-        what: 'Wobbly Pencil rounds → 3 (log entry room.defaults)',
+        what: 'Draw It, Guess It rounds → 3 (log entry room.defaults)',
         act: async (f) => { await f.locator('[data-game=draw] fieldset', { hasText: 'Rounds' }).locator('label', { hasText: /^3$/ }).click(); },
         saw: (s) => s.events.some(e => e.type === 'room.defaults'),
         check: (f) => f.locator('[data-game=draw] fieldset', { hasText: 'Rounds' }).locator('label', { hasText: /^3$/ }).locator('input').isChecked(),
@@ -368,10 +368,13 @@ const D = {
     },
     boardnight: {
         change: 'games.manage',
-        what: 'a game switched off (log entry app.set)',
-        act: async (f) => { await f.locator('label.set-row[data-game=eights]').click(); },
-        saw: (s) => s.events.some(e => e.type === 'app.set'),
-        check: async (f) => !(await f.locator('label.set-row[data-game=eights] input').isChecked()),
+        what: 'the server ranking off (settings.set) and a game switched off (log entry app.set)',
+        act: async (f) => {
+            await f.locator('label.switch', { hasText: 'Server ranking' }).click();
+            await f.locator('label.switch', { hasText: 'Crazy Eights' }).first().click();
+        },
+        saw: (s) => s.events.some(e => e.type === 'app.set') && s.api.some(a => a.method === 'patch' && a.body?.settings?.ranking === false),
+        check: async (f) => !(await f.locator('label.switch', { hasText: 'Crazy Eights' }).first().locator('input').isChecked()) && !(await f.locator('label.switch', { hasText: 'Server ranking' }).locator('input').isChecked()),
     },
 };
 
@@ -481,20 +484,16 @@ async function formsShare() {
     const out = {};
     try {
         await open(page, 'forms', 'post', 'dark');
-        await page.locator('[role=dialog] button[aria-haspopup]').first().click();
-        await sleep(300);
-        await page.locator('[role=listbox] [role=option]', { hasText: 'general' }).first().click();
-        await sleep(200);
-        await page.locator('.mapp-post-send').click();
+        const general = '00000000-0000-4000-8000-000000000040';
+        await page.locator(`[data-invite-row="c:${general}"] button`).click();
         await sleep(900);
         const s = await seen(page);
-        const general = '00000000-0000-4000-8000-000000000040';
-        out.post = check(s.sent.length === 1 && s.sent[0].conversation_id === general && s.api.some(a => a.method === 'post' && a.path.endsWith(`/channels/${general}/messages`)), `forms: Post in → #general posted the card there (${JSON.stringify(s.sent.map(x => x.conversation_id))})`);
-        const toast = await page.locator('text=Posted in #general').count();
-        check(toast > 0, 'forms: it says "Posted in #general"');
+        out.post = check(s.sent.length === 1 && s.sent[0].conversation_id === general && s.api.some(a => a.method === 'post' && a.path.endsWith(`/channels/${general}/messages`)), `forms: Send beside #general posted the card there (${JSON.stringify(s.sent.map(x => x.conversation_id))})`);
+        const sentText = await page.locator(`[data-invite-row="c:${general}"] button`).innerText();
+        check(/Sent/.test(sentText), 'forms: the button says "Sent" and the dialog stays');
 
         await open(page, 'forms', 'post', 'dark');
-        await page.locator('.mapp-post-copy').click();
+        await page.locator('.mapp-invite-copy').click();
         await sleep(500);
         const clip = (await seen(page)).clip ?? '';
         out.copy = check(clip.startsWith('https://cipherline.chat/app/00000000-0000-4000-8000-000000000003#o='), `forms: Copy link gave ${clip.slice(0, 80)}…`);

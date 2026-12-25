@@ -47,6 +47,10 @@
 .mab-card-links{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
 
 /* Yours and Activity */
+/* Automation groups in the list: a heading before the first of each. */
+.mab-grouph{list-style:none;padding:14px 16px 8px;border-top:1px solid var(--cl-border)}
+.mab-grouph:first-child{border-top:0}
+.mab-grouph h4{margin:0;font-size:12.5px;font-weight:800;color:var(--cl-muted)}
 .mab-listhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .mab-empty-actions{display:inline-flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .mab-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}

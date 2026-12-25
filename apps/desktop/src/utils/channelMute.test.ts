@@ -119,6 +119,22 @@ describe('notification gating while muted', () => {
         expect(text('@everyone hi', { mentionsEveryone: true })!.isMention).toBe(true);
         expect(text('time to deploy')!.isMention).toBe(true);
     });
+    it("level 'Muted' (not a timed mute) or @Mentions Only with keywords: @everyone and role pings stay silent, keywords and my name ring", () => {
+        const quiet = { mode: 'none' as const };
+        const everyone = text('@everyone hi', { ...quiet, mentionsEveryone: true })!;
+        // silent, but the badge still shows (the setting's own wording)
+        expect(everyone).toMatchObject({ playsSound: false, showsToast: false, countsMention: true });
+        expect(text('<@r:role1:Mods> hi', quiet)!).toMatchObject({ playsSound: false, showsToast: false });
+        expect(text('time to deploy', quiet)!).toMatchObject({ playsSound: true, showsToast: true });
+        expect(text('@everyone deploy', { ...quiet, mentionsEveryone: true })!.playsSound).toBe(true);
+        expect(text('hey <@u:me:Me>', { ...quiet, mentionsEveryone: true })!.playsSound).toBe(true);
+        // @Mentions Only with keywords is the same; without keywords @everyone rings
+        const m = { mode: 'mentions' as const, mentionsEveryone: true };
+        expect(text('@everyone hi', m)!).toMatchObject({ playsSound: false, countsMention: true });
+        expect(text('hey <@u:me:Me>', m)!.playsSound).toBe(true);
+        expect(text('time to deploy', m)!.playsSound).toBe(true);
+        expect(text('@everyone hi', { ...m, keywords: [] })!.playsSound).toBe(true);
+    });
     it('muted never turns an own message or an edit into something countable', () => {
         expect(text('x', { muted: true, senderUserId: 'me' })).toBeNull();
         expect(decideChannelMessage({ ...base, muted: true, content: { type: 'edit' } })).toBeNull();

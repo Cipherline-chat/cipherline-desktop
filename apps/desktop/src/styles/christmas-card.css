@@ -1,0 +1,12 @@
+/* The Christmas claim card: month-one.css's reveal, gift wrapped. */
+.xmas-card::before {
+  background-image: radial-gradient(circle, rgb(240 248 255) 1.6px, transparent 2.4px), radial-gradient(circle, rgb(240 248 255) 1px, transparent 1.8px);
+  background-size: 46px 52px, 31px 37px; opacity: .3;
+}
+.xmas-card .mo1-tile { background: repeating-linear-gradient(45deg, #C8262E 0 12px, #FFF6EE 12px 17px, #C8262E 17px 30px); }
+.xmas-card .mo1-tile svg { width: 58%; height: auto; fill: #FFC94D; color: #7A1218; }
+.xmas-card .mo1-tile:nth-child(2n) { background: repeating-linear-gradient(-45deg, #165C3C 0 12px, #F4EFE2 12px 15px, #165C3C 15px 30px); }
+.xmas-card .mo1-tile:nth-child(2n) svg { color: #0E3B27; }
+.xmas-card .mo1-eyebrow { color: #FFF; background: #C8262E; }
+.xmas-card .mo1-preview { box-shadow: 0 18px 48px rgba(3, 6, 16, .5), 0 0 0 1px rgb(255 201 77 / .45); }
+.xmas-card .mo1-hover::before { content: none; }

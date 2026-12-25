@@ -4,8 +4,10 @@
  * Unknown object fields are errors (contract §6.2: no silent coercion).
  */
 
+import { plainEmojiText } from './emojitext';
+
 export type Schema =
-    | { t: 'str'; min?: number; max?: number; re?: RegExp; oneOf?: readonly string[] }
+    | { t: 'str'; min?: number; max?: number; shown?: number; re?: RegExp; oneOf?: readonly string[] }
     | { t: 'num'; int?: boolean; min?: number; max?: number }
     | { t: 'bool' }
     | { t: 'null' }
@@ -19,7 +21,7 @@ export type Schema =
     | { t: 'any'; of: Schema[] };
 
 export const s = {
-    str: (o: { min?: number; max?: number; re?: RegExp; oneOf?: readonly string[] } = {}): Schema => ({ t: 'str', ...o }),
+    str: (o: { min?: number; max?: number; shown?: number; re?: RegExp; oneOf?: readonly string[] } = {}): Schema => ({ t: 'str', ...o }),
     num: (o: { int?: boolean; min?: number; max?: number } = {}): Schema => ({ t: 'num', ...o }),
     int: (min?: number, max?: number): Schema => ({ t: 'num', int: true, min, max }),
     bool: { t: 'bool' } as Schema,
@@ -82,37 +84,46 @@ export function byteLength(v: unknown): number {
     return -1;
 }
 
+/** One thing wrong with a value: where, what kind of rule, and the schema and value there (for `explain.ts`). */
+export interface Issue { path: string; rule: 'type' | 'min' | 'max' | 'pattern' | 'oneOf' | 'missing' | 'unknown' | 'size' | 'key' | 'shape'; text: string; schema: Schema; value: unknown; field?: string }
+
 /** Returns a list of error strings (empty = valid). Stops collecting after 8. */
 export function validate(schema: Schema, value: unknown, path = '$'): string[] {
-    const errs: string[] = [];
-    check(schema, value, path, errs);
-    return errs;
+    return validateIssues(schema, value, path).map((i) => `${i.path}: ${i.text}`);
 }
 
-function check(sc: Schema, v: unknown, p: string, errs: string[]): void {
+export function validateIssues(schema: Schema, value: unknown, path = '$'): Issue[] {
+    const issues: Issue[] = [];
+    check(schema, value, path, issues);
+    return issues;
+}
+
+function check(sc: Schema, v: unknown, p: string, errs: Issue[]): void {
     if (errs.length >= 8) return;
-    const bad = (m: string) => { errs.push(`${p}: ${m}`); };
+    const bad = (text: string, rule: Issue['rule'] = 'type', field?: string) => { errs.push({ path: p, rule, text, schema: sc, value: v, ...(field === undefined ? {} : { field }) }); };
     switch (sc.t) {
         case 'str':
             if (typeof v !== 'string') return bad('expected string');
-            if (sc.min !== undefined && v.length < sc.min) return bad(`shorter than ${sc.min}`);
-            if (sc.max !== undefined && v.length > sc.max) return bad(`longer than ${sc.max}`);
-            if (sc.re && !sc.re.test(v)) return bad('does not match the required pattern');
-            if (sc.oneOf && !sc.oneOf.includes(v)) return bad(`must be one of ${sc.oneOf.join(', ')}`);
+            if (sc.min !== undefined && v.length < sc.min) return bad(`shorter than ${sc.min}`, 'min');
+            if (sc.max !== undefined && v.length > sc.max) return bad(`longer than ${sc.max}`, 'max');
+            // Text that may hold server emojis (§21): what a person sees of it, each emoji as its `:name:`.
+            if (sc.shown !== undefined && plainEmojiText(v).length > sc.shown) return bad(`longer than ${sc.shown}`, 'max');
+            if (sc.re && !sc.re.test(v)) return bad('does not match the required pattern', 'pattern');
+            if (sc.oneOf && !sc.oneOf.includes(v)) return bad(`must be one of ${sc.oneOf.join(', ')}`, 'oneOf');
             return;
         case 'num':
             if (typeof v !== 'number' || !Number.isFinite(v)) return bad('expected finite number');
             if (sc.int && !Number.isInteger(v)) return bad('expected integer');
-            if (sc.min !== undefined && v < sc.min) return bad(`below ${sc.min}`);
-            if (sc.max !== undefined && v > sc.max) return bad(`above ${sc.max}`);
+            if (sc.min !== undefined && v < sc.min) return bad(`below ${sc.min}`, 'min');
+            if (sc.max !== undefined && v > sc.max) return bad(`above ${sc.max}`, 'max');
             return;
         case 'bool': if (typeof v !== 'boolean') bad('expected boolean'); return;
         case 'null': if (v !== null) bad('expected null'); return;
-        case 'lit': if (v !== sc.v) bad(`expected ${String(sc.v)}`); return;
+        case 'lit': if (v !== sc.v) bad(`expected ${String(sc.v)}`, 'oneOf'); return;
         case 'arr':
             if (!Array.isArray(v)) return bad('expected array');
-            if (sc.min !== undefined && v.length < sc.min) return bad(`fewer than ${sc.min} items`);
-            if (sc.max !== undefined && v.length > sc.max) return bad(`more than ${sc.max} items`);
+            if (sc.min !== undefined && v.length < sc.min) return bad(`fewer than ${sc.min} items`, 'min');
+            if (sc.max !== undefined && v.length > sc.max) return bad(`more than ${sc.max} items`, 'max');
             v.forEach((x, i) => check(sc.of, x, `${p}[${i}]`, errs));
             return;
         case 'obj': {
@@ -120,10 +131,10 @@ function check(sc: Schema, v: unknown, p: string, errs: string[]): void {
             const proto = Object.getPrototypeOf(v);
             if (proto !== Object.prototype && proto !== null) return bad('expected plain object');
             const o = v as Record<string, unknown>;
-            for (const k of Object.keys(o)) if (!(k in sc.f)) bad(`unknown field "${k}"`);
+            for (const k of Object.keys(o)) if (!(k in sc.f)) bad(`unknown field "${k}"`, 'unknown', k);
             for (const [k, sub] of Object.entries(sc.f)) {
                 if (o[k] === undefined) {
-                    if (!(sc.opt ?? []).includes(k)) bad(`missing field "${k}"`);
+                    if (!(sc.opt ?? []).includes(k)) bad(`missing field "${k}"`, 'missing', k);
                 } else check(sub, o[k], `${p}.${k}`, errs);
             }
             return;
@@ -131,9 +142,9 @@ function check(sc: Schema, v: unknown, p: string, errs: string[]): void {
         case 'rec': {
             if (typeof v !== 'object' || v === null || Array.isArray(v)) return bad('expected object');
             const keys = Object.keys(v);
-            if (sc.max !== undefined && keys.length > sc.max) return bad(`more than ${sc.max} keys`);
+            if (sc.max !== undefined && keys.length > sc.max) return bad(`more than ${sc.max} keys`, 'max');
             for (const k of keys) {
-                if (sc.keyRe && !sc.keyRe.test(k)) bad(`bad key "${k.slice(0, 20)}"`);
+                if (sc.keyRe && !sc.keyRe.test(k)) bad(`bad key "${k.slice(0, 20)}"`, 'key', k);
                 check(sc.of, (v as Record<string, unknown>)[k], `${p}.${k}`, errs);
             }
             return;
@@ -141,7 +152,7 @@ function check(sc: Schema, v: unknown, p: string, errs: string[]): void {
         case 'json': {
             const n = jsonSize(v);
             if (n < 0) return bad('not plain JSON');
-            if (n > sc.maxBytes) return bad(`larger than ${sc.maxBytes} bytes`);
+            if (n > sc.maxBytes) return bad(`larger than ${sc.maxBytes} bytes`, 'size');
             if (sc.sv) {
                 const sv = (v as { sv?: unknown } | null)?.sv;
                 if (typeof v !== 'object' || v === null || Array.isArray(v) || !Number.isInteger(sv) || (sv as number) < 1) {
@@ -153,12 +164,12 @@ function check(sc: Schema, v: unknown, p: string, errs: string[]): void {
         case 'bytes': {
             const n = byteLength(v);
             if (n < 0) return bad('expected ArrayBuffer');
-            if (n > sc.max) return bad(`larger than ${sc.max} bytes`);
+            if (n > sc.max) return bad(`larger than ${sc.max} bytes`, 'size');
             return;
         }
         case 'any': {
             for (const alt of sc.of) if (validate(alt, v, p).length === 0) return;
-            return bad('matches none of the allowed shapes');
+            return bad('matches none of the allowed shapes', 'shape');
         }
     }
 }

@@ -11,7 +11,7 @@
  * words in it; searching happens on the device.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Gamepad2, LayoutGrid, Monitor, Play, RefreshCw, ShieldCheck, Sparkles, Star, CalendarClock, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Check, Gamepad2, LayoutGrid, Monitor, Play, RefreshCw, ShieldCheck, Smartphone, Sparkles, Star, CalendarClock, Volume2, X } from 'lucide-react';
 import { ClButton } from '../../cl';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -19,6 +19,7 @@ import { loadServerAppsCatalog, miniappsApi, MiniappsApiError } from '../../../m
 import { AppTile, MiniAppTag } from '../../../miniapps/ui/AppIdentity';
 import { InstallConsentSheet } from '../../../miniapps/ui/consent';
 import { useMiniappsUsable } from '../../../miniapps/usable';
+import { platformLabel } from '../../../miniapps/platformWords';
 import { describeBlocks } from '../../../utils/apps/botDirectory';
 import { RatingBadge, StoreReviewsSection } from '../../apps/StoreReviews';
 import { AddToServerMenu, type ServerAccess } from './AddToServerMenu';
@@ -58,7 +59,7 @@ export const TrustBadge: React.FC<{ trust: StoreApp['trust'] }> = ({ trust }) =>
 );
 
 const PlatformLine: React.FC<{ app: StoreApp }> = ({ app }) => (
-    <span className="dst-platform"><Monitor size={13} aria-hidden="true" />{app.platforms.includes('phone') ? t('Computer and phone') : t('Computer only')}</span>
+    <span className="dst-platform">{app.platforms.includes('desktop') ? <Monitor size={13} aria-hidden="true" /> : <Smartphone size={13} aria-hidden="true" />}{platformLabel(app.platforms)}</span>
 );
 
 export const DiscoverApps: React.FC<{
@@ -226,6 +227,7 @@ export const DiscoverApps: React.FC<{
                                 <div className="dst-hero-text">
                                     <div className="dst-hero-name">{hero.name} <MiniAppTag /> <TrustBadge trust={hero.trust} /></div>
                                     <p className="dst-hero-sum">{summaryOf(hero.description)}</p>
+                                    <PlatformLine app={hero} />
                                 </div>
                                 <div className="dst-hero-cta">{addButton(hero, 'md')}</div>
                             </section>
@@ -328,7 +330,7 @@ const AppPage: React.FC<{ token: string | null; app: StoreApp; onBack: () => voi
                     <section className="dst-panel">
                         <dl className="dst-facts">
                             {rating && <div><dt>{t('Rating')}</dt><dd><RatingBadge rating={rating} /></dd></div>}
-                            <div><dt>{t('Works on')}</dt><dd>{app.platforms.includes('phone') ? t('Computer and phone') : t('Computer')}</dd></div>
+                            <div><dt>{t('Works on')}</dt><dd>{platformLabel(app.platforms)}</dd></div>
                             <div><dt>{t('Opens as')}</dt><dd>{SHAPE_LABELS[app.shape]()}</dd></div>
                             <div><dt>{t('Version')}</dt><dd>{app.version}</dd></div>
                             <div><dt>{t('Price')}</dt><dd>{t('Free')}</dd></div>

@@ -16,7 +16,7 @@ const SYSTEM: SystemInfo = {
 };
 const input = (category: BundleInput['category'], perfLog: PerfLogInput[]): BundleInput => ({
     category, trigger: 'manual', now: NOW, system: SYSTEM, settings: {} as never, perfLog,
-    scrub: { sensitiveTerms: ['dawson', 'Dawson Kraai', 'HomeWifi'], homeDir: 'C:\\Users\\Dawson Kraai' },
+    scrub: { sensitiveTerms: ['alex', 'Alex Rivera', 'HomeWifi'], homeDir: 'C:\\Users\\Alex Rivera' },
 } as BundleInput);
 
 /** What main would have in the freeze monitor ring after the owner's failed PC to phone attempt. */
@@ -41,7 +41,7 @@ const metrics = (n: number, endAt: number): PerfLogInput[] => Array.from({ lengt
 
 describe('near trail rows in a report', () => {
     it('every row the trail can write passes the report scrubber UNCHANGED (nothing in them is a secret-looking, path-like or blob-like token)', () => {
-        const scrub = createScrubber({ sensitiveTerms: ['dawson', 'HomeWifi'], homeDir: 'C:\\Users\\Dawson Kraai' });
+        const scrub = createScrubber({ sensitiveTerms: ['alex', 'HomeWifi'], homeDir: 'C:\\Users\\Alex Rivera' });
         const all = [...failedAttempt()];
         const trail = createNearTrail({ event: (name, _ms, detail) => { all.push(detail ? `${name} ${detail}` : name); } });
         for (const cause of NEAR_CAUSES) {

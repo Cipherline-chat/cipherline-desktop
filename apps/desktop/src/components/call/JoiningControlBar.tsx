@@ -40,7 +40,7 @@ export interface JoiningControlBarProps {
     voice?: VoiceSettingsHook;
 }
 
-const offTone: React.CSSProperties = { background: 'rgb(var(--cl-flash-rgb) / 0.16)', color: 'var(--cl-flash-text)' };
+const offTone: React.CSSProperties = { background: 'var(--cl-ctrl-off, rgb(var(--cl-flash-rgb) / 0.16))', color: 'var(--cl-flash-text)' };
 const neutralTone: React.CSSProperties = { background: 'var(--cl-ctrl-fill, transparent)', color: 'rgb(var(--cl-bright-rgb) / 0.92)' };
 const disabledTone: React.CSSProperties = { background: 'rgb(var(--cl-bright-rgb) / 0.035)', color: 'rgb(var(--cl-bright-rgb) / 0.28)', boxShadow: 'none' };
 
@@ -48,7 +48,7 @@ export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMu
     const micOff = muted || deafened || !canSpeak;
     const label = joinPhaseLabel(phase);
     return (
-        <div className="shrink-0 w-full bg-transparent px-1 pt-1.5 pb-2 select-none" data-call-joining={phase}>
+        <div className="shrink-0 w-full select-none" data-call-joining={phase}>
             <div className="cl-console">
                 <div className="cl-console-inner">
                     {/* The dock's top row, as in ControlBar: "—" until the room connects, so nothing moves at the hand-over. */}

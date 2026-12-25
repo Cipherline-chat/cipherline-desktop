@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "Dit verwijdert de identiteitssleutels, instellingen en lokale berichtgeschiedenis van dit apparaat. Het kan niet ongedaan worden gemaakt; wat in een versleutelde back-up staat, kan daarna worden hersteld.\n\nGa alleen door als je zojuist “Opnieuw beginnen” hebt gekozen.",
  "You were mentioned": "Je bent genoemd",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "Je herstelsleutel ontsleutelt alles wat Cipherline op dit apparaat bewaart — je berichtgeschiedenis, instellingen en de identiteit van dit apparaat — en alle back-ups die het heeft geschreven. Hij verandert nooit, dus wie een kopie krijgt, houdt die toegang.\n\nGa alleen door als je zojuist hebt gevraagd om hem te zien. Cipherline zal je nooit vragen hem met iemand te delen.",
- "{count} unread": "{count} ongelezen"
+ "{count} unread": "{count} ongelezen",
+ "Switch Cipherline to Staging builds?": "Cipherline overzetten naar Staging-versies?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Staging-versies worden automatisch gepubliceerd en zijn niet getest voor release. Cipherline downloadt en installeert ze vanaf nu op deze computer, totdat je terugschakelt naar Stabiel.\n\nDoe dit alleen als je is gevraagd een voorlopige versie te testen.",
+ "Switch to Staging": "Overschakelen naar Staging"
 }

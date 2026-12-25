@@ -47,6 +47,7 @@ export interface CosmeticItem {
 const FREE: UnlockRule = { kind: 'free' };
 const HALLOWEEN: UnlockRule = { kind: 'seasonal', season: 'halloween-2026' };
 const WINTER: UnlockRule = { kind: 'seasonal', season: 'winter-2026' };
+const CHRISTMAS: UnlockRule = { kind: 'seasonal', season: 'christmas-2026' };
 const MONTH_ONE: UnlockRule = { kind: 'seasonal', season: 'month-one-2026' };
 
 // Unlock ladder (owner, 2026-10-26): three basic items per category are free,
@@ -63,7 +64,7 @@ export const AVATAR_DECORATIONS: readonly CosmeticItem[] = [
     { id: 'sea-fan', get label() { return t('Sea fan'); }, rule: { kind: 'level', min: 6 }, get blurb() { return t('A gorgonian fan growing up behind you, every branch grown, never drawn.'); } },
     { id: 'neon-ring', get label() { return t('Neon'); }, rule: { kind: 'level', min: 7 }, get blurb() { return t('Two tubes of neon, bent around you, humming.'); } },
     { id: 'crystal-ring', get label() { return t('Crystal ring'); }, rule: { kind: 'level', min: 9 }, get blurb() { return t('A faceted band of crystal with light running through the cuts.'); } },
-    { id: 'aurora-ring', get label() { return t('Aurora ring'); }, rule: { kind: 'eggs', min: 5 }, get blurb() { return t('Colours flowing around the ring.'); } },
+    { id: 'aurora-ring', get label() { return t('Aurora ring'); }, rule: { kind: 'eggs', min: 5 }, get blurb() { return t('Colors flowing around the ring.'); } },
     { id: 'star-chart', get label() { return t('Star chart'); }, rule: { kind: 'eggs', min: 12 }, get blurb() { return t('Your own constellations, charted around you.'); } },
     { id: 'abyss-halo', get label() { return t('Abyss halo'); }, rule: { kind: 'eggs', min: 20 }, get blurb() { return t('A halo breathing slowly in the dark.'); } },
     { id: 'manta', get label() { return t('Manta'); }, rule: { kind: 'eggs', min: 30 }, get blurb() { return t('A manta banking over your avatar, lit from above.'); } },
@@ -74,6 +75,9 @@ export const AVATAR_DECORATIONS: readonly CosmeticItem[] = [
     { id: 'jack-o-lantern', get label() { return t('Jack-o\'-lantern'); }, rule: HALLOWEEN, get blurb() { return t('A carved pumpkin with a candle that flickers.'); } },
     { id: 'bat-halo', get label() { return t('Bat halo'); }, rule: HALLOWEEN, get blurb() { return t('Bats circling you under a rising moon.'); } },
     { id: 'frost-crown', get label() { return t('Frost crown'); }, rule: WINTER, get blurb() { return t('Ice crystals growing along the top of your avatar.'); } },
+    { id: 'santa-hat', get label() { return t('Santa hat'); }, rule: CHRISTMAS, get blurb() { return t('A felt hat with a fluffy brim, tipped over your avatar.'); } },
+    { id: 'holiday-lights', get label() { return t('Holiday lights'); }, rule: CHRISTMAS, get blurb() { return t('A string of bulbs wound around you, glowing in turn.'); } },
+    { id: 'holly-wreath', get label() { return t('Holly wreath'); }, rule: CHRISTMAS, get blurb() { return t('Holly leaves and berries, tied with a red bow.'); } },
     // Legacy colour variants (see CosmeticItem.legacy).
     { id: 'lume-ring-ember', get label() { return t('Lume ring, ember'); }, rule: { kind: 'level', min: 5 }, legacy: true },
     { id: 'deep-dash-ember', get label() { return t('Deep dash, ember'); }, rule: { kind: 'level', min: 5 }, legacy: true },
@@ -101,6 +105,8 @@ export const PROFILE_EFFECTS: readonly CosmeticItem[] = [
     { id: 'web-of-trust', get label() { return t('Web of trust'); }, rule: { kind: 'achievement', id: 'verify-30' }, get blurb() { return t('A constellation that links up around you.'); } },
     { id: 'ghost-lights', get label() { return t('Ghost lights'); }, rule: HALLOWEEN, get blurb() { return t('Will-o\'-the-wisps drifting through the dark.'); } },
     { id: 'first-snow', get label() { return t('First snow'); }, rule: WINTER, get blurb() { return t('Big, slow snowflakes, every one different.'); } },
+    { id: 'santa-sleigh', get label() { return t('Santa\'s sleigh'); }, rule: CHRISTMAS, get blurb() { return t('Santa and the reindeer flying past the moon, with snow falling.'); } },
+    { id: 'wrapping-paper', get label() { return t('Wrapping paper'); }, rule: CHRISTMAS, get blurb() { return t('Your card, gift-wrapped with a golden ribbon and bow.'); } },
     { id: 'month-one', get label() { return t('Month One'); }, rule: MONTH_ONE, get blurb() { return t('Keys and the Cipherline mark, tiled in layers that lean toward your mouse. From Cipherline\'s first birthday.'); } },
 ];
 
@@ -114,6 +120,8 @@ export interface Season { from: string; to: string; opensAt?: string; closesAt?:
 export const SEASONS: Readonly<Record<string, Season>> = {
     'halloween-2026': { from: '2026-10-17', to: '2026-11-01' },
     'winter-2026': { from: '2026-12-14', to: '2027-01-04' },
+    // Christmas 2026: claimable until New Year's, kept forever.
+    'christmas-2026': { from: '2026-12-24', to: '2026-12-31' },
     // Cipherline's one-month birthday: Monday 2026-12-14, midnight to midnight US Central.
     'month-one-2026': { from: '2026-12-14', to: '2026-12-14', opensAt: '2026-12-14T06:00:00Z', closesAt: '2026-12-15T06:00:00Z' },
 };
@@ -121,6 +129,7 @@ export const SEASON_CLAIM_GRACE_MS = 60 * 60 * 1000;
 export const SEASON_NAMES: Readonly<Record<string, string>> = {
     get 'halloween-2026'() { return t('Halloween 2026'); },
     get 'winter-2026'() { return t('Winter 2026'); },
+    get 'christmas-2026'() { return t('Christmas 2026'); },
     get 'month-one-2026'() { return t('Cipherline\'s one-month birthday'); },
 };
 
@@ -203,7 +212,7 @@ export type OptionSpec =
 export type ItemOptions = Partial<Record<Exclude<OptionKey, 'm'>, number>> & { m?: string };
 export interface CosmeticOptions { d?: ItemOptions; e?: ItemOptions }
 
-const hue = (label = 'Colour'): OptionSpec => ({ key: 'h', type: 'hue', label, default: null });
+const hue = (label = 'Color'): OptionSpec => ({ key: 'h', type: 'hue', label, default: null });
 const range = (key: 'i' | 'n' | 's', label: string, words: readonly [string, string, string]): OptionSpec =>
     ({ key, type: 'range', label, min: 1, max: 3, step: 1, default: 2, words });
 const INTENSITY_WORDS = ['Soft', 'Medium', 'Bold'] as const;
@@ -228,6 +237,11 @@ export const PEARL_COLOURS = [['Akoya', '#F4F1EA'], ['Golden', '#F2C979'], ['Tah
 export const AURORA_COLOURS = [['Borealis', '#5CFF9D'], ['Lume', '#25E0C8'], ['Dusk', '#B57BFF'], ['Ember', '#FF8A4D']] as const;
 export const GHOST_COLOURS = [['Wisp', '#9DFFCF'], ['Pumpkin', '#FF9A3C'], ['Spectral', '#9CC8FF']] as const;
 
+export const SANTA_HAT_COLOURS = [['Red', '#D62F33'], ['Green', '#1F8A4C'], ['Blue', '#2F6FD6']] as const;
+/** [name, the bulb colours in order] */
+export const HOLIDAY_LIGHT_SETS = [['Classic', ['#FF4D4D', '#FFC94D', '#4ADE80', '#4FB6E8']], ['Warm white', ['#FFE2A3', '#FFF3D6']], ['Frosty', ['#BDF4FF', '#7FB4FF', '#FFFFFF']]] as const;
+export const WRAPPING_PAPERS = [['Candy stripe', '#C8262E'], ['Trees', '#165C3C'], ['Stars', '#1B2E63']] as const;
+
 export const DECORATION_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>> = {
     'lume-ring': [hue(), choice('Style', ['Single', 'Double', 'Halo']), glow()],
     'deep-dash': [hue(), choice('Pattern', ['Dashes', 'Dots', 'Morse']), speed('Spin')],
@@ -235,7 +249,7 @@ export const DECORATION_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>>
     'dive-bezel': [hue('Lume'), choice('Markings', ['First quarter', 'All around'])],
     'kelp': [hue(), density('Fronds', ['Few', 'Some', 'Lush']), speed('Sway')],
     'seagrass': [hue(), density('Blades', ['Few', 'Some', 'Lush']), speed('Sway')],
-    'sea-fan': [colour('Colour', SEA_FAN_COLOURS), density('Branches', ['Few', 'Some', 'Lush'])],
+    'sea-fan': [colour('Color', SEA_FAN_COLOURS), density('Branches', ['Few', 'Some', 'Lush'])],
     'neon-ring': [colour('Tubes', NEON_COLOURS), choice('Hum', ['Steady', 'Flicker'])],
     'crystal-ring': [hue('Crystal'), choice('Cut', ['Clear', 'Prism']), glow('Sparkle')],
     'aurora-ring': [colour('Palette', AURORA_RING_COLOURS), speed('Flow')],
@@ -249,6 +263,9 @@ export const DECORATION_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>>
     'jack-o-lantern': [choice('Carving', ['Grin', 'Spooky', 'Sweet']), glow('Candle')],
     'bat-halo': [choice('Bats', ['Three', 'Five']), hue('Moon')],
     'frost-crown': [hue('Ice'), density('Crystals', ['Few', 'Some', 'Lots'])],
+    'santa-hat': [colour('Color', SANTA_HAT_COLOURS)],
+    'holiday-lights': [colour('Lights', HOLIDAY_LIGHT_SETS.map(([name, list]) => [name, list[0]] as const))],
+    'holly-wreath': [density('Leaves', ['Few', 'Some', 'Lush'])],
 };
 
 export const EFFECT_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>> = {
@@ -267,8 +284,10 @@ export const EFFECT_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>> = {
     'shoal': [hue('Fish'), density('School', ['Small', 'Medium', 'Large'])],
     'harmonograph': [hue('Ink'), choice('Interval', ['Fifth', 'Fourth', 'Octave']), speed('Drift')],
     'web-of-trust': [hue(), density('Nodes')],
-    'ghost-lights': [colour('Colour', GHOST_COLOURS), density()],
+    'ghost-lights': [colour('Color', GHOST_COLOURS), density()],
     'first-snow': [density(), speed()],
+    'santa-sleigh': [density('Snow'), speed()],
+    'wrapping-paper': [colour('Paper', WRAPPING_PAPERS)],
     'month-one': [hue(), density('Pattern', ['Sparse', 'Even', 'Dense'])],
 };
 

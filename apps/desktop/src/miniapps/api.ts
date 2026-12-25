@@ -9,6 +9,7 @@ import axios from 'axios';
 import { apiUrl } from '../utils/apiPath';
 import type { Miniapps } from '@cipherline/shared';
 import type { ActionDecl, AppUserId, Capability, Layout, MiniappManifest, Platform } from './contract';
+import { setAbilitiesOff } from './abilities/off';
 
 export class MiniappsApiError extends Error {
     readonly code: string;
@@ -41,6 +42,7 @@ async function call<T>(p: Promise<{ data: T }>): Promise<T> {
     try { return (await p).data; } catch (e) { throw wrap(e); }
 }
 
+
 /** `GET /catalog`: an app this server may add. The manifest comes from its signed release (`release()`). */
 export interface CatalogEntry {
     app_id: string;
@@ -70,6 +72,22 @@ export interface CatalogEntry {
 /** A catalog entry with its manifest, as Server Settings shows it. */
 export interface CatalogApp extends CatalogEntry { manifest: MiniappManifest }
 
+/** Apps that update by themselves (contract §29). */
+export type AppUpdateMode = 'follow' | 'always' | 'never';
+export interface AppUpdateRow {
+    install_id: string;
+    mode: AppUpdateMode;
+    origin: 'cipherline' | 'reviewed' | 'unreviewed';
+    /** A version that waits; `covered` = it installs by itself where updates are automatic. */
+    waiting: { version: string; covered: boolean; why: 'not_newer' | 'needs_newer_cipherline' | 'not_reviewed' | 'asks_for_more' | null } | null;
+    /** The last version that arrived by itself. */
+    last: {
+        from: string; version: string; at: string;
+        added: { capabilities: Capability[]; actions: Array<{ id: string; label: string; risky: boolean; default: 'everyone' | 'managers' | 'nobody' }>; domains: string[]; chat?: 'added' | 'removed'; platforms?: { added: Platform[]; removed: Platform[] } };
+    } | null;
+}
+export interface AppUpdatesView { auto_update: boolean; waiting_count: number; apps: AppUpdateRow[] }
+
 /** One install row (`GET /servers/:id/installs`, only installs whose channel the caller can see). */
 export interface InstallRow {
     install_id: string;
@@ -81,6 +99,8 @@ export interface InstallRow {
     settings: Record<string, boolean | number | string>;
     storage_cap_bytes: number | null;
     stored_bytes: number;
+    /** Managers only (§8.4): bytes set aside for uploads that were removed or never arrived. */
+    held_bytes?: number;
     created_at: string;
     /** App permissions (2026-12-13): may the caller open / manage it. Absent from an older API (treat as unknown). */
     can_use?: boolean;
@@ -196,7 +216,20 @@ export interface InstallMe {
     layout_default?: Layout | null;
     /** Apps-store S5; absent from an older API (a Cipherline app). */
     trust?: InstallTrust | null;
+    /** Contract §19: the server can keep rooms (its SQL is applied). Absent from an older API. */
+    rooms?: boolean;
+    /** §31: abilities Cipherline has switched off. Absent from an older API. */
+    abilities_off?: string[];
+    /** §31.6: abilities this member may not use in this app (under 18 or unknown age, in an app that is not reviewed). */
+    abilities_blocked?: string[];
+    /** §19.5: the server can be told a room is for a game played over days. */
+    rooms_keep?: boolean;
 }
+
+/** `GET /installs/:id/account/:provider` (§36). `needs`: what a yes would give now (1 = the app, 2 = its helper). */
+export interface AccountView { state: 'allowed' | 'not_allowed' | 'not_linked' | 'unavailable'; needs: number; words?: number; hidden?: boolean; id?: string }
+/** `GET /member-yes`: what this account allowed that follows it to every device (§31.5). */
+export interface ServerYes { install_id: string; what: string; words: number; hidden: boolean; gives?: number; granted_at?: string; app_id: string; server_id: string; app_name: string; server_name: string | null }
 
 /** `GET /releases/:release_id` (contract §3.2), as far as the renderer reads it. */
 export interface ReleaseRecord { release_id: string; app_id: string; version: string; bundle_hash: string; manifest: MiniappManifest }
@@ -229,14 +262,50 @@ export interface EventRow {
 export interface ShelfRow {
     file_id: string;
     uploader_user_id: string;
-    class: 'audio' | 'image';
+    /** `any` (§32) is stored as it is, without converting. */
+    class: 'audio' | 'image' | 'any';
     bytes: number;
     created_at: string;
     meta: { author_user_id: string; author_device_id: string; epoch: number; nonce: string; ct: string; sig: string };
 }
 
+/** A sealed record as the API stores it beside something else (a room's card, contract §19.1): an event row without a number. */
+export type SealedRow = Omit<EventRow, 'seq'>;
+
+/** One room as the API answers it (contract §19.2). Ids are MEMBER ids; `code` only for people in the room. */
+export interface RoomRow {
+    session_id: string;
+    install_id: string;
+    created_by: string;
+    /** Who runs it now: the opener, later the longest-standing member. */
+    owner?: string;
+    join: 'open' | 'invite';
+    max_members: number;
+    members: number;
+    here: number;
+    faces: string[];
+    me: 'owner' | 'member' | 'none';
+    can_manage: boolean;
+    code: string | null;
+    card: SealedRow | null;
+    created_at: string;
+    active_at: string;
+}
+/** A room that is over, as `GET rooms/:sid` answers it to whoever could have seen it. */
+export interface RoomOver { session_id: string; install_id: string; ended: true }
+export type RoomAnswer = RoomRow | RoomOver;
+/** `GET /me/rooms` (contract §19.2): one of my open rooms, on whatever server it is. */
+export interface MyRoom {
+    server_id: string; channel_id: string; install_id: string; app_id: string; app_user_id: AppUserId; session_id: string;
+    me: 'owner' | 'member'; can_manage: boolean; members: number; card: SealedRow | null;
+}
+export const roomOver = (r: RoomAnswer): r is RoomOver => (r as RoomOver).ended === true;
+
+/** `GET /installs/:id/members` (contract §11.2, §20.3). `name` and `avatar_url` are absent from an older API. */
+export interface InstallMember { user_id: string; app_user_id: AppUserId; name?: string | null; avatar_url?: string | null }
+
 /** `POST /sessions/:sid/events` body. */
-export interface SealedBody { author_device_id: string; client_event_id: string; epoch: number; nonce: string; ct: string; sig: string }
+export interface SealedBody { author_device_id: string; client_event_id: string; epoch: number; nonce: string; ct: string; sig: string; /** §41, appends only. */ rules?: string[] }
 
 /** `GET /miniapps/me` (the miniapps-owned probe; independent of the bot platform and BOTS_ENABLED). */
 export interface MiniappsMe { enabled: boolean; can_install?: boolean }
@@ -252,10 +321,33 @@ export interface NoticeRow {
 }
 export interface NoticeSend {
     author_device_id: string; client_id: string; epoch: number; nonce: string; ct: string; sig: string; to: AppUserId[]; direct?: boolean;
+    /** The form it is about (§25.8). */
+    box?: string;
 }
 export type NotifyLevel = 'all' | 'direct' | 'none';
+import type { AppMark } from './marks/store';
+
+/** One rule as the API lists it (contract §41). */
+export interface RuleRow { id: string; roles: number; people: number; mine: boolean; role_ids?: string[]; user_ids?: string[] }
 
 export const miniappsApi = {
+    /** Rules per item (contract §41). Which roles and members a rule holds comes back only to somebody who may change it. */
+    rules: (token: string, installId: string) =>
+        call<{ rules: RuleRow[] }>(axios.get(apiUrl`/miniapps/installs/${installId}/rules`, auth(token))),
+    createRule: (token: string, installId: string, body: { role_ids: string[]; user_ids: string[] }) =>
+        call<RuleRow>(axios.post(apiUrl`/miniapps/installs/${installId}/rules`, body, auth(token))),
+    updateRule: (token: string, installId: string, ruleId: string, body: { role_ids: string[]; user_ids: string[] }) =>
+        call<RuleRow>(axios.put(apiUrl`/miniapps/installs/${installId}/rules/${ruleId}`, body, auth(token))),
+    removeRule: (token: string, installId: string, ruleId: string) =>
+        call<unknown>(axios.delete(apiUrl`/miniapps/installs/${installId}/rules/${ruleId}`, auth(token))),
+    /** The channel read cursor, for an app that was on screen when a notice about it came (contract §25.4). */
+    readChannel: (token: string, channelId: string, deviceId: string | null) =>
+        call<unknown>(axios.post(apiUrl`/channels/${channelId}/read`, {}, { headers: { ...auth(token).headers, ...(deviceId ? { 'x-device-id': deviceId } : {}) } })),
+    /** §25: the app said something new came in. */
+    postNews: (token: string, installId: string, clientId: string, to?: string[], box?: string) =>
+        call<Record<string, never>>(axios.post(apiUrl`/miniapps/installs/${installId}/news`, { client_id: clientId, ...(to ? { to } : {}), ...(box ? { box } : {}) }, auth(token))),
+    /** §25: every app of mine with something I have not looked at. */
+    marks: (token: string) => call<{ marks: AppMark[] }>(axios.get(apiUrl`/miniapps/marks`, auth(token))),
     sendNotice: (token: string, installId: string, body: NoticeSend) =>
         call<Record<string, never>>(axios.post(apiUrl`/miniapps/installs/${installId}/notices`, body, auth(token))),
     notices: (token: string) => call<{ notices: NoticeRow[] }>(axios.get(apiUrl`/miniapps/notices`, auth(token))),
@@ -271,15 +363,17 @@ export const miniappsApi = {
     /** The account's access to in-chat apps. 404 means the account is outside MINIAPPS_ACCESS (or an older API: see `probeMiniapps`). */
     probe: (token: string) => call<MiniappsMe>(axios.get(apiUrl`/miniapps/me`, auth(token))),
     /** Every member's effective actions (contract §5.2). The role table of the same path is `grants` above; an API that
-     *  answers an array of { user_id, actions } serves this, anything else is "not served yet". */
-    memberGrants: async (token: string, installId: string): Promise<MemberGrantRow[] | null> => {
-        const r = await call<{ grants?: unknown }>(axios.get(apiUrl`/miniapps/installs/${installId}/member-grants`, auth(token)));
+     *  answers an array of { user_id, actions } serves this, anything else is "not served yet". `users` (≤ 100) asks for
+     *  exactly those members, which a large server needs once the full table says `truncated` (§20.4). */
+    memberGrants: async (token: string, installId: string, users?: string[]): Promise<{ grants: MemberGrantRow[]; truncated: boolean } | null> => {
+        const r = await call<{ grants?: unknown; truncated?: unknown }>(axios.get(apiUrl`/miniapps/installs/${installId}/member-grants`,
+            users ? { ...auth(token), params: { users: users.join(',') } } : auth(token)));
         if (!Array.isArray(r.grants)) return null;
         const out: MemberGrantRow[] = [];
         for (const g of r.grants as Array<{ user_id?: unknown; actions?: unknown }>) {
             if (typeof g?.user_id === 'string' && Array.isArray(g.actions)) out.push({ user_id: g.user_id, actions: g.actions.filter((a): a is string => typeof a === 'string') });
         }
-        return out;
+        return { grants: out, truncated: r.truncated === true };
     },
     catalog: (token: string) => call<{ apps: CatalogEntry[] }>(axios.get(apiUrl`/miniapps/catalog`, auth(token))),
     release: (token: string, releaseId: string) => call<ReleaseRecord>(axios.get(apiUrl`/miniapps/releases/${releaseId}`, auth(token))),
@@ -301,6 +395,13 @@ export const miniappsApi = {
         call<{ allow_unreviewed: boolean; is_owner: boolean }>(axios.get(apiUrl`/miniapps/servers/${serverId}/apps-policy`, auth(token))),
     setAppsPolicy: (token: string, serverId: string, allow: boolean) =>
         call<{ allow_unreviewed: boolean; is_owner: boolean }>(axios.put(apiUrl`/miniapps/servers/${serverId}/apps-policy`, { allow_unreviewed: allow }, auth(token))),
+    /** "Update apps automatically" (contract §29). Manage Apps; 404 / MIGRATION_PENDING = not there yet. */
+    appsUpdates: (token: string, serverId: string) =>
+        call<AppUpdatesView>(axios.get(apiUrl`/miniapps/servers/${serverId}/apps-updates`, auth(token))),
+    setAppsUpdates: (token: string, serverId: string, on: boolean) =>
+        call<AppUpdatesView & { updated: number }>(axios.put(apiUrl`/miniapps/servers/${serverId}/apps-updates`, { auto_update: on }, auth(token))),
+    setUpdateMode: (token: string, installId: string, mode: AppUpdateMode) =>
+        call<{ mode: AppUpdateMode; updated: boolean }>(axios.put(apiUrl`/miniapps/installs/${installId}/auto-update`, { mode }, auth(token))),
     previewLink: (token: string, serverId: string, linkToken: string) =>
         call<LinkPreview>(axios.get(apiUrl`/miniapps/servers/${serverId}/links/${linkToken}`, auth(token))),
     /** `understood` = the "I understand" box; `domains` = a connected app's list, echoed exactly. */
@@ -317,22 +418,63 @@ export const miniappsApi = {
         call<{ ok: true }>(axios.put(apiUrl`/miniapps/installs/${installId}/grants`, { grants }, auth(token))),
     uninstall: (token: string, installId: string) => call<unknown>(axios.delete(apiUrl`/miniapps/installs/${installId}`, auth(token))),
     /** Empties the app (events, snapshots, private sessions, files) and keeps the install, its channel, settings and grants. */
+    freeUploads: (token: string, installId: string) => call<{ ok: true }>(axios.delete(apiUrl`/miniapps/installs/${installId}/upload-holds`, auth(token))),
     clearData: (token: string, installId: string) => call<{ ok: true }>(axios.delete(apiUrl`/miniapps/installs/${installId}/data`, auth(token))),
-    me: (token: string, installId: string) => call<InstallMe>(axios.get(apiUrl`/miniapps/installs/${installId}/me`, auth(token))),
+    // Also how this device hears which abilities are switched off (§31).
+    me: (token: string, installId: string) => call<InstallMe>(axios.get(apiUrl`/miniapps/installs/${installId}/me`, auth(token)))
+        .then((me) => { setAbilitiesOff(me?.abilities_off); return me; }),
+    // ── §35 identity pass, §36 linked accounts ──
+    identityToken: (token: string, installId: string, forHost: string) =>
+        call<{ jwt: string; expires_ms: number }>(axios.post(apiUrl`/miniapps/installs/${installId}/identity`, { for: forHost }, auth(token))),
+    accountStatus: (token: string, installId: string, provider: Miniapps.AccountProvider) =>
+        call<AccountView>(axios.get(apiUrl`/miniapps/installs/${installId}/account/${provider}`, auth(token))),
+    /** The member's own yeses (§31.5), with where each was given. */
+    memberYes: (token: string) => call<{ grants: ServerYes[] }>(axios.get(apiUrl`/miniapps/member-yes`, auth(token))),
+    giveMemberYes: (token: string, installId: string, what: string, body: { words: number; hidden: boolean; gives: number }) =>
+        call<unknown>(axios.put(apiUrl`/miniapps/installs/${installId}/member-yes/${what}`, body, auth(token))),
+    hideMemberYes: (token: string, installId: string, what: string, hidden: boolean) =>
+        call<unknown>(axios.patch(apiUrl`/miniapps/installs/${installId}/member-yes/${what}`, { hidden }, auth(token))),
+    withdrawMemberYes: (token: string, installId: string, what: string) =>
+        call<unknown>(axios.delete(apiUrl`/miniapps/installs/${installId}/member-yes/${what}`, auth(token))),
+    /** §39: which of these people said yes themselves (and can still open the app). Only for a member who said yes. */
+    proximityAgreed: (token: string, installId: string, userIds: string[], words: number, roomId: string) =>
+        call<{ user_ids: string[] }>(axios.post(apiUrl`/miniapps/installs/${installId}/proximity/agreed`, { user_ids: userIds, words, room_id: roomId }, auth(token))),
     /** Accepts member ids and/or AppUserIds (≤ 100), answers both sides for people who can view the app channel. */
     members: (token: string, installId: string, ids: string[]) =>
-        call<{ members: Array<{ user_id: string; app_user_id: AppUserId }> }>(axios.get(apiUrl`/miniapps/installs/${installId}/members`, { ...auth(token), params: { ids: ids.join(',') } })),
+        call<{ members: InstallMember[] }>(axios.get(apiUrl`/miniapps/installs/${installId}/members`, { ...auth(token), params: { ids: ids.join(',') } })),
     sessions: (token: string, installId: string) =>
         call<{ sessions: SessionRow[] }>(axios.get(apiUrl`/miniapps/installs/${installId}/sessions`, auth(token))),
     /** Players are MEMBER ids (the host maps the app's AppUserIds first). */
     createSession: (token: string, installId: string, body: { players: string[]; spectators?: boolean }) =>
         call<SessionRow>(axios.post(apiUrl`/miniapps/installs/${installId}/sessions`, body, auth(token))),
     leaveSession: (token: string, sessionId: string) => call<unknown>(axios.post(apiUrl`/miniapps/sessions/${sessionId}/leave`, {}, auth(token))),
+    // ── rooms (contract §19.2) ──
+    rooms: (token: string, installId: string, q: { before?: string; limit?: number; mine?: boolean } = {}) =>
+        call<{ rooms: RoomRow[]; next: string | null }>(axios.get(apiUrl`/miniapps/installs/${installId}/rooms`,
+            { ...auth(token), params: { ...(q.before ? { before: q.before } : {}), ...(q.limit ? { limit: q.limit } : {}), ...(q.mine ? { mine: 1 } : {}) } })),
+    /** My open rooms on every server. An API from before the route answers 404. */
+    myRooms: (token: string, timeout?: number) => call<{ rooms: MyRoom[] }>(axios.get(apiUrl`/miniapps/me/rooms`, { ...auth(token), ...(timeout ? { timeout } : {}) })),
+    /** `session_id` is made here (the card is sealed for that session before the room exists). */
+    createRoom: (token: string, installId: string, body: { session_id: string; join: 'open' | 'invite'; max_members?: number; card: SealedBody; keep?: boolean }) =>
+        call<RoomRow>(axios.post(apiUrl`/miniapps/installs/${installId}/rooms`, body, auth(token))),
+    room: (token: string, sessionId: string, code?: string) =>
+        // An invite's code is a secret: in the body, never in a URL.
+        call<RoomAnswer>(code ? axios.post(apiUrl`/miniapps/rooms/${sessionId}/lookup`, { code }, auth(token)) : axios.get(apiUrl`/miniapps/rooms/${sessionId}`, auth(token))),
+    roomMembers: (token: string, sessionId: string, before?: string) =>
+        call<{ user_ids: string[]; next: string | null }>(axios.get(apiUrl`/miniapps/rooms/${sessionId}/members`, before ? { ...auth(token), params: { before } } : auth(token))),
+    joinRoom: (token: string, sessionId: string, code?: string) =>
+        call<RoomRow>(axios.post(apiUrl`/miniapps/rooms/${sessionId}/join`, code ? { code } : {}, auth(token))),
+    updateRoom: (token: string, sessionId: string, body: { join?: 'open' | 'invite'; max_members?: number; new_code?: true; card?: SealedBody; keep?: boolean }) =>
+        call<RoomRow>(axios.patch(apiUrl`/miniapps/rooms/${sessionId}`, body, auth(token))),
+    leaveRoom: (token: string, sessionId: string) => call<unknown>(axios.post(apiUrl`/miniapps/rooms/${sessionId}/leave`, {}, auth(token))),
+    endRoom: (token: string, sessionId: string) => call<unknown>(axios.post(apiUrl`/miniapps/rooms/${sessionId}/end`, {}, auth(token))),
+    kickFromRoom: (token: string, sessionId: string, userId: string) =>
+        call<unknown>(axios.post(apiUrl`/miniapps/rooms/${sessionId}/kick`, { user_id: userId }, auth(token))),
     events: (token: string, sessionId: string, after: number) =>
         call<{ events: EventRow[]; head_seq: number }>(axios.get(apiUrl`/miniapps/sessions/${sessionId}/events`, { ...auth(token), params: { after } })),
     append: (token: string, sessionId: string, body: SealedBody) =>
         call<{ seq: number; duplicate?: boolean }>(axios.post(apiUrl`/miniapps/sessions/${sessionId}/events`, body, auth(token))),
-    fileSlot: (token: string, installId: string, body: { class: 'audio' | 'image'; bytes: number }) =>
+    fileSlot: (token: string, installId: string, body: { class: 'audio' | 'image' | 'any'; bytes: number }) =>
         call<{ file_id: string; upload_url: string; expires_in: number }>(axios.post(apiUrl`/miniapps/installs/${installId}/files`, body, auth(token))),
     fileMeta: (token: string, installId: string, fileId: string, body: Omit<SealedBody, 'client_event_id'>) =>
         call<{ ok: true }>(axios.put(apiUrl`/miniapps/installs/${installId}/files/${fileId}/meta`, body, auth(token))),
@@ -347,6 +489,8 @@ export const miniappsApi = {
     addWebSite: (token: string, installId: string, body: Miniapps.WebSiteRule) => call<Miniapps.WebSite>(axios.post(apiUrl`/miniapps/installs/${installId}/web/sites`, body, auth(token))),
     removeWebSite: (token: string, installId: string, host: string) => call<unknown>(axios.delete(apiUrl`/miniapps/installs/${installId}/web/sites/${host}`, auth(token))),
     /** Tells Cipherline a listed website should not be there. The name and the reason; the API keeps no sender. */
+    /** Report the app itself: the body of a file report, `report_type` one of the usual report types (REPORT_CATEGORIES). */
+    reportApp: (token: string, installId: string, reportType: string, description?: string) => call<unknown>(axios.post(apiUrl`/miniapps/installs/${installId}/report`, { report_type: reportType, ...(description ? { description } : {}) }, auth(token))),
     reportWebSite: (token: string, installId: string, host: string, reason: string) => call<unknown>(axios.post(apiUrl`/miniapps/installs/${installId}/web/report`, { host, reason }, auth(token))),
     snapshot: (token: string, sessionId: string) =>
         call<{ head_seq: number; snapshot: (Omit<EventRow, 'seq'> & { upto_seq: number }) | null }>(axios.get(apiUrl`/miniapps/sessions/${sessionId}/snapshot`, auth(token))),

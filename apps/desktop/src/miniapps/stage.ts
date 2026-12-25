@@ -32,6 +32,16 @@ export function stagePlacement(p: { shape: AppShape; companion: boolean; callNee
     return { pane3: 'app', pane4: 'members' };
 }
 
+/** Whether an open app hides the chat of `serverId`'s open channel: it fills the chat pane and that chat is not beside
+ *  it, or an app is in full screen. The channel list (dot, highlight) and the unread counting read the same answer: a
+ *  covered chat is not being read. An app in the small window (`floating`) covers nothing, not even in full screen: what
+ *  the member chose comes back with the app. */
+export function chatCovered(s: { stage: { serverId: string; shape: AppShape | null; installId?: string } | null; companion: boolean; fullscreen?: string | null; floating?: boolean }, serverId: string): boolean {
+    // In full screen the chat beside the app is drawn next to it (contract §2.1): then it is in sight.
+    if (s.fullscreen && !(s.floating && s.fullscreen === s.stage?.installId)) return !(s.companion && s.fullscreen === s.stage?.installId && s.stage.serverId === serverId);
+    return !s.floating && !!s.stage && s.stage.serverId === serverId && s.stage.shape !== 'panel' && !s.companion;
+}
+
 /** The manifest's shape, else `panel` for an app whose first layout is the side panel, else `text`. Mirrors
  *  `Miniapps.manifestShape` in @cipherline/shared; kept here so a renderer running on an older shared build still
  *  draws apps (the type is all this file takes from there). */
@@ -58,4 +68,35 @@ export function cinemaLayout(width: number, height: number): { side: boolean; si
     const besideH = Math.min(height, (width - sideW) * 9 / 16);
     const side = width >= 900 && height >= 420 && besideH >= aboveH * 0.95;
     return { side, sideW, stageH: Math.round(side ? height : aboveH) };
+}
+
+export interface Box { left: number; top: number; width: number; height: number }
+
+/**
+ * The video's box and where the app starts, for a slot of `width` x `height`. `roomy` (the app has a window of its own open): the app
+ * gets as much height as there is, the video stays in sight at YouTube's smallest or better. Side by side when the app can have
+ * 340 px or more beside a video of at least 340, otherwise on top at 200.
+ *
+ * `fit.need` (§24) is the height the app's controls need with the video above them. When the usual place would leave them less, the
+ * video gets what is left (never under 200), or goes beside the app where that shows it larger; `fit.side` is where it is now, so
+ * that a few pixels do not move it to and fro. The number is a wish: it can never take the video under 200.
+ */
+export function mediaPlaces(width: number, height: number, roomy: boolean, fit?: { need?: number; side?: boolean }): { side: boolean; video: Box; app: { left: number; top: number } } {
+    let { side, sideW, stageH } = cinemaLayout(width, height);
+    if (roomy) {
+        side = width >= 680 && height > 260;
+        sideW = Math.round(Math.min(560, Math.max(340, width * 0.46), width - 340));
+        stageH = side ? height : Math.min(200, stageH);
+    } else if (!side && fit?.need && height - stageH < fit.need) {
+        const above = Math.max(200, Math.round(Math.min(width * 9 / 16, height - Math.max(250, fit.need))));
+        const column = Math.round(Math.min(400, Math.max(320, width * 0.3)));
+        const shown = (w: number, h: number) => Math.min(w, h * 16 / 9);
+        side = width - column >= 340 && height >= 260 && shown(width - column, height) > shown(width, above) * (fit.side ? 0.95 : 1.05);
+        // What the video cannot use beside itself is the app's.
+        if (side) sideW = Math.max(column, Math.min(560, width - Math.round(height * 16 / 9)));
+        stageH = side ? height : above;
+    }
+    return side
+        ? { side, video: { left: 0, top: 0, width: width - sideW, height }, app: { left: width - sideW, top: 0 } }
+        : { side, video: { left: 0, top: 0, width, height: stageH }, app: { left: 0, top: stageH } };
 }

@@ -101,7 +101,19 @@ export function useDismissOnOutsideClick(
             document.addEventListener('click',   swallow, { capture: true, once: true });
         };
 
+        // A press inside an app's frame never reaches this document. What does arrive is the window losing focus to
+        // that frame, so a menu open above an app closes when somebody clicks into the app. Leaving the window for
+        // another program looks the same except that no frame holds the focus: the menu stays then.
+        const onBlur = () => {
+            const el = document.activeElement;
+            if (el instanceof HTMLIFrameElement && !isInside(el)) onClose();
+        };
+
         document.addEventListener('mousedown', onDown, { capture: true });
-        return () => document.removeEventListener('mousedown', onDown, { capture: true });
+        window.addEventListener('blur', onBlur);
+        return () => {
+            document.removeEventListener('mousedown', onDown, { capture: true });
+            window.removeEventListener('blur', onBlur);
+        };
     }, [enabled, inside, onClose]);
 }

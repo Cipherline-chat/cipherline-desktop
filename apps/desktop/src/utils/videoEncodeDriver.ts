@@ -62,7 +62,7 @@ export function videoEncodeDriverOutcomeText(o: VideoEncodeDriverOutcome, status
     switch (o) {
         case 'installed': return 'Installed. Restart Cipherline to use it.';
         case 'not_found': return 'Your software sources don’t offer this package. ' + (status.repoHint ?? '') + ' Use the command below.';
-        case 'denied': return 'The installation wasn’t authorised, so nothing was installed.';
+        case 'denied': return 'The installation wasn’t authorized, so nothing was installed.';
         case 'unavailable': return 'This system can’t install packages from here. Use the command below instead.';
         case 'busy': return 'An installation is already running.';
         case 'unsupported': return 'Nothing to install from here. Use the command below.';

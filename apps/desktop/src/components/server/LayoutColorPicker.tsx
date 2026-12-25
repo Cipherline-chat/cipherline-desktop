@@ -36,7 +36,7 @@ export const LayoutColorPicker: React.FC<Props> = ({ value, onChange, label }) =
                         type="button"
                         className="w-6 h-6 rounded-full border-2 border-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                         style={{ background: hex, borderColor: current ? 'var(--cl-text)' : 'transparent' }}
-                        aria-label={(hex === DIVIDER_DEFAULT_COLOR ? t('Colour {hex} (default)', { hex }) : t('Colour {hex}', { hex }))}
+                        aria-label={(hex === DIVIDER_DEFAULT_COLOR ? t('Color {hex} (default)', { hex }) : t('Color {hex}', { hex }))}
                         aria-pressed={current}
                         onClick={() => onChange(hex === DIVIDER_DEFAULT_COLOR ? null : hex)}
                     />

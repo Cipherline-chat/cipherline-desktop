@@ -7,6 +7,14 @@ export const HIDDEN_BUTTON_CLASS = 'cl-os-hidden';
 const GROUP_SELECTOR = `.category[data-id="${OTHER_SERVERS_CATEGORY_ID}"]`;
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A9.9 9.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg>';
 
+// Icon (a constant) plus a label set as text, never parsed as HTML.
+function setIconLabel(btn: HTMLElement, label: string): void {
+    btn.innerHTML = EYE_OFF_SVG;
+    const span = document.createElement('span');
+    span.textContent = label;
+    btn.appendChild(span);
+}
+
 /** Shadow-root CSS for the injected header buttons (same look as My Emojis' "+ Add"). */
 export const OTHER_SERVER_BUTTON_CSS = `
     ${GROUP_SELECTOR} > .sticky { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; }
@@ -78,7 +86,7 @@ export function useOtherServerHeaderButtons(
                         header.appendChild(btn);
                     }
                     const label = i18n.t('Hidden ({count})', { count: s.hiddenCount });
-                    if (btn.textContent !== label) btn.innerHTML = `${EYE_OFF_SVG}<span>${label}</span>`;
+                    if (btn.textContent !== label) setIconLabel(btn, label);
                     const tip = i18n.t('Servers whose emojis you hid. Choose one to show it again.');
                     if (btn.title !== tip) { btn.title = tip; btn.setAttribute('aria-label', label); }
                     return;
@@ -90,7 +98,7 @@ export function useOtherServerHeaderButtons(
                     btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = HIDE_BUTTON_CLASS;
-                    btn.innerHTML = `${EYE_OFF_SVG}<span>${i18n.t('Hide')}</span>`;
+                    setIconLabel(btn, i18n.t('Hide'));
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         const sid = (e.currentTarget as HTMLElement).dataset.serverId;

@@ -11,6 +11,8 @@
  * characters to render correctly.
  */
 
+import { PROGRAM_EXTENSIONS } from '@cipherline/shared';
+
 // U+202A–U+202E embeddings/overrides, U+2066–U+2069 isolates, U+200E/U+200F
 // and U+061C directional marks, U+200B / U+2060 / U+FEFF zero-width
 // characters, C0 and C1 controls (incl. tab / newline: a name is one line).
@@ -31,19 +33,9 @@ export function safeDisplayFilename(name: unknown): string {
     return cleaned || 'file';
 }
 
-/**
- * Extensions that run code when opened on some platform. Warn-only: the
- * file can still be saved; the user is told what it is first.
- */
-const EXECUTABLE_EXTENSIONS = new Set([
-    // Windows
-    'exe', 'scr', 'bat', 'cmd', 'com', 'pif', 'msi', 'msp', 'msix', 'appx', 'lnk', 'url',
-    'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta', 'ps1', 'psm1', 'reg', 'cpl', 'msc', 'jar',
-    // macOS
-    'app', 'dmg', 'pkg', 'command', 'workflow',
-    // Linux / cross-platform
-    'sh', 'run', 'bin', 'appimage', 'deb', 'rpm', 'desktop', 'apk',
-]);
+/** The list is shared with the server templates (packages/shared/programFiles.ts). */
+export { PROGRAM_EXTENSIONS };
+const EXECUTABLE_EXTENSIONS = new Set(PROGRAM_EXTENSIONS);
 
 /** The extension a desktop OS would act on (after trailing dots/spaces, which Windows ignores). */
 export function effectiveExtension(name: unknown): string {

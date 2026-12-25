@@ -74,8 +74,9 @@ const states = () => Array.from(host.querySelectorAll('div.mt-1.select-none')).m
     const t = e.textContent ?? '';
     if (/Invite expired/.test(t)) return 'invalid';
     if (/Couldn’t load|Invite unavailable/.test(t)) return 'error';
-    if (/Go to Server/.test(t)) return 'joined';
-    if (/Join Server/.test(t)) return 'valid';
+    const button = e.querySelector('.inv-action button')?.textContent?.trim();
+    if (button === 'Open') return 'joined';
+    if (button === 'Join') return 'valid';
     return 'loading';
 });
 
@@ -96,7 +97,7 @@ describe('a message that is only an invite link always shows something of what w
         expect(text()).toContain('cipherline.chat/invite/abcd1234');
     });
 
-    it('the lookup keeps failing (5xx / offline): "Couldn\'t load", the link and Retry — never "expired"', async () => {
+    it('the lookup keeps failing (5xx / offline): "Couldn\'t load", the link and Try again — never "expired"', async () => {
         answer = async () => { throw httpError(500); };
         await mount([{ code: 'abcd1234' }]);
         await advance(30_000); // the quiet retries
@@ -104,7 +105,7 @@ describe('a message that is only an invite link always shows something of what w
         expect(text()).toContain('Couldn’t load this invite');
         expect(text()).toContain('cipherline.chat/invite/abcd1234');
         expect(text()).not.toMatch(/expired/i);
-        const retry = Array.from(host.querySelectorAll('button')).find(b => /Retry/.test(b.textContent ?? ''));
+        const retry = Array.from(host.querySelectorAll('button')).find(b => /Try again/.test(b.textContent ?? ''));
         expect(retry).toBeDefined();
         answer = async () => PREVIEW;
         await act(async () => { retry!.click(); });
@@ -113,11 +114,11 @@ describe('a message that is only an invite link always shows something of what w
         expect(text()).toContain('Pixel Garden');
     });
 
-    it('the sender is a member of (or owns) the server: the card says so, with Go to Server', async () => {
+    it('the sender is a member of (or owns) the server: the card says so, with Open', async () => {
         await mount([{ code: 'abcd1234', servers: [{ server_id: 'S9' }] }]);
         expect(states()).toEqual(['joined']);
         expect(text()).toContain('Pixel Garden');
-        expect(text()).toContain('Go to Server');
+        expect(text()).toContain('You’re already in this server');
     });
 
     it('a dead invite shows "Invite expired" and still the link', async () => {
@@ -202,7 +203,7 @@ describe('rate limiting never turns a card "expired"', () => {
 });
 
 describe('Join on a card opens THE join dialog (owner 2026-12-02: one join dialog everywhere)', () => {
-    const joinButton = () => Array.from(host.querySelectorAll('button')).find(b => /Join Server/.test(b.textContent ?? ''));
+    const joinButton = () => Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Join');
 
     it('with a host that has the dialog: Join hands it this invite and joins nothing in place', async () => {
         axiosMock.post.mockReset();
@@ -232,7 +233,8 @@ describe('your own request for the server, on the invite card (audit 2026-12-07)
         act(() => root.render(React.createElement(ServerInviteEmbed, { code: 'abcd1234', token: 'tok', servers: [] as never, onJoin: () => {}, onOpenInvite })));
         await flush();
     };
-    const button = () => host.querySelector('.cl-invite-foot button') as HTMLButtonElement;
+    const button = () => host.querySelector('.inv-action button') as HTMLButtonElement;
+    const joinText = () => Array.from(host.querySelectorAll('button')).some(b => b.textContent?.trim() === 'Join');
 
     it('waiting for a moderator: the card says so and opens the join dialog (its waiting screen), never a second Join', async () => {
         axiosMock.post.mockReset(); // earlier tests in this file join for real
@@ -241,7 +243,7 @@ describe('your own request for the server, on the invite card (audit 2026-12-07)
         await mountWith(open);
         expect(text()).toContain('Waiting for a moderator');
         expect(button().textContent).toBe('Waiting for approval');
-        expect(text()).not.toContain('Join Server');
+        expect(joinText()).toBe(false);
         await act(async () => { button().click(); });
         expect(open).toHaveBeenCalledWith('abcd1234');
         expect(axiosMock.post).not.toHaveBeenCalled();
@@ -253,7 +255,7 @@ describe('your own request for the server, on the invite card (audit 2026-12-07)
         await mountWith(open);
         expect(text()).toContain('Your request wasn’t accepted');
         expect(button().textContent).toBe('Request turned down');
-        expect(text()).not.toContain('Join Server');
+        expect(joinText()).toBe(false);
         await act(async () => { button().click(); });
         expect(open).toHaveBeenCalledWith('abcd1234');
     });
@@ -261,6 +263,6 @@ describe('your own request for the server, on the invite card (audit 2026-12-07)
     it('a request for ANOTHER server does not change this card', async () => {
         waitingStore.set([{ id: 'req-1', serverId: 'OTHER', serverName: 'Elsewhere', since: null, status: 'denied', decidedAt: 1 }]);
         await mountWith(vi.fn());
-        expect(button().textContent).toContain('Join Server');
+        expect(button().textContent).toBe('Join');
     });
 });

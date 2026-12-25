@@ -144,7 +144,7 @@ try {
           await row(page, 'app-board').click(); await page.waitForTimeout(900);
           let st = await state(page);
           let m = await page.evaluate(measure);
-          await t('a click did not open Board Night in the chat pane', m.state.stage && m.pane3 === 'app' && m.pane4 === 'members');
+          await t('a click did not open Table Flip in the chat pane', m.state.stage && m.pane3 === 'app' && m.pane4 === 'members');
           await t('the open app row shows no "Open" mark', await row(page, 'app-board').locator('.mapp-row-open').count() === 1);
           await row(page, 'general').click(); await settle(page);
           m = await page.evaluate(measure);
@@ -178,8 +178,8 @@ try {
           await t('a channel click beside a panel app moved things', m.pane3 === 'chat' && m.pane4 === 'app' && m.state.active === 'general');
           await row(page, 'app-board').click(); await page.waitForTimeout(900);
           st = await state(page);
-          await t('opening Board Night did not close Soundboard', st.stage && st.stage.includes('0b'));
-          await page.getByRole('button', { name: 'Close Board Night' }).click(); await settle(page);
+          await t('opening Table Flip did not close Soundboard', st.stage && st.stage.includes('0b'));
+          await page.getByRole('button', { name: 'Close Table Flip' }).click(); await settle(page);
           await t('the header X did not close the app', (await state(page)).stage === null);
           // keyboard: Enter on the row opens, Enter again closes
           await row(page, 'app-board').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(700);

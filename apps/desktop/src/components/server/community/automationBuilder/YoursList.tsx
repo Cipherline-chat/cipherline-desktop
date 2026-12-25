@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Cloud, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { ClButton, ClMenu, ClMenuItem, ClToggle } from '../../../cl';
-import { rowSummary, testPeriodOver } from '../automationBuilderModel';
+import { byGroup, rowSummary, testPeriodOver } from '../automationBuilderModel';
 import { RUNS_ON_SERVER, STATUS_WORD, isRunning, pausedWhy, statusOf, type AutomationRowView, type Names } from '../automationsModel';
 import { t, tDynamic } from '../../../../i18n';
 
@@ -35,18 +35,16 @@ const RowMenu: React.FC<{ row: AutomationRowView; disabled: boolean; a: RowActio
     );
 };
 
-/**
- * Yours: the saved automations in words, where each runs, On / Test only / Paused, and the few things you do to one. `readOnly` (a moderator):
- * the same rows with only View and Run log; no switch, no Turn on, no menu.
- */
 export const YoursList: React.FC<{ rows: readonly AutomationRowView[]; names: Names; busy: ReadonlySet<string>; rowErr: Record<string, string>; a: RowActions; now?: number; readOnly?: boolean }> = ({ rows, names, busy, rowErr, a, now, readOnly = false }) => (
     <ul className="mcm-list" aria-label={t('Your automations')} data-testid="mcm-yours">
-        {rows.map(r => {
+        {byGroup(rows).map(({ row: r, heading }) => {
             const st = statusOf(r);
             const why = pausedWhy(r.paused_reason, readOnly);
             const off = busy.has(r.id);
             return (
-                <li key={r.id} className="mcm-row" data-testid="mcm-row">
+                <React.Fragment key={r.id}>
+                {heading && <li className="mab-grouph" data-testid="mab-group"><h4>{heading}</h4></li>}
+                <li className="mcm-row" data-testid="mcm-row">
                     <div className="mcm-row-main">
                         <div className="mcm-row-top">
                             <strong className="mcm-row-name" title={r.name}>{r.name}</strong>
@@ -76,6 +74,7 @@ export const YoursList: React.FC<{ rows: readonly AutomationRowView[]; names: Na
                     </div>
                     )}
                 </li>
+                </React.Fragment>
             );
         })}
     </ul>

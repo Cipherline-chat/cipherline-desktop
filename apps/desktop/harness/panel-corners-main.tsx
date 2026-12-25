@@ -267,7 +267,7 @@ async function boot() {
                     <div data-call-scroll-zone className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col isolate bg-cl-deep${call ? ' pb-24' : ''}`}>
                         {children}
                     </div>
-                    {call && <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none"><CallBar /></div>}
+                    {call && <div id="call-controlbar-root" className="cl-calldock" data-call-bar="panel"><CallBar /></div>}
                 </aside>
             </div>
         </>

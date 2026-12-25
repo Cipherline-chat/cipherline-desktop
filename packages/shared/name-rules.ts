@@ -89,6 +89,14 @@ const EXTRA_PHRASES: Array<[string, string[]]> = [
     ['kys', ['|kys|']],
     ['porn', ['|pron|']],
     ['ballsack', ['ballsack', 'nutsack']],
+    // Slurs obscenity's English set misses (2026-12-21, public-text slur block).
+    ['nigger', ['niggo', 'nigguh', 'niggah']],
+    ['paki', ['|paki|', '|pakis|']],
+    ['jigaboo', ['|jigaboo', '|jiggaboo']],
+    ['darkie', ['|darkie|', '|darkies|']],
+    ['kyke', ['|kyke|', '|kykes|']],
+    ['porchmonkey', ['porchmonkey']],
+    ['zipperhead', ['zipperhead']],
 ];
 
 /** Whole words that contain a blocked pattern but are not offensive. Applied
@@ -100,6 +108,7 @@ const EXTRA_WHITELIST = [
     'retardant', 'scunthorpe', 'clitheroe', 'ashkenazi', 'cocker spaniel',
     'hancock', 'cockatoo', 'cockatiel', 'peacock', 'shuttlecock', 'woodcock', 'gamecock',
     'fukuoka', 'fukushima', 'cummings',
+    'maine coon', 'chinken', 'coonhound', 'coon hound', 'racoon',
 ];
 
 /** The words checked against the FULLY JOINED form (separators removed). Long
@@ -210,6 +219,55 @@ export function isPublicTextAllowed(text: string): boolean {
         if (matcher.hasMatch(t)) return false;
     }
     return true;
+}
+
+/** The ONE message every rejected public text (bio, server name / description, listing) uses. Never echoes the word. */
+export const PUBLIC_TEXT_SLUR_MESSAGE = "That contains a slur, which isn't allowed on Cipherline. Please reword it.";
+
+/** A bio with profanity (owner 2026-12-24: bios are public and checked the same as names, not only for slurs). */
+export const BIO_NOT_ALLOWED_MESSAGE = "Your bio contains language that isn't allowed. Please reword it.";
+
+/** `originalWord` values (obscenity's own and EXTRA_PHRASES) that are slurs, as opposed to ordinary profanity. */
+const SLUR_WORDS = new Set([
+    'nigger', 'fag', 'chink', 'kike', 'tranny', 'retard', 'spastic', 'abeed',
+    'spic', 'wetback', 'beaner', 'gook', 'coon', 'raghead', 'towelhead', 'sandnigger',
+    'paki', 'jigaboo', 'darkie', 'kyke', 'porchmonkey', 'zipperhead',
+]);
+/** The few slurs also checked against the text with ALL spaces removed (`nig ger`, `n i g g e r`). */
+const SLUR_JOINED = new Set(['nigger', 'sandnigger']);
+
+function slurIn(text: string, only?: Set<string>): boolean {
+    const { dataset, matcher } = engine();
+    for (const m of matcher.getAllMatches(text)) {
+        const word = dataset.getPayloadWithPhraseMetadata(m).phraseMetadata?.originalWord;
+        if (word && (only ?? SLUR_WORDS).has(word)) return true;
+    }
+    return false;
+}
+
+/**
+ * True when `text` contains a SLUR (racial, ethnic, homophobic, transphobic, ableist). Ordinary profanity is NOT
+ * flagged: this is for free public text (bio, server name / description, discovery listing) where swearing is the
+ * author's business but slurs are not. Same leetspeak / confusable / zero-width / stretched-letter / spaced-out
+ * handling as {@link isNameAllowed}; pure, local, nothing leaves the process.
+ */
+export function containsSlur(text: string): boolean {
+    if (typeof text !== 'string' || text.length === 0) return false;
+    const base = prepare(text);
+    const camel = base.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2');
+    const spaced = camel.replace(SEPARATORS, ' ').trim();
+    const candidates = [base, spaced, joinSpelledOut(spaced)];
+    // Stretched letters (`niggeeer`, `niggggger`): a run of 3+ becomes 1, and (separately) 2.
+    candidates.push(base.replace(/(.)\1{2,}/gu, '$1'), base.replace(/(.)\1{2,}/gu, '$1$1'));
+    // `9` read as `g` (`ni99er`); obscenity's leetspeak table has no 9.
+    if (base.includes('9')) candidates.push(base.replace(/9/g, 'g'), spaced.replace(/9/g, 'g'));
+    for (const t of candidates) {
+        if (slurIn(t)) return true;
+    }
+    // Spaces / punctuation inserted INSIDE the word (`nig ger`, `n.i.g.g.e.r`): only for the strict slur set.
+    const joined = base.replace(SEPARATORS, '');
+    if (joined !== base && slurIn(joined, SLUR_JOINED)) return true;
+    return false;
 }
 
 // ── Username-change cooldown ─────────────────────────────────────────────────

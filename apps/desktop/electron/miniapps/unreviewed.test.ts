@@ -73,6 +73,15 @@ describe('cache + fetch for a developer-signed bundle', () => {
     const fetchIt = (built: ReturnType<typeof buildRelease>, o: { developerKey?: string; approvedDomains?: string[] }) =>
         ensureRelease({ releaseId: built.rec.release_id, base: 'https://api.test/v1/miniapps', fetch: serve(built), cache, verify: { pubkeys: [store.pubB64] }, ...o });
 
+    it('the same files published again open under the new release’s own record', async () => {
+        const first = buildRelease(store.priv);
+        const again = buildRelease(store.priv);
+        expect(again.rec.bundle_hash).toBe(first.rec.bundle_hash);
+        await fetchIt(first, {});
+        expect((await fetchIt(again, {})).release_id).toBe(again.rec.release_id);
+        expect((await cache.open(again.rec.bundle_hash))?.release_id).toBe(again.rec.release_id);
+    });
+
     it('verifies against the pinned developer key only, stores the sidecar, re-opens after a restart', async () => {
         const built = buildRelease(dev.priv);
         await expect(fetchIt(built, {})).rejects.toMatchObject({ code: 'MINIAPP_BAD_SIGNATURE' });          // not Cipherline-signed
@@ -88,6 +97,9 @@ describe('cache + fetch for a developer-signed bundle', () => {
         const built = buildRelease(dev.priv, { manifest: QUIZ });
         await expect(fetchIt(built, { developerKey: dev.pubB64, approvedDomains: ['quiz.example.org'] })).rejects.toMatchObject({ code: 'MINIAPP_DOMAINS_NOT_APPROVED' });
         await expect(fetchIt(built, { developerKey: dev.pubB64, approvedDomains: QUIZ.domains })).resolves.toBeTruthy();
+        // Already downloaded, then a site is no longer on this install's list: the copy on disk opens nothing either.
+        await expect(fetchIt(built, { developerKey: dev.pubB64, approvedDomains: QUIZ.domains.slice(1) })).rejects.toMatchObject({ code: 'MINIAPP_DOMAINS_NOT_APPROVED' });
+        await expect(fetchIt(built, { developerKey: dev.pubB64 })).rejects.toMatchObject({ code: 'MINIAPP_DOMAINS_NOT_APPROVED' });
     });
 });
 
@@ -109,7 +121,8 @@ describe('frame CSP and network guard for connected apps (M4 stays true for on-d
         expect(f('https://quiz.example.org/api', qh)).toBe('allow');
         expect(f('https://img.cdn.quiz.org/a.png', qh)).toBe('allow');
         expect(f('http://quiz.example.org/api', qh)).toBe('block');
-        expect(f('wss://quiz.example.org/ws', qh)).toBe('block');
+        expect(f('wss://quiz.example.org/ws', qh)).toBe('allow'); // §34
+        expect(f('ws://quiz.example.org/ws', qh)).toBe('block');
         expect(f('https://quiz.example.org:8443/', qh)).toBe('block');
         expect(f('https://evil.example.org/', qh)).toBe('block');
         expect(f('https://api.cipherline.chat/v1/me', qh)).toBe('block');

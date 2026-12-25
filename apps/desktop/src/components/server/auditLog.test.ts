@@ -6,14 +6,14 @@ const e = (over: Partial<AuditEntryLike>): AuditEntryLike => ({
 });
 
 describe('2026-11-17: divider categories and delete-with-contents', () => {
-    it('category.update records turning into / out of a divider category, and its style / colour', () => {
+    it('category.update records turning into / out of a divider category, and its style / color', () => {
         const to = describeAuditEntry(e({ action: 'category.update', data_jsonb: { name: 'Games', before: { name: 'Games', header_style: null }, after: { name: 'Games', header_style: 'pill', header_color: '#25e0c8' } } }));
         expect(to.sentence).toBe('Alice edited the category "Games"');
         expect(to.details).toContain('Now a divider category (pill style)');
         const back = describeAuditEntry(e({ action: 'category.update', data_jsonb: { name: 'Games', before: { header_style: 'pill' }, after: { header_style: null } } }));
         expect(back.details).toContain('Now an ordinary category');
         const restyle = describeAuditEntry(e({ action: 'category.update', data_jsonb: { name: 'Games', before: { header_style: 'pill', header_color: null }, after: { header_style: 'label', header_color: '#ff6b5e' } } }));
-        expect(restyle.details).toEqual(expect.arrayContaining(['Divider style changed from pill to label', 'Divider colour changed']));
+        expect(restyle.details).toEqual(expect.arrayContaining(['Divider style changed from pill to label', 'Divider color changed']));
     });
 
     it('category.delete with contents says "and everything in it" with the counts and channel names', () => {

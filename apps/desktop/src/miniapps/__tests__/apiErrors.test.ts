@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('axios', () => ({ default: { create: () => ({}), isAxiosError: () => false } }));
 import { apiErrorToMiniapp, mapApiErrors } from '../runtime/apiErrors';
+import { bridgeError } from '../runtime/dataErrors';
 import { MiniappsApiError } from '../api';
 import { MiniappError } from '../contract';
 
 describe('apiErrorToMiniapp: REST failures reach apps as their bridge codes, never MINIAPP_INTERNAL', () => {
     const cases: Array<[string | null, number | null, string]> = [
+        ['MINIAPP_SITE_NOT_APPROVED', 403, 'MINIAPP_SITE_NOT_APPROVED'],
+        ['MINIAPP_RULE_LIMIT', 409, 'MINIAPP_RULE_LIMIT'],
         ['MINIAPP_STORAGE_FULL', 413, 'MINIAPP_STORAGE_FULL'],
         [null, 413, 'MINIAPP_TOO_LARGE'],
         ['MINIAPP_RATE_LIMITED', 429, 'MINIAPP_RATE_LIMITED'],
@@ -37,4 +40,18 @@ describe('apiErrorToMiniapp: REST failures reach apps as their bridge codes, nev
         await expect(h.c({})).rejects.toBeInstanceOf(TypeError);
         await expect(h.d({})).resolves.toBe('fine');
     });
+});
+
+describe('topics and private answers: the same failures, plus their own names', () => {
+    const cases: Array<[string, number | null, string]> = [
+        ['MINIAPPS_NOT_AVAILABLE', 404, 'MINIAPP_NOT_FOUND'], // what the API says for an answer that was taken back
+        ['NOT_FOUND', 404, 'MINIAPP_NOT_FOUND'],
+        ['MINIAPP_DISABLED', 410, 'MINIAPP_NOT_FOUND'],
+        ['MISSING_PERMISSIONS', 403, 'MINIAPP_NOT_ALLOWED'],
+        ['MINIAPP_TOPIC_FULL', 409, 'MINIAPP_TOPIC_FULL'],
+        ['MINIAPP_INBOX_NOT_READY', 409, 'MINIAPP_INBOX_NOT_READY'],
+        ['OFFLINE', null, 'MINIAPP_OFFLINE'],
+        ['ERROR', 500, 'MINIAPP_INTERNAL'],
+    ];
+    for (const [code, status, want] of cases) it(`${code} / ${status} -> ${want}`, () => { expect(bridgeError(new MiniappsApiError(code, status))).toMatchObject({ code: want }); });
 });

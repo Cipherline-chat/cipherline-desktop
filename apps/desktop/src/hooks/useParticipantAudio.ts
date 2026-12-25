@@ -75,6 +75,9 @@ import { ReceiveLeveler, dbToLinear, stepBoostLatch, type ReceiveLevelerSnapshot
 import {
     LEVELER_POLL_MS, boostNeedsWebAudio, isIncomingLevelerEnabled, subscribeIncomingLeveler,
 } from '../utils/incomingLeveler';
+import {
+    buildStage, dropStage, elementFactor, isPanned, onGain, onMixState, rampStage, sideGains, targetOf, touches, type Stage,
+} from '../miniapps/abilities/proximity/mix';
 
 // ── Shared AudioContext ─────────────────────────────────────────────────────
 let sharedAudioCtx: AudioContext | null = null;
@@ -344,6 +347,24 @@ interface PlaybackChainBase {
     levelGain: number;
     /** Local mute / deafen / screen-share mute. */
     silenced: boolean;
+    /** §39 proximity: set for a person's microphone only (never share audio, never a voice bot). */
+    proxId?: string;
+    /** 'webaudio' only: proximity's two gains, between `gain` and the master. */
+    stage?: Stage;
+}
+
+/** Put proximity's gains after a chain's volume if they are needed, and send them to where they should be. */
+function syncStage(chain: PlaybackChainBase): void {
+    const id = chain.proxId;
+    if (!id || !chain.gain || !sharedAudioCtx) return;
+    if (!chain.stage) {
+        if (!touches(id)) return;
+        // At 1/1 this sounds like the direct connection, so it can go in while they talk.
+        const to = getMasterGain(sharedAudioCtx);
+        chain.gain.disconnect();
+        chain.stage = buildStage(sharedAudioCtx, chain.gain, to, { l: 1, r: 1 });
+    }
+    rampStage(chain.stage, sideGains(targetOf(id)), sharedAudioCtx.currentTime);
 }
 
 /** Write the chain's current volume state to whichever path is live. */
@@ -352,9 +373,11 @@ function applyChainVolume(chain: PlaybackChainBase): void {
     if (chain.path === 'webaudio') {
         if (chain.gain) chain.gain.gain.value = chain.silenced ? 0 : wanted;
         chain.attachedEl.volume = 0;
+        syncStage(chain);
     } else {
         try {
-            chain.attachedEl.volume = elementVolumeFor(wanted, masterSliderToGain(getMasterSlider()), chain.silenced);
+            chain.attachedEl.volume = elementVolumeFor(wanted, masterSliderToGain(getMasterSlider()), chain.silenced)
+                * (chain.proxId ? elementFactor(chain.proxId) : 1);
         } catch { /* element detached mid-teardown */ }
     }
 }
@@ -365,7 +388,7 @@ function pathFor(identity: string, type: 'mic' | 'screen', nsEnabled: boolean): 
         perUserGain: sliderToGain(readPersistedPerUserVolume(identity, type)),
         masterGain: masterSliderToGain(getMasterSlider()),
         levelBoost: type === 'mic' && levelBoostLatched.has(identity),
-        forceGraph: type === 'mic' && isBotVoiceIdentity(identity),
+        forceGraph: type === 'mic' && (isBotVoiceIdentity(identity) || isPanned(identity)),
     });
 }
 
@@ -621,6 +644,7 @@ interface MicChain extends PlaybackChainBase {
     rxDiagAtMs: number;
 }
 const micChains = new Map<string, MicChain>();
+onGain((identity) => { const c = micChains.get(identity); if (c) applyChainVolume(c); });
 // Per-identity in-flight build/rebuild promises. Without this, two concurrent
 // acquireMicChain calls for the same identity (which happens whenever layout
 // changes mount overlapping tiles — focus switch in fullscreen, fullscreen
@@ -640,7 +664,7 @@ interface SSAudioChain extends PlaybackChainBase {
 }
 const ssAudioChains = new Map<string, SSAudioChain>();
 
-type MicInternals = Pick<MicChain, 'path' | 'attachedEl' | 'src' | 'gain' | 'nsWorklet' | 'nsWorker' | 'botLimiter'>;
+type MicInternals = Pick<MicChain, 'path' | 'attachedEl' | 'src' | 'gain' | 'stage' | 'nsWorklet' | 'nsWorker' | 'botLimiter'>;
 
 // ── Mic chain build / teardown ──────────────────────────────────────────────
 async function buildMicInternals(
@@ -668,7 +692,10 @@ async function buildMicInternals(
     gain.gain.value = sliderToGain(readPersistedPerUserVolume(identity, 'mic'));
     // Connect through the master gain so the Settings → Speaker Volume slider
     // can actually scale incoming audio (previously it was a no-op).
-    gain.connect(getMasterGain(ctx));
+    // Somebody proximity already turns down starts turned down: never a blip at full volume.
+    let stage: Stage | undefined;
+    if (!isBotVoiceIdentity(identity) && touches(identity)) stage = buildStage(ctx, gain, getMasterGain(ctx), sideGains(targetOf(identity)));
+    else gain.connect(getMasterGain(ctx));
 
     const src = ctx.createMediaStreamSource(new MediaStream([track]));
 
@@ -764,11 +791,12 @@ async function buildMicInternals(
         src.connect(into);
     }
 
-    return { path: 'webaudio', attachedEl, src, gain, nsWorklet, nsWorker, botLimiter };
+    return { path: 'webaudio', attachedEl, src, gain, stage, nsWorklet, nsWorker, botLimiter };
 }
 
 function teardownMicInternals(chain: MicInternals & { pub: RemoteTrackPublication }): void {
     try { chain.gain?.disconnect(); } catch { /* ignore */ }
+    if (chain.stage) dropStage(chain.stage);
     try { chain.botLimiter?.disconnect(); } catch { /* ignore */ }
     try { chain.nsWorklet?.disconnect(); } catch { /* ignore */ }
     try { chain.src?.disconnect(); } catch { /* ignore */ }
@@ -840,6 +868,7 @@ async function acquireMicChain(p: RemoteParticipant, nsEnabled: boolean): Promis
                 existing.attachedEl = internals.attachedEl;
                 existing.src = internals.src;
                 existing.gain = internals.gain;
+                existing.stage = internals.stage;
                 existing.nsWorklet = internals.nsWorklet;
                 existing.nsWorker = internals.nsWorker;
                 applyChainVolume(existing);
@@ -871,6 +900,7 @@ async function acquireMicChain(p: RemoteParticipant, nsEnabled: boolean): Promis
                 rxDiagReason: null,
                 rxDiagAtMs: 0,
                 silenced: false,
+                proxId: isBotVoiceIdentity(p.identity) ? undefined : p.identity,
                 ...internals,
             };
             applyChainVolume(newChain);
@@ -1050,7 +1080,8 @@ export function useParticipantAudio(
     const masterSlider = useSyncExternalStore(subscribeMasterSlider, getMasterSlider);
     const masterLinear = masterSliderToGain(masterSlider);
     const levelBoost = useSyncExternalStore(subscribeLevelBoost, () => levelBoostLatched.has(p.identity));
-    const micPath = choosePlaybackPath({ nsEnabled, perUserGain: sliderToGain(volume), masterGain: masterLinear, levelBoost, forceGraph: isBotVoiceIdentity(p.identity) });
+    const panned = useSyncExternalStore(onMixState, () => isPanned(p.identity));
+    const micPath = choosePlaybackPath({ nsEnabled, perUserGain: sliderToGain(volume), masterGain: masterLinear, levelBoost, forceGraph: isBotVoiceIdentity(p.identity) || panned });
     const ssPath = choosePlaybackPath({ nsEnabled: false, perUserGain: sliderToGain(screenShareVolume ?? 1), masterGain: masterLinear });
 
     // Always-current refs for volume state so the async acquire .then() can

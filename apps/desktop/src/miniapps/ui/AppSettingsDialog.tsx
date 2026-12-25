@@ -19,28 +19,34 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { ChevronRight, Loader2, Save, ShieldCheck, Smartphone, Trash2, X } from 'lucide-react';
+import { ChevronRight, Loader2, Save, ShieldCheck, Trash2, X } from 'lucide-react';
 import { Miniapps, Permissions, canManageApplications, isAdministrator } from '@cipherline/shared';
 import { ClButton, ClConfirm, ClModal, ClSegment, ClSelect, ClToggle } from '../../components/cl';
 import { useModalExit } from '../../hooks/useModalExit';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { apiUrl } from '../../utils/apiPath';
 import { formatBytes } from '../../utils/formatBytes';
+import { HeldUploads } from './HeldUploads';
 import { ChannelPermissionEditor } from '../../components/server/channelPerms/ChannelPermissionEditor';
 import { usePermissionData } from '../../components/server/channelPerms/usePermissionData';
 import { useOverrideEditor } from '../../components/server/channelPerms/useOverrideEditor';
 import { computeGuard } from '../../components/server/channelPerms/editorGuard';
 import { resolveEffective, roleFromWire, type PermTier } from '../../components/server/channelPerms/effectivePermissions';
 import { tierFromDraft } from '../../components/server/channelPerms/accessSummary';
-import { countTargets, draftsEqual, type DraftMap } from '../../components/server/channelPerms/overrideDraft';
+import { draftsEqual, type DraftMap } from '../../components/server/channelPerms/overrideDraft';
 import { onInstallChanged } from '../runtime/wsBus';
+import { miniappsStore } from '../store';
 import { roleColorHex } from '../runtime/accessView';
+import { UpdateModeRow, UpdatedLine } from './autoUpdate';
+import { useAppUpdates } from './useAppUpdates';
 import { AppSettingsFrame } from './AppSettingsFrame';
+import { PlatformPill } from './PlatformPill';
+import { appRunsOnDesktop, platformChangeWords, platformDiff } from '../platforms';
 import { WhoCanDoList, type WhoSubject } from './WhoCanDoList';
 import { changeFor, whoCanDo, type WhoInput, type WhoRow } from './whoCanDo';
 import { describeFailures, saveOverrideDiff } from '../../components/server/channelPerms/saveOverrides';
 import { miniappsApi, MiniappsApiError, type AppAccessView, type InstallRow, type ReleaseRecord } from '../api';
-import { invalidateInstall } from '../runtime/installData';
+import { invalidateInstall, loadInstall } from '../runtime/installData';
 import { capabilityRows } from './consent';
 import { AppTrustBadge } from './TrustBadge';
 import { DomainList } from './unreviewed';
@@ -49,11 +55,12 @@ import { AppTile, MiniAppTag } from './AppIdentity';
 import { SettingRow } from './appSettingRow';
 import { errText } from './appErrText';
 import {
-    APP_USE_BIT, REAL_MASK, appGuard, appPermissionSections, changedAppRows, channelPart, combinedDraft, sectionsMask, withAppBase,
+    APP_USE_BIT, REAL_MASK, appGuard, appPermissionSections, changedAppRows, channelPart, combinedDraft, withAppBase, namedActions,
 } from './appPermissions';
 import { t } from '../../i18n';
 import '../../components/apps/apps.css';
 import '../../styles/server-dock.css';
+import { HelperSection } from './helper/HelperSection';
 import './miniapps.css';
 
 export type AppSettingsTab = 'overview' | 'permissions' | 'settings';
@@ -79,6 +86,8 @@ interface Props {
 
 type Loaded = { row: InstallRow; release: ReleaseRecord; pending: ReleaseRecord | null };
 type Settings = Record<string, boolean | number | string>;
+/** How long the app's page has to say that it draws the declared settings itself, before this dialog draws them. */
+const OWN_SETTINGS_WAIT_MS = 2_500;
 
 const CAPS = () => [
     { value: 'none', label: t('No limit (server storage)') },
@@ -142,10 +151,13 @@ export const AppSettingsDialog: React.FC<Props> = ({
         }
     }, [token, serverId, installId]);
     useEffect(() => { void load(); }, [load]);
+    // Automatic updates (§29): absent for a manager of this app who cannot manage the server's apps.
+    const updates = useAppUpdates(token, serverId, () => { if (!saving) void load(); });
+    const updateRow = updates.view?.apps.find(a => a.install_id === installId) ?? null;
 
     const manifest = loaded?.release.manifest ?? null;
     const appName = manifest?.name ?? t('App');
-    const actions = useMemo(() => (access && access !== 'none' ? access.actions : manifest?.actions ?? []), [access, manifest]);
+    const actions = useMemo(() => (access && access !== 'none' ? namedActions(access.actions, manifest?.actions ?? []) : manifest?.actions ?? []), [access, manifest]);
     const accessView = access && access !== 'none' ? access : null;
 
     // ── Permissions: one draft over the channel's overrides and the app's rows ─────────────────────────────────
@@ -172,13 +184,12 @@ export const AppSettingsDialog: React.FC<Props> = ({
     const guard = useMemo(() => appGuard(channelGuard, accessView?.me ?? null, actions), [channelGuard, accessView, actions]);
     const { state: editor, dispatch, reset } = useOverrideEditor(guard);
 
-    const allSections = useMemo(() => appPermissionSections(appName, actions), [appName, actions]);
+    const allSections = useMemo(() => appPermissionSections(appName, actions, manifest ? Miniapps.appChatOf(manifest) : null), [appName, actions, manifest]);
     // Without app access only the channel's own rows are shown: the app's rows would be guesses.
     const sections = useMemo(
         () => (accessView ? allSections : allSections.map(s => ({ ...s, permissions: s.permissions.filter(p => (p.bit & ~REAL_MASK) === 0n) })).filter(s => s.permissions.length)),
         [accessView, allSections],
     );
-    const mask = useMemo(() => sectionsMask(sections), [sections]);
 
     const permsReady = data.rolesState === 'ready' && data.myPerms !== null && data.ownRows !== null && access !== null;
 
@@ -194,25 +205,41 @@ export const AppSettingsDialog: React.FC<Props> = ({
         dispatch(changeFor(whoInput, row, subject, give));
     }, [dispatch, whoInput]);
     const [loadedFor, setLoadedFor] = useState<string | null>(null);
-    const loadKey = permsReady ? `${channelId}:${access === 'none' ? 'none' : 'app'}` : null;
+    // The draft holds an app's actions by their place in the manifest: an update that adds one moves the others, so the draft starts over
+    // from what is saved (it used to keep the old places, show the wrong people, and offer to save that).
+    const loadKey = permsReady ? `${channelId}:${access === 'none' ? 'none' : actions.map(a => a.id).join(',')}` : null;
     if (loadKey && loadedFor !== loadKey) { setLoadedFor(loadKey); reset(baseline); }
 
     const permsDirty = permsReady && loadedFor !== null && !draftsEqual(baseline, editor.draft);
     const settingsDirty = !!loaded && JSON.stringify(settingsDraft) !== JSON.stringify(loaded.row.settings);
     const capDirty = !!loaded && capDraft !== capValue(loaded.row.storage_cap_bytes);
     const dirty = permsDirty || settingsDirty || capDirty;
-    const { setDirty } = unsaved;
+    const { setDirty, report } = unsaved;
     useEffect(() => { setDirty(dirty); }, [dirty, setDirty]);
+    // The app's own page saves by itself; `ui.unsaved` says when it holds something that waits for its Save button.
+    const [pageUnsaved, setPageUnsaved] = useState(false);
+    useEffect(() => { report('app-page', pageUnsaved ? { dirty: true } : null); }, [pageUnsaved, report]);
+    useEffect(() => { setPageUnsaved(false); }, [installId]);
+    /** Who draws the declared settings (§5.4): the app's page once it says so (`ui.ownSettings`), else this dialog. null = not known yet;
+     *  a page that says nothing for a moment is an older release, or one that leaves them to Cipherline. */
+    const [pageOwns, setPageOwns] = useState<boolean | null>(null);
+    useEffect(() => { setPageOwns(null); }, [installId]);
+    useEffect(() => {
+        if (!visitedApp || !loaded || pageOwns !== null) return;
+        const id = setTimeout(() => setPageOwns(false), OWN_SETTINGS_WAIT_MS);
+        return () => clearTimeout(id);
+    }, [visitedApp, loaded, pageOwns]);
     // The app's own page saved its settings (`settings.set`): show them, unless the member is editing those fields here.
     useEffect(() => onInstallChanged(id => { if (id === installId && !settingsDirty && !capDirty) void load(); }), [installId, settingsDirty, capDirty, load]);
 
     const canManageApp = accessView?.me.manage ?? loaded?.row.can_manage ?? false;
     const canRemove = canManageApplications(myPermissions) || (!!currentUserId && currentUserId === ownerUserId);
-    const hasSettings = !!manifest && Miniapps.hasSettingsTab(manifest);
+    // The app's own settings page is part of the app: where the app does not run, only what Cipherline draws is offered.
+    const runsHere = appRunsOnDesktop(manifest?.platforms);
+    const hasSettings = !!manifest && Miniapps.hasSettingsTab(runsHere ? manifest : { ...manifest, settings_page: undefined });
     const hasFields = (manifest?.settings?.length ?? 0) > 0;
     // An app without settings has no tab of its own: a request for it lands on Overview.
     const tab: AppSettingsTab = loaded && !hasSettings && tabState === 'settings' ? 'overview' : tabState;
-    const overrideCount = countTargets(editor.draft, mask);
 
     // Overview: "who can use it" in one line, from the draft (so it follows the Permissions tab).
     const openToEveryone = useMemo(() => {
@@ -365,7 +392,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     <AppTile appId={row.app_id} name={appName} size={48} />
                     <div className="min-w-0 flex-1">
                         <div className="app-card-title"><span className="app-card-name">{appName}</span><MiniAppTag />
-                            {!manifest.platforms.includes('phone') && <span className="mapp-phone-pill"><Smartphone size={11} aria-hidden="true" /> {t('Not available on phone')}</span>}
+                            <PlatformPill platforms={manifest.platforms} />
                         </div>
                         <div className="app-card-sub">{manifest.description}</div>
                         <div className="app-card-sub">{t('Version {v}', { v: loaded.release.version })}</div>
@@ -383,7 +410,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     <div className="mapp-admin-pending" role="status">
                         <ShieldCheck size={15} aria-hidden="true" />
                         <div className="mapp-admin-pending-text">
-                            <div className="mapp-admin-pending-title">{trust?.tier === 'unreviewed' ? t('Version {v} is waiting for your yes', { v: loaded.pending.version }) : t('Version {v} asks for more', { v: loaded.pending.version })}</div>
+                            <div className="mapp-admin-pending-title">{trust?.tier === 'unreviewed' ? t('Version {v} is waiting for your yes', { v: loaded.pending.version }) : t('Version {v} is ready', { v: loaded.pending.version })}</div>
                             {pendingDomains.length > 0 && (
                                 <>
                                     <div className="app-card-sub">{t('It reaches new websites. Anything people do in the app can be sent there:')}</div>
@@ -392,11 +419,19 @@ export const AppSettingsDialog: React.FC<Props> = ({
                             )}
                             <ul>
                                 {capabilityRows(loaded.pending.manifest.capabilities.filter(c => !manifest.capabilities.includes(c)), appName).map(r => <li key={r.id}>{r.label}</li>)}
+                                {!Miniapps.appChatOf(manifest) && Miniapps.appChatOf(loaded.pending.manifest) && <li>{t('Adds a chat of its own to the app.')}</li>}
+                                {Miniapps.appChatOf(manifest) && !Miniapps.appChatOf(loaded.pending.manifest) && <li>{t('Takes the app\'s chat away. Its messages are kept and come back if the chat does.')}</li>}
+                                {platformDiff(manifest.platforms, loaded.pending.manifest.platforms) && <li>{platformChangeWords(platformDiff(manifest.platforms, loaded.pending.manifest.platforms)!)}</li>}
                                 {loaded.pending.manifest.actions.filter(a => a.risky && !manifest.actions.some(x => x.id === a.id && x.risky)).map(a => <li key={a.id} className="is-risky">{a.label}</li>)}
+                                {loaded.pending.manifest.actions.filter(a => !a.risky && !manifest.actions.some(x => x.id === a.id)).map(a => (
+                                    <li key={a.id}>{a.default === 'everyone' ? t('New permission: {label}. Everyone has it at first.', { label: a.label }) : t('New permission: {label}. Only people who manage the app have it at first.', { label: a.label })}</li>
+                                ))}
                             </ul>
-                            <div className="app-card-sub">{t('It stays on version {v} until you approve.', { v: loaded.release.version })}</div>
+                            <div className="app-card-sub">{updateRow?.waiting?.covered && (updateRow.mode === 'always' || (updateRow.mode === 'follow' && updates.view?.auto_update))
+                                ? t('It installs by itself shortly. Press Update to have it now.')
+                                : t('It stays on version {v} until you approve.', { v: loaded.release.version })}</div>
                         </div>
-                        <ClButton size="sm" disabled={busy || !canManageApp} onClick={() => void act(() => miniappsApi.update(token!, installId, { approve_release_id: loaded.pending!.release_id, ...(pendingDomains.length ? { approve_domains: pendingDomains } : {}) }), () => void load())}>{t('Approve')}</ClButton>
+                        <ClButton size="sm" disabled={busy || !canManageApp} onClick={() => void act(() => miniappsApi.update(token!, installId, { approve_release_id: loaded.pending!.release_id, ...(pendingDomains.length ? { approve_domains: pendingDomains } : {}) }), () => { const to = loaded.pending!.release_id; void load(); void loadInstall(token!, installId).then(d => { if (d.me.release_id === to) miniappsStore.moveToRelease(installId, to); }).catch(() => { /* the header offers Reload */ }); })}>{t('Update')}</ClButton>
                     </div>
                 )}
 
@@ -427,6 +462,14 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     </div>
                 )}
 
+                {updateRow && (
+                    <div className="mapp-admin-block">
+                        <div className="app-section-label">{t('Updates')}</div>
+                        <UpdateModeRow updates={updates} row={updateRow} appName={appName} />
+                        {updateRow.last && updateRow.last.version === loaded.release.version && <UpdatedLine last={updateRow.last} appName={appName} onReview={() => setTab('permissions')} />}
+                    </div>
+                )}
+
                 <div className="mapp-admin-block">
                     <div className="mapp-admin-row">
                         <div className="mapp-admin-row-text">
@@ -440,6 +483,12 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     {whoRows && <WhoCanDoList compact rows={whoRows} roles={pickRoles} everyoneRoleId={everyoneRoleId} members={whoMembers} colors={roleColors} onChange={null} />}
                 </div>
 
+                {canManageApp && token && manifest.capabilities.includes('helper') && (
+                    <HelperSection installId={installId} token={token} appName={appName}
+                        calls={(manifest as { helper?: { calls: Array<{ name: string; label: string }> } }).helper?.calls ?? []}
+                        nameOf={(id) => data.members.find(m => m.user_id === id)?.name} />
+                )}
+
                 <div className="mapp-admin-block">
                     <div className="app-section-label">{t('Storage')}</div>
                     <div className="mapp-admin-row">
@@ -450,10 +499,12 @@ export const AppSettingsDialog: React.FC<Props> = ({
                         <ClSelect ariaLabel={t('Most {app} may keep', { app: appName })} options={CAPS()} value={capDraft}
                             disabled={!canManageApp || saving} onChange={setCapDraft} />
                     </div>
+                    <HeldUploads bytes={row.held_bytes} disabled={busy || !canManageApp}
+                        onFree={() => void act(() => miniappsApi.freeUploads(token!, installId), () => void load())} />
                     <div className="mapp-admin-row">
                         <div className="mapp-admin-row-text">
                             <div className="mapp-admin-row-label">{t('Clear data')}</div>
-                            <div className="app-card-sub">{t('Deletes its saved data, files and games for everyone. The app and its settings stay.')}</div>
+                            <div className="app-card-sub">{t('Deletes everything people made or saved in it, for everyone. The app and its settings stay.')}</div>
                         </div>
                         <ClButton size="sm" variant="ghost" disabled={busy || !canManageApp || row.stored_bytes === 0} onClick={() => setConfirm('clear')}>{t('Clear data')}</ClButton>
                     </div>
@@ -465,10 +516,11 @@ export const AppSettingsDialog: React.FC<Props> = ({
     /** The tab named after the app: the host-drawn fields first, then the app's own page (contract §5.5). */
     const appTab = () => {
         if (!loaded || !manifest || !token) return null;
-        const page = manifest.settings_page === true;
+        const page = manifest.settings_page === true && runsHere;
+        const fields = hasFields && (!page || pageOwns === false);
         return (
             <div className={`relative z-[1] flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-5 py-4 flex flex-col gap-3${tab === 'settings' ? '' : ' hidden'}`} data-modal-scroll data-testid="mapp-app-tab">
-                {hasFields && (
+                {fields && (
                     <div className="mapp-admin-block" style={{ borderTop: 0, paddingTop: 0 }}>
                         <div className="app-card-sub" style={{ marginBottom: 6 }}>{t('{app} offers these settings. They apply to everyone on this server.', { app: appName })}</div>
                         {manifest.settings!.map(st => (
@@ -478,9 +530,10 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     </div>
                 )}
                 {page && (
-                    <div className={hasFields ? 'mapp-admin-block mapp-settings-page' : 'mapp-settings-page'}>
-                        {hasFields && <div className="app-section-label">{t('More from {app}', { app: appName })}</div>}
+                    <div className={fields ? 'mapp-admin-block mapp-settings-page' : 'mapp-settings-page'}>
+                        {fields && <div className="app-section-label">{t('More from {app}', { app: appName })}</div>}
                         <AppSettingsFrame token={token} serverId={serverId} installId={installId} visible={tab === 'settings'}
+                            onUnsaved={setPageUnsaved} onOwnSettings={setPageOwns}
                             onOpenTab={(next, action) => setTab(next === 'settings' ? 'settings' : next === 'permissions' ? 'permissions' : 'overview', action)} />
                     </div>
                 )}
@@ -490,14 +543,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
 
     const tabs = [
         { value: 'overview' as const, label: t('Overview') },
-        {
-            value: 'permissions' as const,
-            label: (
-                <span className="inline-flex items-center gap-1.5">
-                    {t('Permissions')}{overrideCount > 0 && <span className="text-[10px] font-bold opacity-80" style={{ fontFamily: 'var(--cl-font-mono)' }}>{overrideCount}</span>}
-                </span>
-            ),
-        },
+        { value: 'permissions' as const, label: t('Permissions') },
         // §5.5: the app's own tab carries the app's name (the old "Settings" tab).
         ...(hasSettings ? [{ value: 'settings' as const, label: <span className="mapp-tab-app">{appName}</span> }] : []),
     ];
@@ -529,7 +575,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
 
                     <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-cl-border/40 shrink-0">
                         <div className="flex items-center gap-3 min-w-0">
-                            {canRemove && loaded && (
+                            {tab === 'overview' && canRemove && loaded && (
                                 <ClButton size="sm" variant="danger" disabled={busy || saving} onClick={() => setConfirm('remove')}>
                                     <Trash2 size={12} /> {' '}{t('Remove app')}</ClButton>
                             )}
@@ -537,10 +583,16 @@ export const AppSettingsDialog: React.FC<Props> = ({
                         <div className="flex items-center gap-2 min-w-0">
                             {error && <span className="text-[11.5px] text-cl-flash-text truncate max-w-[340px]" role="alert" title={error}>{error}</span>}
                             {dirty && !error && <span className="text-[11px] text-cl-glow-text">{t('Unsaved changes')}</span>}
-                            <ClButton variant="ghost" onClick={requestClose}>{t('Cancel')}</ClButton>
-                            <ClButton onClick={() => { void save(); }} disabled={!dirty || saving} loading={saving} tooltip={t('Save (Ctrl+Enter)')}>
-                                <Save size={14} /> {saving ? t('Saving…') : t('Save')}
-                            </ClButton>
+                            {/* The app's own page saves by itself: nothing to save or cancel here. */}
+                            {tab === 'settings' && !dirty ? <>
+                                {pageUnsaved && <span className="text-[11.5px] text-cl-glow-text">{t('Not everything on this page is saved yet')}</span>}
+                                <ClButton onClick={requestClose}>{t('Done')}</ClButton>
+                            </> : <>
+                                <ClButton variant="ghost" onClick={requestClose}>{t('Cancel')}</ClButton>
+                                <ClButton onClick={() => { void save(); }} disabled={!dirty || saving} loading={saving} tooltip={t('Save (Ctrl+Enter)')}>
+                                    <Save size={14} /> {saving ? t('Saving…') : t('Save')}
+                                </ClButton>
+                            </>}
                         </div>
                     </div>
                 </div>
@@ -556,7 +608,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
             <ClConfirm
                 open={confirm === 'clear'} danger onClose={() => setConfirm(null)} loading={busy}
                 title={t('Clear everything {app} keeps?', { app: appName })}
-                message={t('Its saved data, files and games are deleted for everyone on this server. The app and its settings stay. This cannot be undone.')}
+                message={t('Everything people made or saved in it is deleted for everyone on this server. The app and its settings stay. This cannot be undone.')}
                 confirmLabel={t('Clear data')}
                 onConfirm={() => void act(() => miniappsApi.clearData(token!, installId), () => void load())}
             />

@@ -12,6 +12,7 @@
  * Frame addresses always come from `frameOpen` (Electron `clapp://<hash>/…`, Next on WebView2
  * `http://clapp.localhost/<hash>/…`); the renderer never builds one.
  */
+import { Miniapps } from '@cipherline/shared';
 import { API_BASE, APP_VERSION } from '../constants';
 import type { WebHost, WebHostEvent } from './web/policy';
 
@@ -50,16 +51,18 @@ export interface RawMiniappsHost {
     shelfRemoveInstall?(a: { install_id: string }): Wrapped<unknown>;
     /** The private inbox's keys, signatures and seals (contract §16.3): keys never reach the renderer. */
     inbox?(a: { op: string; args: Record<string, unknown> }): Wrapped<unknown>;
+    helper?(a: { op: string; args: Record<string, unknown> }): Wrapped<unknown>;
     onFrameStopped(cb: (x: { frame_id: string; reason: string }) => void): () => void;
     onPointerDown?(cb: (p: { x: number; y: number }) => void): () => void;
     /** Enter or Space was the member's press on an app (contract §4.6). Optional per host. */
     onPressKey?(cb: () => void): () => void;
     /** Some key went to an app's frame. Optional per host. */
     onFrameKey?(cb: () => void): () => void;
+    onFrameEscape?(cb: () => void): () => void;
     /** The web slot (contract §9.7). Absent on hosts that cannot show a website. */
     web?: {
         open(a: unknown): Wrapped<unknown>; set(a: unknown): Wrapped<unknown>; place(a: unknown): Wrapped<unknown>; go(a: unknown): Wrapped<unknown>; close(a: unknown): Wrapped<unknown>;
-        still(a: unknown): Wrapped<Uint8Array | null>; address(a: unknown): Wrapped<string | null>; focus?(a: unknown): Wrapped<unknown>;
+        still(a: unknown): Wrapped<Uint8Array | null>; address(a: unknown): Wrapped<string | null>; picked?(a: unknown): Wrapped<unknown>; snapshot?(a: unknown): Wrapped<unknown>; focus?(a: unknown): Wrapped<unknown>;
         onEvent(cb: (e: unknown) => void): () => void;
     };
 }
@@ -88,6 +91,8 @@ export interface MiniappsPlatformHost {
     shelf?: { get(installId: string, fileId: string): Promise<Uint8Array | null>; put(installId: string, fileId: string, sealed: Uint8Array): Promise<void>; removeInstall(installId: string): Promise<void> };
     /** Absent on a host that can not do private forms; the form calls then say so. */
     inbox?<T = unknown>(op: string, args: Record<string, unknown>): Promise<T>;
+    /** The helper connection's seals (contract §37.1). */
+    helper?<T = unknown>(op: string, args: Record<string, unknown>): Promise<T>;
     /** The monitor stopped a frame (memory, CPU) or the frame tried to leave its page (contract §4.3, §4.4). */
     onFrameStopped(cb: (e: { frame_id: string; reason: FrameStopReason }) => void): () => void;
     /** Mouse presses in this window as the main process saw them (window coordinates). Optional per host. */
@@ -96,6 +101,7 @@ export interface MiniappsPlatformHost {
     onPressKey?(cb: () => void): () => void;
     /** Some key went to an app's frame. Optional per host. */
     onFrameKey?(cb: () => void): () => void;
+    onFrameEscape?(cb: () => void): () => void;
     /** Shows a website an admin listed in the host's own view (contract §9.7). Null on hosts without it. */
     web?: WebHost | null;
 }
@@ -120,10 +126,17 @@ export function apiOrigin(): string {
     try { return new URL(API_BASE, globalThis.location?.href).origin; } catch { return ''; }
 }
 
+/** Releases this window's host verified against Cipherline's store keys and that carry a Cipherline id. */
+const ownReleases = new Set<string>();
+export function markOwnRelease(releaseId: string, own: boolean): void { if (own) ownReleases.add(releaseId); else ownReleases.delete(releaseId); }
+export const isOwnRelease = (releaseId: string): boolean => ownReleases.has(releaseId);
+
 export function wrapRawHost(raw: RawMiniappsHost): MiniappsPlatformHost {
     return {
         async prepare({ release_id, token, trust }) {
             const rel = await unwrap(raw.ensureRelease({ release_id, api_origin: apiOrigin(), client_version: APP_VERSION, token, ...(trust ?? {}) }));
+            // With a developer's key the signature says nothing about Cipherline, whatever the id is.
+            markOwnRelease(release_id, !trust?.developer_key && typeof rel.app_id === 'string' && Miniapps.isFirstPartyAppId(rel.app_id));
             const f = await unwrap(raw.frameOpen({ bundle_hash: rel.bundle_hash }));
             return { frame_id: f.frameId, frame_src: f.url };
         },
@@ -146,6 +159,7 @@ export function wrapRawHost(raw: RawMiniappsHost): MiniappsPlatformHost {
             },
         } : {}),
         ...(raw.inbox ? { inbox: <T,>(op: string, args: Record<string, unknown>) => unwrap(raw.inbox!({ op, args })) as Promise<T> } : {}),
+        ...(raw.helper ? { helper: <T,>(op: string, args: Record<string, unknown>) => unwrap(raw.helper!({ op, args })) as Promise<T> } : {}),
         onFrameStopped: (cb) => raw.onFrameStopped(x => cb({ frame_id: String(x.frame_id), reason: stopReason(String(x.reason)) })),
         ...(raw.onPointerDown ? { onPointerDown: (cb: (p: { x: number; y: number }) => void) => raw.onPointerDown!(cb) } : {}),
         ...(raw.onPressKey ? { onPressKey: (cb: () => void) => raw.onPressKey!(cb) } : {}),
@@ -154,10 +168,13 @@ export function wrapRawHost(raw: RawMiniappsHost): MiniappsPlatformHost {
             go: async (a) => { await unwrap(raw.web!.go(a)); }, close: async (a) => { await unwrap(raw.web!.close(a)); },
             still: async (a) => { const v = await unwrap(raw.web!.still(a)); return v instanceof Uint8Array ? v : null; },
             address: async (a) => { const v = await unwrap(raw.web!.address(a)); return typeof v === 'string' ? v : null; },
+            ...(raw.web.picked ? { picked: async (a: { slot: string }) => { const v = await unwrap(raw.web!.picked!(a)) as { url?: unknown; link?: unknown; typed?: unknown } | null; return v && typeof v.url === 'string' ? { url: v.url, link: v.link === true, typed: v.typed !== false } : null; } } : {}),
+            ...(raw.web.snapshot ? { snapshot: async (a: Parameters<NonNullable<WebHost['snapshot']>>[0]) => { const v = await unwrap(raw.web!.snapshot!(a)) as { bytes?: unknown; width?: unknown; height?: unknown } | null; return v && v.bytes instanceof Uint8Array && typeof v.width === 'number' && typeof v.height === 'number' ? { bytes: v.bytes, width: v.width, height: v.height } : null; } } : {}),
             ...(raw.web.focus ? { focus: async (a: { slot: string }) => { await unwrap(raw.web!.focus!(a)); } } : {}),
             onEvent: (cb) => raw.web!.onEvent((e) => { if (e && typeof e === 'object') cb(e as WebHostEvent); }),
         } : null,
         ...(raw.onFrameKey ? { onFrameKey: (cb: () => void) => raw.onFrameKey!(cb) } : {}),
+        ...(raw.onFrameEscape ? { onFrameEscape: (cb: () => void) => raw.onFrameEscape!(cb) } : {}),
     };
 }
 
@@ -178,12 +195,40 @@ export function miniappsHost(): MiniappsPlatformHost | null {
     return wrapped.host;
 }
 
-/** The bot client's `#k=` stripper (`electronAPI.apps.stripKeyFragments`), with a fail-closed fallback. */
+/**
+ * The bot client's `#k=` stripper (`electronAPI.apps.stripKeyFragments`), with a fail-closed fallback. Bytes (a picture, a
+ * file) are set aside first and put back after: there is no fragment to find in them, and the helper walks an ArrayBuffer
+ * as an empty object, which would hand the app nothing.
+ */
 export async function stripKeyFragments<T>(value: T): Promise<T> {
     const api = (globalThis as unknown as { electronAPI?: { apps?: { stripKeyFragments?: <V>(v: V) => Promise<{ value: V }> } } }).electronAPI?.apps;
-    if (api?.stripKeyFragments) return (await api.stripKeyFragments(value)).value;
-    return fallbackStrip(value);
+    if (!api?.stripKeyFragments) return fallbackStrip(value);
+    const mark = `\u0000bytes:${Math.random().toString(36).slice(2)}:`;
+    const held: unknown[] = [];
+    const swap = (x: unknown): unknown => {
+        if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) return `${mark}${held.push(x) - 1}`;
+        if (Array.isArray(x)) return x.map(swap);
+        if (x && typeof x === 'object') return remake(x, swap, k => k);
+        return x;
+    };
+    const back = (x: unknown): unknown => {
+        if (typeof x === 'string') return x.startsWith(mark) ? held[Number(x.slice(mark.length))] : x;
+        if (Array.isArray(x)) return x.map(back);
+        if (x && typeof x === 'object') return remake(x, back, k => k);
+        return x;
+    };
+    return back((await api.stripKeyFragments(swap(value))).value) as T;
 }
+
+/** A copy of an object, key by key (defineProperty, so a "__proto__" key stays a property). */
+function remake(x: object, each: (v: unknown) => unknown, key: (k: string) => string): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(x)) Object.defineProperty(out, key(k), { value: each(val), enumerable: true, writable: true, configurable: true });
+    return out;
+}
+
+/** A whole string that is only a colour (`members.get`'s `color`): not a fragment of anything. */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Used only where the bot helper is absent (tests, the UI harness). It removes EVERY `#...` fragment and its encoded
@@ -192,13 +237,9 @@ export async function stripKeyFragments<T>(value: T): Promise<T> {
 function fallbackStrip<T>(v: T): T {
     const s = (x: string) => x.replace(/#[^\s#"'<>()[\]{}`]*/g, '').replace(/%23[^\s#"'<>()[\]{}`]*/gi, '');
     const walk = (x: unknown): unknown => {
-        if (typeof x === 'string') return s(x);
+        if (typeof x === 'string') return HEX_COLOR.test(x) ? x : s(x);
         if (Array.isArray(x)) return x.map(walk);
-        if (x && typeof x === 'object' && !(x instanceof ArrayBuffer) && !ArrayBuffer.isView(x)) {
-            const out: Record<string, unknown> = {};
-            for (const [k, val] of Object.entries(x)) Object.defineProperty(out, s(k), { value: walk(val), enumerable: true, writable: true, configurable: true });
-            return out;
-        }
+        if (x && typeof x === 'object' && !(x instanceof ArrayBuffer) && !ArrayBuffer.isView(x)) return remake(x, walk, s);
         return x;
     };
     return walk(v) as T;

@@ -193,7 +193,14 @@ describe('CategoryFormDialog', () => {
             expect(post?.[2]).toEqual({ name: 'Paper', kind: 'text', icon_name: null, parent_category_id: CRAFT_ID });
         });
 
-        it.each([['a sub-category', SUB_ID], ['a Calls category', CALLS_ID], ['an unknown id', '20000000-0000-4000-8000-0000000000ff']])(
+        it('a Calls category from the old Calls panel can hold a sub-category like any other', async () => {
+            await mount({ parentCategoryId: CALLS_ID, categories: cats });
+            await typeName('Quiet rooms');
+            const post = calls.find(c => c[0] === 'POST' && c[1] === '/servers/s1/categories');
+            expect(post?.[2]).toEqual({ name: 'Quiet rooms', kind: 'text', icon_name: null, parent_category_id: CALLS_ID });
+        });
+
+        it.each([['a sub-category', SUB_ID], ['an unknown id', '20000000-0000-4000-8000-0000000000ff']])(
             'a parent that is %s is not a parent: it creates an ordinary category, never an orphan sub-category', async (_n, parentCategoryId) => {
                 await mount({ parentCategoryId, categories: cats });
                 await typeName('Plain');
@@ -215,15 +222,15 @@ describe('CategoryFormDialog: divider categories (2026-11-17)', () => {
     };
     const btn = (t: string) => [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === t);
 
-    it('create: "Looks like" offers Category / Divider category; a divider category POSTs its style and colour', async () => {
+    it('create: "Looks like" offers Category / Divider category; a divider category POSTs its style and color', async () => {
         await mount({});
         expect(document.querySelector('[data-testid="category-look"]')).not.toBeNull();
         // An ordinary category has no colour option at all.
-        expect(document.querySelector('[aria-label^="Colour #"]')).toBeNull();
+        expect(document.querySelector('[aria-label^="Color #"]')).toBeNull();
         const input = await typeName('Games');
         await click(btn('Divider category'));
         await click(document.querySelector('[data-style="pill"]'));
-        await click(document.querySelector('[aria-label="Colour #25e0c8"]'));
+        await click(document.querySelector('[aria-label="Color #25e0c8"]'));
         await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
         await flush(30);
         expect(calls.filter(c => c[0] === 'POST')).toEqual([['POST', '/servers/s1/categories',
@@ -240,7 +247,7 @@ describe('CategoryFormDialog: divider categories (2026-11-17)', () => {
         expect(calls.filter(c => c[0] === 'POST')[0][2]).toEqual({ name: 'Plain', kind: 'text', icon_name: null });
     });
 
-    it('edit: a divider category can be turned back into an ordinary one (style and colour cleared)', async () => {
+    it('edit: a divider category can be turned back into an ordinary one (style and color cleared)', async () => {
         const category = { category_id: CAT, server_id: 's1', name: 'Games', position: 1000, kind: 'text', icon_name: null, parent_category_id: null, header_style: 'pill', header_color: '#25e0c8' };
         await mount({ category });
         expect((document.querySelector('[data-style="pill"]') as HTMLElement).getAttribute('aria-checked')).toBe('true');

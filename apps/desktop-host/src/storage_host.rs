@@ -19,7 +19,7 @@
 use cl_host::storage_location::{
     self as loc, check_store_bounded, decide_boot, read_journal, read_pointer, BootDecision, Platform, PreflightInputs, StoreCheck,
 };
-use cl_host::{hlog, keystore};
+use cl_host::{hlog, keystore, restore};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -175,6 +175,13 @@ pub fn action(app: &AppHandle, engine: &crate::Shared, action: &str, args: &[Val
         "storageLocationChoose" => choose(app, engine),
         "storageLocationPreflightDefault" => preflight_default(engine),
         "storageLocationStartMove" => start_move(app, args.first().and_then(Value::as_str).unwrap_or("")),
+        "storageLocationAttachChoose" => attach_choose(app),
+        "storageLocationAttachConfirm" => attach_confirm(
+            app,
+            args.first().and_then(Value::as_str).unwrap_or(""),
+            args.get(1).and_then(Value::as_str),
+        ),
+        "storageLocationDetach" => detach(app),
         "storageLocationRecheck" => Ok(probe(app)),
         "storageLocationRestart" => {
             restart_soon(app);
@@ -308,6 +315,84 @@ fn start_move(app: &AppHandle, token: &str) -> Result<Value, String> {
         std::thread::sleep(QUIT_GRACE);
         withdraw(&app3, &bootstrap, &id);
     });
+    Ok(json!({ "ok": true }))
+}
+
+// ── Restore from an existing data folder (after a reinstall) ─────────────────
+
+static ATTACH: Mutex<Option<(String, restore::Found)>> = Mutex::new(None);
+
+fn attach_choose(app: &AppHandle) -> Result<Value, String> {
+    *ATTACH.lock().unwrap() = None;
+    let picked = crate::dialog_on_fresh_thread(app, json!({ "title": "Find your Cipherline data folder" }), |d| d.pick_folder())?;
+    let Some(picked) = picked else { return Ok(Value::Null) };
+    let s = state()?;
+    let platform = Platform::current();
+    let refuse = |dir: &Path, problem: &str| Ok(json!({ "token": null, "dir": dir.display().to_string(), "problem": problem, "needsKey": false }));
+    let Some(found) = restore::locate(&picked) else { return refuse(&picked, "no-data") };
+    let (dir, needs_key) = match &found {
+        restore::Found::Next { dir } => (dir.clone(), false),
+        // The classic app's folder: brought across now, so this computer's secure storage
+        // must open its key, or the person types the recovery key.
+        restore::Found::Classic { dir } => (dir.clone(), keystore::resolve_electron_profile(dir).key.is_none()),
+    };
+    let dir_s = dir.to_string_lossy();
+    if loc::norm_for_compare(&dir_s, platform) == loc::norm_for_compare(&s.data.to_string_lossy(), platform) {
+        return refuse(&dir, "already-open");
+    }
+    if loc::is_inside_or_equal(&s.bootstrap.to_string_lossy(), &dir_s, platform) {
+        return refuse(&dir, "inside-bootstrap");
+    }
+    if let restore::Found::Classic { dir: classic } = &found {
+        if !restore::classic_target(classic).is_some_and(|t| restore::is_empty_or_absent(&t)) {
+            return refuse(&dir, "not-empty");
+        }
+    }
+    let token = new_token();
+    *ATTACH.lock().unwrap() = Some((token.clone(), found));
+    Ok(json!({ "token": token, "dir": dir_s, "problem": null, "needsKey": needs_key }))
+}
+
+fn attach_confirm(app: &AppHandle, token: &str, typed: Option<&str>) -> Result<Value, String> {
+    let s = state()?;
+    let Some((want, found)) = ATTACH.lock().unwrap().clone() else { return Ok(json!({ "ok": false, "reason": "expired" })) };
+    if token.is_empty() || token != want {
+        return Ok(json!({ "ok": false, "reason": "expired" }));
+    }
+    let done = match &found {
+        restore::Found::Next { dir } => restore::attach_next(&s.bootstrap, dir),
+        restore::Found::Classic { dir } => {
+            let key = keystore::resolve_electron_profile(dir).key.or_else(|| typed.and_then(restore::parse_recovery_key));
+            match key {
+                Some(key) => restore::restore_classic(&s.bootstrap, dir, &key, crate::now_ms_u64(), keystore::store_poc_key),
+                None => Err("wrong-key".into()),
+            }
+        }
+    };
+    match done {
+        Ok(()) => {
+            *ATTACH.lock().unwrap() = None;
+            hlog!("storage: restoring from an existing folder; restarting");
+            restart_soon(app);
+            Ok(json!({ "ok": true }))
+        }
+        // The token stays good, so the key can be typed again.
+        Err(e) if e == "wrong-key" => Ok(json!({ "ok": false, "reason": "wrong-key" })),
+        Err(e) => {
+            hlog!("storage: restore from a folder failed: {e}");
+            Ok(json!({ "ok": false, "reason": "failed" }))
+        }
+    }
+}
+
+/// The locked screen's way back: the default folder again, the chosen one untouched.
+fn detach(app: &AppHandle) -> Result<Value, String> {
+    let s = state()?;
+    if s.relocated_store_id.is_none() {
+        return Ok(json!({ "ok": false }));
+    }
+    loc::clear_pointer(&s.bootstrap).map_err(|e| e.to_string())?;
+    restart_soon(app);
     Ok(json!({ "ok": true }))
 }
 

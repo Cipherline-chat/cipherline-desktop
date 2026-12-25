@@ -2,10 +2,11 @@
 import { MiniappError, type MiniappErrorCode } from '../contract';
 import { MiniappsApiError } from '../api';
 import { MiniappHostCallError } from '../host';
+import { apiErrorToMiniapp } from './apiErrors';
 
 const API: Record<string, MiniappErrorCode> = {
-    MINIAPP_TOPIC_FULL: 'MINIAPP_TOPIC_FULL', MINIAPP_STORAGE_FULL: 'MINIAPP_STORAGE_FULL', MINIAPP_TOO_LARGE: 'MINIAPP_TOO_LARGE',
-    MINIAPP_RATE_LIMITED: 'MINIAPP_RATE_LIMITED', RATE_LIMITED: 'MINIAPP_RATE_LIMITED', MINIAPP_INBOX_NOT_READY: 'MINIAPP_INBOX_NOT_READY',
+    MINIAPP_TOPIC_FULL: 'MINIAPP_TOPIC_FULL', MINIAPP_TOO_LARGE: 'MINIAPP_TOO_LARGE',
+    MINIAPP_RATE_LIMITED: 'MINIAPP_RATE_LIMITED', RATE_LIMITED: 'MINIAPP_RATE_LIMITED', MINIAPP_INBOX_NOT_READY: 'MINIAPP_INBOX_NOT_READY', MINIAPP_INBOX_DOC_CHANGED: 'MINIAPP_INBOX_DOC_CHANGED',
     MINIAPP_ACTION_DENIED: 'MINIAPP_NOT_ALLOWED', FORBIDDEN: 'MINIAPP_NOT_ALLOWED', MINIAPP_INBOX_CLOSED: 'MINIAPP_NOT_ALLOWED',
     MINIAPP_INBOX_LIMIT: 'MINIAPP_NOT_ALLOWED', MINIAPP_INBOX_FULL: 'MINIAPP_NOT_ALLOWED', NOT_FOUND: 'MINIAPP_NOT_FOUND',
     BAD_REQUEST: 'MINIAPP_BAD_REQUEST', MIGRATION_PENDING: 'MINIAPP_UNSUPPORTED', OFFLINE: 'MINIAPP_OFFLINE',
@@ -13,11 +14,16 @@ const API: Record<string, MiniappErrorCode> = {
 
 export function bridgeError(e: unknown): unknown {
     if (e instanceof MiniappError) return e;
-    if (e instanceof MiniappsApiError) return new MiniappError(API[e.code] ?? 'MINIAPP_INTERNAL', e.code);
+    if (e instanceof MiniappsApiError) {
+        // Only the names these calls have of their own; the rest goes by the HTTP status like everywhere else. The API's plain
+        // 404 is MINIAPPS_NOT_AVAILABLE, and an app has to hear "that is gone" for it, or it keeps showing what was deleted.
+        const own = API[e.code];
+        return own ? new MiniappError(own, e.code) : apiErrorToMiniapp(e);
+    }
     if (e instanceof MiniappHostCallError) {
         if (e.code === 'MINIAPP_INBOX_NOT_READY') return new MiniappError('MINIAPP_INBOX_NOT_READY', 'nobody has set the form up yet');
         if (e.code === 'MINIAPP_TOO_LARGE') return new MiniappError('MINIAPP_TOO_LARGE', 'too large');
-        if (e.code === 'MINIAPP_NO_KEY') return new MiniappError('MINIAPP_OFFLINE', 'the key has not arrived yet');
+        if (e.code === 'MINIAPP_NO_KEY') return new MiniappError('MINIAPP_OFFLINE', 'this channel\'s key has not arrived yet');
         return new MiniappError('MINIAPP_INTERNAL', e.code);
     }
     return e;

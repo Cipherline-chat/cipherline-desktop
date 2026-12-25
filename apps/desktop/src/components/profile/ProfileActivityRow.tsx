@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { AppTile } from '../../miniapps/ui/AppIdentity';
+import { StatusJoinButton } from '../../miniapps/abilities/status/JoinButton';
 import { ExternalLink, Flag, Radio } from 'lucide-react';
 import { GameControllerIcon } from '../GameControllerIcon';
 import { ProfileLinkIcon } from '../ProfileLinkIcon';
@@ -36,7 +38,11 @@ const BlockGlyph: React.FC<{ size: number }> = ({ size }) => (
     </svg>
 );
 
+/** "Playing", or "In" for an app's status (apps contract §38). */
+const kindLabel = (a: ProfileActivity): string => (a.rich?.app ? i18n.t('In') : KIND_LABEL[a.kind]);
+
 const SourceIcon: React.FC<{ a: ProfileActivity; size: number }> = ({ a, size }) => {
+    if (a.rich?.app) return <AppTile appId={a.rich.app} name={a.title} size={size + 8} />;
     if (a.source === 'game' && a.glyph === 'block') return <BlockGlyph size={size} />;
     if (a.source === 'game') return <GameControllerIcon size={size} />;
     // The platform's logo (Spotify, YouTube, Netflix, ...), else the music note / the TV.
@@ -159,7 +165,7 @@ export interface OpenProfile { onOpen: () => void; label: string }
 const OpenableRow: React.FC<{ a: ProfileActivity; open: OpenProfile }> = ({ a, open }) => {
     const art = safeImageSrc(a.art ?? null);
     const detail = lineDetail(a);
-    const text = `${KIND_LABEL[a.kind]} ${a.title}${detail ? ` \u00b7 ${detail}` : ''}`;
+    const text = `${kindLabel(a)} ${a.title}${detail ? ` \u00b7 ${detail}` : ''}`;
     const url = a.url;
     const linkLabel = a.linkLabel ?? i18n.t('Open {aTitle} in your browser', { aTitle: a.title });
     const follow = (e: React.SyntheticEvent) => {
@@ -175,7 +181,7 @@ const OpenableRow: React.FC<{ a: ProfileActivity; open: OpenProfile }> = ({ a, o
             </span>
             <StackIf on={hasMeta(a.rich)}>
                 <span className="pfa-line">
-                    {KIND_LABEL[a.kind]}{' '}
+                    {kindLabel(a)}{' '}
                     {url ? (
                         <span className="pfa-link" role="link" tabIndex={0} aria-label={linkLabel} title={linkLabel} onClick={follow}
                             onKeyDown={(e) => { if (e.key === 'Enter') follow(e); }}>
@@ -195,7 +201,7 @@ const RowBody: React.FC<{ a: ProfileActivity; full: boolean }> = ({ a, full }) =
     const art = safeImageSrc(a.art ?? null);
     const oneLine = lineDetail(a);
     // The whole text, for when it is cut short with an ellipsis (long video titles).
-    const text = `${KIND_LABEL[a.kind]} ${a.title}${oneLine ? ` \u00b7 ${oneLine}` : ''}`;
+    const text = `${kindLabel(a)} ${a.title}${oneLine ? ` \u00b7 ${oneLine}` : ''}`;
     const body = (
         <>
             <span className="pfa-art" data-kind={a.kind} data-source={a.source} data-shape={art ? a.artShape ?? undefined : undefined}>
@@ -204,7 +210,7 @@ const RowBody: React.FC<{ a: ProfileActivity; full: boolean }> = ({ a, full }) =
             </span>
             {full ? (
                 <span className="pfa-txt">
-                    <span className="pfa-kind">{KIND_LABEL[a.kind]}</span>
+                    <span className="pfa-kind">{kindLabel(a)}</span>
                     <b className="pfa-title">{a.title}</b>
                     {a.rich ? <RichLines d={a.rich} /> : a.detail && <span className="pfa-detail">{a.detail}</span>}
                     {a.progress && <Progress p={a.progress} />}
@@ -213,7 +219,7 @@ const RowBody: React.FC<{ a: ProfileActivity; full: boolean }> = ({ a, full }) =
                 // One line: "Listening to <b>Song</b> · Artist".
                 <StackIf on={hasMeta(a.rich)}>
                     <span className="pfa-line">
-                        {KIND_LABEL[a.kind]} <b>{a.title}</b>{oneLine && <span className="pfa-detail"> · {oneLine}</span>}
+                        {kindLabel(a)} <b>{a.title}</b>{oneLine && <span className="pfa-detail"> · {oneLine}</span>}
                     </span>
                     {hasMeta(a.rich) && <CompactMeta d={a.rich} />}
                 </StackIf>
@@ -222,7 +228,7 @@ const RowBody: React.FC<{ a: ProfileActivity; full: boolean }> = ({ a, full }) =
     );
     if (a.url) {
         const url = a.url;
-        const label = a.linkLabel ?? (a.detail ? i18n.t('{KIND_LABEL} {aTitle}, {detail}. Opens in your browser.', { KIND_LABEL: KIND_LABEL[a.kind], aTitle: a.title, detail: a.detail }) : i18n.t('{KIND_LABEL} {aTitle}. Opens in your browser.', { KIND_LABEL: KIND_LABEL[a.kind], aTitle: a.title }));
+        const label = a.linkLabel ?? (a.detail ? i18n.t('{KIND_LABEL} {aTitle}, {detail}. Opens in your browser.', { KIND_LABEL: kindLabel(a), aTitle: a.title, detail: a.detail }) : i18n.t('{KIND_LABEL} {aTitle}. Opens in your browser.', { KIND_LABEL: kindLabel(a), aTitle: a.title }));
         // A media link names where it goes first ("Open Midnight City on Spotify"), then what is playing.
         return (
             <button type="button" className="pfa-row" data-variant={full ? 'full' : 'compact'} data-link={a.linkLabel ? 'item' : 'url'}
@@ -248,7 +254,12 @@ export const ProfileActivityRow: React.FC<{
     const full = variant === 'full';
     return (
         <div className={`pfa${className ? ` ${className}` : ''}`} data-testid="profile-activity">
-            {activities.map((a, i) => <Row key={`${a.kind}:${a.source}:${a.title}:${i}`} a={a} full={full} open={open} />)}
+            {activities.map((a, i) => (
+                <React.Fragment key={`${a.kind}:${a.source}:${a.title}:${i}`}>
+                    <Row a={a} full={full} open={open} />
+                    {a.join && <StatusJoinButton {...a.join} className="pfa-app-join" />}
+                </React.Fragment>
+            ))}
         </div>
     );
 };

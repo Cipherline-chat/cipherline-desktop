@@ -1,5 +1,0 @@
-ctl|window:ShareRigGame|40000|
-vbv20|window:ShareRigGame|40000|--vbv-tenths 20
-qvs100|window:ShareRigGame|40000|--qvs 100
-vbv20q100|window:ShareRigGame|40000|--vbv-tenths 20 --qvs 100
-ll0|window:ShareRigGame|40000|--lowlat 0 --vbv-tenths 20 --qvs 100

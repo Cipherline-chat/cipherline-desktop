@@ -141,6 +141,11 @@ export function readBackupBlocked(userId: string): BackupBlockedReason | null {
     } catch { return null; }
 }
 
+/** A passphrase was just saved: don't keep saying it is missing until the next tick. */
+export function clearNoPassphraseBlock(userId: string): void {
+    if (readBackupBlocked(userId) === 'no-passphrase') writeBackupBlocked(userId, null);
+}
+
 export function useBackupAutoSchedule() {
     const { user, token, deviceId, isAuthenticated } = useAuth();
     const inFlight = useRef(false);

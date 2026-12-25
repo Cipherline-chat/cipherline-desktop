@@ -13,6 +13,7 @@
  *   - `reply_unavailable`    the reader may not: "Replying to a message you can't see" — no channel, no content, no fetch;
  *   - neither                an ordinary same-channel reply (unchanged).
  */
+import { channelLabel } from './appChatRules';
 import { Permissions } from '@cipherline/shared';
 import { msg, t, tDynamic } from '../i18n';
 
@@ -197,7 +198,7 @@ export function crossQuoteView(input: {
         const line = t('You no longer have access to this message');
         return { state: 'forbidden', channelName: null, author: null, line, action: null, aria: t('Reply. {line}', { line }) };
     }
-    const channelName = `#${input.channel.name}`;
+    const channelName = channelLabel(input.channel);
     if (input.status === 'deleted') {
         const line = t('Original message was deleted');
         return { state: 'deleted', channelName, author: null, line, action: null, aria: t('Reply to a message in {channelName}. {line}', { channelName, line }) };

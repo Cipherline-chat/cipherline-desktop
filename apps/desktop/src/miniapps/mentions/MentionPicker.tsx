@@ -11,6 +11,7 @@ import { t } from '../../i18n';
 import type { MentionChoice } from './host';
 import { finishPicker, subscribePicker, currentPicker, type OpenPicker } from './pickerState';
 import '../ui/miniapps.css';
+import { useBorrowedKeyboard } from '../bridge/keyboardHandover';
 
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const MAX_ROWS = 100;
@@ -22,6 +23,7 @@ export const MentionPickerHost: React.FC = () => {
 };
 
 const PickerDialog: React.FC<{ open: OpenPicker }> = ({ open }) => {
+    useBorrowedKeyboard();
     const { candidates, kinds, app, resolve } = open;
     const [tab, setTab] = useState<Miniapps.MentionKind>(kinds[0]);
     const [q, setQ] = useState('');

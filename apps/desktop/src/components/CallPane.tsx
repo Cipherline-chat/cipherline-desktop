@@ -12,7 +12,7 @@ import { annotationStore } from '../utils/annotationStore';
 import { useAnnotationTransport } from '../hooks/useAnnotationTransport';
 import { AnnotationRequestsDock } from './call/AnnotationRequestsDock';
 import { EntranceSoundTransport } from './call/EntranceSoundTransport';
-import type { RoomOptions, RoomConnectOptions, LocalTrackPublication } from 'livekit-client';
+import type { RoomOptions, RoomConnectOptions, LocalTrackPublication, Room } from 'livekit-client';
 // LiveKit's E2EE worker + the Annex-B canonicalizer in front of each sender
 // stream (a 3-byte start code otherwise fails GCM on every receiver — see
 // utils/e2eeAnnexB.ts). Same cryptor, same keys; workers/e2eeWorker.ts.
@@ -21,6 +21,7 @@ import ReactDOM from 'react-dom';
 import { SidebarConference } from './SidebarConference';
 import { RemoteE2EEWatcher } from './RemoteE2EEWatcher';
 import { isDecryptKeyFailure } from '../utils/callKeyShare';
+import { postPublishReady } from '../utils/publishProofApi';
 import { EMPTY_REMOTE_ENCRYPTION, type RemoteEncryptionSnapshot } from '../utils/remoteE2EEWatch';
 import type { CallEncryptionIndicatorMode } from './server/CallEncryptionIndicator';
 import { useCallContextSafe } from '../contexts/CallContext';
@@ -1204,6 +1205,30 @@ export const CallPane = ({
     // once (JOIN_FAILURE) and ended the call, instead of the SDK's own ~40 s
     // reconnect bringing it back when the SFU returned. That is how a LiveKit
     // OOM restart (prod, 2026-11-24, ~6 s down) became "kicked from the call".
+    // Publish only after proof (utils/publishProof.ts). The token may arrive with canPublish:false, so the mic / camera
+    // were NOT started at connect (joinWithMic is false for such a token). Once E2EE is active the activator asks the
+    // server to lift the restriction; on release we start what the user wants: never when they joined muted / deafened,
+    // and never under push-to-talk (PTT opens on its key). Stable identities: the activator holds these callbacks.
+    const proofPostReady = useStableCallback((roomName: string) => postPublishReady(apiToken, roomName));
+    const proofOnReleased = useStableCallback((room: Room) => {
+        const lp = room.localParticipant;
+        if (!joinIntent.muted && !joinIntent.deafened && !voice?.settings.pushToTalk && !lp.isMicrophoneEnabled) {
+            lp.setMicrophoneEnabled(true).catch((err) => console.warn('[CallPane] mic start after publish-ready failed:', err));
+        }
+        if (videoByDefault && !lp.isCameraEnabled) {
+            lp.setCameraEnabled(true).catch((err) => console.warn('[CallPane] camera start after publish-ready failed:', err));
+        }
+    });
+    // Could never be released: say so and leave, rather than sit in the call silently unable to speak.
+    const proofOnFailure = useStableCallback((err: unknown) => {
+        if (hasFailedRef.current) return;
+        hasFailedRef.current = true;
+        noteBetaCallEnd('error');
+        console.error('[CallPane] publish-ready never succeeded — leaving the call:', err);
+        toast.push({ kind: 'error', title: i18n.t('Call not ready'), message: i18n.t("Couldn't finish securing the call, so your microphone can't start. Leave and rejoin the call.") });
+        stableOnLeave();
+    });
+    const proofHooks = useMemo(() => ({ postReady: proofPostReady, onReleased: proofOnReleased, onFailure: proofOnFailure }), [proofPostReady, proofOnReleased, proofOnFailure]);
     const onRoomError = useStableCallback((err: Error) => {
         // A microphone / camera that can't be opened is not a failed
         // connection: the room is (or is about to be) connected. Stay in
@@ -1334,6 +1359,7 @@ export const CallPane = ({
                         keyB64={e2eeKeyB64}
                         keyEpoch={e2eeKeyEpoch}
                         onFailure={failEncryption}
+                        publishProof={proofHooks}
                     />
 
                     {/* Custom entrance sounds, device to device: sealed under a key

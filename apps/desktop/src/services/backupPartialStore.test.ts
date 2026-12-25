@@ -359,14 +359,14 @@ describe('discardUnreadableRecords', () => {
 
 describe('diagnostics: the report says what the last backup / restore did', () => {
     it('classifyBackupError reduces an error to labels (no message, no path)', () => {
-        const e = Object.assign(new Error("ENOENT: no such file or directory, open 'C:\\Users\\Dawson Kraai\\Backups\\x.enc'"), { name: 'Error' });
+        const e = Object.assign(new Error("ENOENT: no such file or directory, open 'C:\\Users\\Alex Rivera\\Backups\\x.enc'"), { name: 'Error' });
         expect(classifyBackupError(e)).toEqual({ error: 'Error', reason: 'fs_not_found' });
         expect(classifyBackupError(Object.assign(new Error('x'), { name: 'BackupWrongPasswordError' }))).toEqual({ error: 'BackupWrongPasswordError', reason: 'wrong_password' });
         expect(classifyBackupError(Object.assign(new Error('This backup belongs to a different account — refusing to restore.'), { name: 'Error' })).reason).toBe('wrong_account');
     });
 
     it('a failed backup is recorded with its step and error type and appears in every report category, without the path', () => {
-        recordBackupDiag('backup', { ok: false, step: 'write', err: new Error("EACCES: permission denied, open 'C:\\Users\\Dawson Kraai\\Backups\\x.enc'"), dest: 'local', held: 2, at: 1_000_000 });
+        recordBackupDiag('backup', { ok: false, step: 'write', err: new Error("EACCES: permission denied, open 'C:\\Users\\Alex Rivera\\Backups\\x.enc'"), dest: 'local', held: 2, at: 1_000_000 });
         const settings = backupDiagSettings(1_000_000 + 3 * 3_600_000);
         expect(settings).toMatchObject({
             backup_last_ok: false, backup_last_step: 'write', backup_last_error: 'Error', backup_last_reason: 'fs_access',
@@ -377,10 +377,10 @@ describe('diagnostics: the report says what the last backup / restore did', () =
                 category, trigger: 'manual', now: 1_000_000 + 3 * 3_600_000,
                 system: { app_version: '0.1.4', build_commit: 'fa1466f', channel: 'stable', electron: '43.8.7', chrome: '150.0.7871.250', node: '24.22.1', platform: 'win32', os_version: '10.0.22000', arch: 'x64', cpu_model: 'x', cpu_cores: 4, ram_gb: 8, gpu: { devices: [], feature_status: {} }, displays: [], hardware_acceleration: true, uptime_s: 100 },
                 settings: buildSettingsSnapshot({ backup: settings }),
-                scrub: { sensitiveTerms: ['Dawson Kraai'], homeDir: 'C:\\Users\\Dawson Kraai' },
+                scrub: { sensitiveTerms: ['Alex Rivera'], homeDir: 'C:\\Users\\Alex Rivera' },
             });
             expect(body.payload.settings).toMatchObject({ backup_last_step: 'write', backup_last_reason: 'fs_access', backup_last_ok: false });
-            expect(JSON.stringify(body)).not.toMatch(/Dawson|Backups|x\.enc/);
+            expect(JSON.stringify(body)).not.toMatch(/Alex|Backups|x\.enc/);
         }
     });
 

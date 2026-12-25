@@ -32,6 +32,13 @@ pub const INBOX_CHAIN: &str = "MINIAPP_INBOX_CHAIN";
 pub const INBOX_KEY_CHANGED: &str = "MINIAPP_INBOX_KEY_CHANGED";
 pub const INBOX_NOT_READY: &str = "MINIAPP_INBOX_NOT_READY";
 pub const INTERNAL: &str = "MINIAPP_INTERNAL";
+/// Abilities (contract 32): the app is not open or lacks the capability, a file handle that is gone, too many at once, a
+/// website the release does not list, a transfer that cannot go on.
+pub const NOT_ALLOWED: &str = "MINIAPP_NOT_ALLOWED";
+pub const BAD_HANDLE: &str = "MINIAPP_BAD_HANDLE";
+pub const RATE_LIMITED: &str = "MINIAPP_RATE_LIMITED";
+pub const SITE_NOT_APPROVED: &str = "MINIAPP_SITE_NOT_APPROVED";
+pub const TRANSFER_FAILED: &str = "MINIAPP_TRANSFER_FAILED";
 
 pub fn err(code: &'static str, message: impl Into<String>) -> HostError {
     HostError { code, message: message.into() }

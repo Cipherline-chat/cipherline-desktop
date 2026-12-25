@@ -1,24 +1,15 @@
 /**
- * ServerCallsSection — the server's "Calls" block at the bottom of the channel
- * list (collapsible right panel, owner 2026-12-12). Every Calls channel and
- * voice channel of the server with its running calls, exactly the rows the
- * right-hand panel used to draw: HuddleButton + HuddleCallCard, voice rows,
- * Calls dividers, drag-to-reorder, drag a participant to another call,
- * rename / end, moderation menus, the join / start / limit / permission
- * gates and the encryption indicator. Like the phone apps
- * (cipherline-native ServersView.swift: the tree, then ONE Calls block closing
- * the list; folding it still shows the channel you are in).
+ * ServerCallsSection — goes around a server's channel list and gives the call rows in it (calls/CallChannelRow.tsx) their
+ * data, actions, menus and dialogs. Until 2026-12-24 this drew a separate "Calls" block at the end of the list; now calls
+ * are rows like any other and sit wherever the server's managers put them.
  *
- * The rows, their state and their dialogs stay in ServerContextPanel and are
- * drawn here through its `section="calls"`: the participant rows share the
- * member menu, the moderation actions and the dialogs with the member list,
- * so one implementation serves both places (see `section` there).
+ * The work is done by ServerContextPanel with `section="calls"`: a person in a call shares the member menu, the moderation
+ * actions and the dialogs with the member list, so one implementation serves both.
  */
 import React from 'react';
 import { ServerContextPanel, type ServerContextPanelProps } from './ServerContextPanel';
 
-/** The panel's props (the Dashboard builds one set for both places); the
- *  panel-only ones (section, Hide, pinned messages) are overridden here. */
+/** The panel's props (the Dashboard builds one set for both places); the panel-only ones are overridden here. */
 export type ServerCallsSectionProps = ServerContextPanelProps;
 
 export const ServerCallsSection: React.FC<ServerCallsSectionProps> = (props) => (

@@ -47,6 +47,7 @@ export * from './automations-v2';
 export * from './app-automations';
 export * from './server-automation-config';
 export * from './blueprint';
+export * from './programFiles';
 export * from './audit-categories';
 export * from './channel-keys';
 export * from './eu-consumer';

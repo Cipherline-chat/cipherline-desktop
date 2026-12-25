@@ -108,7 +108,7 @@ describe('BillingTab cancel: a founder whose price lock is in force gets the big
         await click(buttonByText(/^Cancel subscription$/));
         expect(dq('founder-cancel-prompt')).not.toBeNull();
         expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-        expect(dq('founder-cancel-title')!.textContent).toBe('Cancelling ends your founding price for good');
+        expect(dq('founder-cancel-title')!.textContent).toBe('Canceling ends your founding price for good');
         expect(dq('founder-cancel-now')!.textContent).toContain('$2.50/mo + tax');
         expect(dq('founder-cancel-later')!.textContent).toContain('$4.99/mo + tax');
         const warn = dq('founder-cancel-warning')!.textContent!;

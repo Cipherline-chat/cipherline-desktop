@@ -26,7 +26,7 @@ const prev = (over: Partial<PreviousSession> = {}): PreviousSession => ({
 const input = (over: Partial<BundleInput> = {}): BundleInput => ({
     category: 'crash', trigger: 'auto_crash', now: NOW,
     system: fallbackSystemInfo('0.1.0'), settings: {}, crash: UNCLEAN, previousSession: prev(),
-    scrub: { sensitiveTerms: ['nightowl42', 'Pixel Pirates'], homeDir: 'C:\\Users\\Dawson Kraai' },
+    scrub: { sensitiveTerms: ['nightowl42', 'Pixel Pirates'], homeDir: 'C:\\Users\\Alex Rivera' },
     ...over,
 });
 
@@ -82,14 +82,14 @@ describe('previous_session in the report', () => {
     it('the renderer scrubber runs over it: emails, tokens, home paths and ids do not survive (sensitive TERMS that are also whole words in a structured string are exempt, exactly as in perf_log)', () => {
         const dirty = prev({
             rows: [
-                { t_s: -9, source: 'main', ms: 1, activity: 'mail dawson.kraai@gmail.com' },
+                { t_s: -9, source: 'main', ms: 1, activity: 'mail alex.rivera@gmail.com' },
                 { t_s: -8, source: 'main', ms: 1, activity: 'jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U' },
-                { t_s: -7, source: 'main', ms: 1, activity: 'C:/Users/Dawson Kraai/x.js' },
+                { t_s: -7, source: 'main', ms: 1, activity: 'C:/Users/Alex Rivera/x.js' },
                 { t_s: -6, source: 'main', ms: 1, activity: 'id 3f9a12bc-1d2e-4f50-8a6b-9c0d1e2f3a4b' },
             ],
         });
         const text = JSON.stringify(buildDiagnosticReport(input({ previousSession: dirty })).body.payload.previous_session).toLowerCase();
-        for (const leak of ['dawson', 'gmail', 'eyjhbgci', '3f9a12bc']) expect(text, leak).not.toContain(leak);
+        for (const leak of ['alex', 'gmail', 'eyjhbgci', '3f9a12bc']) expect(text, leak).not.toContain(leak);
     });
 
     it('caps the rows', () => {

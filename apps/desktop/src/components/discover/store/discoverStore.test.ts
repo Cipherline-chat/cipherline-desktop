@@ -21,7 +21,7 @@ function cat(over: Partial<CatalogApp> & { app_id: string }): CatalogApp {
 }
 
 const watch = toStoreApp(cat({ app_id: 'cl.watchparty', name: 'Watch Party', description: 'Watch videos together', category: 'watch', featured: true, featured_rank: 1, trust: 'by_cipherline' }));
-const board = toStoreApp(cat({ app_id: 'cl.boardnight', name: 'Board Night', description: 'Chess and more', category: 'games', featured: true, featured_rank: 3 }));
+const board = toStoreApp(cat({ app_id: 'cl.boardnight', name: 'Table Flip', description: 'Chess and more', category: 'games', featured: true, featured_rank: 3 }));
 const adult = toStoreApp(cat({ app_id: 'x.adult', name: 'Late Night', description: 'grown-ups', category: 'games', age_rating: '18+', trust: 'reviewed' }));
 const all: StoreApp[] = [adult, board, watch];
 
@@ -57,6 +57,8 @@ describe('visibleApps (18+)', () => {
 describe('filterStoreApps', () => {
     it('searches name and description, any case', () => {
         expect(filterStoreApps(all, 'CHESS', null).map((a) => a.app_id)).toEqual(['cl.boardnight']);
+        // Table Flip is still found by its former name and by what it plays, whatever its description says.
+        for (const q of ['board night', 'board games', 'table flip']) expect(filterStoreApps(all, q, null).map((a) => a.app_id), q).toEqual(['cl.boardnight']);
         expect(filterStoreApps(all, '  watch ', null).map((a) => a.app_id)).toEqual(['cl.watchparty']);
         expect(filterStoreApps(all, 'nothing like it', null)).toEqual([]);
     });
@@ -120,6 +122,10 @@ describe('Discover tabs', () => {
         expect(pickTab({ servers: true, apps: true, bots: true }, 'bots')).toBe('bots');
         expect(pickTab({ servers: true, apps: false, bots: true }, 'apps')).toBe('servers');
         expect(pickTab({ servers: false, apps: false, bots: true }, null)).toBe('bots');
+        // Discover public, apps and bots still dark: the compass shows and opens on Servers, even when Apps/Bots is asked for
+        expect(anyStoreTab({ servers: true, apps: false, bots: false })).toBe(true);
+        expect(pickTab({ servers: true, apps: false, bots: false }, 'apps')).toBe('servers');
+        expect(pickTab({ servers: true, apps: false, bots: false }, 'bots')).toBe('servers');
         expect(pickTab({ servers: false, apps: false, bots: false }, 'apps')).toBeNull();
     });
     it('the compass shows when any tab is open', () => {

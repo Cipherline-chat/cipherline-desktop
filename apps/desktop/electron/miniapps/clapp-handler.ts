@@ -25,7 +25,13 @@ export const PRELUDE_PATH = '__cl/prelude.js';
 const NO_WEBRTC_JS = `(function(){var g=globalThis;['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver','RTCSctpTransport','RTCDtlsTransport','RTCIceTransport','RTCCertificate','RTCPeerConnectionIceEvent','RTCDataChannelEvent','WebTransport','WebTransportBidirectionalStream','WebTransportDatagramDuplexStream'].forEach(function(n){try{Object.defineProperty(g,n,{value:undefined,configurable:false,writable:false,enumerable:false});}catch(e){try{delete g[n];}catch(_){}}});})();\n`;
 
 /** What every app document runs first: no WebRTC, and no early connection to a name the app picked (packages/shared/miniapps/netguard.js). */
-export const PRELUDE_JS = NO_WEBRTC_JS + NET_GUARD_JS;
+/**
+ * §32 the drop zone: a file dragged straight onto a frame never reaches the window around it, so the frame says only THAT
+ * one is over it; the window then lays its own drop zone on top (for apps that take files), and the drop lands there.
+ */
+const FILE_DRAG_JS = `(function(){var w=window;if(w===w.top)return;var p=w.parent,post=p.postMessage,last=0;w.addEventListener('dragover',function(e){var t=e.dataTransfer&&e.dataTransfer.types;if(t&&Array.prototype.indexOf.call(t,'Files')>=0&&Date.now()-last>100){last=Date.now();post.call(p,{cl:'filedrag'},'*');}},true);})();\n`;
+
+export const PRELUDE_JS = NO_WEBRTC_JS + FILE_DRAG_JS + NET_GUARD_JS;
 
 /** Insert the prelude <script> after any BOM / comments / doctype, before everything else (never relying on <head>), and tame the page itself. */
 export function injectPrelude(html: string): string {
@@ -58,7 +64,8 @@ export function clappCsp(host: string, ancestors: readonly string[], domains: re
         `img-src ${self} blob: data:${net}`,
         `media-src ${self} blob:${net}`,
         `font-src ${self}`,
-        `connect-src ${self}${net}`,
+        // §34: the same approved hosts over `wss://`, default port. Never `ws:`.
+        `connect-src ${self}${net}${net.replace(/https:\/\//g, 'wss://')}`,
         "frame-src 'none'", "child-src 'none'", "worker-src 'none'", "object-src 'none'",
         "base-uri 'none'", "form-action 'none'",
         `frame-ancestors ${ancestors.length ? ancestors.join(' ') : "'none'"}`,

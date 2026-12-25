@@ -256,7 +256,7 @@ describe('stop, cancel, retry, sign-out', () => {
         expect(getImportJob()!.stopped!.deleted).toBeGreaterThan(0);
     });
 
-    it('Cancel before the server exists (reading the icon): nothing created, phase cancelled', async () => {
+    it('Cancel before the server exists (reading the icon): nothing created, phase canceled', async () => {
         const i = input({ includeImages: true, snapshot: { ...SNAPSHOT, guild: { ...SNAPSHOT.guild, hasIcon: true } } });
         let release!: () => void;
         api.image.mockImplementationOnce(() => new Promise(r => { release = () => r({ ok: false, error: { code: 'x', message: 'cancelled' } }); }));
@@ -266,7 +266,7 @@ describe('stop, cancel, retry, sign-out', () => {
         release();
         await until(() => getImportJob()?.phase !== 'structure');
         expect(getImportJob()!.phase).toBe('cancelled');
-        expect(getImportJob()!.error).toBe('Cancelled. Nothing was created.');
+        expect(getImportJob()!.error).toBe('Canceled. Nothing was created.');
         expect(i.host.importGuild).not.toHaveBeenCalled();
         expect(api.cancel).toHaveBeenCalled();
         expect(importJobRunning()).toBe(false);

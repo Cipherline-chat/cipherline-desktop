@@ -42,6 +42,19 @@ export function stashViewFrame(identity: string, source: string, trackSid: strin
     entries.set(key, { frame, trackSid, timer: setTimeout(() => drop(key), VIEW_FRAME_TTL_MS) });
 }
 
+/**
+ * A view that opens while the old one stays on screen (an overlay over the grid) has nothing stashed:
+ * copy the picture from another element already showing this same track. Null when none has a frame.
+ */
+export function frameFromSibling(elements: readonly unknown[], own: HTMLVideoElement | null): HeldFrame | null {
+    for (const el of elements) {
+        if (el === own || !(el instanceof HTMLVideoElement)) continue;
+        const frame = captureHeldFrame(el, null, 1);
+        if (frame) return frame;
+    }
+    return null;
+}
+
 /** Hand the stashed picture to its new tile (it owns and releases it), or null if none matches. */
 export function takeViewFrame(identity: string, source: string, trackSid: string | undefined): HeldFrame | null {
     const key = keyOf(identity, source);

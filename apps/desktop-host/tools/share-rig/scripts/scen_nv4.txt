@@ -1,2 +1,0 @@
-nv-cur1|window:ShareRigGame|40000|--enc nv --cursor 1
-nv-cur0|window:ShareRigGame|40000|--enc nv --cursor 0

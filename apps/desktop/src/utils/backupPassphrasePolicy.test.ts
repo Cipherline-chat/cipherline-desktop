@@ -17,7 +17,7 @@ describe('judgeBackupPassphrase', () => {
         expect(v.message).toMatch(/stronger passphrase/);
     });
     it('treats the account name as guessable', () => {
-        expect(judgeBackupPassphrase('dawsonkraai', null, zxcvbn, ['dawsonkraai']).ok).toBe(false);
+        expect(judgeBackupPassphrase('alexrivera', null, zxcvbn, ['alexrivera']).ok).toBe(false);
     });
     it('accepts a strong new passphrase', () => {
         const v = judgeBackupPassphrase('correct horse battery staple orbit', null, zxcvbn);

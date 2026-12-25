@@ -150,8 +150,9 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
                     {problemsOf('name')}
                 </div>
                 <div className="mab-field">
-                    <span className="mab-flabel">{i18n.t('Group')}</span>
-                    <ClSelect<string> ariaLabel={i18n.t('Group')} className="mab-sel" value={doc.category} options={categories} onChange={v => change(d => ({ ...d, category: v as AutomationCategory }))} />
+                    <span className="mab-flabel">{i18n.t('Automation group')}</span>
+                    <ClSelect<string> ariaLabel={i18n.t('Automation group')} className="mab-sel" value={doc.category} options={categories} onChange={v => change(d => ({ ...d, category: v as AutomationCategory }))} />
+                    <p className="mcm-hint">{i18n.t('Where it is listed. It changes nothing about what the automation does.')}</p>
                     {problemsOf('category')}
                 </div>
             </div>

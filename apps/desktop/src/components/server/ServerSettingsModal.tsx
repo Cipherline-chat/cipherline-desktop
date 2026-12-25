@@ -198,7 +198,7 @@ type Tab = ServerSettingsTab;
 const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
     { get name() { return i18n.t('Server'); },                ids: ['overview', 'storage'] },
     { get name() { return i18n.t('People'); },                ids: ['members', 'roles', 'invites'] },
-    { get name() { return i18n.t('Customise'); },             ids: ['emojis', 'stickers'] },
+    { get name() { return i18n.t('Customize'); },             ids: ['emojis', 'stickers'] },
     // Moderation UX (SPEC 1.1): five moderation destinations, not nine. Bans are a Members filter chip (UX-1).
     { get name() { return i18n.t('Safety & moderation'); },   ids: ['safety', 'rules', 'moderation', 'audit'] },
     // (No "My activity": a member's own page, it moved to the server menu as "Leaderboard & my activity", UX round 2026-12-02.)

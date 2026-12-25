@@ -58,7 +58,7 @@ export function nvidiaVaapiOutcomeText(o: NvidiaVaapiOutcome, status: NvidiaVaap
                 ? 'Installed. One more step: ' + (status.modesetNote ?? '')
                 : 'Installed. Restart Cipherline to use it.';
         case 'not_found': return 'Your software sources don’t offer this package (on Fedora it comes from RPM Fusion). Use the command below instead.';
-        case 'denied': return 'The installation wasn’t authorised, so nothing was installed.';
+        case 'denied': return 'The installation wasn’t authorized, so nothing was installed.';
         case 'unavailable': return 'This system can’t install packages from here. Use the command below instead.';
         case 'busy': return 'An installation is already running.';
         case 'unsupported': return 'Nothing to install on this computer.';

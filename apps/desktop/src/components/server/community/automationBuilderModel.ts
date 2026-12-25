@@ -8,6 +8,7 @@
  * (`AutomationDocV2`, see automationTree.ts for the tree edits); every function here that takes a document takes either version and answers
  * a v1 document exactly as before. What is SENT is `storedForm(doc)`: the v1 form when the automation is simple, so an older API still takes it.
  */
+import type { AutomationRowView } from './automationsModel';
 import {
     AUTOMATION_LIMITS, AUTOMATION_SCHEMA, automationTriggers, flattenActions, isAutomationV2, isIfStep, isValidTimeZone, nextScheduleRuns, triggerHasMember,
     validateAutomation, validateAutomationV2,
@@ -202,6 +203,23 @@ export const CATEGORY_OPTIONS: Array<{ value: AutomationCategory; label: string 
     { value: 'protect', get label() { return i18n.t('Protect'); } }, { value: 'welcome', get label() { return i18n.t('Welcome'); } }, { value: 'roles', get label() { return i18n.t('Roles'); } }, { value: 'activity', get label() { return i18n.t('Activity and levels'); } },
     { value: 'schedule', get label() { return i18n.t('Schedule'); } }, { value: 'notify', get label() { return i18n.t('Notify'); } },
 ];
+/** The list in its automation groups, in the order the builder offers them (owner 2026-12-24: the builder asked for a group and
+ *  nothing showed it). A heading stands before the first of each group; with one group only there is nothing to tell apart. */
+export function byGroup(rows: readonly AutomationRowView[]): Array<{ row: AutomationRowView; heading: string | null }> {
+    const order = CATEGORY_OPTIONS.map(c => c.value as string);
+    const rank = (r: AutomationRowView) => { const i = order.indexOf(r.category); return i < 0 ? order.length : i; };
+    const sorted = rows.map((row, i) => ({ row, i })).sort((a, b) => rank(a.row) - rank(b.row) || a.i - b.i).map(x => x.row);
+    const several = new Set(rows.map(rank)).size > 1;
+    return sorted.map((row, i) => ({
+        row,
+        heading: several && (i === 0 || rank(sorted[i - 1]!) !== rank(row)) ? CATEGORY_OPTIONS[rank(row)]?.label ?? i18n.t('Auto-replies') : null,
+    }));
+}
+
+/**
+ * Yours: the saved automations in words, where each runs, On / Test only / Paused, and the few things you do to one. `readOnly` (a moderator):
+ * the same rows with only View and Run log; no switch, no Turn on, no menu.
+ */
 export const categoryFor = (kind: string): AutomationCategory => (
     kind === 'app_submission' ? 'notify' : kind === 'app_submission_approved' || kind === 'app_verification_passed' ? 'roles'
         : kind === 'app_submission_rejected' || kind === 'app_verification_failed' ? 'protect' :

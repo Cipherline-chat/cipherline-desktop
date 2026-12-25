@@ -10,24 +10,29 @@ import { buildChannelTree } from './channelTree';
 const src = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
 
 describe('ServerChannelList: app channels', () => {
-    it('the tree is fed text channels and app channels, nothing else', () => {
-        expect(src).toContain("filter(c => c.kind === 'text' || isAppChannel(c))");
+    it('the tree is fed text channels, app channels and calls, nothing else (hidden kinds stay hidden)', () => {
+        expect(src).toMatch(/const isListed = \(c: ChannelInfo\) => c\.kind === 'text' \|\| isAppChannel\(c\) \|\| isCall\(c\);/);
     });
     it('an app row is drawn by AppChannelRow, which opens the app itself (click), never as a selected channel', () => {
-        expect(src).toMatch(/isAppChannel\(ch\)\) return appRunsOnDesktop\(.{0,80}\) \? <AppChannelRow /);
+        expect(src).toMatch(/if \(isAppChannel\(ch\)\) \{\s*return \([\s\S]{0,600}<AppChannelRow/);
+        // Desktop, phone or both: an app that does not run here keeps its row (the row says so).
+        expect(src).not.toContain('appRunsOnDesktop');
         const row = src.slice(src.indexOf('<AppChannelRow '), src.indexOf('/>', src.indexOf('<AppChannelRow ')));
         expect(row).not.toContain('onSelectChannel');
     });
     it('with an app open, a click on a channel puts its chat beside it and never closes the app (owner 2026-12-13)', () => {
-        expect(src).toContain('onClick={() => { onSelectChannel(ch); if (stageHere) miniappsStore.showCompanion(server.server_id); }}');
+        expect(src).toContain('onClick={() => { onSelectChannel(ch); rememberChannel(server.server_id, ch.channel_id); if (stageHere) miniappsStore.showCompanion(server.server_id); }}');
         expect(src).not.toContain('miniappsStore.closeStage()');
     });
-    it('the app row menu has no unread, notification, edit or delete entries', () => {
+    it('the app row menu has the unread and mute entries of a channel (§25.4) and no edit or delete ones', () => {
         const a = src.indexOf('const buildChannelMenu');
         const body = src.slice(a, src.indexOf('const hasUnread', a));
         expect(body).toContain('if (isAppChannel(ch))');
         expect(body).not.toContain('Edit Channel');
-        expect(body).not.toContain('Mark as Read');
+        const app = body.slice(0, body.indexOf('const hasUnread') < 0 ? body.length : body.indexOf('const hasUnread'));
+        expect(app).toContain('Mark as Read');
+        expect(app).toContain('buildMuteItems');
+        expect(app).not.toContain('Delete Channel');
     });
     it('buildChannelTree places an app channel with the text channels', () => {
         const mk = (id: string, kind: string, position: number) => ({ channel_id: id, server_id: 's', kind, name: id, position, parent_category_id: null }) as never;

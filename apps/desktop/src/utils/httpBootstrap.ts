@@ -3,6 +3,7 @@ import { APP_VERSION, API_BASE } from '../constants';
 import { initNetTiming } from './netTiming';
 import { miniappsHost } from '../miniapps/host';
 import { MINIAPPS_FEATURE_HEADER, MINIAPPS_FEATURE_VALUE } from '../miniapps/contract';
+import { publishProofHeaders } from './publishProof';
 import { callServerHeaders, ensureFreshRegionForStart, startCallServerProbe } from './callServers';
 import { dispatchSuspended, dispatchUpgradeRequired, isSuspendedResponse, toNotice } from './clientControl';
 
@@ -64,6 +65,11 @@ axios.interceptors.request.use(async (config) => {
 // Multi-city call servers: on call start / join, say which cities this build can reach and which is nearest.
 // Adds nothing to any other request, and an API with the switch off ignores both headers.
 axios.interceptors.request.use(async (config) => {
+    // Publish only after proof (utils/publishProof.ts): every call-token mint asks for a token that cannot publish
+    // until this client has proven its E2EE is on. Older APIs ignore the header. Stamped before anything that can wait or throw.
+    try {
+        for (const [k, v] of Object.entries(publishProofHeaders(config.url, config.method))) config.headers[k] = v;
+    } catch { /* best-effort */ }
     try {
         // A VPN switch or a moved laptop fires no network event: re-measure before a START (at most 1.5 s).
         await ensureFreshRegionForStart(config.url);

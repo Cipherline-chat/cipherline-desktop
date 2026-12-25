@@ -5,6 +5,11 @@
 import { t } from '../i18n';
 import { clock, type GameDetail } from './richPresence';
 
+/** "Playing <game>", or "In <app>" when the activity is an app's status. */
+export function activityText(game: string, detail: GameDetail | null | undefined): string {
+    return detail?.app ? t('In {app}', { app: game }) : t('Playing {game}', { game });
+}
+
 /** "Party 2 of 5", or null. */
 export function partyLine(d: GameDetail | null | undefined): string | null {
     return d && d.partyMax !== null && d.partySize !== null ? t('Party {partySize} of {partyMax}', { partySize: d.partySize, partyMax: d.partyMax }) : null;
@@ -41,5 +46,5 @@ export function detailSummary(d: GameDetail | null | undefined): string | null {
  */
 export function sharedPreviewLines(game: string | null, detail: GameDetail | null, share: boolean, shareDetails: boolean, now: number): string[] | null {
     if (!game || !share) return null;
-    return [t('Playing {game}', { game }), ...(shareDetails ? detailLines(detail, now) : [])];
+    return [activityText(game, detail), ...(shareDetails ? detailLines(detail, now) : [])];
 }

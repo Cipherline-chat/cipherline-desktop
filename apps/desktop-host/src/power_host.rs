@@ -58,6 +58,7 @@ mod imp {
 
     fn emit_resumed(app: &AppHandle, reason: &str, asleep: Option<Duration>, locked: Option<Duration>) {
         let at = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        crate::repaint_host::woke(app);
         let _ = app.emit(
             "cl:resumed",
             json!({ "reason": reason, "asleepMs": asleep.map(|d| d.as_millis() as u64), "lockedMs": locked.map(|d| d.as_millis() as u64), "at": at }),

@@ -34,7 +34,7 @@ export type RefLinkOutcome =
 
 export const REF_LINK_TOASTS = {
     self: { kind: 'info' as const, get title() { return t('That’s your own code'); }, get message() { return t('Share it with a friend so they can add you.'); } },
-    not_found: { kind: 'warning' as const, get title() { return t('Link not recognised'); }, get message() { return t('That link doesn’t match an account.'); } },
+    not_found: { kind: 'warning' as const, get title() { return t('Link not recognized'); }, get message() { return t('That link doesn’t match an account.'); } },
     error: { kind: 'error' as const, get title() { return t('Couldn’t look that up'); }, get message() { return t('Check your connection and try the link again.'); } },
 };
 

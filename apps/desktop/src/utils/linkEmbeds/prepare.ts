@@ -53,7 +53,7 @@ import {
 import { embedUrlsOf } from '../formatting/plainText';
 import { embedKindOf } from '../formatting/embedKind';
 import { inviteCodeFromUrl } from '../formatting/inviteLinks';
-import { AVATAR_MAX_EDGE, SITE_ICON_MAX_EDGE, SNAPSHOT_MAX_EDGE, bytesToBase64, reencodeThumb, type EncodedThumb } from './thumb';
+import { AVATAR_MAX_EDGE, SITE_ICON_MAX_EDGE, SNAPSHOT_MAX_EDGE, bytesToBase64, reencodeThumb, shrinkThumb, type EncodedThumb } from './thumb';
 import { tikTokRefOf, twitchRefOf } from './providerLinks';
 import { designedThumb, type DesignSpec } from './designedThumb';
 import { grabFrame, type FrameGrab } from './frameGrab';
@@ -429,16 +429,16 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 async function thumbFor(t: EncodedThumb | undefined, upload: ThumbUploader | null, budgetMs: number): Promise<EmbedImage | undefined> {
     if (!t) return undefined;
-    const base = { mime: t.mime, width: t.width, height: t.height, ...(t.designed ? { designed: true as const } : {}) };
-    if (t.blob.size <= LINK_EMBED_THUMB_INLINE_MAX_BYTES) {
-        return { ...base, inline_b64: bytesToBase64(new Uint8Array(await t.blob.arrayBuffer())) };
+    const fields = (x: EncodedThumb) => ({ mime: x.mime, width: x.width, height: x.height, ...(x.designed ? { designed: true as const } : {}) });
+    const inline = async (x: EncodedThumb) => ({ ...fields(x), inline_b64: bytesToBase64(new Uint8Array(await x.blob.arrayBuffer())) });
+    if (t.blob.size <= LINK_EMBED_THUMB_INLINE_MAX_BYTES) return inline(t);
+    if (upload) {
+        try {
+            return { ...fields(t), ...(await withTimeout(upload(t.blob), budgetMs)) };
+        } catch { /* too slow or refused: the small copy below */ }
     }
-    if (!upload) return undefined;
-    try {
-        return { ...base, ...(await withTimeout(upload(t.blob), budgetMs)) };
-    } catch {
-        return undefined;
-    }
+    const small = await shrinkThumb(t, LINK_EMBED_THUMB_INLINE_MAX_BYTES);
+    return small ? inline(small) : undefined;
 }
 
 /** The copy of the media, uploaded once (an upload that outlives the deadline keeps going); undefined when not (yet) up. */

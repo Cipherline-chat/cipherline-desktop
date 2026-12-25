@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import {
     EMOJI_TABS, MY_EMOJI_TAB, PLACEHOLDER_HIDE_CSS, SERVER_EMOJI_TAB, buildEmojiTabCategories, emptyTabForLabel, isEmptyPlaceholderId,
     OTHER_SERVERS_CATEGORY_ID, OTHER_SERVERS_PLACEHOLDER, buildOtherServerCategories,
+    SERVER_HEADING_MAX, shortServerName,
 } from './emojiPickerTabs';
 import { useEmptyTabOverlay } from './useEmptyTabOverlay';
 import { EmojiPickerEmptyState } from './EmojiPickerEmptyState';
@@ -258,5 +259,24 @@ describe('Other servers group (owner 2026-12-12)', () => {
     });
     it('the anchor placeholder is hidden like the other placeholders', () => {
         expect(PLACEHOLDER_HIDE_CSS).toContain(`button[title="${OTHER_SERVERS_PLACEHOLDER}"]`);
+    });
+});
+
+describe('without My Emojis (in-chat apps, contract §21)', () => {
+    it('only the server tab, and it can still be reported empty', () => {
+        const mine = [{ id: 'p_1', name: 'me', src: 'x' }];
+        expect(buildEmojiTabCategories([], mine, 'ph', true, false)).toMatchObject({ categories: [{ id: 'server_emojis' }], emptyTabs: ['server'] });
+        expect(buildEmojiTabCategories([], mine, 'ph', false, false).categories).toEqual([]);
+    });
+});
+
+describe('shortServerName', () => {
+    it('leaves a short name alone and cuts a long one with "..."', () => {
+        expect(shortServerName('Gaming')).toBe('Gaming');
+        expect(shortServerName('x'.repeat(SERVER_HEADING_MAX))).toBe('x'.repeat(SERVER_HEADING_MAX));
+        expect(shortServerName('x'.repeat(60))).toBe(`${'x'.repeat(SERVER_HEADING_MAX)}...`);
+    });
+    it('never splits an emoji in two', () => {
+        expect(shortServerName('🎮'.repeat(40))).toBe(`${'🎮'.repeat(SERVER_HEADING_MAX)}...`);
     });
 });

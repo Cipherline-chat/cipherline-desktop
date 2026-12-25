@@ -25,7 +25,7 @@ const themeById = (id: string) => {
 };
 
 describe('roleSecondaryHex — when a role is a gradient', () => {
-    it('needs both colours, a valid packed RGB, and two DIFFERENT colours', () => {
+    it('needs both colors, a valid packed RGB, and two DIFFERENT colors', () => {
         expect(roleSecondaryHex({ color: 0x112233, secondary_color: 0x445566 })).toBe('#445566');
         expect(roleSecondaryHex({ color: -1, secondary_color: 0x445566 })).toBeNull();      // no primary
         expect(roleSecondaryHex({ color: 0x112233, secondary_color: -1 })).toBeNull();      // explicit none
@@ -82,7 +82,7 @@ describe('buildMemberRoleDecor / buildMemberRoleSecondary', () => {
         { user_id: 'u-null', role_ids: null },
     ];
 
-    it("gradient follows the member's COLOUR role; icon follows the highest icon role", () => {
+    it("gradient follows the member's COLOR role; icon follows the highest icon role", () => {
         const decor = buildMemberRoleDecor(members, roles, 's1');
         expect(decor['u-both'].secondary).toBe('#ec4899');
         expect(decor['u-both'].icon).toMatchObject({ kind: 'emoji', emoji: '🛡️' });
@@ -92,7 +92,7 @@ describe('buildMemberRoleDecor / buildMemberRoleSecondary', () => {
         expect(decor['u-null']).toBeUndefined();
     });
 
-    it('a higher SOLID colour role hides a lower gradient (Discord: the top colour role decides)', () => {
+    it('a higher SOLID color role hides a lower gradient (Discord: the top color role decides)', () => {
         const r = [
             role({ role_id: 'top', position: 9000, color: 0x23cf65 }),
             role({ role_id: 'grad', position: 1000, color: 0x112233, secondary_color: 0x445566 }),
@@ -109,12 +109,12 @@ describe('buildMemberRoleDecor / buildMemberRoleSecondary', () => {
 });
 
 describe('roleNameStyle — gradient text with an accessible fallback', () => {
-    it('solid colour exactly as before when there is no gradient; fallback when no colour', () => {
+    it('solid color exactly as before when there is no gradient; fallback when no color', () => {
         expect(roleNameStyle('#25e0c8', null, 'var(--cl-bright)', DARK_THEME)).toEqual({ style: { color: '#25e0c8' } });
         expect(roleNameStyle(null, '#ec4899', 'var(--cl-bright)', DARK_THEME)).toEqual({ style: { color: 'var(--cl-bright)' } });
     });
 
-    it('gradient = class + both stops, and `color` stays the primary (forced-colours / selection fallback)', () => {
+    it('gradient = class + both stops, and `color` stays the primary (forced-colors / selection fallback)', () => {
         const s = roleNameStyle('#f5a623', '#ec4899', 'var(--cl-bright)', DARK_THEME);
         expect(s.className).toBe('cl-role-gradient');
         expect(s.style).toMatchObject({ color: '#f5a623', '--cl-role-a': '#f5a623', '--cl-role-b': '#ec4899' });
@@ -139,7 +139,7 @@ describe('roleNameStyle — gradient text with an accessible fallback', () => {
         }
     });
 
-    it('two stops that collapse to the same readable colour render solid', () => {
+    it('two stops that collapse to the same readable color render solid', () => {
         expect(roleNameStyle('#123456', '#123456', 'x', DARK_THEME).className).toBeUndefined();
     });
 });
@@ -184,7 +184,7 @@ describe('audit log: role icon + gradient edits read as sentences', () => {
     });
     it('gradient added / changed / removed', () => {
         expect(entry({ secondary_color: -1 }, { secondary_color: 255 }).details).toEqual(['Gradient added']);
-        expect(entry({ secondary_color: 255 }, { secondary_color: 256 }).details).toEqual(['Gradient colour changed']);
+        expect(entry({ secondary_color: 255 }, { secondary_color: 256 }).details).toEqual(['Gradient color changed']);
         expect(entry({ secondary_color: 255 }, { secondary_color: -1 }).details).toEqual(['Gradient removed']);
     });
 });

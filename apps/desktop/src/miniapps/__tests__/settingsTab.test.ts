@@ -84,7 +84,7 @@ describe('settings.set, access.get and the opens need Manage (§5.5)', () => {
     });
     it('a member who does not manage the app is refused every one of them', async () => {
         const { h, opened } = open({ manage: false });
-        for (const [m, p] of [['settings.set', { values: { greeting: 'x' } }], ['access.get', {}], ['ui.openSettings', {}], ['ui.openPermissions', {}]] as const) {
+        for (const [m, p] of [['settings.set', { values: { greeting: 'x' } }], ['access.get', {}], ['ui.openSettings', {}], ['ui.openPermissions', {}], ['ui.unsaved', { unsaved: true }], ['ui.ownSettings', {}]] as const) {
             await expect(h[m](p as never)).rejects.toMatchObject({ code: 'MINIAPP_NOT_ALLOWED' });
         }
         expect(patched).toEqual([]);
@@ -95,6 +95,12 @@ describe('settings.set, access.get and the opens need Manage (§5.5)', () => {
         await h['ui.openSettings']({});
         await h['ui.openPermissions']({ action: 'forms.manage' });
         expect(opened).toEqual([['settings', undefined], ['permissions', 'forms.manage']]);
+    });
+    it('ui.unsaved and ui.ownSettings are taken outside the settings page too, and does nothing there', async () => {
+        const { h, opened } = open();
+        await expect(h['ui.unsaved']({ unsaved: true })).resolves.toBeUndefined();
+        await expect(h['ui.ownSettings']({})).resolves.toBeUndefined();
+        expect(opened).toEqual([]);
     });
 });
 
@@ -121,5 +127,8 @@ describe('cards and links (§9.5)', () => {
         expect(Miniapps.parseAppLink(copied[0])?.payload).toBe('{"form":"f1"}');
         expect(toasts).toHaveLength(1);
         await expect(h['chat.copyLink']({ title: 'x', payload: [1] })).rejects.toMatchObject({ code: 'MINIAPP_BAD_REQUEST' });
+        // `$…` keys are Cipherline's own (a room invite, §19.4).
+        await expect(h['chat.copyLink']({ title: 'x', payload: { $room: 'r', c: 'c' } })).rejects.toMatchObject({ code: 'MINIAPP_BAD_REQUEST' });
+        expect(copied).toHaveLength(1);
     });
 });

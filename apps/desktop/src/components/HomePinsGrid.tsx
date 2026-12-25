@@ -196,7 +196,7 @@ export function HomePinsGrid<P extends { item: PinnedHomeItem }>({
             onDragEnd: ({ active, over }) => over && over.id !== active.id
                 ? describePinMove(name(active.id), pos(over.id) - 1, keys.length)
                 : `${name(active.id)} dropped back at position ${pos(active.id)} of ${keys.length}.`,
-            onDragCancel: ({ active }) => `Move cancelled. ${name(active.id)} stays at position ${pos(active.id)} of ${keys.length}.`,
+            onDragCancel: ({ active }) => `Move canceled. ${name(active.id)} stays at position ${pos(active.id)} of ${keys.length}.`,
         };
     }, [keys, name]);
 

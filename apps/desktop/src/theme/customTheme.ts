@@ -192,7 +192,7 @@ export const CUSTOM_THEME_ERROR_TEXT: Readonly<Record<CustomThemeError, string>>
     get 'too-large'() { return i18n.t('That theme is too large.'); },
     get 'bad-version'() { return i18n.t('That theme was made by a newer Cipherline. Update to use it.'); },
     get 'bad-base'() { return i18n.t('That theme has no valid base (dark or light).'); },
-    get 'bad-colour'() { return i18n.t('That theme contains something that is not a colour.'); },
+    get 'bad-colour'() { return i18n.t('That theme contains something that is not a color.'); },
     get 'bad-name'() { return i18n.t('That theme has an invalid name.'); },
     get 'bad-code'() { return i18n.t('That is not a theme code. Codes start with clth1.'); },
 };

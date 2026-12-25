@@ -170,7 +170,7 @@ function startFrameMeter(ms) {
     'encryptMessage', 'encryptMessageV2', 'decryptMessage',
     // channels
     'encryptChannelMessage', 'decryptChannelMessage', 'decryptChannelMessages', 'setChannelKey', 'getChannelKey', 'getLatestChannelEpoch',
-    'getLatestChannelEpochRotatesAt', 'listChannelEpochs', 'getChannelKeyFingerprint', 'listChannelEpochFingerprints',
+    'getLatestChannelEpochRotatesAt', 'listChannelEpochs', 'exportAllChannelKeys', 'installTransferredChannelKeys', 'getChannelKeyFingerprint', 'listChannelEpochFingerprints',
     'discardChannelKey', 'discardChannelKeyIfFingerprint', 'rotateChannelKey', 'setProtectedEpochs',
     // key fast paths: history links + invite key copies (src/key_links.rs)
     'makeHistoryLink', 'openHistoryLink', 'makeInviteCopy', 'openInviteCopy',
@@ -538,7 +538,11 @@ function startFrameMeter(ms) {
   };
   try {
     window.addEventListener('change', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'file') _resolveFiles(t.files); }, true);
-    window.addEventListener('drop', (e) => _resolveFiles(e.dataTransfer && e.dataTransfer.files), true);
+    window.addEventListener('drop', (e) => {
+      // A drop on an app's drop zone gives no path to anybody: apps in Next take files by their button (see below).
+      if (e.target && e.target.closest && e.target.closest('[data-cl-app-drop]')) return;
+      _resolveFiles(e.dataTransfer && e.dataTransfer.files);
+    }, true);
   } catch { /* no window yet */ }
 
   // ── Theme, before the page loads (preload.ts: the synchronous theme:get-sync) ──
@@ -597,6 +601,9 @@ function startFrameMeter(ms) {
       choose: () => host('storageLocationChoose'),
       preflightDefault: () => host('storageLocationPreflightDefault'),
       startMove: (token) => host('storageLocationStartMove', String(token)),
+      attachChoose: () => host('storageLocationAttachChoose'),
+      attachConfirm: (token, recoveryKey) => host('storageLocationAttachConfirm', String(token), typeof recoveryKey === 'string' ? recoveryKey : null),
+      detach: () => host('storageLocationDetach'),
       recheck: () => host('storageLocationRecheck'),
       restart: () => host('storageLocationRestart'),
       onStatus: (cb) => listen('cl:storage-status', (e) => { if (e && typeof e.reachable === 'boolean') cb(e); }),
@@ -788,8 +795,8 @@ function startFrameMeter(ms) {
     checkForUpdatesNow: () => host('updaterCheckNow'),
     retryUpdate: () => host('updaterRetry'),
     quitAndInstall: () => host('updaterQuitAndInstall'),
-    getUpdateChannel: () => host('updaterGetChannel'), // Next has one feed: staging
-    setUpdateChannel: () => host('updaterSetChannel'),
+    getUpdateChannel: () => host('updaterGetChannel'),
+    setUpdateChannel: (channel) => host('updaterSetChannel', channel),
     onGpuProcessRestarted: on('cl:gpu-restarted'),
     reportGpuRecovery: (report) => host('reportGpuRecovery', report).then(() => undefined),
     onRendererResponsive: on('cl:renderer-responsive'),
@@ -903,6 +910,17 @@ function startFrameMeter(ms) {
   // http://clapp.localhost scheme, the bundle cache and the CPU/memory monitor stay in the host; the renderer only sees
   // opened records and frame addresses (apps/desktop/src/miniapps/host.ts wraps this object).
   const mini = (name) => (a) => call(name, a === undefined ? null : a);
+  const filesCall = (method, op, args) => {
+    const bytes = args && args.bytes;
+    if (bytes != null && typeof bytes === 'object') {
+      const rest = Object.assign({}, args, { bytes: null });
+      return putCall(method, 1, { op, args: rest }, bytes);
+    }
+    return call(method, { op, args: args === undefined ? null : args }).then((r) => (
+      op === 'read' && r && r.ok === true && r.value && typeof r.value.bytes === 'string'
+        ? { ok: true, value: { bytes: toAB(r.value.bytes), eof: r.value.eof === true } }
+        : r));
+  };
   Object.assign(api, {
     miniapps: {
       ensureRelease: mini('miniappsEnsureRelease'),
@@ -930,6 +948,17 @@ function startFrameMeter(ms) {
       shelfPut: (a) => call('miniappsShelfPut', { install_id: a && a.install_id, name: a && a.name, sealed: a && a.sealed != null ? toB64(a.sealed) : null }),
       shelfGet: (a) => call('miniappsShelfGet', a).then((r) => (r && r.ok === true && r.value && typeof r.value.b64 === 'string' ? { ok: true, value: fromB64(r.value.b64) } : r)),
       shelfRemoveInstall: mini('miniappsShelfRemoveInstall'),
+      // The helper connection (contract 37.1, src/miniapps/helper.rs): keys stay in the host, envelopes cross.
+      helper: mini('miniappsHelper'),
+      // Files and transfers (contract 32, src/miniapps/files/). Handles only; a path never reaches this page. Bytes going
+      // to disk cross as the raw request body, bytes read come back as base64.
+      files: (op, args) => filesCall('miniappsFiles', op, args),
+      filesMany: (op, args) => filesCall('miniappsFilesMany', op, args),
+      // Dropping a file on an app is not in Next yet (it needs a try on Windows first): the drop zone says so, and the
+      // member adds files with the app's button.
+      fileDrop: false,
+      filesTakeDrop: () => Promise.resolve({ ok: false, code: 'MINIAPP_UNSUPPORTED', message: 'files are added with the button' }),
+      onTransfer: (cb) => listen('cl:miniapps-transfer', (t) => { if (t && typeof t.id === 'string') cb(t); }),
       onFrameStopped: (cb) => listen('cl:miniapps-frame-stopped', (m) => { if (m && typeof m.frame_id === 'string' && typeof m.reason === 'string') cb({ frame_id: m.frame_id, reason: m.reason }); }),
       onPointerDown: (cb) => listen('cl:miniapps-pointer-down', (p) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) cb({ x: p.x, y: p.y }); }),
       onPressKey: (cb) => listen('cl:miniapps-press-key', () => cb()),
@@ -943,11 +972,19 @@ function startFrameMeter(ms) {
         close: mini('miniappsWebClose'),
         still: (a) => call('miniappsWebStill', a).then((r) => (r && r.ok === true && typeof r.value === 'string' ? { ok: true, value: fromB64(r.value) } : r)),
         address: mini('miniappsWebAddress'),
+        picked: mini('miniappsWebPicked'),
+        // No `snapshot` yet: the card picture (web_win.rs) has compiled and never run on Windows. Without the member the
+        // renderer draws its stand-in picture. See tools/parity-known-gaps.txt.
         focus: mini('miniappsWebFocus'),
         // "Broken" while this computer has no network is "offline" for the member.
         onEvent: (cb) => listen('cl:miniapps-web-event', (e) => { if (e && typeof e.slot === 'string') cb(e.why === 'broken' && navigator.onLine === false ? { ...e, why: 'offline' } : e); }),
       },
       onFrameKey: (cb) => listen('cl:miniapps-frame-key', () => cb()),
+      // `ui.openLink` (contract 33, src/miniapps/links.rs): the host checks and rebuilds the address again.
+      openLink: (url) => call('miniappsOpenLink', url),
+      // Esc while the keyboard is inside an app or video frame: the host says Esc went down, this page knows where
+      // focus is (Electron reads `wc.focusedFrame.parent`). Esc in Cipherline's own page is that page's own business.
+      onFrameEscape: (cb) => listen('cl:miniapps-frame-escape', () => { const a = document.activeElement; if (a && a.tagName === 'IFRAME') cb(); }),
     },
   });
 
@@ -1024,6 +1061,9 @@ function startFrameMeter(ms) {
     document.head.appendChild(style);
     const bar = document.createElement('div');
     bar.id = 'cl-next-caption';
+    // Screen Lock (desktop utils/lockIsolation.ts) makes every other child of <body> inert. These
+    // are the window's own buttons (Electron's are native, outside the page), so they stay live.
+    bar.setAttribute('data-lock-exempt', '');
     const btn = (glyph, label, cls, onClick) => {
       const b = document.createElement('button');
       b.textContent = glyph; b.title = label; b.setAttribute('aria-label', label);

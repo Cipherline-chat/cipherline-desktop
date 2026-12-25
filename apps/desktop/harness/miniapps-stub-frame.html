@@ -13,7 +13,7 @@
   li{padding:4px 8px;border-radius:8px;background:var(--rs,#221f2d);font-size:12px}
   button{font:inherit;padding:6px 12px;border-radius:8px;border:0;background:var(--lm,#8f7aff);color:#fff;cursor:pointer}
 </style></head><body>
-<header><h1 id="t">Board Night</h1><span class="pill" id="who">…</span><button id="b">Invite</button></header>
+<header><h1 id="t">Table Flip</h1><span class="pill" id="who">…</span><button id="b">Invite</button></header>
 <main><div class="board" id="board"></div></main>
 <ul id="log"><li>waiting for the host…</li></ul>
 <script>
@@ -40,7 +40,7 @@
     port.postMessage({ cl: 'hello_ack', v: 1, sdk: 'stub-1' });
     call('app.ready').then(async (ctx) => {
       theme(ctx.theme);
-      document.getElementById('t').textContent = ctx.app.id === 'cl.calendar' ? 'Event Calendar' : 'Board Night';
+      document.getElementById('t').textContent = ctx.app.id === 'cl.calendar' ? 'Event Calendar' : 'Table Flip';
       document.getElementById('who').textContent = ctx.session.mode === 'shared' ? 'Shared' : 'Private game';
       document.getElementById('log').innerHTML = '';
       log('ready · ' + ctx.layout + ' · ' + ctx.locale);

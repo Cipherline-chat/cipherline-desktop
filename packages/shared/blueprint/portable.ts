@@ -6,6 +6,7 @@
 import type { BlueprintV1 } from './types';
 import { BLUEPRINT_SCHEMA } from './types';
 import { EVERYONE_REF, isUuid, mapRefFields } from './refs';
+import { isCallsChannelKind, listKindOfCategoryKind, mergeTopLevel } from '../channel-layout';
 
 export interface PortableResult { doc: BlueprintV1; warnings: string[] }
 
@@ -44,15 +45,31 @@ export function normalizeDescribed(bp: BlueprintV1): PortableResult {
     return { doc, warnings };
 }
 
+/**
+ * A server's own position numbers mean nothing outside it: at the top level they also say where loose items sit between the categories
+ * (channel-layout.ts TOP_BAND_BASE). A file numbers what the channel list DRAWS, top to bottom, text and calls categories in one order.
+ */
+function topPositions(s: NonNullable<BlueprintV1['structure']>): Map<string, number> {
+    const refs = new Set(s.categories.map((c) => c.ref));
+    const order = mergeTopLevel(
+        s.channels.filter((c) => !c.category || !refs.has(c.category)).map((c) => ({ kind: 'channel' as const, id: c.ref, position: c.position, calls: isCallsChannelKind(c.kind) })),
+        s.categories.filter((c) => !c.parent).map((c) => ({ id: c.ref, position: c.position, calls: listKindOfCategoryKind(c.kind) === 'calls' })),
+    );
+    const out = new Map<string, number>();
+    for (const type of ['leaf', 'category'] as const) order.filter((e) => e.type === type).forEach((e, i) => out.set(e.item.id, (i + 1) * 1000));
+    return out;
+}
+
 export function toPortable(bp: BlueprintV1): PortableResult {
     const { doc, warnings } = normalizeDescribed(bp);
     const out: BlueprintV1 = { ...doc, meta: { ...doc.meta } };
     if (out.structure) {
+        const top = topPositions(out.structure);
         out.structure = {
             ...out.structure,
             roles: out.structure.roles.filter((r) => r.ref !== EVERYONE_REF).map(({ id: _i, ...r }) => (void _i, r)),
-            categories: out.structure.categories.map(({ id: _i, ...c }) => (void _i, c)),
-            channels: out.structure.channels.map(({ id: _i, ...c }) => (void _i, c)),
+            categories: out.structure.categories.map(({ id: _i, ...c }) => (void _i, { ...c, position: top.get(c.ref) ?? c.position })),
+            channels: out.structure.channels.map(({ id: _i, ...c }) => (void _i, { ...c, position: top.get(c.ref) ?? c.position })),
             ...(out.structure.dividers ? { dividers: out.structure.dividers.map(({ id: _i, position: _p, ...d }) => (void _i, void _p, d)) } : {}),
         };
     }

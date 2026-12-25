@@ -9,6 +9,7 @@ import { EGG_FOUND_EVENT, eggsFoundCount } from '../utils/eggProgress';
 import { resolveProfileBadgeColor } from '../utils/profileBadges';
 import { achievementById, ACHIEVEMENT_IDS, type AchievementDef } from '../utils/achievements/catalog';
 import { unlockToastText, unlockToastDelayMs, BOOT_TOAST_GATHER_MS } from '../utils/achievements/format';
+import { setupQuietMs } from '../utils/setupQuiet';
 import { bindTracker, createTracker, type AchievementsTracker } from '../utils/achievements/tracker';
 import { hasCustomProfile } from '../utils/achievements/state';
 import { sameTop, type PlayedGame } from '../utils/achievements/mostPlayed';
@@ -37,6 +38,7 @@ const TIER_RANK = { bronze: 0, silver: 1, gold: 2 } as const;
  *      prefers-reduced-motion; the icon never animates). Unlocks that land
  *      within UNLOCK_TOAST_GATHER_MS share one toast, and everything
  *      unlocked during the first BOOT_TOAST_GATHER_MS after launch shares a single one.
+ *      Nothing shows during the signup setup or just after it (utils/setupQuiet.ts);
  *
  * Achievements are client-attested and gate NOTHING.
  */
@@ -136,6 +138,9 @@ export const AchievementsHost: React.FC = () => {
         let gatherTimer: ReturnType<typeof setTimeout> | null = null;
         const showToast = () => {
             gatherTimer = null;
+            // During signup setup, and for a little while after, keep gathering.
+            const wait = setupQuietMs();
+            if (wait > 0) { gatherTimer = setTimeout(showToast, Math.min(wait, 5_000)); return; }
             const defs = gathered;
             gathered = [];
             const text = unlockToastText(defs);
@@ -167,7 +172,7 @@ export const AchievementsHost: React.FC = () => {
         return () => {
             off();
             if (pushTimer.current) clearTimeout(pushTimer.current);
-            if (gatherTimer !== null) { clearTimeout(gatherTimer); showToast(); }
+            if (gatherTimer !== null) { clearTimeout(gatherTimer); if (setupQuietMs() === 0) showToast(); }
         };
     }, [tracker, userId]);
 

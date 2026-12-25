@@ -111,7 +111,7 @@ export function RulesTextPanel({ items, onChange, gate, onGate, reaccept, onReac
                     <div className="mr-card-cta" data-testid="rules-post-as-card">
                         <div className="mr-card-cta-text">
                             <strong>{t('Want them in a channel, with your own look?')}</strong>
-                            <span>{t('Post the rules as a card: pick colours, a border and a background, or write CSS. Pin it at the top of #rules.')}</span>
+                            <span>{t('Post the rules as a card: pick colors, a border and a background, or write CSS. Pin it at the top of #rules.')}</span>
                         </div>
                         <button type="button" className="ms-btn is-sm" disabled={filled.length === 0} onClick={onPostAsCard}><LayoutTemplate size={14} aria-hidden="true" /> {' '}{t('Post the rules as a card…')}</button>
                     </div>

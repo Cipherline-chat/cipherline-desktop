@@ -17,7 +17,8 @@ const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
 const dashboard = read('Dashboard.tsx');
 const realtime = read('../hooks/useRealtime.ts');
 const servers = read('../hooks/useServers.ts');
-const panel = read('server/ServerContextPanel.tsx');
+const callPeople = read('server/calls/CallPeople.tsx');
+const callRow = read('server/calls/CallChannelRow.tsx');
 const home = read('HomePanel.tsx');
 const homeCallsTile = read('HomeCallsTile.tsx');
 
@@ -64,12 +65,10 @@ describe('receiving everyone else\'s state', () => {
 });
 
 describe('rendering', () => {
-    it('both sidebar participant lists use the shared icons, keyed to their call', () => {
-        expect(panel).toContain('mediaKey={huddleCallMediaKey(c.call_id)}');
-        expect(panel).toContain('inThisCall={activeHuddleCallId === c.call_id}');
-        expect(panel).toContain('mediaKey={voiceChannelMediaKey(vc.channel_id)}');
-        // The old inline copies (which only knew LiveKit state) are gone.
-        expect(panel).not.toContain('const ts    = participantTrackStates[uid];');
+    it('the people under a call use the shared icons, keyed to their call', () => {
+        expect(callPeople.match(/<ParticipantStatusIcons\b/g)).toHaveLength(2); // in my call (live marks) and in any other
+        expect(callRow).toContain('mediaKey={huddleCallMediaKey(call.call_id)}');
+        expect(callRow).toContain('mediaKey={isVoice ? voiceChannelMediaKey(ch.channel_id) : huddleCallMediaKey(only!.call_id)}');
     });
 
     it('Home "Happening now" shows the summary for each live call', () => {

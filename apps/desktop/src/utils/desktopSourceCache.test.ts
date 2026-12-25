@@ -123,7 +123,7 @@ describe('refreshDesktopSources — one run per tab, shared by the click warm-up
         cancelDesktopSourceRefresh('screen');
         f.gates[0]();
         await run.names;
-        await expect(run.previews).rejects.toThrow(/cancelled/);
+        await expect(run.previews).rejects.toThrow(/canceled/);
         expect(f.calls).toEqual(['screen:names']);
         // Positive control: an uncancelled run does capture previews (test above).
     });

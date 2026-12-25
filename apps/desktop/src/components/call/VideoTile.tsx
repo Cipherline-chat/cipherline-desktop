@@ -11,6 +11,7 @@ import { MicOff, Headphones, Monitor, MonitorOff, VideoOff } from 'lucide-react'
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { PopoverMenu, SelfStreamMenu } from './PopoverMenu';
 import { useParticipantAudio } from '../../hooks/useParticipantAudio';
+import { TooFarMark, useTooFar } from '../../miniapps/abilities/proximity/ui';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useParticipantSharedState } from '../../utils/perParticipantState';
 import { useCallContextSafe } from '../../contexts/CallContext';
@@ -489,6 +490,9 @@ export const VideoTile = ({
         serverDeafened:         meta?.server_deafened === true,
     };
     const isSpeaking = useFastIsSpeaking(p);
+    // Apps: proximity has turned this person down to nothing (never a screen share, never yourself).
+    const outOfRange = useTooFar(p.identity);
+    const tooFar = outOfRange && !isScreenShare && !isLocal;
     // Their speaking-ring colour and profile theme (call personalization).
     const { ring_color: ringColor } = useCallPersonalization(p.identity);
     // Reactively tracks whether the participant currently has live Camera /
@@ -1235,6 +1239,7 @@ export const VideoTile = ({
             // React state — nothing this component renders depends on hover,
             // and running a pointerenter/leave through setState would re-render
             // a live video tile on every pass of the cursor.
+            data-too-far={tooFar || undefined}
             className={`cl-tile-hover relative isolate overflow-hidden bg-transparent ${focusToggleDisabled ? 'cursor-default' : 'cursor-pointer'} select-none transition-shadow duration-300
                 ${/* Rounding lives on the wrapper's full box UNLESS we know the precise
                       rect the picture actually occupies (hasPreciseFitBorder) — in that
@@ -1671,6 +1676,7 @@ export const VideoTile = ({
                     picture back into the bar it was moved off. */}
                 <span className={`text-pure-white ${isFocusedView ? 'text-xs' : 'text-[10px]'} font-semibold truncate min-w-0 max-w-[80px]`}>{displayName}</span>
                 <AnnotationGrantBadge identity={p.identity} size={isFocusedView ? 12 : 10} />
+                {tooFar && <TooFarMark compact />}
                 {isScreenShare && <Monitor className="w-3 h-3 text-cl-lume-text shrink-0" />}
                 {/* Watcher count. `showZero` only on your own share: on your
                     tile the number is feedback about something you started, so

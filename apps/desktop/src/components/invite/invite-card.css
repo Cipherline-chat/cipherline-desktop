@@ -1,0 +1,153 @@
+/* ── One shape for every invite (InviteCard.tsx). No accent rail, no eyebrow, no full-width button: each part is there
+   because it says something, and the card is only as wide as they need. ── */
+.inv{--inv-paper:#F7F3EA;
+  --inv-icon:48px;--inv-bg:var(--cl-raise);
+  width:fit-content;min-width:min(300px,100%);max-width:min(420px,100%);box-sizing:border-box;margin-top:4px;
+  background:var(--inv-bg);border:1px solid var(--cl-border);border-radius:12px;overflow:hidden;isolation:isolate;
+  text-align:start;
+}
+.inv-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px}
+.inv-icon{position:relative;flex:none;align-self:flex-start;width:var(--inv-icon);height:var(--inv-icon)}
+.inv-text{flex:1 1 0;min-width:min(148px,100%);display:flex;flex-direction:column;gap:2px}
+.inv-title{
+  font-family:var(--cl-font-display);font-weight:600;font-size:15px;line-height:20px;color:var(--cl-text);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.inv-line{
+  display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;
+  font-size:12px;line-height:18px;color:var(--cl-muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+}
+.inv-line > *{min-width:0}
+/* "via App [APP] · Server". On a line of its own the server's name has no dot: it then falls outside the box. */
+.inv-via{display:flex;flex-wrap:wrap;gap:0 14px;overflow:hidden;min-width:0;font-size:12px;line-height:18px;color:var(--cl-muted);overflow-wrap:anywhere}
+.inv-via > span{min-width:0}
+.inv-via-app{display:inline-flex;align-items:center;gap:6px}
+.inv-via-server{position:relative;margin-inline-start:-14px;padding-inline-start:14px}
+.inv-via-server::before{content:'·';position:absolute;inset-inline-start:5px}
+.inv-meta{display:inline-flex;align-items:center;gap:4px}
+.inv-meta svg{flex:none}
+.inv-cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-desc{
+  font-size:12px;line-height:18px;color:var(--cl-text);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:38ch;
+}
+.inv-status{font-size:12px;line-height:18px;font-weight:700;color:var(--cl-muted)}
+.inv-status--err{color:var(--cl-flash-text, var(--cl-flash))}
+.inv-action{flex:none;margin-inline-start:auto;display:flex;align-items:center;gap:6px}
+
+/* Who is in the room. */
+.inv-people{display:flex;align-items:center;gap:8px;min-height:22px;min-width:0;font-size:12px;line-height:18px;font-weight:700;color:var(--cl-muted)}
+.inv-faces{display:flex;flex:none}
+.inv-face{width:20px;height:20px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px var(--inv-bg)}
+.inv-face + .inv-face{margin-inline-start:-6px}
+
+/* The banner is a strip the icon stands on, so it takes less height than its own and leaves nothing blank. */
+.inv-banner{position:relative;height:64px;background:var(--cl-sink)}
+.inv-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.inv--banner .inv-main{padding-top:8px}
+/* Next to a button the text of a pictured card would wrap three times: then the button goes below it. */
+.inv--banner .inv-text{min-width:min(208px,100%)}
+.inv--banner .inv-icon{margin-top:-24px;border-radius:calc(var(--inv-icon) * .28);box-shadow:0 0 0 3px var(--inv-bg);z-index:1}
+
+/* The server's icon, and the app's tile on its corner. */
+.inv-servericon{width:var(--inv-icon);height:var(--inv-icon);border-radius:calc(var(--inv-icon) * .28);font-size:calc(var(--inv-icon) * .32)}
+.inv-badge{position:absolute;inset-inline-end:-4px;bottom:-4px;display:flex;border-radius:7px;box-shadow:0 0 0 2px var(--inv-bg);background:var(--inv-bg)}
+.inv-glyph{width:var(--inv-icon);height:var(--inv-icon);border-radius:calc(var(--inv-icon) * .28);display:flex;align-items:center;justify-content:center;background:rgb(var(--cl-bright-rgb) / .06);color:var(--cl-muted)}
+.inv--dead .inv-icon{filter:grayscale(1);opacity:.65}
+
+/* Loading: the same three places, so nothing moves when the answer arrives. */
+.inv-skel{display:block;border-radius:6px;background:color-mix(in srgb,var(--cl-text) 12%,transparent)}
+.inv-skel--line{height:10px;margin:4px 0;width:148px}
+.inv-skel--icon{width:var(--inv-icon);height:var(--inv-icon);border-radius:calc(var(--inv-icon) * .28)}
+
+:root[data-a11y-density="compact"] .inv{--inv-icon:36px}
+:root[data-a11y-density="compact"] .inv-main{padding:8px;gap:6px 10px}
+:root[data-a11y-density="compact"] .inv-banner{height:40px}
+:root[data-a11y-density="compact"] .inv--banner .inv-icon{margin-top:-18px}
+.inv-icon > .mapp-tile{width:var(--inv-icon) !important;height:var(--inv-icon) !important;border-radius:calc(var(--inv-icon) * .28) !important}
+
+/* A room keeps its four rows from loading to gone, so nothing around it moves when the room arrives. */
+.inv-room .inv-text{min-height:84px;justify-content:center}
+.inv-sub{font-size:12px;line-height:18px;min-height:18px;color:var(--cl-muted);overflow-wrap:anywhere}
+/* A room's title and line are read, not cut off: two lines in the narrow chat beside an app. */
+.inv-room .inv-sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inv-embed > .inv{margin-top:0}
+
+/* What is playing. One size with or without a picture, so the chat never moves when it arrives or changes. */
+.inv--video{width:min(360px,100%)}
+.inv-picture{position:relative;aspect-ratio:16/9;background:var(--cl-sink);overflow:hidden}
+.inv-picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.inv-picture-new{animation:inv-picture-in 300ms ease-out}
+.inv-picture-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 12px;text-align:center;font-size:12px;font-weight:700;color:var(--cl-muted)}
+.inv-picture--thumb{width:112px;border-radius:8px}
+.inv--dead .inv-picture-idle{opacity:.6}
+@keyframes inv-picture-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.inv-picture-new{animation:none}}
+
+/* The website's address under the sharer's picture of it, as far in from the edge as the words below. */
+.inv-page-site{display:block;padding:6px 12px 0;font-size:12px;line-height:18px;color:var(--cl-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* A puzzle's result (§30): the rows are the picture. */
+.inv-result .inv-icon{width:auto;height:auto;align-self:flex-start}
+.inv-result .inv-title{font-size:18px}
+.inv-five{display:block}
+.inv-five-bg{fill:color-mix(in srgb,var(--cl-faint) 35%,var(--cl-sink))}
+.inv-five [data-m='2'] .inv-five-bg{fill:var(--cl-lume)}
+.inv-five [data-m='1'] .inv-five-bg{fill:var(--cl-glow)}
+.inv-five [data-m='2'] .inv-five-mark{fill:var(--cl-on-lume)}
+.inv-five [data-m='1'] .inv-five-mark{fill:var(--cl-on-lume)}
+.inv-five [data-m='0'] .inv-five-mark{fill:var(--cl-text)}
+.inv-player{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:700}
+.inv-player .inv-streak{flex:none;font-weight:400;color:var(--cl-muted)}
+.inv-player .inv-face{width:20px;height:20px;margin:0;flex:none}
+.inv-player .inv-face > *{width:100%;height:100%}
+
+/* A drawing (§30): large, on the app's paper in both themes. */
+.inv--video:has(.inv-drawing){width:min(420px,100%)}
+.inv-drawing{aspect-ratio:4/3;background:#FFFDF7}
+.inv-drawing canvas{display:block;width:100%;height:100%}
+
+/* ── Cards drawn from data (§30): a game's strip, a date, the last board, a form, a post. ── */
+.inv-art{display:block;width:100%;height:100%}
+.inv--banner:has(.inv-art){width:min(380px,100%)}
+.inv-banner:has(.inv-art){height:80px}
+:root[data-a11y-density="compact"] .inv-banner:has(.inv-art){height:56px}
+.inv-mark{width:var(--inv-icon);height:var(--inv-icon);border-radius:calc(var(--inv-icon) * .28);display:flex;align-items:center;justify-content:center;font-family:var(--cl-font-display);font-size:20px;font-weight:700}
+.inv-mark--form{background:#5B3F8C;color:var(--inv-paper)}
+.inv-mark--locked{background:var(--cl-sink);color:var(--cl-muted)}
+.inv-mark--post{border-radius:50%;background:#1D6F6A;color:var(--inv-paper)}
+.inv-mark--door{background:var(--cl-lume);color:var(--cl-on-lume)}
+.inv-post .inv-desc{-webkit-line-clamp:3;padding-inline-start:8px;border-inline-start:2px solid var(--cl-border)}
+.inv-fact{display:flex;align-items:flex-start;gap:6px;min-width:0;font-size:12px;line-height:18px;color:var(--cl-text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.inv-fact svg{flex:none;margin-top:2px;color:var(--cl-muted)}
+.inv-fact span{min-width:0}
+.inv-event .inv-icon{width:56px;height:56px}
+.inv-date{display:flex;flex-direction:column;width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--cl-sink);text-align:center}
+.inv-date-month{font-size:11px;line-height:18px;font-weight:700;text-transform:uppercase;background:var(--cl-lume);color:var(--cl-on-lume)}
+.inv-date-day{flex:1;display:flex;align-items:center;justify-content:center;font-family:var(--cl-font-display);font-size:24px;font-weight:700;color:var(--cl-text);font-variant-numeric:tabular-nums}
+.inv-score .inv-icon:has(.inv-board){width:auto;height:auto}
+.inv-board{display:block;border-radius:8px}
+.inv-podium{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px}
+.inv-podium li{display:flex;align-items:center;gap:8px;min-width:0;color:var(--cl-muted)}
+.inv-podium li[data-first]{color:var(--cl-text);font-weight:700}
+.inv-place{flex:none;width:12px;text-align:center;font-variant-numeric:tabular-nums}
+.inv-avatar{flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:rgb(var(--cl-bright-rgb) / .1);color:var(--cl-text)}
+.inv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-points{flex:none;font-variant-numeric:tabular-nums}
+/* Party cards (contract §30): a sign, a headline, a framed picture, lights. Long words wrap; nothing is cut off. */
+.inv-fact.inv-over{color:var(--cl-muted);font-size:12px;font-weight:700}
+.inv-fact.inv-big{font-size:15px;font-weight:700;color:var(--cl-text);overflow-wrap:anywhere}
+.inv-fact.inv-headline{font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.25}
+.inv-frame{border:6px solid #B8862B;border-radius:4px;background:var(--inv-paper);overflow:hidden}
+.inv-postcard .inv-frame{border-color:var(--inv-paper);box-shadow:0 0 0 1px var(--cl-border)}
+.inv-frame canvas,.inv-frame svg{display:block;width:100%;height:auto}
+.inv-lights{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;font-size:13px}
+.inv-lights li{display:flex;align-items:center;gap:8px;min-width:0}
+.inv-lights .inv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-bars{display:inline-flex;gap:2px}
+.inv-bars i{width:6px;height:12px;border-radius:2px;background:var(--cl-border)}
+.inv-bars i[data-on]{background:#E2B23C}
+/* A party's picture is the card's banner at its own shape, not the 64px strip; the app's mark stays below it. */
+.inv-banner:has(.inv-frame){height:auto}
+.inv--banner:has(.inv-frame){width:min(380px,100%)}
+.inv--banner:has(.inv-frame) .inv-icon{margin-top:0}

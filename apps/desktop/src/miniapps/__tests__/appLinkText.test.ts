@@ -23,6 +23,7 @@ const pushToast = vi.fn();
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ push: pushToast, dismiss: () => {} }) }));
 
 import { AppLinkText } from '../cards/AppLinkChip';
+import { _forgetMoveForTests } from '../cards/cardPress';
 import { openAppLink } from '../cards/openAppLink';
 import { registerMentionsLinks } from '../mentions/host';
 import { registerMiniappNavigator } from '../cards/MiniappCardView';
@@ -123,7 +124,7 @@ describe('clicking an app link in text', () => {
         registerMiniappNavigator((serverId, installId) => { opened.push({ serverId, installId }); return true; });
         el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el);
     });
-    afterEach(() => { act(() => root.unmount()); el.remove(); registerMentionsLinks(null); registerMiniappNavigator(null); });
+    afterEach(() => { _forgetMoveForTests(); act(() => root.unmount()); el.remove(); registerMentionsLinks(null); registerMiniappNavigator(null); });
 
     const click = async () => { await act(async () => { (el.querySelector('[role=link]') as HTMLElement).click(); }); };
 
@@ -149,6 +150,22 @@ describe('clicking an app link in text', () => {
         act(() => root.render(React.createElement(AppLinkText, { url: link, token: 'jwt' })));
         await act(async () => { (el.querySelector('[role=link]') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
         expect(opened).toHaveLength(1);
+    });
+    it('pressed twice while the server was being shown: the second press, on a card that was drawn just then, does nothing', async () => {
+        loadInstall.mockResolvedValue({});
+        const draw = (key: string) => act(() => root.render(React.createElement(AppLinkText, { key, url: link, token: 'jwt' })));
+        draw('in the DM');
+        await click();
+        expect(opened).toHaveLength(1);
+        draw('in the server');
+        await click();
+        expect(opened).toHaveLength(1);
+        // Once there was time to see it, it works.
+        const now = performance.now();
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(now + 800);
+        await click();
+        clock.mockRestore();
+        expect(opened).toHaveLength(2);
     });
     it('a refusal says "You can\'t open this app" and opens nothing', async () => {
         loadInstall.mockRejectedValue(new Error('403'));

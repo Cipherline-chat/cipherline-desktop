@@ -150,7 +150,7 @@ export const CloudAiSettings: React.FC<{ api?: CloudApi; url?: string }> = ({ ap
                         ))}
                         {note && <p className="sd-sub" role="status" style={{ margin: 0, ...wrap }}>{note}</p>}
                         <p className="sd-sub" style={{ margin: 0, opacity: 0.85 }}>
-                            {i18n.t('The name is the one the assistant gave itself. Disconnect any you do not recognise. You can also manage these on cipherline.chat under your account.')}</p>
+                            {i18n.t('The name is the one the assistant gave itself. Disconnect any you do not recognize. You can also manage these on cipherline.chat under your account.')}</p>
                     </div>
                 </div>
             )}

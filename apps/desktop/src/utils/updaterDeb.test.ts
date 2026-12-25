@@ -111,7 +111,7 @@ describe('debDownloadUrl', () => {
 
 describe('onInstallError', () => {
     const ready: UpdateState = { phase: 'ready', version: '2.0.0' };
-    it('a dismissed password prompt: failed(install) tagged cancelled — Retry asks again, no link', () => {
+    it('a dismissed password prompt: failed(install) tagged canceled — Retry asks again, no link', () => {
         expect(onInstallError(ready, { kind: 'cancelled', manualDownloadUrl: NAMED }))
             .toEqual({ phase: 'failed', version: '2.0.0', stage: 'install', cause: 'cancelled' });
     });
@@ -147,7 +147,7 @@ describe('.deb wording (plain, and says why)', () => {
     it('a dismissed password prompt is a retry, not an error, and says so', () => {
         const t = describeUpdateTile({ phase: 'failed', version: V, stage: 'install', cause: 'cancelled' }, NOW);
         expect(t).toMatchObject({ visible: true, action: 'retry', tone: 'warn' });
-        expect(t.label).toBe('Update not installed — the password prompt was cancelled. Click to try again');
+        expect(t.label).toBe('Update not installed — the password prompt was canceled. Click to try again');
         // ...while a real install failure keeps its own wording and tone
         expect(describeUpdateTile({ phase: 'failed', version: V, stage: 'install' }, NOW))
             .toMatchObject({ tone: 'error', label: "Update couldn't be installed — click to try again" });

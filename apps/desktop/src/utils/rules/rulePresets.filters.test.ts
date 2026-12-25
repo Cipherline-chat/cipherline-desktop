@@ -149,7 +149,7 @@ describe('Block risky files', () => {
     });
 
     it('the extension list is conservative: nothing a person normally shares, everything lower case without a dot', () => {
-        for (const e of RISKY_FILE_EXTS) expect(e).toMatch(/^[a-z0-9]+$/);
+        for (const e of RISKY_FILE_EXTS) expect(e).toMatch(/^[a-z0-9-]+$/);
         for (const harmless of ['zip', 'pdf', 'png', 'jpg', 'txt', 'docx', 'mp4', 'mp3', 'gif']) expect(RISKY_FILE_EXTS).not.toContain(harmless);
     });
 

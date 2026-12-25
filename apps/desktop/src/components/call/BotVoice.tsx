@@ -28,6 +28,7 @@ import {
 import { BotVoiceHandoff } from '../../utils/botVoice/botVoiceHandoff';
 import type { PerIdentityKeyProvider } from '../../utils/botVoice/perIdentityKeyProvider';
 import { t } from '../../i18n';
+import { portalEventWall } from './portalEventWall';
 import './BotVoice.css';
 
 export interface BotVoiceConfig {
@@ -329,7 +330,7 @@ export const BotPopoverMenu = ({ bot, volume, onVolumeChange, popoverRef, style,
     const c = bot.config;
     const pct = Math.round(Math.min(volume, 1) * 100);
     return (
-        <div className="cl-kit">
+        <div className="cl-kit" {...portalEventWall}>
             <div ref={popoverRef} role="menu" aria-orientation="vertical" className="ctxm"
                 style={{ ...style, position: 'fixed', width: 200, maxWidth: '90vw', zIndex: 9999 }}
                 onContextMenu={e => e.preventDefault()}>

@@ -1,5 +1,7 @@
 /** Numeric limits from contract §3, §4.4, §7.4-7.6, §8, §9. One place, so hosts and API cannot drift. */
 
+import { ABILITY_LIMITS } from './abilities';
+
 export const MINIAPP_BRIDGE_VERSION = 1;
 export const MINIAPP_MANIFEST_VERSION = 1;
 
@@ -38,6 +40,20 @@ export const MiniappLimits = {
     PRIVATE_SESSIONS_PER_MEMBER: 20,
     PRIVATE_SESSION_IDLE_DAYS: 30,
     PREFS_BYTES: 16 * 1024,
+    // §19 rooms: a session people join, leave and invite others to
+    ROOM_MEMBERS_MAX: 1000,
+    ROOMS_PER_MEMBER: 10,
+    ROOMS_PER_INSTALL: 10_000,
+    ROOM_LIST_PAGE: 50,
+    ROOM_MEMBER_PAGE: 200,
+    ROOM_FACES: 6,
+    /** The room's card (title, one line, the app's own data) as JSON. */
+    ROOM_CARD_BYTES: 1024,
+    ROOM_TITLE_MAX: 80,
+    ROOM_SUBTITLE_MAX: 120,
+    ROOM_IDLE_DAYS: 14,
+    /** §20 who has a session open now: people named in one `session.here` (the count is exact). */
+    HERE_USERS_MAX: 200,
     // §8 shelf
     FILE_MAX_BYTES_FREE: 10 * 1024 * 1024,
     FILE_MAX_BYTES_PRO: 100 * 1024 * 1024,
@@ -55,18 +71,28 @@ export const MiniappLimits = {
     APP_LINK_TITLE_MAX: 80,
     APP_LINK_URL_MAX: 4096,
     FULLSCREEN_ACTIVATION_WINDOW_MS: 1_000,
-    SOUND_MIN_INTERVAL_MS: 500,
+    SOUND_MIN_INTERVAL_MS: 200,
     SETTING_TEXT_MAX: 200,
     // §17.1 app notifications (the counts are enforced by the API)
     NOTIFY_TO_MAX: 50,
     NOTIFY_TEXT_MAX: 120,
     NOTIFY_OPEN_BYTES: 1024,
     NOTIFY_SENDS_PER_MINUTE: 10,
+    /** §25.2 `notify.news`: per member per app, and for the whole app. */
+    NEWS_PER_MINUTE: 3,
+    NEWS_PER_HOUR: 20,
+    NEWS_INSTALL_PER_HOUR: 60,
+    /** Kept per app; older ones are dropped (the channel list says 99+ anyway). */
+    NEWS_KEEP: 100,
+    NEWS_KEEP_DAYS: 30,
     NOTIFY_SENDS_PER_HOUR: 60,
     NOTIFY_RECIPIENTS_PER_SENDER_HOUR: 200,
     NOTIFY_PER_RECIPIENT_HOUR: 30,
     NOTIFY_INSTALL_SENDS_PER_HOUR: 600,
     NOTIFY_KEEP_DAYS: 3,
+    /** `notify.mine` (§17.1): reminders one member keeps of one app on one device, and all of them together as JSON. */
+    NOTIFY_MINE_MAX: 50,
+    NOTIFY_MINE_BYTES: 16_384,
     /** §17.2 / §17.3 host sheets need a fresh click. */
     SHEET_ACTIVATION_WINDOW_MS: 5_000,
     // §16.2 topics
@@ -97,6 +123,11 @@ export const MiniappLimits = {
     INBOX_PAGE: 100,
     INBOX_BULK: 100,
     INBOX_COUNT_BOXES: 100,
+    // §26 "who can see this form": the definition as the app hands it over (sealed it fits inboxDocCtMax), and the lists.
+    INBOX_DOC_BYTES: 370 * 1024,
+    INBOX_DOC_ROLES: 100,
+    INBOX_DOC_MEMBERS: 500,
+    INBOX_DOC_FILES: 220,
     // §9.8 saving a file to the member's computer
     SAVE_FILE_BYTES: 20 * 1024 * 1024,
     SAVE_FILE_NAME: 80,
@@ -104,4 +135,6 @@ export const MiniappLimits = {
     BRIDGE_SNAPSHOT_MESSAGE_BYTES: 1152 * 1024,
     BRIDGE_STATE_LOAD_BYTES: 32 * 1024 * 1024,
     BRIDGE_PAGE_BYTES: 4 * 1024 * 1024,
+    // §32-§42 (abilities/)
+    ...ABILITY_LIMITS,
 } as const;

@@ -54,7 +54,7 @@ export const AnnotationToolbar: React.FC = () => {
                             key={c}
                             type="button"
                             title={c}
-                            aria-label={t('Colour {c}', { c })}
+                            aria-label={t('Color {c}', { c })}
                             aria-pressed={color === c}
                             onClick={() => annotationStore.setColor(c)}
                             className="rounded-full shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-pure-white/80"

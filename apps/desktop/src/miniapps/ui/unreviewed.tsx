@@ -12,6 +12,7 @@
  *
  * The server enforces all of it again (owner switch, adults only, pinned key, domains): these screens only explain.
  */
+import { PlatformPill } from './PlatformPill';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, Check, Globe, KeyRound, Link2, Loader2, ShieldAlert } from 'lucide-react';
 import { ClButton, ClCheckbox, ClInput, ClModal, ClToggle } from '../../components/cl';
@@ -19,6 +20,7 @@ import { DialogBody, DialogCallout, DialogError, DialogFooter, DialogHeader, Dia
 import { AppTile } from './AppIdentity';
 import { AppTrustBadge } from './TrustBadge';
 import { capabilityRows } from './consent';
+import { abilityWords, UNREVIEWED_WARNED } from '../abilities/words';
 import { errText } from './appErrText';
 import { parseAppLinkToken } from './unreviewedRules';
 import { miniappsApi, type InstallTrust, type LinkPreview } from '../api';
@@ -181,10 +183,12 @@ export const AddFromLinkDialog: React.FC<{
                         {t('Cipherline has not reviewed this app. You are trusting the person who made it, for everyone in your server.')}
                     </DialogCallout>
                     {p.description && <DialogText>{p.description}</DialogText>}
+                    <div><PlatformPill platforms={p.platforms} /></div>
                     <div className="mapp-unrev-head">{t('Still true for every app')}</div>
                     <ul className="mapp-unrev-lines">
                         <Line ok>{t('It can\'t read messages, DMs, calls or keys')}</Line>
-                        {connected ? <Line ok>{t('It can reach only the websites listed below, nothing else')}</Line> : <Line ok>{t('It can\'t reach the internet or send data out')}</Line>}
+                        {connected ? <Line ok>{t('It can reach only the websites listed below, nothing else')}</Line>
+                            : !p.capabilities.includes('helper') && <Line ok>{t('It can\'t reach the internet or send data out')}</Line>}
                         <Line ok>{t('It can\'t change roles, kick or ban anyone')}</Line>
                     </ul>
                     {connected && (
@@ -225,9 +229,13 @@ export const AddFromLinkDialog: React.FC<{
 
 export const FirstOpenGate: React.FC<{
     appId: string; name: string; trust: InstallTrust;
+    /** What the app was given: the warning names what reaches further than the app itself (§31.6). */
+    capabilities?: readonly string[];
     onOpen: (remember: boolean) => void;
     onNotNow: () => void;
-}> = ({ name, trust, onOpen, onNotNow }) => {
+}> = ({ name, trust, capabilities, onOpen, onNotNow }) => {
+    const warned = UNREVIEWED_WARNED.filter(c => capabilities?.includes(c)).map(c => ({ id: c, label: abilityWords(c, name).label }));
+    const helper = capabilities?.includes('helper') === true;
     const adult = trust.viewer_adult === true;
     const [remember, setRemember] = useState(true);
     const titleId = useId();
@@ -241,10 +249,18 @@ export const FirstOpenGate: React.FC<{
                 <p className="mapp-gate-body">
                     {connected
                         ? t('An admin added it from a link. It runs on your computer, sealed off: it can\'t read your messages. It does talk to the websites below, and anything you type or do in it can be sent there. They see your IP address.')
-                        : t('An admin added it from a link. It runs on your computer, sealed off: it can\'t read your messages or reach the internet.')}
+                        : helper
+                            ? t('An admin added it from a link. It runs on your computer, sealed off: it can\'t read your messages. It can send what you ask of it to a program an admin runs.')
+                            : t('An admin added it from a link. It runs on your computer, sealed off: it can\'t read your messages or reach the internet.')}
                     {' '}{t('It could still show things that aren\'t true, so don\'t type passwords or recovery words into it.')}
                 </p>
                 {connected && <DomainList domains={trust.approved_domains} />}
+                {warned.length > 0 && (
+                    <>
+                        <p className="mapp-gate-small">{t('It was also given these:')}</p>
+                        <ul className="mapp-unrev-lines">{warned.map(c => <Line key={c.id}>{c.label}</Line>)}</ul>
+                    </>
+                )}
                 {trust.developer_name && <p className="mapp-gate-small">{t('Made by {dev}', { dev: trust.developer_name })}{trust.key_fingerprint ? ` · ${t('signing key')} ${trust.key_fingerprint}` : ''}</p>}
                 {adult
                     ? <ClCheckbox checked={remember} onChange={setRemember} label={t('Don\'t ask again for {app}', { app: name })} />

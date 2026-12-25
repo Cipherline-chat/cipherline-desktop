@@ -22,8 +22,27 @@ export interface MentionsLinks {
     openChannel: (serverId: string, channelId: string) => boolean;
     openProfile: (userId: string) => void;
     /** App links (contract §9.5): where an install's app channel is, among the servers this member has loaded. */
-    findApp?: (installId: string) => { serverId: string; serverName: string; channelId: string; appId: string; name: string } | null;
+    findApp?: (installId: string) => { serverId: string; serverName: string; channelId: string; appId: string; name: string; platforms?: unknown } | null;
+    /** The apps installed in `serverId` whose channels this member can see. */
+    apps?: (serverId: string) => ReadonlyArray<{ installId: string; appId: string; name: string }>;
+    /** The invite dialog's DMs and group chats (owner 2026-12-20: "send it anywhere"), newest first. */
+    conversations?: () => ReadonlyArray<{ id: string; title: string; group: boolean; otherUserId?: string | null; avatarId?: string | null }>;
+    /** Accepted friends: who the invite dialog offers, and whose pictures an app may be given (contract §20.3). */
+    friends?: () => ReadonlyArray<{ userId: string; name: string; avatarId: string | null }>;
+    /** The DM with a friend, opened on the server if there is none yet; null when it can't be (not friends any more). */
+    ensureDm?: (userId: string) => Promise<string | null>;
+    /** The servers this member has loaded, for the channels of other servers. */
+    servers?: () => ReadonlyArray<{ serverId: string; name: string; icon?: ServerIconRef | null }>;
+    /** Sends an app card into a DM or group chat on the normal E2EE path and shows it in the thread. */
+    sendToConversation?: (conversationId: string, content: Record<string, unknown> & { client_msg_id: string; type: string }) => Promise<boolean>;
+    /** A fresh invite code for `serverId`, or null when the API refuses (the member may not make invites). */
+    makeInvite?: (serverId: string) => Promise<string | null>;
+    /** Calls of `serverId` this member could be in, for `call.join` (contract §9.3): running ones, and rooms where one can be started. */
+    calls?: (serverId: string) => CallChoice[];
 }
+/** A server's icon as the client holds it (the icon is public by design: its key travels with the server). */
+export interface ServerIconRef { attachmentId: string; keyB64: string; nonceB64: string }
+export interface CallChoice { key: string; name: string; people: string[]; live: boolean; go: () => void }
 let links: MentionsLinks | null = null;
 export function registerMentionsLinks(l: MentionsLinks | null): void { links = l; }
 /** What Dashboard registered (the card dialog's "Post in" list and the app-link chip read it too). */

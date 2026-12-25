@@ -6,7 +6,7 @@
  *  - commands wait for the player to answer, then go out in order to the player origin only.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { MediaSlotController, MediaSlotError, PLAYER_QUIET_MS, type MediaStateEvent } from './slotController';
+import { COVER_ANSWER_MS, COVER_QUIET_MS, MediaSlotController, MediaSlotError, PLAYER_QUIET_MS, type MediaStateEvent } from './slotController';
 import { parseMediaRequest } from './mediaParams';
 import { createConsentStore, consentKey, parseConsent } from './youtubeConsent';
 import { controlledPlayerSrc, readPlayerMessage, PLAYER_ORIGIN } from './youtubeProtocol';
@@ -213,5 +213,129 @@ describe('player protocol', () => {
         await r.c.handle('media.youtube.close');
         expect(r.c.snapshot().video).toBeNull();
         expect(r.events.at(-1)?.state).toBe('closed');
+    });
+});
+
+describe('the cover: never a black box, never over a player that shows something', () => {
+    const load = async () => {
+        vi.useFakeTimers();
+        const r = rig({ granted: true });
+        await r.c.handle('media.youtube.load', { video_id: V, start: 5 });
+        const wait = (ms: number) => { r.tick(ms); vi.advanceTimersByTime(1100); };
+        const playing = (s: number) => r.fromPlayer({ event: 'infoDelivery', info: { playerState: 1, currentTime: s } });
+        return { ...r, wait, playing, cover: () => r.c.snapshot().cover };
+    };
+    const done = (r: { c: MediaSlotController }) => { r.c.dispose(); vi.useRealTimers(); };
+
+    it('is there while the player loads and goes as soon as it answers', async () => {
+        const r = await load();
+        expect(r.cover()).toBe('loading');
+        r.c.attachFrame(r.frame);
+        expect(r.cover()).toBe('loading');
+        r.playing(5);
+        expect(r.cover()).toBeNull();
+        done(r);
+    });
+    it('says so when the player never answers', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        r.wait(COVER_ANSWER_MS + 1);
+        expect(r.cover()).toBe('stopped');
+        done(r);
+    });
+    it('a player that never answers while paused only says Paused, and play makes a fresh one', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        await r.c.handle('media.youtube.pause', {});
+        expect(r.cover()).toBe('loading');
+        r.wait(COVER_ANSWER_MS + 1);
+        expect(r.cover()).toBe('paused');
+        const was = r.c.snapshot().video!.key;
+        await r.c.handle('media.youtube.play', {});
+        expect(r.c.snapshot().video!.key).toBe(was + 1);
+        expect(r.cover()).toBe('loading');
+        done(r);
+    });
+    it('a player that keeps talking is left alone, whatever it says (an advertisement, buffering)', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        for (let i = 0; i < 20; i++) { r.fromPlayer({ event: 'infoDelivery', info: { playerState: -1 } }); r.wait(1000); expect(r.cover()).toBeNull(); }
+        done(r);
+    });
+    it('a player that was told to play and stays paused asks for a press; one the member paused is left alone', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        const paused = () => r.fromPlayer({ event: 'infoDelivery', info: { playerState: 2, currentTime: 5 } });
+        await r.c.handle('media.youtube.play', {});
+        paused(); r.wait(1000); expect(r.cover()).toBeNull();
+        for (let i = 0; i < 4; i++) { paused(); r.wait(1000); }
+        expect(r.cover()).toBe('waiting');
+        r.playing(6); expect(r.cover()).toBeNull();
+        for (let i = 0; i < 10; i++) { paused(); r.wait(1000); expect(r.cover()).toBeNull(); }
+        done(r);
+    });
+    it('buffering without moving is covered after a while; a slow player that gets somewhere is not', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        const say = (s: number) => r.fromPlayer({ event: 'infoDelivery', info: { playerState: 3, currentTime: s } });
+        for (let i = 0; i < 20; i++) { say(60 + i / 4); r.wait(1000); expect(r.cover()).toBeNull(); }
+        for (let i = 0; i < 11; i++) { say(65); r.wait(1000); expect(r.cover()).toBeNull(); }
+        for (let i = 0; i < 3; i++) { say(65); r.wait(1000); }
+        expect(r.cover()).toBe('stopped');
+        r.playing(66);
+        expect(r.cover()).toBeNull();
+        done(r);
+    });
+    it('a playing video that goes silent is covered, and Load again makes a fresh player where it stopped', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        r.playing(42);
+        const key = r.c.snapshot().video!.key;
+        r.wait(COVER_QUIET_MS + 1);
+        expect(r.cover()).toBe('stopped');
+        r.c.reload();
+        expect(r.c.snapshot().video).toMatchObject({ id: V, start: 42 });
+        expect(r.c.snapshot().video!.key).toBeGreaterThan(key);
+        expect(r.cover()).toBe('loading');
+        done(r);
+    });
+    it('a paused video keeps its frame; one paused before it ever played shows its picture', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        r.playing(3);
+        await r.c.handle('media.youtube.pause');
+        r.fromPlayer({ event: 'infoDelivery', info: { playerState: 2 } });
+        r.wait(60_000);
+        expect(r.cover()).toBeNull();
+        // An hour later it is told to play: silence so far is no fault of its own.
+        await r.c.handle('media.youtube.play');
+        expect(r.cover()).toBeNull();
+        done(r);
+
+        const q = await load();
+        q.c.attachFrame(q.frame);
+        q.fromPlayer({ event: 'infoDelivery', info: { playerState: -1 } });
+        await q.c.handle('media.youtube.pause');
+        q.wait(COVER_QUIET_MS + 1);
+        expect(q.cover()).toBe('paused');
+        done(q);
+    });
+    it('a video that was dropped before the pause says Paused; one that stopped on a frame shows the frame', async () => {
+        const r = await load();
+        r.c.attachFrame(r.frame);
+        r.playing(115); // and then nothing more: YouTube dropped it
+        await r.c.handle('media.youtube.pause');
+        r.wait(COVER_QUIET_MS + 1);
+        expect(r.cover()).toBe('paused');
+        done(r);
+
+        const q = await load();
+        q.c.attachFrame(q.frame);
+        q.playing(115);
+        await q.c.handle('media.youtube.pause');
+        q.fromPlayer({ event: 'infoDelivery', info: { playerState: 2, currentTime: 115 } });
+        q.wait(COVER_QUIET_MS + 1);
+        expect(q.cover()).toBeNull();
+        done(q);
     });
 });

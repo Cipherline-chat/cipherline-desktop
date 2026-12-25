@@ -75,8 +75,8 @@ const APPS: Array<{ m: any; listing: any }> = [
       listing: { slug: 'watch-party', category: 'watch', featured: true, featured_rank: 1, trust: 'by_cipherline', developer_name: 'Cipherline', shape: 'full', server_count_band: '101-1000' } },
     { m: mf('cl.calendar', 'Event Calendar', 'Plan events, collect RSVPs and post reminder cards in the channel.', { capabilities: ['members.names', 'chat.post_card'], layouts: ['right_panel'] }),
       listing: { slug: 'event-calendar', category: 'plan', featured: true, featured_rank: 2, trust: 'by_cipherline', developer_name: 'Cipherline', shape: 'panel', server_count_band: '11-100' } },
-    { m: mf('cl.boardnight', 'Board Night', 'Chess, checkers and Connect Four in a channel. Play a friend or let the channel watch.', { platforms: ['desktop', 'phone'] }),
-      listing: { slug: 'board-night', category: 'games', featured: true, featured_rank: 3, trust: 'by_cipherline', developer_name: 'Cipherline', shape: 'text', server_count_band: '11-100' } },
+    { m: mf('cl.boardnight', 'Table Flip', 'Chess, checkers and Connect Four in a channel. Play a friend or let the channel watch.', { platforms: ['desktop', 'phone'] }),
+      listing: { slug: 'table-flip', category: 'games', featured: true, featured_rank: 3, trust: 'by_cipherline', developer_name: 'Cipherline', shape: 'text', server_count_band: '11-100' } },
     { m: mf('cl.soundboard', 'Soundboard', 'Short sounds everyone in a call can play. Upload your own clips.', { capabilities: ['call.sound', 'files'] }),
       listing: { slug: 'soundboard', category: 'voice', featured: true, featured_rank: 4, trust: 'by_cipherline', developer_name: 'Cipherline', shape: 'panel', server_count_band: '1-10' } },
     { m: mf('dev.pixeltrivia', 'Pixel Trivia', 'Hosted trivia rounds with a leaderboard per server. Questions come from the developer’s server, so the app talks to it while you play.', { kind: 'connected', domains: ['api.pixeltrivia.example', LONG ? 'a-really-long-subdomain-for-cdn-assets-that-should-wrap.pixeltrivia.example' : 'cdn.pixeltrivia.example'] }),
@@ -84,6 +84,9 @@ const APPS: Array<{ m: any; listing: any }> = [
     { m: mf('dev.latenight', 'Late Night Cards', 'A party card game for adult servers.', { age_rating: '18+' }),
       listing: { slug: 'late-night-cards', category: 'games', featured: false, featured_rank: null, trust: 'reviewed', developer_name: 'Party Co', age_rating: '18+', shape: 'text', server_count_band: '1-10' } },
 ];
+// ?phone=1: one app of each kind (desktop, phone or both), the phone one first.
+if (new URLSearchParams(location.search).has('phone')) APPS.unshift({ m: mf('dev.buzzer', 'Pocket Buzzer', 'A buzzer for quiz nights: everyone presses on their own phone.', { platforms: ['phone'] }),
+    listing: { slug: 'pocket-buzzer', category: 'games', featured: true, featured_rank: 0, trust: 'reviewed', developer_name: 'Lumen Games', shape: 'full', server_count_band: '1-10' } });
 // Store reviews for apps (S6 on S2): ratings on the catalog and the list behind each app page.
 const RATINGS: Record<string, { average: number; count: number; hist: [number, number, number, number, number] }> = {
     'cl.watchparty': { average: 4.6, count: 23, hist: [0, 1, 1, 6, 15] },

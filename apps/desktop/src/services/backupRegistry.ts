@@ -61,6 +61,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_mutes_{uid}',                match: 'exact',  include: true,  why: 'Mutes of channels, categories, servers, DMs and group chats (utils/muteSync.ts, v2: stamped entries + tombstones; also synced live through the `mutes` slot); lapsed entries become tombstones on read' },
     { pattern: 'cipherline_home_pins_{uid}',            match: 'exact',  include: true,  why: 'Home-screen pins' },
     { pattern: 'cipherline_miniapps_prefs_{uid}',       match: 'exact',  include: true,  why: 'In-chat apps: each app\'s own small preferences for this member (≤ 16 KB per app, set by the app, kept on this device)' },
+    { pattern: 'cipherline_miniapps_reminders_{uid}',   match: 'exact',  include: true,  why: 'In-chat apps: reminders this member asked an app for (what, when), shown by this device; only future ones are kept (miniapps/notify/reminders.ts)' },
     { pattern: 'cipherline_mapp_redacted_',             match: 'prefix', include: true,  why: 'In-chat apps: which erased topic posts this member\'s device has seen (ids only), so a server cannot show one again. A restore keeps it' },
     { pattern: 'cipherline_miniapps_ui_{uid}',          match: 'exact',  include: true,  why: 'In-chat apps: the layout each app was last used in, and first-use consents (no usage, no app content)' },
     { pattern: 'cipherline_voice_note_speed_{uid}',     match: 'exact',  include: true,  why: 'Voice-note playback speed (1x / 1.5x / 2x), a preference (utils/voiceNote/playback.ts)' },
@@ -82,7 +83,7 @@ export const KV_RULES: KvRule[] = [
     // graph): names, colours, membership and the interleaved rail order. The
     // server never sees them, so the encrypted backup is their only way to
     // survive a reinstall.
-    { pattern: 'cipherline_server_rail_layout_{uid}',   match: 'exact',  include: true,  why: 'Server rail layout: order + server folders (name, colour, members)' },
+    { pattern: 'cipherline_server_rail_layout_{uid}',   match: 'exact',  include: true,  why: 'Server rail layout: order + server folders (name, color, members)' },
     { pattern: 'cipherline_category_collapsed_{uid}_',  match: 'prefix', include: true,  why: 'Collapsed channel categories and sub-categories (one map per server)' },
     // Same kind of preference as the collapsed categories above (and the
     // sidebar ratios below), so the same call: it travels. Ids are role ids /
@@ -137,7 +138,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_message_styles_mode',        match: 'exact',  include: true,  why: 'Appearance: Message styles (show all / without animation / plain)' },
     { pattern: 'cipherline_card_styles_{uid}',          match: 'exact',  include: true,  why: 'Message styles: "My styles" library of named card styles (re-validated on read)' },
     { pattern: 'cipherline_card_styles_meta_{uid}',     match: 'exact',  include: true,  why: 'Message styles sync stamps (per-style created/at + delete tombstones) so a restore keeps delete history; re-stamped on restore' },
-    { pattern: 'cipherline_custom_themes_{uid}',        match: 'exact',  include: true,  why: 'Custom themes: the library of named custom themes (colours only, data not CSS; re-validated on read)' },
+    { pattern: 'cipherline_custom_themes_{uid}',        match: 'exact',  include: true,  why: 'Custom themes: the library of named custom themes (colors only, data not CSS; re-validated on read)' },
     { pattern: 'cipherline_custom_themes_meta_{uid}',   match: 'exact',  include: true,  why: 'Custom themes sync stamps (per-theme created/at + delete tombstones) so a restore keeps delete history; re-stamped on restore' },
     { pattern: 'cipherline_active_theme_{uid}',         match: 'exact',  include: true,  why: 'Which theme this device had applied when the backup was made (builtin id, or custom id + a validated snapshot) so a restore re-applies it ON THAT DEVICE ONLY; a device-choice mirror, never part of the `themes` sync slot (re-validated on read)' },
     { pattern: 'cipherline_msg_text_px',                match: 'exact',  include: true,  why: 'Accessibility: message text size (validated step on read)' },
@@ -198,6 +199,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_screenshare_codec',          match: 'exact',  include: false, why: 'Screen-share encoder override — about this device’s GPU, never travels' },
     { pattern: 'cipherline_entrance_prefs_{uid}',   match: 'exact',  include: true,  why: 'Listener settings for other people\'s call entrance sounds: the global switch + the people you muted (utils/entrancePrefs.ts). Personal preference, nothing sent anywhere' },
     { pattern: 'cipherline_miniapps_yt_consent_{uid}',  match: 'exact',  include: true,  why: 'Watch Party: the servers where this member said yes to loading YouTube (miniapps/media/youtubeConsent.ts). Only a yes is stored; the member\'s own choice, so a restore keeps it' },
+    { pattern: 'cipherline_miniapps_card_done_{uid}',  match: 'exact',  include: true,  why: 'In-chat apps: which days\' puzzles this member has played (app install, day, language; newest 60), so a result card offers the results. Never told to anyone (miniapps/cards/cardDone.ts)' },
     { pattern: 'cipherline_egg_progress_{uid}',        match: 'exact',  include: true,  why: 'Easter eggs FOUND (distinct ids, utils/eggProgress.ts) for the Egg hunter badge: account progress, so a restore on a new machine keeps it (the server also holds it; the union can only grow)' },
     { pattern: 'cipherline_calls_connected_{uid}',  match: 'exact',  include: true,  why: 'Count of calls that connected (an integer; utils/milestones.ts) — account progress toward the 100th-call moment, so a restore on a new machine neither resets it nor replays the 100th. Never who, when or how long' },
     { pattern: 'cipherline_egg_seen',                  match: 'exact',  include: false, why: 'Easter-egg ledger (which fired, how often, when — utils/easterEggs.ts): device-local rate-limit bookkeeping, a restore onto a new machine may happily re-tease you' },
@@ -210,7 +212,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_settings_disclosures',       match: 'exact',  include: false, why: 'Settings disclosure rows left open — device-local UI layout, never travels' },
     // The colour picker's "Recent" row (utils/recentColours.ts): the last 8 colours committed on THIS
     // device. A UI nicety, not account data; a restore has nothing to gain from it.
-    { pattern: 'cipherline_recent_colours',             match: 'exact',  include: false, why: 'Colour picker "Recent" row (utils/recentColours.ts) — device-local UI nicety, never travels' },
+    { pattern: 'cipherline_recent_colours',             match: 'exact',  include: false, why: 'Color picker "Recent" row (utils/recentColours.ts) — device-local UI nicety, never travels' },
     // Safety-number verification one-time markers (utils/safetyVerifyHint.ts, utils/firstVerification.ts):
     // the "make sure it's really them" hint is finished, and the first-verification ceremony has played.
     // One-time UI bookkeeping, and about state that never travels: the verification pins themselves are
@@ -254,6 +256,7 @@ export const KV_RULES: KvRule[] = [
     // (restoring a backup onto a newer or older build must not decide whether its dialog shows).
     // "Not now" on the one-month birthday claim (utils/monthOne.ts): one day, this device only.
     { pattern: 'cipherline_month_one_dismissed',        match: 'exact',  include: false, why: 'A one-day "Not now" on this device; the claim itself is server-side' },
+    { pattern: 'cipherline_christmas_2026_dismissed',   match: 'exact',  include: false, why: 'A "Not now" on the Christmas claim card on this device; the claim itself is server-side' },
     { pattern: 'cipherline_whats_new_seen',             match: 'exact',  include: false, why: 'Last app version whose What’s new was shown — describes this install, never travels' },
     { pattern: 'cipherline_next_welcome_seen',          match: 'exact',  include: false, why: 'The Cipherline Next welcome was shown on this install — describes this install, never travels' },
     // Crash / issue reporter (utils/diagnostics/autoSend.ts). Per account (the
@@ -517,7 +520,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cl_appeal_rk_v1_',                      match: 'prefix', include: false, why: 'Per-appeal reply key (key material, short-lived); never backed up' },
     // Mod mode "Watch this wave" (components/modmode/raidWatch.ts): accounts a moderator flagged from a join wave, kept 30 days on
     // THIS device. Excluded: a moderator's local suspicion list about other people is not account data and must not travel in a file.
-    { pattern: 'cl_raid_waves_v1_',                     match: 'prefix', include: false, why: 'Raid view watched join waves (30-day, device-local moderator judgement about other accounts)' },
+    { pattern: 'cl_raid_waves_v1_',                     match: 'prefix', include: false, why: 'Raid view watched join waves (30-day, device-local moderator judgment about other accounts)' },
     // Mod inbox read / unread (components/modinbox/useInboxReadState.ts, INBOX-EMAIL-SPEC rule 1): `{ itemKey: readAtMs }` per account and
     // server, on THIS device only (not synced, never sent to the server). Excluded: short-lived triage state about report / alert ids, pruned
     // as items close; a restore simply shows the open items as unread, which is the safe direction.

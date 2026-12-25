@@ -394,7 +394,7 @@ const QrSignInPanel: React.FC = () => {
             : phase === 'expired' ? i18n.t('This code expired')
             : i18n.t('Sign-in failed');
         const detail = phase === 'error' ? snap.error
-            : locked ? 'The code entered on the other device did not match five times, so this sign-in was cancelled. Show a new code and read the digits carefully.'
+            : locked ? 'The code entered on the other device did not match five times, so this sign-in was canceled. Show a new code and read the digits carefully.'
             : null;
         return (
             <div className="flex flex-col items-center gap-3 py-4">

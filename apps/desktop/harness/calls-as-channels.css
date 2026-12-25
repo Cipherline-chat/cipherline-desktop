@@ -1,0 +1,7 @@
+/* Harness only: the stand-ins around the real channel list and member panel. */
+.sx-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; }
+.sx-srv { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font: 600 15px var(--cl-font-display); color: #fff; }
+.sx-srv.is-on { box-shadow: 0 0 0 2px var(--cl-abyss), 0 0 0 4px var(--cl-lume-ui); }
+.sx-msg { display: flex; gap: 12px; }
+.sx-msg p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; color: var(--cl-text); overflow-wrap: anywhere; }
+.sx-composer { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; min-height: 46px; padding: 0 14px; border-radius: 26px; background: var(--cl-surface); border: 1.5px solid var(--cl-border); color: var(--cl-faint); font-size: 15px; }

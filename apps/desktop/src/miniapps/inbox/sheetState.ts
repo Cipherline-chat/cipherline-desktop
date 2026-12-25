@@ -13,9 +13,11 @@ export interface SheetPerson {
 export type InboxSheet =
     | { kind: 'send'; app: string; readers: SheetPerson[]; code: string; first: boolean; reset: boolean; values: Array<{ label: string; value: string }>; more: number; files: string[] }
     | { kind: 'access'; app: string; setup: boolean; locked: boolean; canReset: boolean; readers: SheetPerson[]; removed: string[] }
-    | { kind: 'broken'; app: string };
+    | { kind: 'broken'; app: string }
+    /** §26 "Who can see this form": roles and members of this server. */
+    | { kind: 'audience'; app: string; serverId: string; restricted: boolean; roleIds: string[]; userIds: string[]; token: string };
 
-export interface SheetAnswer { ok: boolean; history?: boolean; reset?: boolean }
+export interface SheetAnswer { ok: boolean; history?: boolean; reset?: boolean; restricted?: boolean; roleIds?: string[]; userIds?: string[] }
 export interface OpenSheet { sheet: InboxSheet; owner: object; resolve: (a: SheetAnswer) => void }
 
 let current: OpenSheet | null = null;

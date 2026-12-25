@@ -23,7 +23,7 @@ const WHY: Record<string, string> = {
     TARGET_IS_STAFF: 'It is never done to staff.',
     TARGET_OUTRANKS_EDITOR: 'They rank above the person who set this up.',
     ROLE_TOUCHES_VIEW_CHANNEL: 'That role changes who can see a channel, so it cannot be tied to a voice call.',
-    SCHEDULED_NOT_FOUND: 'The saved message was cancelled or deleted.',
+    SCHEDULED_NOT_FOUND: 'The saved message was canceled or deleted.',
     SCHEDULED_FAILED: 'The saved message could not be posted.',
     PING_COOLDOWN: 'It was done a moment ago, so it waited.',
     PING_HOURLY_CAP: 'Too many of these this hour, so it waited.',

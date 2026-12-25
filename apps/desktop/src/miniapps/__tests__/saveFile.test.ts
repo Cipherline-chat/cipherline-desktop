@@ -4,14 +4,14 @@ import { createBridgeRouter } from '../bridge/router';
 import { saveFileFeature, saveFileHandlers } from '../runtime/saveFile';
 
 const bytes = new TextEncoder().encode('a,b').buffer;
-const win = globalThis as unknown as { window?: { electronAPI?: { saveFileAs?: unknown } } };
+const win = globalThis as unknown as { window?: { electronAPI?: { saveFileAs?: unknown; miniapps?: unknown } } };
 const real = win.window;
 const withDialog = (saveFileAs: unknown) => { win.window = { electronAPI: { saveFileAs } }; return saveFileAs as ReturnType<typeof vi.fn>; };
 afterEach(() => { win.window = real; });
 const router = (clicked: boolean) => {
     const activation = new ActivationTracker();
     if (clicked) activation.note(1_000);
-    return createBridgeRouter({ capabilities: [], handlers: saveFileHandlers, stripKeyFragments: async v => v, now: () => 1_500, activation });
+    return createBridgeRouter({ capabilities: [], handlers: saveFileHandlers({ releaseId: 'r', installId: 'i', appName: 'App' }), stripKeyFragments: async v => v, now: () => 1_500, activation });
 };
 const ask = (r: ReturnType<typeof router>, p: object = {}, id = 1) => r.handle({ v: 1, id, m: 'ui.saveFile', p: { name: '../Answers.exe', mime: 'text/csv', bytes, ...p } }) as Promise<{ ok: boolean; r?: unknown; e?: { code: string } }>;
 
@@ -50,6 +50,14 @@ describe('ui.saveFile on the desktop (contract §9.8)', () => {
         const bad = await ask(router(true));
         expect(bad).toMatchObject({ ok: false, e: { code: 'MINIAPP_INTERNAL' } });
         expect(JSON.stringify(bad)).not.toContain('secret');
+    });
+    it('takes the one route of app files where the host has it: its own window, written and marked by the main process', async () => {
+        const old = withDialog(vi.fn());
+        const files = vi.fn(async (op: string) => ({ ok: true, value: op === 'save-pick' ? { ticket: 't', name: 'Answers.exe.csv' } : true }));
+        win.window = { electronAPI: { saveFileAs: old, miniapps: { files, filesTakeDrop: vi.fn(), onTransfer: vi.fn() } } };
+        expect(await ask(router(true))).toMatchObject({ ok: true, r: { saved: true } });
+        expect(files.mock.calls.map(([op]) => op)).toEqual(['save-pick', 'save-bytes']);
+        expect(old).not.toHaveBeenCalled();
     });
     it('is announced only where the dialog exists', () => {
         win.window = {};

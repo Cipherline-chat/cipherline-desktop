@@ -1,8 +1,8 @@
 /* eslint-disable -- harness, not shipped */
 /**
- * App Settings, the app's own tab, "Post in" and app links (contract §5.5, §9.5, 2026-12-15). REAL components:
+ * App Settings, the app's own tab, the invite dialog and app links (contract §5.5, §9.5, 2026-12-15). REAL components:
  * AppSettingsDialog (Overview, Permissions with "What people can do in <App>", the app's tab whose frame runs the REAL
- * app bundle against the REAL desktop bridge), the card dialog, app-link chips. Faked: REST (axios adapter, with a
+ * app bundle against the REAL desktop bridge), the invite dialog, app-link chips. Faked: REST (axios adapter, with a
  * small server that keeps what is saved: settings, access rows, the app's sealed log, Kiosk's sites, Verification's
  * set-up) and the platform host (frames, and a seal/open that round-trips so a saved log reads back).
  *
@@ -40,7 +40,7 @@ import { dispatchMiniappWs } from '../src/miniapps/runtime/wsBus';
 import { registerMentionsLinks } from '../src/miniapps/mentions/host';
 import { registerMiniappNavigator } from '../src/miniapps/cards/MiniappCardView';
 import { registerMiniappCardSender } from '../src/miniapps/cards/sendCard';
-import { PostCardDialogHost } from '../src/miniapps/cards/PostCardDialog';
+import { InviteDialogHost } from '../src/miniapps/cards/InviteDialog';
 import { openCardDialog } from '../src/miniapps/cards/postDialogState';
 import { AppLinkChip } from '../src/miniapps/cards/AppLinkChip';
 import { renderTextWithMentions } from '../src/components/ChatPane';
@@ -64,8 +64,8 @@ document.body.style.background = 'var(--cl-abyss, #070B14)';
 document.body.style.margin = '0';
 if (q.get('broken') === '1') {
     const st = document.createElement('style');
-    // The 1400px rows, and the app's page below Cipherline's fields at its old height (a 320px window in a scrolling tab).
-    st.textContent = '.mapp-who-row{min-width:1400px!important} .mapp-post-preview{min-width:1400px!important} .mapp-applink{min-width:1400px!important} .mapp-admin-block.mapp-settings-page{min-height:0!important}';
+    // The 1400px rows, and the app's page at its old height below something tall (a small window in a scrolling tab).
+    st.textContent = '.mapp-who-row{min-width:1400px!important} .mapp-invite-preview{min-width:1400px!important} .mapp-applink{min-width:1400px!important} .mapp-admin-block.mapp-settings-page{min-height:0!important;margin-top:900px!important}';
     document.head.appendChild(st);
 }
 
@@ -274,6 +274,7 @@ axios.defaults.adapter = (async (config: any) => {
     if (url.endsWith(`/categories/${CAT}/overrides`)) return ok([]);
     if (url.endsWith('/roles')) return ok(roles);
     if (url.endsWith('/members')) return ok(members);
+    if (url.endsWith(`/servers/${SERVER}/members/page`)) return ok({ members, next_cursor: null });
     if (url.endsWith('/me/permissions')) return ok({ permissions: '-1' });
     W.__unknown.push(`${method} ${url}`);
     return ok({});
@@ -415,7 +416,7 @@ void (async () => {
                 </>}
                 {tabFor[scene] && <Dialog />}
             </Shell>
-            <PostCardDialogHost />
+            <InviteDialogHost />
         </ToastProvider>,
     );
     if (scene === 'post') {

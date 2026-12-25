@@ -95,7 +95,7 @@ describe('DeviceResetBanner', () => {
             { approver_sig_b64: 'SIG', approver_ts: expect.any(Number) },
             { headers: { Authorization: 'Bearer TOKEN', 'x-device-id': 'my-device' } },
         );
-        expect(toastPush).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', title: 'Device reset cancelled' }));
+        expect(toastPush).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', title: 'Device reset canceled' }));
         expect(onResolved).toHaveBeenCalledWith('pending-1');
     });
 
@@ -120,7 +120,7 @@ describe('DeviceResetBanner', () => {
         expect(el().querySelector('[data-testid="device-reset-error"]')?.textContent).toMatch(/could not vouch/i);
     });
 
-    it('a 404 (already over / cancelled elsewhere) drops the banner instead of leaving a dead button', async () => {
+    it('a 404 (already over / canceled elsewhere) drops the banner instead of leaving a dead button', async () => {
         setApi({ signDeviceApproval: vi.fn().mockResolvedValue({ identityPub: 'IDPUB', sig: 'SIG' }) });
         post.mockRejectedValue({ response: { status: 404, data: {} } });
         const onResolved = render([req()]);

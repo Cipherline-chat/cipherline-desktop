@@ -104,8 +104,7 @@ pub fn action(action: &str, args: &[Value]) -> Option<Result<Value, String>> {
         "deepLinkGetPendingTheme" => json!(PENDING_THEME.lock().unwrap().take()),
         "deepLinkGetPendingDiscover" => json!(PENDING_DISCOVER.lock().unwrap().take()),
         // Read-only, and only ever one of OUR links, never raw clipboard text.
-        "peekAttributionClipboard" => arboard::Clipboard::new()
-            .and_then(|mut c| c.get_text())
+        "peekAttributionClipboard" => crate::clipboard_host::with(|c| c.get_text())
             .ok()
             .and_then(|t| deep_link::parse_attribution_clipboard(&t))
             .map_or(Value::Null, |l| l.to_json()),

@@ -1,0 +1,1139 @@
+{
+ "data": [
+  {
+   "in": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3
+   },
+   "out": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3
+   }
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "en",
+    "rows": [],
+    "streak": 3
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "0012"
+    ],
+    "streak": 3
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "xx",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 0,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 1.5,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "five",
+    "day": 20000,
+    "no": 12,
+    "lang": "en",
+    "rows": [
+     "00120",
+     "22222"
+    ],
+    "streak": 3,
+    "extra": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "cat",
+    "by": "Ann",
+    "ops": [
+     "saAAAAA",
+     "+AAAA",
+     "fbAAAAA",
+     "u"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "cat",
+    "by": "Ann",
+    "ops": []
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "cat",
+    "by": "Ann",
+    "ops": [
+     "nope"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "   ",
+    "by": "Ann",
+    "ops": [
+     "saAAAAA",
+     "+AAAA",
+     "fbAAAAA",
+     "u"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "by": "Ann",
+    "ops": [
+     "saAAAAA",
+     "+AAAA",
+     "fbAAAAA",
+     "u"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "cat",
+    "by": "Ann",
+    "ops": [
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA",
+     "fbAAAAA"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "drawing",
+    "word": "cat",
+    "by": "Ann",
+    "ops": [
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u",
+     "u"
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "table",
+    "art": "chess"
+   },
+   "out": {
+    "kind": "table",
+    "art": "chess"
+   }
+  },
+  {
+   "in": {
+    "kind": "table",
+    "art": "table",
+    "seats": 8
+   },
+   "out": {
+    "kind": "table",
+    "art": "table",
+    "seats": 8
+   }
+  },
+  {
+   "in": {
+    "kind": "table",
+    "art": "poker"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "table",
+    "art": "ludo",
+    "seats": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "table"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "four",
+    "board": {
+     "style": "four",
+     "cells": "........................................ab"
+    }
+   },
+   "out": {
+    "kind": "result",
+    "art": "four",
+    "board": {
+     "style": "four",
+     "cells": "........................................ab"
+    }
+   }
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "four",
+    "board": {
+     "style": "four",
+     "cells": "ab"
+    }
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "quiz",
+    "players": [
+     {
+      "name": "Ann",
+      "points": 3
+     }
+    ]
+   },
+   "out": {
+    "kind": "result",
+    "art": "quiz",
+    "players": [
+     {
+      "name": "Ann",
+      "points": 3
+     }
+    ]
+   }
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "quiz",
+    "players": []
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "quiz",
+    "players": [
+     {
+      "name": "Ann",
+      "points": -1
+     }
+    ]
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "chess",
+    "board": null
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "result",
+    "art": "chess"
+   },
+   "out": {
+    "kind": "result",
+    "art": "chess"
+   }
+  },
+  {
+   "in": {
+    "kind": "event",
+    "start": 1800000000000
+   },
+   "out": {
+    "kind": "event",
+    "start": 1800000000000
+   }
+  },
+  {
+   "in": {
+    "kind": "event",
+    "start": 10,
+    "end": 5
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "event",
+    "date": "2026-12-24",
+    "where": "Home"
+   },
+   "out": {
+    "kind": "event",
+    "date": "2026-12-24",
+    "where": "Home"
+   }
+  },
+  {
+   "in": {
+    "kind": "event",
+    "date": "2026-13-01"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "event"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "event",
+    "date": "2026-12-24",
+    "end": 5
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "event",
+    "date": "2026-12-24",
+    "start": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "form",
+    "questions": 4
+   },
+   "out": {
+    "kind": "form",
+    "questions": 4
+   }
+  },
+  {
+   "in": {
+    "kind": "form",
+    "questions": 4,
+    "closes": 1800000000000
+   },
+   "out": {
+    "kind": "form",
+    "questions": 4,
+    "closes": 1800000000000
+   }
+  },
+  {
+   "in": {
+    "kind": "form",
+    "limited": true
+   },
+   "out": {
+    "kind": "form",
+    "limited": true
+   }
+  },
+  {
+   "in": {
+    "kind": "form",
+    "limited": false,
+    "questions": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "form",
+    "limited": true,
+    "questions": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "post",
+    "replies": 0
+   },
+   "out": {
+    "kind": "post",
+    "replies": 0
+   }
+  },
+  {
+   "in": {
+    "kind": "post",
+    "replies": 2,
+    "by": "Ann"
+   },
+   "out": {
+    "kind": "post",
+    "replies": 2,
+    "by": "Ann"
+   }
+  },
+  {
+   "in": {
+    "kind": "post"
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "door"
+   },
+   "out": {
+    "kind": "door"
+   }
+  },
+  {
+   "in": {
+    "kind": "door",
+    "x": 1
+   },
+   "out": null
+  },
+  {
+   "in": {
+    "kind": "other"
+   },
+   "out": null
+  },
+  {
+   "in": null,
+   "out": null
+  },
+  {
+   "in": [],
+   "out": null
+  },
+  {
+   "in": "five",
+   "out": null
+  },
+  {
+   "in": 7,
+   "out": null
+  }
+ ],
+ "invites": [
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "c": "AbC_-123AbC_-123"
+   },
+   "room": {
+    "room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "code": "AbC_-123AbC_-123"
+   },
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "c": "AbC_-123AbC_-123",
+    "more": 1
+   },
+   "room": {
+    "room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "code": "AbC_-123AbC_-123"
+   },
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e"
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "short",
+    "c": "AbC_-123AbC_-123"
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e/x",
+    "c": "AbC_-123AbC_-123"
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "c": "short"
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "c": "AbC_-123AbC_-123 "
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "$room": 1,
+    "c": "AbC_-123AbC_-123"
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": {
+    "a": 1
+   },
+   "room": null,
+   "host_key": false
+  },
+  {
+   "in": {
+    "$other": 1
+   },
+   "room": null,
+   "host_key": true
+  },
+  {
+   "in": [],
+   "room": null,
+   "host_key": false
+  },
+  {
+   "in": "text",
+   "room": null,
+   "host_key": false
+  },
+  {
+   "in": null,
+   "room": null,
+   "host_key": false
+  }
+ ]
+}

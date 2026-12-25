@@ -409,7 +409,9 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
         } catch (err) {
             console.error('Failed to save profile customization', err);
             revert();
-            toast.push({ kind: 'error', title: i18n.t('Not saved'), message: patchErrorMessage(err, fallback) });
+            // An item this app knows and the server does not yet (it is older than the app).
+            const said = patchErrorMessage(err, fallback);
+            toast.push({ kind: 'error', title: i18n.t('Not saved'), message: /^Unknown (decoration|effect)\b/.test(said) ? i18n.t('That one isn’t ready yet. Please try again later.') : said });
             return false;
         } finally {
             setBusy(false);

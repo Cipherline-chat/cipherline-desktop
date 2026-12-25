@@ -7,8 +7,8 @@
  * document's idea of focus but not the browser's, and the keys keep going to the app.
  */
 
-/** The frame's `allow` attribute. It grants nothing: its one entry is a refusal. */
-export const APP_FRAME_ALLOW = "focus-without-user-activation 'none'";
+/** The frame's `allow` attribute. It grants nothing: each entry is a refusal. Controllers reach an app through the host (§42). */
+export const APP_FRAME_ALLOW = "focus-without-user-activation 'none'; gamepad 'none'";
 
 /** The member's own press reaches this window from the main process, which may be a little behind the focus change. */
 const DECIDE_AFTER_MS = 100;

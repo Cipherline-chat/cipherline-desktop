@@ -5,6 +5,7 @@ import { ClModal } from '../cl/ClModal';
 import { ClCheckbox } from '../cl/ClCheckbox';
 import { DialogBody, DialogError, DialogFooter, DialogHeader, DialogText } from '../dialog/DialogFrame';
 import RecoveryKeyCard from '../RecoveryKeyCard';
+import { AttachDataFolder } from './AttachDataFolder';
 import { secureLocalStore } from '../../utils/secureLocalStore';
 import {
     formatBytes, kindLabel, preflightProblemText, preflightWarnings, storageLocationApi, warningText,
@@ -66,6 +67,7 @@ export const StorageLocationCard: React.FC = () => {
                         {!info.isDefault && (
                             <ClButton size="sm" variant="ghost" onClick={() => setDialog('default')}><RotateCcw size={14} /> {' '}{i18n.t('Move back to default')}</ClButton>
                         )}
+                        <AttachDataFolder variant="button" />
                     </div>
                 </>
             )}

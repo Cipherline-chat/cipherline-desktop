@@ -20,19 +20,19 @@ interface CallStatsPillProps {
  */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export function signalQuality(pingMs: number | null, lossPercent: number | null): { bars: number; color: string } {
-    if (pingMs === null) return { bars: 0, color: '#4b5563' };
+    if (pingMs === null) return { bars: 0, color: 'var(--cl-faint)' };
 
     const loss = lossPercent ?? 0;
 
-    if (pingMs < 80  && loss < 1)  return { bars: 4, color: 'var(--cl-ok-text)' }; // green-400
-    if (pingMs < 150 && loss < 5)  return { bars: 3, color: '#86efac' }; // green-300
-    if (pingMs < 250 && loss < 15) return { bars: 2, color: '#facc15' }; // yellow-400
-    return                                { bars: 1, color: '#f87171' }; // red-400
+    if (pingMs < 80  && loss < 1)  return { bars: 4, color: 'var(--cl-ok-text)' };
+    if (pingMs < 150 && loss < 5)  return { bars: 3, color: 'var(--cl-ok-text)' };
+    if (pingMs < 250 && loss < 15) return { bars: 2, color: 'var(--cl-glow-text)' };
+    return                                { bars: 1, color: 'var(--cl-flash-text)' };
 }
 
 /** Four signal bars — the bottom N are lit in `activeColor`, the rest are dimmed. */
 export const SignalBars: React.FC<{ bars: number; color: string }> = ({ bars, color }) => {
-    const dim = 'rgba(255,255,255,0.12)';
+    const dim = 'rgb(var(--cl-bright-rgb) / .18)';
     // Each rect: [x, y, width, height] — bars grow taller left→right
     const rects: [number, number, number, number][] = [
         [0,   9,  3,   7],

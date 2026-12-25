@@ -187,14 +187,16 @@ describe('handover to the real controls', () => {
 
     it('Dashboard swaps the joining controls out in the same commit the room connects', () => {
         expect(dash).toContain('onRoomConnected={() => { callTransitions.markConnected(call.id); setRoomConnectedCallId(call.id); }}');
-        expect(dash).toContain('{callPaneActive && joinPending && (');
+        expect(dash).toContain('const joiningControls = callPaneActive && joinPending ? (');
+        // wherever the call's controls are (utils/callPlacement): under the channel list, or in the right panel
+        expect(dash.match(/\{joiningControls\}/g)).toHaveLength(2);
         expect(dash).toMatch(/const joinPhase = deriveCallJoinPhase\(\{\s*isStartingCall,\s*activeCallId: activeCall\?\.id \?\? null,\s*keyGateKind: callsChannelGate\.kind,\s*roomConnectedCallId,/);
         // a stale "connected" never applies to a different call
         expect(dash).toContain('if (roomConnectedCallId !== null && roomConnectedCallId !== (activeCall?.id ?? null)) setRoomConnectedCallId(null);');
     });
 
     it('Leave on the joining controls cancels an in-flight join, or does the real leave once joined', () => {
-        const leave = between(dash, 'onLeave={() => {\n                                        if (!activeCall) {', 'void handleDisconnectCall(false);');
+        const leave = between(dash, 'onLeave={() => {\n                if (!activeCall) {', 'void handleDisconnectCall(false);');
         expect(leave).toContain('cancelCallJoin();');
         expect(leave).toContain('if (activeVoiceChannelId) setActiveVoiceChannelId(null);');
     });

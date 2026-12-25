@@ -14,6 +14,8 @@
 //!   `electron/storage.ts` does.
 
 pub mod keystore;
+pub mod electron_idb;
+pub mod restore;
 pub mod spell;
 pub mod overlay_glyphs;
 pub mod game_art;

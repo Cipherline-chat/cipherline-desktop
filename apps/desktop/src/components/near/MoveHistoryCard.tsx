@@ -66,7 +66,7 @@ const Row: React.FC<{ icon: React.ReactNode; title: string; value: string; actio
  */
 export const PickDeviceDialog: React.FC<{ open: boolean; onClose: () => void; onPick?: (row: PickRow) => void; error?: string | null; busy?: boolean }> = ({ open, onClose, onPick, error, busy = false }) => {
     const { token, deviceId } = useAuth();
-    const { devices, loading } = useOwnDevicePresence(token);
+    const { devices, loading } = useOwnDevicePresence(token, { pollMs: 4_000 });
     const rows = useMemo(() => pickRows(devices, deviceId), [devices, deviceId]);
     const [sel, setSel] = useState<string | null>(null);
     const [olderOpen, setOlderOpen] = useState(false);

@@ -16,6 +16,7 @@ import { isPathInside } from './path-containment';
 import { isImmutableAsset, etagFor, etagMatches, IMMUTABLE as CACHE_IMMUTABLE, REVALIDATE as CACHE_REVALIDATE } from './static-cache';
 import { writePrivatePage } from './private-page-file';
 import { parseInviteUrl, parseInviteSecretFromUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen } from './deep-link';
+import { createAppLinkOpener } from './miniapps/app-links';
 import { decideSmokeTestMode } from './smoke-mode';
 import { stripDebugSwitches } from './debug-switches';
 import { installSmokeReporter } from './smoke-report';
@@ -190,7 +191,7 @@ import {
 import { setXdgAutostart, reconcileXdgAutostart } from './linux-autostart';
 import { ensureMainDesktopEntry, MAIN_DESKTOP_FILE } from './linux-identity';
 import { encryptForDevices, validateConversationId, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
-import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
+import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, exportAllChannelKeys, installTransferredChannelKeys, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
 import { makeHistoryLink, openHistoryLink, makeInviteCopy, openInviteCopy, fingerprintOfKey } from './key-links';
 import { deriveFromAnchor, makeInviteAnchor, openInviteAnchor, newInviteSecret } from './server-key';
 import { installerSplashHtml } from './installer-splash';
@@ -4413,6 +4414,15 @@ app.whenReady().then(async () => {
     return result;
   });
 
+  // Own-device transfer (`keys:v1`): the holder reads every key it has, the receiver installs the epochs it lacks in one durable write.
+  ipcMain.handle('channel:export-all-keys', () => exportAllChannelKeys());
+  ipcMain.handle('channel:install-transferred-keys', async (_event, channels: unknown) => {
+    if (!channels || typeof channels !== 'object') return { installed: 0, channels: [] as string[] };
+    const result = installTransferredChannelKeys(channels as Parameters<typeof installTransferredChannelKeys>[0]);
+    await secureStore.whenDurable();
+    return result;
+  });
+
   ipcMain.handle('channel:get-latest-epoch', (event, channelId: string) => {
     return getLatestEpoch(channelId);
   });
@@ -4971,6 +4981,15 @@ app.whenReady().then(async () => {
         const res = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts);
         return res.canceled ? null : (res.filePaths[0] ?? null);
       },
+      pickExistingFolder: async () => {
+        const opts: Electron.OpenDialogOptions = {
+          title: 'Find your Cipherline data folder',
+          buttonLabel: 'Use this folder',
+          properties: ['openDirectory', 'dontAddToRecent'],
+        };
+        const res = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts);
+        return res.canceled ? null : (res.filePaths[0] ?? null);
+      },
       keyProtection: () => secureStore.keyProtection().level,
       relaunch: () => {
         try { secureStore.flush(); } catch { /* before-quit flushes too */ }
@@ -5378,6 +5397,9 @@ app.whenReady().then(async () => {
     if (!href) return;
     shell.openExternal(href);
   });
+  // In-chat apps' "open a link, join a game" (contract §33): checked and, for games, rebuilt again here.
+  const openAppLink = createAppLinkOpener({ openExternal: (u) => shell.openExternal(u), handlerName: (u) => app.getApplicationNameForProtocol(u) });
+  ipcMain.handle('miniapps:open-link', (_event, url: unknown) => openAppLink(url));
   // CRIT-9: Confine all renderer-controlled fs operations to the app's userData
   // directory. Without this any path (e.g. ~/.ssh/id_ed25519) can be read or deleted.
   function resolveReal(p: string): string {

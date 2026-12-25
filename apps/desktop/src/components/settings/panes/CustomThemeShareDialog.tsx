@@ -77,7 +77,7 @@ export const CustomThemeExportDialog: React.FC<{ def: CustomThemeDef; onClose: (
     if (step === 'send') return <ThemeSendStep def={def} onBack={() => setStep('share')} onClose={onClose} />;
     return (
         <ClModal open onClose={onClose} width={560} label={t('Share {defName}', { defName: def.name })} cardClassName="dlg-card cts-card">
-            <DialogHeader icon={<Share2 size={18} />} title={t('Share “{defName}”', { defName: def.name })} subtitle={t('Send it to a friend, or copy a link or code. It holds only a name and colours.')} />
+            <DialogHeader icon={<Share2 size={18} />} title={t('Share “{defName}”', { defName: def.name })} subtitle={t('Send it to a friend, or copy a link or code. It holds only a name and colors.')} />
             <DialogBody>
                 <div className="cts-preview"><CustomThemePreview theme={theme} compact /></div>
                 {share.available && (
@@ -319,7 +319,7 @@ export const CustomThemeImportDialog: React.FC<{
                         <div className="cts-file-row">
                             <ClButton variant="ghost" size="sm" onClick={() => fileRef.current?.click()}><FileUp size={14} /> {' '}{t('Open file…')}</ClButton>
                             <input ref={fileRef} type="file" accept=".json,application/json" hidden tabIndex={-1} onChange={onFile} data-testid="theme-import-file" />
-                            <span className="cts-file-note">{t('Only colours and a name are read. Nothing is fetched.')}</span>
+                            <span className="cts-file-note">{t('Only colors and a name are read. Nothing is fetched.')}</span>
                         </div>
                     </>
                 )}

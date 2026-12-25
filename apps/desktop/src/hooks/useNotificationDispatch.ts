@@ -61,6 +61,8 @@ export interface NotifyPayload {
     sender_user_id?: string | null;
     /** Avatar attachment id the caller already holds; else looked up from peerIdentityCache. */
     sender_avatar_id?: string | null;
+    /** A ready picture instead of the sender's avatar (an app's own tile). Same preview settings as an avatar. */
+    icon_data_url?: string | null;
     /** Decrypted message text (may be empty for non-text messages). */
     text?: string;
     /** Whether this message already contains a direct @mention of the user. */
@@ -87,6 +89,11 @@ export interface NotifyPayload {
     decision?: NotifDecision;
     /** Body shown under the 'hidden' preview setting; default 'New message'. */
     hidden_text?: string;
+    /**
+     * Called in place of the OS toast when that stays away only because the window has focus. For something no unread
+     * count points at (an app's notice): the sound alone would leave the user looking for its reason.
+     */
+    in_app?: () => void;
 }
 
 export interface NotificationDispatchOptions {
@@ -176,6 +183,7 @@ export function useNotificationDispatch(options?: NotificationDispatchOptions) {
         // 4. OS toast — additionally suppressed when the window is focused
         //    (you're already in the app, an OS toast would be noise).
         const toastSuppressedByFocus = p.suppress_when_window_focused && windowFocused;
+        if (decision.showsToast && p.desktop_notifications_enabled && toastSuppressedByFocus) payload.in_app?.();
         if (decision.showsToast && p.desktop_notifications_enabled && !toastSuppressedByFocus) {
             let title: string;
             let body: string;
@@ -218,7 +226,9 @@ export function useNotificationDispatch(options?: NotificationDispatchOptions) {
                 lookupAvatarId: lookupUserAvatarId,
                 isFriendOrSelf: optionsRef.current?.getAvatarGate?.(),
             });
-            if (avatarId) {
+            if (payload.icon_data_url !== undefined) {
+                show(p.show_preview === 'full' && p.show_sender_avatar ? payload.icon_data_url : null);
+            } else if (avatarId) {
                 void getNotificationIconDataUrl(avatarId, NOTIF_ICON_DEPS)
                     .catch(() => null)
                     .then(show);

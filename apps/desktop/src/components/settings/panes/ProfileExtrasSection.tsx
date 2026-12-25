@@ -14,6 +14,7 @@ import { ProfileLinksEditor } from './ProfileLinksEditor';
 import { ProfileGamesEditor } from './ProfileGamesEditor';
 import { revealSetting } from '../revealSetting';
 import { useSteamCard } from '../../../hooks/useProfileRelations';
+import { useSteamConnect, type SteamConnectState } from '../../../hooks/useSteamConnect';
 import {
     BLOCK_LABELS, INTERESTS, INTERESTS_MAX, MAX_LEVEL, SHOWCASE_BLOCKS, SLOT_LEVELS,
     TOP_ACHIEVEMENTS_MAX, BASE_SHOWCASE_SLOTS, cleanInterests, interestLabel, nextSlotLevel, showcaseBlocksOf,
@@ -74,7 +75,11 @@ export const ProfileExtrasSection: React.FC<{
     /** Drafts for the pane's live preview card. */
     onPreview?: (patch: Partial<ProfilePreviewData>) => void;
     onSaved: (body: Record<string, unknown>) => void | Promise<void>;
-}> = ({ token, userId, saved, onPreview, onSaved }) => {
+    /** The pane's Steam sign-in flow, shared with the Steam card below. */
+    steamFlow?: SteamConnectState;
+}> = ({ token, userId, saved, onPreview, onSaved, steamFlow }) => {
+    const ownSteamFlow = useSteamConnect({ token, userId, linked: !!saved.steam, onChanged: () => onSaved({}) });
+    const steam = steamFlow ?? ownSteamFlow;
     const toast = useToast();
     const achievements = useUserAchievements(userId, true);
     const [busy, setBusy] = useState(false);
@@ -191,23 +196,32 @@ export const ProfileExtrasSection: React.FC<{
     const editor = (b: ShowcaseBlock): React.ReactNode => {
         switch (b) {
             case 'games': return <ProfileGamesEditor games={games} disabled={busy} onChange={saveGames} />;
-            // Connecting, unlinking and the stats switch live in ONE place, the Steam
-            // card under this one (ProfileSteamSection) - no second Connect button here.
+            // Unlinking and the stats switch live in ONE place, the Steam card under
+            // this one (ProfileSteamSection). "Connect Steam" here does exactly what
+            // that card's button does: same flow, so both show the same wait.
             case 'steam': return (
-                <p className="ps-note" style={{ marginTop: 0 }} data-testid="showcase-steam-pointer">
-                    {(saved.steam ? t('Shows your verified Steam account.') : t('Shows your Steam account once you connect it.'))}{' '}
-                    <button
-                        type="button" className="pcd-link-btn"
-                        onClick={(e) => { const root = e.currentTarget.closest<HTMLElement>('.pp-main') ?? document.body; revealSetting(root, 'Steam account'); }}
-                    >
-                        {(saved.steam ? t('Manage Steam') : t('Connect Steam'))}
-                    </button>
+                <p className="ps-note" style={{ marginTop: 0 }} data-testid="showcase-steam-pointer" aria-live="polite">
+                    {saved.steam ? t('Shows your verified Steam account.') : steam.waiting ? t('Finish in your browser') + '.' : t('Shows your Steam account once you connect it.')}{' '}
+                    {saved.steam ? (
+                        <button
+                            type="button" className="pcd-link-btn"
+                            onClick={(e) => { const root = e.currentTarget.closest<HTMLElement>('.pp-main') ?? document.body; revealSetting(root, 'Steam account'); }}
+                        >
+                            {t('Manage Steam')}
+                        </button>
+                    ) : steam.waiting ? (
+                        <button type="button" className="pcd-link-btn" onClick={steam.cancel}>{t('Cancel')}</button>
+                    ) : (
+                        <button type="button" className="pcd-link-btn" disabled={steam.busy || !token} onClick={() => void steam.connect()}>
+                            {t('Connect Steam')}
+                        </button>
+                    )}
                 </p>
             );
             case 'links': return (
                 <ProfileLinksEditor
                     links={links} disabled={busy} onChange={saveLinks}
-                    steam={{ token, userId, linked: !!saved.steam, card: steamCard, onChanged: () => onSaved({}) }}
+                    steam={{ token, userId, linked: !!saved.steam, card: steamCard, onChanged: () => onSaved({}), flow: steam }}
                 />
             );
             case 'interests': return (

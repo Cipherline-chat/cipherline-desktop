@@ -13,7 +13,7 @@
 //!   through `snapshot_proxy` (https/443 only, every host resolved and checked against private ranges,
 //!   tunnel pinned to the checked address, byte and tunnel caps), plus `--force-webrtc-ip-handling-policy=
 //!   disable_non_proxied_udp` and `--disable-quic`;
-//! - never shown (the window is created invisible and only the WebView2 controller is marked visible so it
+//! - never shown (the window is created invisible, placed off every screen, and only the WebView2 controller is marked visible so it
 //!   still paints), never focused, no taskbar entry, content-protected, audio muted, devtools off;
 //! - JavaScript ON; every permission denied; popups denied; downloads cancelled; HTTP auth and client
 //!   certificate prompts cancelled; script dialogs off; any navigation after the first load is cancelled, and
@@ -52,6 +52,9 @@ mod imp {
         let q = SnapshotQueue::new(Arc::new(WindowRunner { app: app.clone(), seq: AtomicU64::new(0) }));
         cl_host::embeds::ipc::global().set_snapshotter(Arc::new(q));
     }
+
+    /// Logical px, far left of and above any desk (and still inside Win32's coordinate range at 300% scale).
+    const OFF_SCREEN: f64 = -10_000.0;
 
     struct WindowRunner {
         app: AppHandle,
@@ -143,6 +146,8 @@ mod imp {
                 .skip_taskbar(true)
                 .resizable(false)
                 .shadow(false)
+                // Off every screen as well as hidden: should Windows ever show it, it must not be a white box on the desktop.
+                .position(OFF_SCREEN, OFF_SCREEN)
                 .content_protected(true)
                 .inner_size(VIEWPORT.0 as f64, VIEWPORT.1 as f64)
                 .data_directory(dir_s)

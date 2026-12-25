@@ -52,6 +52,25 @@ async function bodyFor(text: string, over: Record<string, unknown> = {}): Promis
     return String(shown[shown.length - 1]?.body ?? '');
 }
 
+describe('a notice nothing else points at (an app\'s)', () => {
+    const inApp = async (focus: boolean, over: Record<string, unknown> = {}) => {
+        g.document.hasFocus = () => focus;
+        let n = 0;
+        const before = shown.length;
+        await bodyFor('Your turn', { in_app: () => { n++; }, ...over });
+        return [n, shown.length - before];
+    };
+    it('is said inside Cipherline while it is in front, and by the system otherwise, never both', async () => {
+        expect(await inApp(true)).toEqual([1, 0]);
+        expect(await inApp(false)).toEqual([0, 1]);
+    });
+    it('is not said inside either when Do Not Disturb is on or it is muted', async () => {
+        expect(await inApp(true, { mode: 'none' })).toEqual([0, 0]);
+        prefs.dnd_manual = true;
+        expect(await inApp(true)).toEqual([0, 0]);
+    });
+});
+
 describe('an OS notification shows plain text', () => {
     it('**testing** -> testing', async () => {
         expect(await bodyFor('**testing**')).toBe('testing');

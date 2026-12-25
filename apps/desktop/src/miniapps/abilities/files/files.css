@@ -1,0 +1,57 @@
+/* §32 the host's file surfaces. Above the app frame layer (5, full screen 45), below dialogs and toasts. */
+.mapp-drop{position:fixed;z-index:46;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;
+  background:color-mix(in srgb, var(--cl-abyss) 88%, transparent);border:2px dashed var(--cl-glow);border-radius:14px}
+.mapp-drop-card{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:var(--cl-text);pointer-events:none;min-width:0;max-width:360px}
+.mapp-drop-title{font-weight:600;overflow-wrap:anywhere}
+.mapp-drop-hint{font-size:12.5px;color:var(--cl-muted)}
+
+.mapp-xfer-chip{position:fixed;right:18px;bottom:96px;z-index:46;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;
+  border-radius:999px;border:1px solid var(--cl-border);background:var(--cl-deep);color:var(--cl-text);font-size:13px;cursor:pointer;
+  font-variant-numeric:tabular-nums;box-shadow:var(--cl-shadow-menu)}
+.mapp-xfer-chip:hover{background:var(--cl-overlay-hover)}
+.mapp-xfer-chip:focus-visible{outline:2px solid var(--cl-glow);outline-offset:2px}
+.mapp-xfer-chip--bad{border-color:var(--cl-danger)}
+/* In an app's bar: part of the bar, so it covers nothing. */
+.mapp-xfer-chip--bar{position:static;height:28px;padding:0 10px;font-size:12px;box-shadow:none;white-space:nowrap}
+.mapp-head--compact .mapp-xfer-chip--bar > span{display:none}
+.mapp-xfer-chip--quiet{opacity:0;transition:opacity .2s}
+/* With no app open there is no bar: an unseen button in the corner would take clicks meant for what is under it. */
+.mapp-xfer-chip--quiet:not(.mapp-xfer-chip--bar){visibility:hidden}
+.mapp-xfer-chip--quiet:hover,.mapp-xfer-chip--quiet:focus-visible,.mapp-head:hover .mapp-xfer-chip--quiet{opacity:1}
+@media (prefers-reduced-motion: reduce){.mapp-xfer-chip--quiet{transition:none}}
+
+.mapp-xfers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.mapp-xfer{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--cl-border);min-width:0}
+.mapp-xfers li:last-child{border-bottom:0}
+.mapp-xfer-icon{width:30px;height:30px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--cl-overlay-hover);color:var(--cl-muted)}
+.mapp-xfer-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mapp-xfer-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--cl-text)}
+.mapp-xfer-sub,.mapp-xfer-state{font-size:12px;color:var(--cl-muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mapp-xfer-state--bad{color:var(--cl-danger)}
+.mapp-xfer-bar{height:5px;border-radius:3px;background:var(--cl-overlay-hover);overflow:hidden;margin:2px 0}
+.mapp-xfer-bar > span{display:block;height:100%;background:var(--cl-glow);border-radius:3px}
+.mapp-xfer-bar--unknown > span{width:35%;animation:mapp-xfer-slide 1.4s linear infinite}
+@keyframes mapp-xfer-slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+@media (prefers-reduced-motion: reduce){.mapp-xfer-bar--unknown > span{animation:none}}
+.mapp-xfer-keep{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--cl-text);cursor:pointer}
+.mapp-xfer-actions{flex:none;display:flex;gap:4px}
+
+.mapp-share-search{display:flex;align-items:center;gap:8px;color:var(--cl-muted)}
+.mapp-share-search > :last-child{flex:1;min-width:0}
+.mapp-share-rows{list-style:none;margin:8px 0 0;padding:0;max-height:min(320px, 42vh);overflow:auto}
+.mapp-share-row{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--cl-text);text-align:left;cursor:pointer;min-width:0}
+.mapp-share-row > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapp-share-row:hover{background:var(--cl-overlay-hover)}
+.mapp-share-row:focus-visible{outline:2px solid var(--cl-glow);outline-offset:-2px}
+.mapp-share-row:disabled{opacity:.55;cursor:default}
+
+/* files.saveMany: the list scrolls, the dialog does not. */
+.mapp-many-warn{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--cl-text);margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--cl-danger)}
+.mapp-many-warn > svg{flex:none;margin-top:2px;color:var(--cl-danger)}
+.mapp-many-rows{list-style:none;margin:6px 0 0;padding:0;max-height:min(320px, 40vh);overflow:auto;border:1px solid var(--cl-border);border-radius:8px}
+.mapp-many-rows:focus-visible{outline:2px solid var(--cl-glow);outline-offset:2px}
+.mapp-many-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px;padding:7px 10px;border-bottom:1px solid var(--cl-border);min-width:0}
+.mapp-many-rows li:last-child{border-bottom:0}
+.mapp-many-name{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;color:var(--cl-text);font-size:13px}
+.mapp-many-risk{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--cl-danger);white-space:nowrap}
+.mapp-many-state{font-size:12px;color:var(--cl-muted);text-align:right;min-width:52px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

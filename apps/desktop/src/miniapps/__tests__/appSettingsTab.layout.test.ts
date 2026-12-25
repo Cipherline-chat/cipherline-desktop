@@ -3,9 +3,11 @@
  *
  * Found in the 2026-12-15 run of every app's tab in the real dialog (harness/app-settings-tab-shots.mjs): with Party
  * Night's five switches above it, its page got a 320px window at 1000x720 (the frame's min-height) inside a tab that
- * scrolled too, and never more however far the tab was scrolled. Now the page block is as tall as the tab, so the
- * fields scroll away and the page has the whole tab. The harness checks it in a real browser ("it fills the tab");
- * this is the source guard, for the same reason as components/cl/modalScroll.test.ts (no component renderer here).
+ * scrolled too, and never more however far the tab was scrolled. The page block was then made as tall as the tab, which
+ * gave every window size two scroll bars. Since 2026-12-23 a page draws those settings itself (`ui.ownSettings`) and has the
+ * tab alone; a page that leaves them to Cipherline takes what they leave, and never less than 440px.
+ * The harness checks it in a real browser; this is the source guard, for the same reason as
+ * components/cl/modalScroll.test.ts (no component renderer here).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -22,11 +24,12 @@ const rule = (sel: string) => {
 };
 
 describe('the app\'s page below Cipherline\'s fields (contract §5.5)', () => {
-    it('is as tall as the tab, so the fields scroll away and the page gets all of it', () => {
-        expect(rule('.mapp-admin-block.mapp-settings-page')).toMatch(/(^|;)min-height:100%($|;)/);
+    it('takes the rest of the tab, and keeps a usable height in a small window while the fields scroll away', () => {
+        expect(rule('.mapp-admin-block.mapp-settings-page')).toMatch(/(^|;)min-height:min\(100%,440px\)($|;)/);
     });
-    it('the dialog gives the page block both classes only when there are fields above it', () => {
-        expect(dialog).toContain(`hasFields ? 'mapp-admin-block mapp-settings-page' : 'mapp-settings-page'`);
+    it('the dialog gives the page block both classes only when there are fields above it, and draws none when the page draws them', () => {
+        expect(dialog).toContain(`const fields = hasFields && (!page || pageOwns === false);`);
+        expect(dialog).toContain(`fields ? 'mapp-admin-block mapp-settings-page' : 'mapp-settings-page'`);
     });
     it('the tab is a flex column with a height of its own, so 100% means the tab', () => {
         expect(dialog).toMatch(/flex-1 min-h-0 overflow-y-auto[^"`]*flex flex-col gap-3[^"`]*`\} data-modal-scroll data-testid="mapp-app-tab"/);

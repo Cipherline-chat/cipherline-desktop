@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { backgroundRetryDelayMs, isBackgroundRequest, isPlainRateLimit, isSelfPacedRequest, isUserActionRequest, retryAfterMs, routeTemplateOf, shouldToastSlowDown } from './rateLimit';
+import { backgroundRetryDelayMs, isBackgroundRequest, isPlainRateLimit, isSelfPacedRequest, isUserActionRequest, retryAfterMs, routeTemplateOf, shouldToastSlowDown, personJustActed, PERSON_ACTED_WINDOW_MS } from './rateLimit';
 
 describe('retryAfterMs', () => {
     it('prefers retry_after_ms in the body (slowmode, and every 429 once G12 lands)', () => {
@@ -110,5 +110,20 @@ describe('routeTemplateOf (logs carry the route, never the ids)', () => {
         const dash = readFileSync(join(__dirname, '..', '..', 'components', 'Dashboard.tsx'), 'utf8');
         expect(dash).toContain("console.warn('[ratelimit] background read throttled', routeTemplateOf(originalRequest?.url));");
         expect(dash).not.toContain("console.warn('[ratelimit] background read throttled', originalRequest?.url);");
+    });
+});
+
+describe('quiet 429s (owner report 2026-12-23)', () => {
+    it('treats writes the app sends by itself as background', () => {
+        for (const url of ['/servers/s/channels/c/key-request', '/channels/c/read', '/achievements/me', '/most-played/me', '/me/listening', '/me/listening/cover', '/auth/status', '/miniapps/sessions/x/events']) {
+            expect(isBackgroundRequest('post', `https://api.example/v1${url}`), url).toBe(true);
+        }
+        expect(isBackgroundRequest('post', 'https://api.example/v1/channels/c/messages')).toBe(false);
+    });
+
+    it('only counts a request sent just after a click or key press', () => {
+        expect(personJustActed(10_000, null)).toBe(false);
+        expect(personJustActed(10_000, 9_500)).toBe(true);
+        expect(personJustActed(10_000, 10_000 - PERSON_ACTED_WINDOW_MS - 1)).toBe(false);
     });
 });

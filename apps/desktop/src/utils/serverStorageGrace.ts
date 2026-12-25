@@ -2,9 +2,9 @@
  * Server storage GRACE — what the desktop shows for it.
  *
  * Policy (owner decision 2026-10-12, contract in packages/shared/storage-grace.ts):
- * a server over the free 25 MB whose owner is on the free plan gets 60 days to
+ * a server over the free 100 MB whose owner is on the free plan gets 60 days to
  * move to a Pro owner, have its owner resubscribe, or free space; otherwise it
- * is trimmed back to 25 MB — oldest custom emojis first, then the oldest saved
+ * is trimmed back to 100 MB — oldest custom emojis first, then the oldest saved
  * messages. The API decides EVERYTHING (state, audience, whether a member sees
  * a notice at all); this file only turns a `ServerStorageStatus` into words and
  * buttons. There is deliberately no client-side re-derivation of the policy:
@@ -58,7 +58,7 @@ export interface StorageBannerModel {
 
 export const STORAGE_NOTICE_DISMISSED_KEY_PREFIX = 'cipherline_storage_notice_dismissed_';
 
-/** The 25 MB everything is trimmed back to, formatted. */
+/** The 100 MB everything is trimmed back to, formatted. */
 export const FREE_STORAGE_LABEL = formatBytes(SERVER_STORAGE_GRACE_TARGET_BYTES);
 
 /** Urgency from whole days left. Boundaries are inclusive on the urgent side. */
@@ -248,7 +248,7 @@ export function recordNoticeDismissal(ids: readonly string[], noticeId: string):
 
 // ── Billing cancel confirmation ─────────────────────────────────────────────
 
-/** True when a status says the server uses more than the free 25 MB (owner view only carries usage). */
+/** True when a status says the server uses more than the free 100 MB (owner view only carries usage). */
 export function isOverFreeStorage(status: ServerStorageStatus | null | undefined): boolean {
     return !!status
         && typeof status.usage_bytes === 'number'
@@ -257,7 +257,7 @@ export function isOverFreeStorage(status: ServerStorageStatus | null | undefined
 
 /**
  * The extra line in the cancel confirmation, or null when no owned server is
- * over 25 MB.
+ * over 100 MB.
  */
 export function cancelServerStorageNotice(overCount: number): string | null {
     if (!Number.isFinite(overCount) || overCount <= 0) return null;
@@ -266,7 +266,7 @@ export function cancelServerStorageNotice(overCount: number): string | null {
 
 /**
  * Collect the storage status of every server the user OWNS, and count the ones
- * over 25 MB. Only owned servers are fetched (the status endpoint is
+ * over 100 MB. Only owned servers are fetched (the status endpoint is
  * rate-limited at 10 per 10 s, and only an owner's servers can be trimmed on
  * their account). `getStatus` is expected to be the shared, paced store, so
  * this never bursts past the limit; `onProgress` lets the UI show the count as

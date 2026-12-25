@@ -17,6 +17,8 @@ import {
     channelPermissionRows,
     channelPermissionSections,
     channelPermissionMask,
+    categoryPermissionMask,
+    categoryPermissionSections,
 } from './permissions';
 
 /**
@@ -296,5 +298,19 @@ describe('call-moderation permission names (rename of bits 11 and 12 — values 
     it('negative control: the lookup helper does find a real permission, so the "gone" checks are not vacuous', () => {
         expect(find('KICK_MEMBERS').label).toBe('Kick Members');
         expect(SERVER_PERMISSIONS.map(p => p.label)).toContain('Moderate Call Media');
+    });
+});
+
+describe('a category holds text channels and calls, so its editor shows both (owner 2026-12-24)', () => {
+    const rows = categoryPermissionSections().flatMap(s => s.permissions);
+    it('every permission of either kind once, each in the mask', () => {
+        const want = new Set([...channelPermissionRows('text'), ...channelPermissionRows('huddle')].map(p => p.key));
+        expect(rows.map(p => p.key).sort()).toEqual([...want].sort());
+        expect(categoryPermissionMask()).toBe(rows.reduce((m, p) => m | p.bit, 0n));
+    });
+    it('what people do in a call has a section of its own', () => {
+        const call = categoryPermissionSections().find(s => s.section === 'call')!;
+        expect(call.permissions.map(p => p.key)).toEqual(expect.arrayContaining(['SPEAK', 'VIDEO']));
+        expect(call.permissions.some(p => p.key === 'SEND_MESSAGES')).toBe(false);
     });
 });

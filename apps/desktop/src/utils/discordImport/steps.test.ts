@@ -51,7 +51,7 @@ describe('wizard step rules', () => {
         expect(canContinue('consent', { ...h, historyConsent: { members: false, content: true } })).toBe(false);
         expect(canContinue('consent', { ...h, historyConsent: { members: true, content: false } })).toBe(false);
         expect(canContinue('consent', { ...h, historyChannels: 0 })).toBe(false);
-        expect(HISTORY_CONSENT_MEMBERS).toMatch(/honour requests to remove/);
+        expect(HISTORY_CONSENT_MEMBERS).toMatch(/honor requests to remove/);
         expect(HISTORY_CONSENT_CONTENT).toMatch(/will not change them/);
     });
 
@@ -82,7 +82,7 @@ describe('server list polling and empty states', () => {
         expect(nextGuildPoll({ ok: true }, 0, true)).toBe(GUILD_POLL.hiddenMs);
         expect(nextGuildPoll({ ok: true }, GUILD_POLL.maxMs)).toBeNull();
     });
-    it('backs off to 15 s on a transient failure and honours a longer rate-limit wait', () => {
+    it('backs off to 15 s on a transient failure and honors a longer rate-limit wait', () => {
         for (const code of ['network', 'timeout', 'discord_down']) expect(nextGuildPoll({ ok: false, code }, 1000)).toBe(15000);
         expect(nextGuildPoll({ ok: false, code: 'rate_limited', retryAfterMs: 40000 }, 1000)).toBe(40000);
         expect(nextGuildPoll({ ok: false, code: 'rate_limited', retryAfterMs: 10 }, 1000)).toBe(15000);

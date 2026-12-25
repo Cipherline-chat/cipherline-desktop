@@ -87,6 +87,12 @@ export class MiniappsHost {
     /** Frame belongs to this sender? (a renderer can only close or touch its own frames) */
     owns(wcId: number, frameId: string): boolean { return this.frames.get(frameId)?.wcId === wcId; }
     frameCount(): number { return this.frames.size; }
+    /** §32: the release of an open frame of this window; null once revoked or closed. */
+    releaseFor(wcId: number, releaseId: string): MiniappRelease | null {
+        if (this.revoked.has(releaseId)) return null;
+        for (const f of this.frames.values()) if (f.wcId === wcId && f.releaseId === releaseId) return this.lookupHost(f.host);
+        return null;
+    }
     framesForHost(host: string): string[] { return [...this.frames.values()].filter((f) => f.host === host).map((f) => f.frameId); }
 
     stop(frameId: string, reason: FrameStopReason): void {

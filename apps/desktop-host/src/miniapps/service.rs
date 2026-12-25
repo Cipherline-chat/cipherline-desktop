@@ -7,7 +7,9 @@ use super::errors::{err, wrap, HostResult, BAD_INPUT, TOO_LARGE};
 use super::domains::{is_valid_app_domain, MAX_APP_DOMAINS};
 use super::floor::ReleaseFloor;
 use super::fetch::{allowed_api_origins, ensure_release_with, Fetch, Fetched};
+use super::files::{transfer::Transfers, Files, Pickers};
 use super::pins::DeveloperKeyPins;
+use super::helper::{HelperState, PinStore};
 use super::host::{Frames, HostEnv, StopReason};
 use super::records::{ctx_from, open_record, seal_record};
 use super::chain::{merge_chain, resolve_trust, windows_of};
@@ -20,7 +22,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
 
 /// Every method the shim's `miniapps` object calls (one to one). `miniappsSeal` / `miniappsOpen` go through the engine.
@@ -36,8 +38,34 @@ pub const METHODS: &[&str] = &[
     "miniappsShelfPut",
     "miniappsShelfGet",
     "miniappsShelfRemoveInstall",
+    "miniappsFiles",
+    "miniappsFilesMany",
+    "miniappsFilesDrop",
 ];
-pub const ENGINE_METHODS: &[&str] = &["miniappsSeal", "miniappsOpen", "miniappsInbox"];
+/// The methods whose last argument is a piece of bytes (sent as a raw body, `cl_put`).
+pub const BYTE_METHODS: &[&str] = &["miniappsFiles", "miniappsFilesMany"];
+
+/// What the shell lends the abilities: the system's windows, and events to the page.
+pub trait Shell: Pickers {
+    fn emit(&self, event: &str, payload: Value);
+}
+
+struct NoShell;
+impl Pickers for NoShell {
+    fn open(&self, _: bool, _: &[String]) -> Vec<PathBuf> {
+        Vec::new()
+    }
+    fn save(&self, _: &str, _: &str) -> Option<PathBuf> {
+        None
+    }
+    fn folder(&self) -> Option<PathBuf> {
+        None
+    }
+}
+impl Shell for NoShell {
+    fn emit(&self, _: &str, _: Value) {}
+}
+pub const ENGINE_METHODS: &[&str] = &["miniappsSeal", "miniappsOpen", "miniappsInbox", "miniappsHelper"];
 pub const SHELF_MAX_BYTES: usize = 110 * 1024 * 1024;
 
 fn rec(v: Option<&Value>) -> HostResult<&Map<String, Value>> {
@@ -96,16 +124,22 @@ impl Fetch for HttpFetch {
 pub struct Service {
     root: PathBuf,
     cache: Mutex<AppCache>,
-    frames: Mutex<Frames>,
+    frames: Arc<Mutex<Frames>>,
     /// "Not reviewed" apps (S5): the developer key this device saw first for each install.
     pins: Mutex<DeveloperKeyPins>,
     /// The newest release each install ran on this device.
     floor: Mutex<ReleaseFloor>,
+    pub files: Files,
+    shell: Arc<dyn Shell>,
 }
 
 impl Service {
     /// `root` = `<profile>/miniapps` (Electron: `<userData>/miniapps`).
     pub fn new(root: PathBuf) -> Self {
+        Self::with_shell(root, Arc::new(NoShell), Transfers::new(Default::default()))
+    }
+
+    pub fn with_shell(root: PathBuf, shell: Arc<dyn Shell>, transfers: Transfers) -> Self {
         let mut frames = Frames::default();
         let revoked: Vec<String> = std::fs::read(root.join("revoked.json"))
             .ok()
@@ -115,7 +149,19 @@ impl Service {
         frames.load_revoked(revoked);
         let pins = Mutex::new(DeveloperKeyPins::new(root.join("developer-pins.json")));
         let floor = Mutex::new(ReleaseFloor::new(root.join("release-floor.json")));
-        Service { cache: Mutex::new(AppCache::new(root.clone(), Box::new(system_now_ms))), frames: Mutex::new(frames), pins, floor, root }
+        let frames = Arc::new(Mutex::new(frames));
+        let files = Files::new(root.parent().map(|p| p.join("miniapps-half-saved.json")), transfers);
+        let (out, held, running) = (shell.clone(), frames.clone(), files.transfers.clone());
+        files.transfers.on_change(move |view, release_id| {
+            // The kill switch reaches what is already running (on a thread of its own: cancel reports too).
+            if view.state == "running" && held.lock().unwrap_or_else(|p| p.into_inner()).revoked().contains(release_id) {
+                let (running, id) = (running.clone(), view.id.clone());
+                std::thread::spawn(move || running.cancel(&id));
+                return;
+            }
+            out.emit("cl:miniapps-transfer", view.json());
+        });
+        Service { cache: Mutex::new(AppCache::new(root.clone(), Box::new(system_now_ms))), frames, pins, floor, files, shell, root }
     }
 
     fn frames(&self) -> std::sync::MutexGuard<'_, Frames> {
@@ -165,7 +211,24 @@ impl Service {
         if !METHODS.contains(&method) {
             return None;
         }
+        if BYTE_METHODS.contains(&method) || method == "miniappsFilesDrop" {
+            return Some(self.ability(method, args, None));
+        }
         Some(wrap(self.dispatch(method, args.first(), notify)))
+    }
+
+    /// The ability methods, which answer `{ ok, ... }` themselves. `bytes` = the raw body of a `cl_put`.
+    pub fn ability(&self, method: &str, args: &[Value], bytes: Option<&[u8]>) -> Value {
+        let first = args.first().unwrap_or(&Value::Null);
+        let release_for = |id: &str| self.frames().open_release(id);
+        let op = |v: &Value| v.get("op").and_then(Value::as_str).unwrap_or("").to_owned();
+        let inner = |v: &Value| v.get("args").cloned().unwrap_or(Value::Null);
+        match method {
+            "miniappsFiles" => self.files.files(&op(first), &inner(first), bytes, &release_for, self.shell.as_ref()),
+            "miniappsFilesMany" => self.files.many_op(&op(first), &inner(first), bytes, &release_for, self.shell.as_ref()),
+            "miniappsFilesDrop" => self.files.take_drop(first.get("frame").unwrap_or(&Value::Null), &release_for),
+            _ => wrap(Err(err(BAD_INPUT, "unknown method"))),
+        }
     }
 
     fn dispatch(&self, method: &str, a: Option<&Value>, notify: &dyn Fn(&str, &str)) -> HostResult<Value> {
@@ -305,6 +368,7 @@ impl Service {
     /// and unpin the bundles. Without this, four reloads with an app open leave every later open TOO_MANY_FRAMES
     /// (Electron: `host.closeFramesOf` on did-start-navigation). No notify: the page that would hear it is gone.
     pub fn close_all(&self) -> usize {
+        self.files.page_gone(false);
         let ids = self.frames().ids();
         let mut n = 0;
         for id in ids {
@@ -382,6 +446,37 @@ pub fn inbox_call(args: &[Value], vault: &mut crate::vault::Vault, signer: Optio
             })
             .map_err(|_| err(super::errors::INTERNAL, "could not save"))?
     })())
+}
+
+/// The member side of helpers (contract 37.1): the channel keys and this device's identity key stay here.
+pub fn helper_call(args: &[Value], vault: &mut crate::vault::Vault, signer: Option<SigningKey>, channel_key: &dyn Fn(&crate::vault::Vault, &str, i64) -> Option<Zeroizing<[u8; 32]>>, now: i64) -> Value {
+    static STATE: std::sync::LazyLock<Mutex<HelperState>> = std::sync::LazyLock::new(Default::default);
+    struct Pins(Vec<(String, String)>, Option<String>);
+    impl PinStore for Pins {
+        fn get(&self, _: &str) -> Option<String> {
+            self.1.clone()
+        }
+        fn set(&mut self, k: &str, v: &str) -> Result<(), ()> {
+            self.0.push((k.to_owned(), v.to_owned()));
+            Ok(())
+        }
+    }
+    let arg = args.first().unwrap_or(&Value::Null);
+    // The one pin a call can read: the helper it names.
+    let named = ["/args/ctx/helper_id", "/args/route/helper_id"].iter().find_map(|p| arg.pointer(p).and_then(Value::as_str));
+    let mut pins = Pins(Vec::new(), named.and_then(|h| vault.get(&format!("helper_pin_{h}")).map(str::to_owned)));
+    let mut state = STATE.lock().unwrap_or_else(|p| p.into_inner());
+    let out = {
+        let held = &*vault;
+        let key = |c: &str, e: i64| channel_key(held, c, e);
+        super::helper::helper_call(&mut state, super::helper::Deps { channel_key: &key, signer, pins: &mut pins, now }, arg)
+    };
+    for (k, v) in pins.0 {
+        if vault.set(&k, &v).is_err() {
+            return wrap(Err(err(super::errors::INTERNAL, "could not save")));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

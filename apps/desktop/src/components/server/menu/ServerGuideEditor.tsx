@@ -122,7 +122,7 @@ export const ServerGuideEditor: React.FC<{
                     <label className="spg-label" htmlFor="spg-edit-body">{t('Text')}</label>
                     <ClTextarea id="spg-edit-body" rows={6} value={e.body} maxLength={INFO_CARD_LIMITS.body} placeholder={t('What should new members know first?')}
                         onChange={ev => setE(x => ({ ...x, body: ev.target.value }))} data-testid="guide-edit-body" />
-                    <span className="spg-mini">{(extras ? t('{count} of {body}. Plain text. The card’s colour, picture, buttons and look stay as they are.', { count: e.body.length, body: INFO_CARD_LIMITS.body }) : t('{count} of {body}. Plain text.', { count: e.body.length, body: INFO_CARD_LIMITS.body }))}</span>
+                    <span className="spg-mini">{(extras ? t('{count} of {body}. Plain text. The card’s color, picture, buttons and look stay as they are.', { count: e.body.length, body: INFO_CARD_LIMITS.body }) : t('{count} of {body}. Plain text.', { count: e.body.length, body: INFO_CARD_LIMITS.body }))}</span>
                 </div>
                 {!welcomeRef && textChannels.length > 1 && (
                     <div className="spg-field">

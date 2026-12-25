@@ -1,3 +1,0 @@
-br60|window:ShareRigGame|60000|--enc nv
-br90|window:ShareRigGame|90000|--enc nv
-br90v|window:ShareRigGame|90000|--enc nv --nv-vbv-ms 1500

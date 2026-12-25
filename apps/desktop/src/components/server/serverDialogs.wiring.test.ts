@@ -145,6 +145,6 @@ describe('call sites', () => {
 
     it('an invite card in chat opens the same dialog instead of joining in place', () => {
         const pane = read('..', 'ChatPane.tsx');
-        expect(pane.match(/<ServerInviteEmbed\b[\s\S]{0,600}?onOpenInvite=\{onInviteCodeClick\}/g)).toHaveLength(2);
+        expect(pane.match(/<ServerInviteEmbed\b[\s\S]{0,600}?onOpenInvite=\{onInviteCodeClick\}/g)).toHaveLength(3); // two chat invites + the invite drawn under an app card sent to a DM
     });
 });

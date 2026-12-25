@@ -104,6 +104,15 @@ describe('invoke', () => {
         expect(client.listPending(CH)[0].status).toBe('no_response');
     });
 
+    it('counts an edit of the post as the answer to its button', async () => {
+        await start(bridge());
+        vi.useFakeTimers();
+        await client.invoke({ serverId: UUID(3), channelId: CH, appId: APP, appName: 'Bot', type: Bots.InteractionType.MessageComponent, data: { custom_id: 'roll' }, messageId: UUID(50), componentType: 2 });
+        client.handleAppRowEvent('channel:app_message_update', { channel_id: CH, message_id: UUID(50), app_id: APP, interaction_id: UUID(99), sealed_post: {}, created_at: new Date().toISOString(), edited_at: new Date().toISOString() });
+        vi.advanceTimersByTime(Bots.INTERACTION_ACK_MS + 10);
+        expect(client.listPending(CH).filter(p => p.status === 'no_response')).toEqual([]);
+    });
+
     it('refuses to seal to a published box this device cannot vouch for', async () => {
         const b = bridge({ verifyInboxKey: vi.fn(async () => false) });
         await start(b);

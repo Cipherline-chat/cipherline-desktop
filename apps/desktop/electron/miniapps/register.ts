@@ -14,6 +14,8 @@ import { CLAPP_SCHEME, createClappHandler } from './clapp-handler';
 import { createHostEnv, installFrameNavigationGuards, installFrameRequestGuard } from './frame-guards';
 import { MiniappsHost } from './host';
 import { registerMiniappsIpc } from './ipc';
+import { installFilesIpc } from './files/register';
+import { HelperCore } from './helper-core';
 import { registerWebSlotIpc } from './web/ipc';
 import { releasePubkeys, MINIAPPS_ROOT_PUBKEYS } from './release-keys';
 import { KeyChainStore } from './chain-store';
@@ -36,7 +38,9 @@ export const CLAPP_PRIVILEGED_SCHEME: CustomScheme = {
 /**
  * Tells a window's renderer what the member did (contract §4.6): where they pressed the mouse (`miniapps:pointer-down`,
  * window coordinates), that Enter or Space was their press on an app (`miniapps:press-key`), and that some key went to an
- * app at all (`miniapps:frame-key`). Which key is never passed on. These are events the browser process got from the
+ * app at all (`miniapps:frame-key`), and that Esc was pressed while a frame inside the window had the keyboard (an app, the
+ * video player: `miniapps:frame-escape`, so full screen can always be left; the page cannot keep the key back). No other
+ * key is ever passed on. These are events the browser process got from the
  * system, so an app cannot forge one. `before-mouse-event` and `before-input-event`, not `input-event`: that one never
  * fires for a real press inside an app's frame.
  */
@@ -44,6 +48,7 @@ export function installMemberSignals(wc: WebContents, anyFrameOpen: () => boolea
     const keys = new KeyGate();
     const send = (channel: string, value?: unknown) => { try { wc.send(channel, value); } catch { /* window gone */ } };
     const appHasKeyboard = () => { try { return !!wc.focusedFrame?.url.startsWith(`${CLAPP_SCHEME}:`); } catch { return false; } };
+    const inSubframe = () => { try { return !!wc.focusedFrame?.parent; } catch { return false; } };
     wc.on('before-mouse-event', (_e, m) => {
         if (m.type !== 'mouseDown') return;
         keys.mouse();
@@ -58,6 +63,8 @@ export function installMemberSignals(wc: WebContents, anyFrameOpen: () => boolea
     });
     wc.on('before-input-event', (_e, i) => {
         if (i.type !== 'keyDown') return;
+        // Here, before the page: the renderer's own key handlers never hear a key typed into a frame.
+        if (i.key === 'Escape' && !i.isAutoRepeat && anyFrameOpen() && inSubframe()) send('miniapps:frame-escape');
         const inApp = appHasKeyboard();
         const press = keys.down(i, inApp); // every key in the window: what is typed elsewhere ends a walk with Tab
         if (!inApp || !anyFrameOpen()) return;
@@ -133,7 +140,10 @@ export function installMiniapps(o: InstallMiniappsOptions): MiniappsHost {
     const pins = new DeveloperKeyPins(kept('developer-pins.json'));
     const floor = new ReleaseFloor(kept('release-floor.json'));
     registerMiniappsIpc(ipcMain, {
-        host, crypto: o.crypto, ...(o.inbox ? { inbox: createInbox(o.inbox) } : {}), makeFetch, allowedApiOrigins: o.allowedApiOrigins, pins, floor,
+        host, crypto: o.crypto, ...(o.inbox ? {
+            inbox: createInbox(o.inbox),
+            helper: new HelperCore({ getChannelKey: o.crypto.getChannelKey, sign: o.inbox.sign, identityPub: o.inbox.identityPub, store: o.inbox.store }),
+        } : {}), makeFetch, allowedApiOrigins: o.allowedApiOrigins, pins, floor,
         verify: (fresh) => chain.verifyOptions(fresh ?? false, host.revokedIds()),
         refreshChain: async (fetch, base) => {
             // Best effort: a failed or bad answer leaves the kept chain as it was.
@@ -147,6 +157,8 @@ export function installMiniapps(o: InstallMiniappsOptions): MiniappsHost {
         },
         persistRevoked: (ids) => { try { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(revokedFile, JSON.stringify(ids.slice(-5000))); } catch { /* best effort; the server returns 410 anyway */ } },
     });
+
+    installFilesIpc(ipcMain, host); // §32 files and transfers
 
     // Resource monitor + isolation check; and the 30-day / budget sweep at start and daily.
     setInterval(() => host.tick(), 5000).unref();

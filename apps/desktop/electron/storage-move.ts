@@ -408,6 +408,23 @@ export function locateStoreDir(fs: FsLike, picked: string): { dir: string; store
 }
 
 
+/**
+ * Find data to restore from: a marked store folder, or (a copy of the default
+ * folder someone made by hand) a folder that holds the master key file and the
+ * vault. `storeId: null` = no marker yet. Checks the folder and its
+ * `Cipherline` subfolder.
+ */
+export function locateExistingStore(fs: FsLike, picked: string): { dir: string; storeId: string | null } | null {
+    const marked = locateStoreDir(fs, picked);
+    if (marked) return marked;
+    for (const dir of [picked, nodePath.join(picked, STORE_SUBDIR)]) {
+        if (fs.existsSync(nodePath.join(dir, 'store.key')) && fs.existsSync(nodePath.join(dir, 'secure-store.json'))) {
+            return { dir, storeId: null };
+        }
+    }
+    return null;
+}
+
 /** Bytes and files a move of `dir` would carry (same filter as the move itself). */
 export async function measureStore(dir: string): Promise<{ bytes: number; files: number }> {
     const entries = await scan(dir);

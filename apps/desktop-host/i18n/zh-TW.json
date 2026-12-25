@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "這會刪除此裝置的身分金鑰、設定和本機訊息記錄。此動作無法復原；加密備份中的內容之後可以還原。\n\n只有在你剛剛選擇「重新開始」時才繼續。",
  "You were mentioned": "有人提到了你",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "你的復原金鑰可以解密 Cipherline 在此裝置上保存的所有內容（你的訊息記錄、設定和此裝置的身分）以及它寫入的所有備份。它永遠不會改變，因此任何取得副本的人都會一直擁有該存取權。\n\n只有在你剛剛要求檢視時才繼續。Cipherline 絕不會要求你把它分享給任何人。",
- "{count} unread": "{count} 則未讀"
+ "{count} unread": "{count} 則未讀",
+ "Switch Cipherline to Staging builds?": "要將 Cipherline 切換到 Staging 版本嗎？",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Staging 版本會自動發布，未經發布測試。從現在起，Cipherline 會在這台電腦上下載並安裝這些版本，直到你切換回穩定版為止。\n\n只有在有人請你測試預先發布版本時才這樣做。",
+ "Switch to Staging": "切換到 Staging"
 }

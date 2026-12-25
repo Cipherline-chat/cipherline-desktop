@@ -5,7 +5,7 @@ import { ProfileLinkIcon } from '../../ProfileLinkIcon';
 import { openExternalLink } from '../../../utils/openExternalLink';
 import { steamProfileUrl } from '../../../utils/profileLinks';
 import type { SteamCard } from '../../../hooks/useProfileRelations';
-import { useSteamConnect } from '../../../hooks/useSteamConnect';
+import { useSteamConnect, type SteamConnectState } from '../../../hooks/useSteamConnect';
 import { t } from '../../../i18n';
 
 /**
@@ -27,8 +27,11 @@ export const SteamConnect: React.FC<{
     card: SteamCard | null;
     /** Re-read /auth/me (the caller's refreshProfile). */
     onChanged: () => void | Promise<void>;
-}> = ({ token, userId, linked, card, onChanged }) => {
-    const { waiting, busy, connect, cancel, unlink: doUnlink } = useSteamConnect({ token, userId, linked, onChanged });
+    /** The pane's shared flow, so every Connect button shows the same wait. */
+    flow?: SteamConnectState;
+}> = ({ token, userId, linked, card, onChanged, flow }) => {
+    const own = useSteamConnect({ token, userId, linked, onChanged });
+    const { waiting, busy, connect, cancel, unlink: doUnlink } = flow ?? own;
     const [confirmUnlink, setConfirmUnlink] = useState(false);
     const unlink = async () => { if (await doUnlink()) setConfirmUnlink(false); };
 

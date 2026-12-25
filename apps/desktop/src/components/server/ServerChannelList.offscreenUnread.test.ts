@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import ServerChannelList from './ServerChannelList';
+import { miniappsStore } from '../../miniapps/store';
 import type { ChannelInfo, CategoryInfo, ServerInfo } from '../../hooks/useServers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -134,6 +135,60 @@ const scrollTo = async (top: number) => {
 //  g0..g3 = 0..3, catA header = 4, catA-0..6 = 5..11, catB header = 12, catB-0..6 = 13..19, catC header = 20, catC-0..6 = 21..27
 const slotOf = (id: string) => slots().findIndex(el => el.textContent?.startsWith(id));
 
+// Owner 2026-12-24: "when I'm inside of any app, if a message comes in on a channel that's not in my view, it doesn't show
+// the little arrow … exact same behavior as always."
+describe('the pill while an in-chat app is open', () => {
+    const app = (shape: 'text' | 'full' | 'panel') => miniappsStore.openStage({ installId: 'i1', serverId: 's1', channelId: 'c-app', appId: 'cl.boardnight', shape });
+    const news = async (props: Props) => { await act(async () => root.render(React.createElement(ServerChannelList, {
+        server: SERVER, channels: CHANNELS, categories: CATS, loading: false, activeChannelId: 'catC-5', onSelectChannel: () => {}, token: null, userId: null, ...props,
+    }))); await frame(); };
+    beforeEach(() => miniappsStore.reset());
+    afterEach(() => miniappsStore.reset());
+
+    it.each(['text', 'full'] as const)('a message in the channel behind a %s app, and in any other channel, brings it', async (shape) => {
+        app(shape);
+        await mount({ activeChannelId: 'catC-5' });
+        expect(pill('below')).toBeNull();
+        await news({ unreadCounts: { 'catC-5': 1 } });          // the channel that was open when the app was opened
+        expect(pill('below')!.textContent).toBe('New unreads');
+        await news({});
+        expect(pill('below')).toBeNull();
+        await news({ unreadCounts: { 'catC-2': 1 } });          // any other one
+        expect(pill('below')!.textContent).toBe('New unreads');
+        await news({ unreadCounts: { 'catC-5': 1 }, mentionCounts: { 'catC-5': 1 } });
+        expect(pill('below')!.dataset.tone).toBe('mention');
+    });
+
+    it('points up as well', async () => {
+        app('text');
+        await mount({ activeChannelId: 'g0' });
+        await scrollTo(200);
+        await news({ activeChannelId: 'g0', unreadCounts: { g0: 1 } });
+        expect(pill('above')).not.toBeNull();
+        expect(pill('below')).toBeNull();
+    });
+
+    it('not for the channel whose chat is on screen beside the app', async () => {
+        app('panel');
+        await mount({ activeChannelId: 'catC-5' });
+        await news({ unreadCounts: { 'catC-5': 1 } });
+        expect(pill('below')).toBeNull();
+    });
+
+    it('survives React mounting twice (StrictMode): a later unread is still measured', async () => {
+        const props = { server: SERVER, channels: CHANNELS, categories: CATS, loading: false, activeChannelId: null, onSelectChannel: () => {}, token: null, userId: null };
+        const draw = (unreadCounts: Record<string, number>) => act(async () => root.render(React.createElement(React.StrictMode, null, React.createElement(ServerChannelList, { ...props, unreadCounts }))));
+        await mount({});
+        await act(async () => root.unmount()); root = createRoot(host);
+        await draw({ g0: 1 });
+        attachScrollerGeometry(host.querySelector<HTMLElement>('div[tabindex="-1"]')!);
+        await frame();
+        await draw({ g0: 1, 'catC-5': 1 });
+        await frame();
+        expect(pill('below')).not.toBeNull();
+    });
+});
+
 describe('ServerChannelList off-screen unread pill', () => {
     it('shows a "New unreads" pill at the bottom, and none at the top, when an unread is below the fold', async () => {
         await mount({ unreadCounts: { 'catC-5': 3 } });
@@ -154,6 +209,22 @@ describe('ServerChannelList off-screen unread pill', () => {
     it('negative control: unreads that are already in view → no pill', async () => {
         await mount({ unreadCounts: { g1: 2, g2: 1 } });
         expect(pill('below')).toBeNull();
+    });
+
+    it('a row behind the call controls (glass over the end of the list) is not in view: the pill counts it', async () => {
+        // The last row that is fully in the 300px viewport, and well inside its band without a bar.
+        const covered = 'catB-2', style = document.head.appendChild(document.createElement('style'));
+        await mount({ unreadCounts: { [covered]: 1 } });
+        const inView = VIEWPORT - (slotOf(covered) * ROW + ROW / 2);
+        style.textContent = `.cl-behind-calldock { scroll-padding-bottom: ${inView + 60}px; }`;
+        scroller!.dispatchEvent(new Event('scroll'));
+        await frame();
+        expect(pill('below')).not.toBeNull();
+        // The click centres it in what is left to see, not in the whole box.
+        await click(pill('below')!);
+        const seen = VIEWPORT - (inView + 60);
+        expect(scrollToCalls[0].top).toBe(Math.round(slotOf(covered) * ROW + ROW / 2 - seen / 2));
+        style.remove();
     });
 
     it('the open channel does not count', async () => {

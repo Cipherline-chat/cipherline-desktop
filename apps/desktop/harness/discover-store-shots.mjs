@@ -17,6 +17,9 @@ const SIZES = (process.env.SIZES ?? '1000x720,1366x768,1920x1080,2560x1440@1.5')
 const THEMES = (process.env.THEMES ?? 'dark').split(',');
 const only = process.argv.slice(2);
 const SCENES = [
+    ['phone-store', 'tab=apps&phone=1', ''],
+    ['phone-store-page', 'tab=apps&phone=1', 'open:pocket-buzzer'],
+    ['phone-store-works-on', 'tab=apps&phone=1', 'open:pocket-buzzer,bottom'],
     ['servers', 'tab=servers', ''],
     ['apps', 'tab=apps', ''],
     ['apps-bottom', 'tab=apps', 'bottom'],
@@ -32,7 +35,7 @@ const SCENES = [
     ['app-page-cannot-review', 'tab=apps&s=noreview', 'open:event-calendar,bottom'],
     ['add-menu', 'tab=apps', 'menu'],
     ['preset', 'tab=apps&preset=1', ''],
-    ['preset-page', 'tab=apps&preset=1', 'open:board-night'],
+    ['preset-page', 'tab=apps&preset=1', 'open:table-flip'],
     ['consent', 'tab=apps', 'consent'],
     ['minor', 'tab=apps&age=minor', 'cat:Games'],
     ['apps-only', 'tab=apps&tabs=apps', ''],
@@ -64,7 +67,7 @@ for (const [id, qs, act] of SCENES) {
         if (act.startsWith('open:')) { await p.locator(`[data-testid=dst-card][data-slug="${act.slice(5).split(',')[0]}"] .dst-card-open`).click(); await p.waitForTimeout(700); }
         if (act.endsWith(',bottom')) { await p.waitForTimeout(600); await p.evaluate(() => { for (const b of document.querySelectorAll('.dst-main, .dsc-body')) b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); }
         if (act === 'menu') { await p.locator('[data-testid=dst-card]').first().locator('[data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(500); }
-        if (act === 'consent') { await p.locator('[data-testid=dst-card][data-slug="board-night"] [data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(400); await p.getByRole('option', { name: /Pixel Farm/ }).click(); await p.waitForTimeout(700); }
+        if (act === 'consent') { await p.locator('[data-testid=dst-card][data-slug="table-flip"] [data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(400); await p.getByRole('option', { name: /Pixel Farm/ }).click(); await p.waitForTimeout(700); }
         if (act === 'bot' || act === 'botmenu') { await p.locator('.bdir-card-btn').first().click(); await p.waitForTimeout(900); }
         if (act === 'botmenu') { await p.locator('[data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(500); }
         await p.waitForTimeout(250);

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    parseRightPanelMode, resolvePanelDrag, effectiveRightPanelMode, stripSections, serverCallsInRightPanel,
+    parseRightPanelMode, resolvePanelDrag, effectiveRightPanelMode, stripSections,
     RIGHT_PANEL_STRIP_PX, RIGHT_PANEL_SNAP_PX,
 } from './rightPanelMode';
 
@@ -117,27 +117,5 @@ describe('stripSections', () => {
         const r = stripSections(ms, roles.map(x => ({ ...x, hoisted: false })));
         expect(r).toHaveLength(1);
         expect(r[0].members.map(m => m.username)).toEqual(['dan', 'amy', 'bob', 'cat', 'eve', 'zed']);
-    });
-});
-
-describe('serverCallsInRightPanel (owner 2026-12-13: expanded panel holds the calls)', () => {
-    const base = { shown: 'full' as const, hasActiveChannel: true, stageHoldsPanel: false, activeTab: 'servers' };
-    it('the expanded panel on a server channel draws the calls', () => {
-        expect(serverCallsInRightPanel(base)).toBe(true);
-    });
-    it('a collapsed panel leaves them in the channel list', () => {
-        expect(serverCallsInRightPanel({ ...base, shown: 'strip' })).toBe(false);
-        expect(serverCallsInRightPanel({ ...base, shown: 'hidden' })).toBe(false);
-    });
-    it('an app holding the panel leaves them in the channel list', () => {
-        expect(serverCallsInRightPanel({ ...base, stageHoldsPanel: true })).toBe(false);
-    });
-    it('no channel open, or a tab with its own panel: not in the panel', () => {
-        expect(serverCallsInRightPanel({ ...base, hasActiveChannel: false })).toBe(false);
-        for (const tab of ['friends', 'home', 'discover']) expect(serverCallsInRightPanel({ ...base, activeTab: tab })).toBe(false);
-    });
-    it('a live call forces the panel full, so its calls follow it into the panel', () => {
-        const shown = effectiveRightPanelMode({ chosen: 'hidden', serverChannelView: true, callNeedsPanel: true });
-        expect(serverCallsInRightPanel({ ...base, shown })).toBe(true);
     });
 });

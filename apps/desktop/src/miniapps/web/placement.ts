@@ -35,3 +35,34 @@ export function ours(page: Element): (e: Element) => boolean {
     const box = page.closest('.cl-web') ?? page;
     return (e) => box.contains(e) || e === page.ownerDocument.documentElement;
 }
+
+/**
+ * A tooltip takes no pointer, so reading the document at a point never finds it: its own rectangle is looked at.
+ */
+export function tooltipOver(r: WebRect, tips: Iterable<Element>): boolean {
+    for (const tip of tips) {
+        const b = tip.getBoundingClientRect();
+        if (b.width > 0 && b.height > 0 && b.left < r.x + r.width && r.x < b.right && b.top < r.y + r.height && r.y < b.bottom) return true;
+    }
+    return false;
+}
+
+/** What is left of a page beside a window of ours is at least this, or cutting it is no use. */
+const CUT_MIN_W = 280, CUT_MIN_H = 160, CUT_GAP = 8;
+
+/**
+ * The small floating window over a page: the page ends beside it (above, below or to one side, whichever leaves the
+ * most), so both stay on screen and the page goes on running. Untouched when they do not meet, or when nothing usable
+ * would be left (then the still picture stands in, as for a dialog).
+ */
+export function cutAround(r: WebRect, w: { left: number; top: number; right: number; bottom: number }): WebRect {
+    const right = r.x + r.width, bottom = r.y + r.height;
+    if (w.right <= r.x || w.left >= right || w.bottom <= r.y || w.top >= bottom) return r;
+    const left = Math.floor(w.left - CUT_GAP), top = Math.floor(w.top - CUT_GAP);
+    const from = Math.ceil(w.right + CUT_GAP), under = Math.ceil(w.bottom + CUT_GAP);
+    const rest = [
+        { ...r, width: left - r.x }, { ...r, x: from, width: right - from },
+        { ...r, height: top - r.y }, { ...r, y: under, height: bottom - under },
+    ].filter((c) => c.width >= CUT_MIN_W && c.height >= CUT_MIN_H);
+    return rest.sort((a, b) => b.width * b.height - a.width * a.height)[0] ?? r;
+}

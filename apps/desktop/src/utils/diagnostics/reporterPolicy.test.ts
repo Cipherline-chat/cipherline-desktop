@@ -19,12 +19,12 @@ describe('recentErrors', () => {
     beforeEach(() => __resetRecentErrorsForTests());
 
     it('scrubs at capture with the installed scrubber', () => {
-        setCaptureScrubber(createScrubber({ sensitiveTerms: ['Mira Okafor'], homeDir: '/home/dawson kraai' }));
-        const e = new Error('Mira Okafor sent /home/dawson kraai/Documents/plan final.docx to x@y.com');
-        e.stack = 'Error: boom\n    at f (/home/dawson kraai/app/main.js:1:2)';
+        setCaptureScrubber(createScrubber({ sensitiveTerms: ['Mira Okafor'], homeDir: '/home/alex rivera' }));
+        const e = new Error('Mira Okafor sent /home/alex rivera/Documents/plan final.docx to x@y.com');
+        e.stack = 'Error: boom\n    at f (/home/alex rivera/app/main.js:1:2)';
         captureError('error', e, 1000);
         const [r] = getRecentErrors();
-        expect(JSON.stringify(r)).not.toMatch(/Mira|dawson|plan final|x@y\.com/);
+        expect(JSON.stringify(r)).not.toMatch(/Mira|alex|plan final|x@y\.com/);
         expect(r).toMatchObject({ at: 1000, kind: 'error', name: 'Error' });
     });
 
@@ -57,8 +57,8 @@ describe('sensitive terms', () => {
 
     it('collects from registered sources + extras, email local part included, short terms dropped', () => {
         const off = registerSensitiveTermsSource('dash', () => [{ username: 'ab' }, { name: 'Pixel Pirates' }]);
-        const terms = collectSensitiveTerms({ extra: ['dawson.kraai@gmail.com', null, 'dawsonk'] });
-        expect(terms).toEqual(expect.arrayContaining(['dawson.kraai@gmail.com', 'dawson.kraai', 'dawsonk', 'Pixel Pirates']));
+        const terms = collectSensitiveTerms({ extra: ['alex.rivera@gmail.com', null, 'alexk'] });
+        expect(terms).toEqual(expect.arrayContaining(['alex.rivera@gmail.com', 'alex.rivera', 'alexk', 'Pixel Pirates']));
         expect(terms).not.toContain('ab');
         off();
         expect(collectSensitiveTerms()).toEqual([]);
@@ -71,8 +71,8 @@ describe('sensitive terms', () => {
     });
 
     it('drops only terms that collide with structured report values', () => {
-        const kept = filterTermsAgainstStructured(['video', 'Intel', 'Dawson', 'enabled', 'Core'], ['video', 'Intel(R) Core(TM) i7', 'disabled_software']);
-        expect(kept).toEqual(['Dawson', 'enabled']);
+        const kept = filterTermsAgainstStructured(['video', 'Intel', 'Alex', 'enabled', 'Core'], ['video', 'Intel(R) Core(TM) i7', 'disabled_software']);
+        expect(kept).toEqual(['Alex', 'enabled']);
     });
 });
 

@@ -5,6 +5,7 @@ import secureLocalStore from '../utils/secureLocalStore';
 import { WalletLockedView } from './WalletLockedView';
 import { isWalletRefused, normalizeKeyringStatus, type KeyringStatus } from '../utils/walletPrompt';
 import { t } from '../i18n';
+import { storageLocationApi } from '../utils/storageLocation';
 
 /**
  * Shown at boot when the device's encrypted storage exists but its master key
@@ -42,6 +43,17 @@ const StorageLockedScreen: React.FC = () => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [confirmingFresh, setConfirmingFresh] = useState(false);
+
+    // Opened from a chosen folder (restore after a reinstall): offer the way back,
+    // so "Start fresh" (which erases) is not the only way out without the key.
+    const [chosenFolder, setChosenFolder] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        const api = storageLocationApi();
+        if (!api?.detach) return;
+        api.get().then(i => { if (alive) setChosenFolder(!i.isDefault); }).catch(() => {});
+        return () => { alive = false; };
+    }, []);
 
     const unlock = async () => {
         const candidate = key.trim();
@@ -156,6 +168,15 @@ const StorageLockedScreen: React.FC = () => {
                     <ClButton fullWidth onClick={unlock} disabled={busy || !key.trim()}>
                         {busy ? <Loader2 className="animate-spin" size={16} /> : t('Unlock')}
                     </ClButton>
+
+                    {chosenFolder && (
+                        <div style={{ marginTop: 10 }}>
+                            <ClButton fullWidth variant="ghost" disabled={busy} onClick={() => void storageLocationApi()?.detach?.()}>
+                                {t('Stop using this folder')}</ClButton>
+                            <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginTop: 6, lineHeight: 1.5 }}>
+                                {t('The folder is left as it is. Cipherline restarts with your default folder.')}</p>
+                        </div>
+                    )}
 
                     <div style={{ height: 1, background: 'var(--cl-border)', margin: '18px 0 16px' }} />
 

@@ -13,6 +13,9 @@ import { markLocalHistory, probeLocalHistory } from '../utils/localHistoryFlag';
 import { recordBackupDiag } from '../utils/backupDiagnostics';
 import { restartApp } from '../utils/restartApp';
 import { startOnboarding } from '../utils/onboardingProgress';
+import { AttachDataFolder } from './settings/AttachDataFolder';
+import { RestoreProgressBar } from './RestoreProgressBar';
+import type { DriveBackupProgress } from '../services/driveBackup';
 import cipherlineMark from '../assets/cipherline-mark.svg';
 import { ClButton } from './ClButton';
 import { ClBanner } from './ClBanner';
@@ -576,6 +579,7 @@ const AuthScreen: React.FC = () => {
     const [restorePassword, setRestorePassword] = useState('');
     const [restoreBackupOrigin, setRestoreBackupOrigin] = useState<View>('device-not-approved');
     const [restoring, setRestoring]           = useState(false);
+    const [restoreProgress, setRestoreProgress] = useState<DriveBackupProgress | null>(null);
 
     const [loading, setLoading]               = useState(false);
     const [error, setError]                   = useState('');
@@ -1128,7 +1132,7 @@ const AuthScreen: React.FC = () => {
     const handleRestoreBackup = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!restoreFile || !restorePassword || !pendingRegPayload) return;
-        setRestoring(true); setError('');
+        setRestoring(true); setError(''); setRestoreProgress({ phase: 'decrypt' });
         try {
             // Format-aware open — the SAME reader the Settings restore uses.
             // This used to call decryptBackup + JSON.parse directly, which
@@ -1187,7 +1191,7 @@ const AuthScreen: React.FC = () => {
             // restore a file here is the consent to replace them (they were
             // unreadable anyway); nothing else is removed.
             try { await secureLocalStore.discardUnreadableRecords(); } catch { /* restore anyway; Settings → Backup can remove them */ }
-            await backup.apply(pendingRegPayload.userId);
+            await backup.apply(pendingRegPayload.userId, setRestoreProgress);
             recordBackupDiag('restore', { ok: true, step: 'done', dest: 'local' });
             markLocalHistory(pendingRegPayload.userId);
             login(pendingRegPayload.token, pendingRegPayload.userId, pendingRegPayload.deviceId, false, pendingRegPayload.refresh_token);
@@ -1279,8 +1283,12 @@ const AuthScreen: React.FC = () => {
                         style={{ background: 'var(--cl-surface)', border: '1.5px solid var(--cl-border)', color: 'var(--cl-faint)', '--file-bg': 'rgba(37,224,200,.15)', '--file-color': 'var(--cl-lume)' } as React.CSSProperties}
                     />
                     <Field icon={<Lock size={15} />} type="password" placeholder={i18n.t('Backup Password')} value={restorePassword} onChange={setRestorePassword} disabled={restoring} />
+                    {restoring && (
+                        <RestoreProgressBar progress={restoreProgress} source="local"
+                            label={restoreProgress?.phase === 'apply' ? i18n.t('Restoring…') : i18n.t('Decrypting…')} />
+                    )}
                     <ClButton type="submit" fullWidth disabled={restoring || !restoreFile || !restorePassword} loading={restoring}>
-                        {(restoring ? i18n.t('Decrypting…') : i18n.t('Restore Account'))}
+                        {(restoring ? i18n.t('Restoring…') : i18n.t('Restore Account'))}
                     </ClButton>
                     <ClButton type="button" fullWidth variant="ghost" onClick={() => switchView(restoreBackupOrigin)} disabled={restoring}>{i18n.t('Cancel')}</ClButton>
                 </form>
@@ -1855,6 +1863,7 @@ const AuthScreen: React.FC = () => {
                     <div className="flex flex-col items-center gap-2.5 mt-2">
                         <button type="button" onClick={() => switchView('forgot-password')} className="text-[13px] text-cl-faint hover:text-cl-lume-text transition-colors">
                             {i18n.t('Forgot your password?')}</button>
+                        <AttachDataFolder variant="link" />
                         <button type="button" onClick={() => switchView('register')} className="text-[13px] text-cl-muted hover:text-cl-text transition-colors">
                             {i18n.tx('Don\'t have an account? <span>Sign up</span>', undefined, { span: (chunks) => <span className="text-cl-lume-text font-semibold">{chunks}</span> })}
                         </button>

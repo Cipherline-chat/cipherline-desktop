@@ -21,7 +21,8 @@ const stripZ = (): number => {
 };
 
 const controlsWrapperZ = (src: string): number => {
-    const i = src.indexOf('<WindowControls />');
+    // The title bar's copy is the last one (the lock screen's own sits above it in the file).
+    const i = src.lastIndexOf('<WindowControls />');
     const open = src.lastIndexOf('<div className="', i);
     const cls = src.slice(open, src.indexOf('>', open));
     const m = cls.match(/\bz-\[(\d+)\]/);

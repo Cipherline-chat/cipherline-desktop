@@ -6,8 +6,9 @@
  * Narrow panes (the chat column is ~440 px at 1000x720 with both lists open): the status line and the session label
  * truncate first, then the layout switch folds into the "More" menu. Nothing wraps or leaves the strip.
  */
+import { transferSlot } from '../abilities/files/slot';
 import React, { useRef, useState } from 'react';
-import { ChevronDown, Columns2, Maximize2, MessageSquare, MoreHorizontal, PanelRight, Square, X } from 'lucide-react';
+import { ArrowUpCircle, Bell, BellOff, ChevronDown, Columns2, Flag, Maximize2, MessageSquare, MoreHorizontal, PanelRight, RotateCw, Square, X } from 'lucide-react';
 import { ClMenu, ClMenuItem, ClMenuLabel, ClMenuSeparator } from '../../components/cl';
 import type { NotifyLevel } from '../api';
 import { AppTile, MiniAppTag } from './AppIdentity';
@@ -36,6 +37,14 @@ export interface AppHeaderProps {
     compact?: boolean;
     /** Beside the APP tag: who stands behind the app ("Not reviewed", apps-store S5). */
     badge?: React.ReactNode;
+    /** A newer version is waiting for this member's yes (they manage the app): opens App Settings, where it is approved. */
+    onUpdate?: (() => void) | null;
+    /** The app moved to a newer version while it was open here: loads it. Nobody is thrown out of what they are doing. */
+    onReload?: (() => void) | null;
+    /** The app's own chat (contract §2.1), for apps whose maker gave them one. */
+    chat?: { open: boolean; unread: number; toggle: () => void } | null;
+    /** "Report this app" (the narrow header's More menu; the app's row menu has it everywhere). */
+    onReport?: () => void;
     /** Set for apps that can notify: the member's choice for this one, drawn by the host so no app can change it. */
     notify?: { level: NotifyLevel; onChange: (l: NotifyLevel) => void } | null;
 }
@@ -51,6 +60,19 @@ const LAYOUTS: Array<{ id: HostLayout; icon: React.ReactNode; label: () => strin
     { id: 'split', icon: <Columns2 size={15} aria-hidden="true" />, label: () => t('Beside the chat') },
     { id: 'right_panel', icon: <PanelRight size={15} aria-hidden="true" />, label: () => t('In the side panel') },
 ];
+
+/** The speech bubble: the app's chat beside the app, with how much of it is unread. */
+export const AppChatToggle: React.FC<{ name: string; chat: NonNullable<AppHeaderProps['chat']>; className?: string }> = ({ name, chat, className = 'mapp-icon-btn' }) => {
+    const label = t('{app} chat', { app: name });
+    const count = chat.unread > 99 ? '99+' : String(chat.unread);
+    return (
+        <button type="button" className={`${className} mapp-chat-btn`} data-app-chat="" aria-pressed={chat.open} title={label} onClick={chat.toggle}
+            aria-label={chat.unread ? `${label}, ${t('{count, plural, one {# unread message} other {# unread messages}}', { count: chat.unread })}` : label}>
+            <MessageSquare size={15} aria-hidden="true" />
+            {chat.unread > 0 && <span className="mapp-chat-count" aria-hidden="true">{count}</span>}
+        </button>
+    );
+};
 
 export const AppHeader: React.FC<AppHeaderProps> = (p) => {
     const [sessOpen, setSessOpen] = useState(false);
@@ -92,6 +114,20 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                 )}
             </div>
             <div className="mapp-head-actions">
+                <span className="mapp-head-xfer" ref={transferSlot} />
+                {p.onReload && (
+                    <button type="button" className="mapp-update" onClick={p.onReload} title={t('{app} was updated. Reload to use the new version.', { app: p.name })}>
+                        <RotateCw size={14} aria-hidden="true" />
+                        <span>{t('Reload')}</span>
+                    </button>
+                )}
+                {!p.onReload && p.onUpdate && (
+                    <button type="button" className="mapp-update" onClick={p.onUpdate} title={t('A new version of {app} is waiting for your yes', { app: p.name })}>
+                        <ArrowUpCircle size={15} aria-hidden="true" />
+                        <span>{t('Update')}</span>
+                    </button>
+                )}
+                {p.chat && <AppChatToggle name={p.name} chat={p.chat} />}
                 {!p.compact && allowed.length > 1 && (
                     <div className="mapp-seg" role="radiogroup" aria-label={t('Layout')}>
                         {allowed.map(l => (
@@ -106,6 +142,25 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                         <span className="mapp-talk-label">{t('Talk')}</span>
                     </button>
                 )}
+                {/* The app's own rooms have a "More" of their own just below: up here everything has its own button, so there is one menu, not two. */}
+                {!p.compact && p.onFullscreen && (
+                    <button type="button" className="mapp-icon-btn" title={t('Full screen')} aria-label={t('Full screen')} onClick={p.onFullscreen}><Maximize2 size={15} aria-hidden="true" /></button>
+                )}
+                {!p.compact && p.notify && (
+                    <>
+                        <button ref={moreRef} type="button" className="mapp-icon-btn" title={t('Notifications')} aria-label={t('Notifications')} aria-haspopup="menu" aria-expanded={moreOpen}
+                            onClick={() => setMoreOpen(o => !o)}>{p.notify.level === 'none' ? <BellOff size={15} aria-hidden="true" /> : <Bell size={15} aria-hidden="true" />}</button>
+                        <ClMenu open={moreOpen} onClose={() => setMoreOpen(false)} anchorRef={moreRef} align="end" label={t('Notifications')} focusFirst contentWidth={230}>
+                            <ClMenuLabel>{t('Notifications')}</ClMenuLabel>
+                            {NOTIFY_LEVELS.map(l => (
+                                <ClMenuItem key={l.id} role="menuitemcheckbox" checked={p.notify!.level === l.id}
+                                    onSelect={() => { setMoreOpen(false); p.notify!.onChange(l.id); }}>{l.label()}</ClMenuItem>
+                            ))}
+                        </ClMenu>
+                    </>
+                )}
+                {p.compact && (
+                    <>
                 <button ref={moreRef} type="button" className="mapp-icon-btn" aria-label={t('More')} aria-haspopup="menu" aria-expanded={moreOpen}
                     onClick={() => setMoreOpen(o => !o)}><MoreHorizontal size={16} aria-hidden="true" /></button>
                 <ClMenu open={moreOpen} onClose={() => setMoreOpen(false)} anchorRef={moreRef} align="end" label={t('App options')} focusFirst contentWidth={230}>
@@ -127,8 +182,11 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                         </>
                     )}
                     <ClMenuSeparator />
+                    {p.onReport && <ClMenuItem icon={<Flag size={15} />} onSelect={() => { setMoreOpen(false); p.onReport?.(); }}>{t('Report this app')}</ClMenuItem>}
                     <ClMenuItem icon={<X size={15} />} onSelect={() => { setMoreOpen(false); p.onClose(); }}>{t('Close app')}</ClMenuItem>
                 </ClMenu>
+                    </>
+                )}
                 <button type="button" className="mapp-icon-btn" aria-label={t('Close {app}', { app: p.name })} onClick={p.onClose}><X size={16} aria-hidden="true" /></button>
             </div>
         </div>

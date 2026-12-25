@@ -5,6 +5,7 @@ import { API_BASE } from '../../../constants';
 import { useToast } from '../../../contexts/ToastContext';
 import { SettingsDisclosure } from '../SettingsDisclosure';
 import { SteamConnect } from './SteamConnect';
+import type { SteamConnectState } from '../../../hooks/useSteamConnect';
 import { SteamPrivateNotice, SteamShowcase } from '../../integrations/SteamShowcase';
 import { forgetSteamCard, refreshSteamCard, useSteamCard, type SteamCard } from '../../../hooks/useProfileRelations';
 import { steamNeedsOwnerNotice } from '../../../utils/integrations/api';
@@ -38,7 +39,8 @@ export const ProfileSteamSection: React.FC<{
     linked: boolean;
     /** Re-read /auth/me (the pane's refreshProfile). */
     onChanged: () => void | Promise<void>;
-}> = ({ token, userId, linked, onChanged }) => {
+    flow?: SteamConnectState;
+}> = ({ token, userId, linked, onChanged, flow }) => {
     const steamCard = useSteamCard(linked ? userId ?? null : null, token);
     const mine = useMyIntegrations(linked ? token : null);
     const available = mine.data?.available ?? null;
@@ -54,7 +56,7 @@ export const ProfileSteamSection: React.FC<{
                     <h4 id="ps-steam-h">{t('Steam account')}</h4>
                     <span className="ps-count">{(linked ? t('Verified') : t('Not connected'))}</span>
                 </div>
-                <SteamConnect token={token} userId={userId} linked={linked} card={steamCard} onChanged={onChanged} />
+                <SteamConnect token={token} userId={userId} linked={linked} card={steamCard} onChanged={onChanged} flow={flow} />
                 {linked && available && !available.steamData && (
                     <p className="su-hint" data-testid="steam-stats-unavailable">{t('Steam stats (level, games, hours) are not switched on for this Cipherline server yet. Your verified Steam account still shows.')}</p>
                 )}

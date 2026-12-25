@@ -339,7 +339,7 @@ function buildOne(ctx: PrepareCtx, it: DraftItem): Built {
             }
             if (a.icon_name !== undefined) { body.icon_name = iconName(a.icon_name); lines.push(body.icon_name ? now(i18n.t('Icon'), String(body.icon_name)) : i18n.t('Icon removed')); }
             if (a.header_style !== undefined) { body.header_style = a.header_style; lines.push(a.header_style === null ? i18n.t('Shown as an ordinary category') : i18n.t('Shown as a divider ({style})', { style: String(a.header_style) })); }
-            if (a.header_color !== undefined) { body.header_color = a.header_color; lines.push(now(i18n.t('Divider colour'), a.header_color === null || a.header_color === undefined ? i18n.t('default') : String(a.header_color))); }
+            if (a.header_color !== undefined) { body.header_color = a.header_color; lines.push(now(i18n.t('Divider color'), a.header_color === null || a.header_color === undefined ? i18n.t('default') : String(a.header_color))); }
             if (!lines.length) throw new Problem(i18n.t('The change to the category {name} does not change anything.', { name: q(c.name) }));
             return { calls: [{ method: 'PATCH', path: `${root}/categories/${enc(c.id)}`, body }], row: { kind: 'edit', text: i18n.t('Change the category {name}', { name: q(c.name) }), lines, red: false, target: targetOf('category', c, a) } };
         }
@@ -350,8 +350,8 @@ function buildOne(ctx: PrepareCtx, it: DraftItem): Built {
             const lines: string[] = [];
             let red = false;
             if (a.name !== undefined) { body.name = a.name; lines.push(chg(i18n.t('Name'), cur.name, a.name)); }
-            if (a.color !== undefined) { body.color = colorInt(a.color); lines.push(r.cur ? was(i18n.t('Colour'), none(cur.color), none(a.color)) : now(i18n.t('Colour'), none(a.color))); }
-            if (a.secondary_color !== undefined) { body.secondary_color = colorInt(a.secondary_color); lines.push(now(i18n.t('Second colour (gradient)'), none(a.secondary_color))); }
+            if (a.color !== undefined) { body.color = colorInt(a.color); lines.push(r.cur ? was(i18n.t('Color'), none(cur.color), none(a.color)) : now(i18n.t('Color'), none(a.color))); }
+            if (a.secondary_color !== undefined) { body.secondary_color = colorInt(a.secondary_color); lines.push(now(i18n.t('Second color (gradient)'), none(a.secondary_color))); }
             if (a.hoisted !== undefined) { body.hoisted = a.hoisted; lines.push(flag(i18n.t('Shown separately in the member list'), r.cur ? cur.hoisted === true : undefined, a.hoisted === true)); }
             if (a.mentionable !== undefined) { body.mentionable = a.mentionable; lines.push(flag(i18n.t('Anyone can mention it'), r.cur ? cur.mentionable === true : undefined, a.mentionable === true)); }
             if (a.icon_emoji !== undefined) { body.icon_emoji = a.icon_emoji ?? ''; lines.push(chg(i18n.t('Icon'), undefined, a.icon_emoji)); }

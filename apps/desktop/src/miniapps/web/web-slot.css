@@ -12,7 +12,8 @@
 .cl-web-strip__host{flex:0 0 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--cl-text)}
 .cl-web-strip__say{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cl-web-strip__say b{font-weight:700;color:var(--cl-text)}
-.cl-web-strip__warn{font-weight:700;color:var(--cl-warn,#FFC46B)}
+.cl-web-strip__warn,.cl-web-card__warn{--web-warn:var(--cl-warn,#FFC46B)}
+.cl-web-strip__warn{font-weight:700;color:var(--web-warn)}
 .cl-web-chip{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;color:var(--cl-text);background:var(--surface-input,var(--cl-overlay-hover))}
 .cl-web-chip--on{color:var(--accent-on,#05211D);background:var(--accent,var(--cl-glow))}
 .cl-web-ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:7px;background:none;color:var(--cl-muted);cursor:pointer}
@@ -31,6 +32,7 @@
 .cl-web-page[hidden]{display:none}
 .cl-web-page:focus-visible{outline:2px solid var(--cl-glow)}
 .cl-web-still{position:absolute;display:block;object-fit:cover}
+.cl-web-waiting{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:16px;text-align:center;font-size:13px;color:var(--cl-muted)}
 
 .cl-web-card{margin:auto;width:100%;max-width:460px;box-sizing:border-box;padding:20px;border-radius:16px;background:var(--surface-panel,var(--cl-deep));border:1px solid var(--cl-border);font-size:13.5px;line-height:1.5;color:var(--text-secondary,var(--cl-muted))}
 .cl-web-card h3{margin:0 0 8px;font:600 17px/1.3 var(--cl-font-display,inherit);color:var(--cl-text);overflow-wrap:anywhere}
@@ -45,6 +47,12 @@
 .cl-web-card__pick input:checked{border:6px solid var(--accent,var(--cl-glow));background:var(--cl-deep)}
 .cl-web-card__pick input:focus-visible{outline:2px solid var(--accent,var(--cl-glow));outline-offset:2px}
 .cl-web-card__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
+.cl-web-card__shot{display:block;width:100%;max-height:200px;object-fit:contain;margin:0 0 10px;border-radius:10px;background:var(--surface-input,var(--cl-abyss))}
+.cl-web-card__warn{margin:0 0 10px;padding:10px 12px 10px 28px;border-radius:10px;border:1px solid var(--web-warn);color:var(--cl-text);font-size:12.5px}
+.cl-web-card__url s{color:var(--cl-muted)}
+.cl-web-card__warn li + li{margin-top:4px}
+.cl-web-card__tick{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px;color:var(--cl-text);cursor:pointer}
+.cl-web-card__tick input{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent,var(--cl-glow))}
 
 /* Narrow panes: the site's name and the password line are what has to stay. */
 @container cl-web (max-width:640px){.cl-web-strip__who{display:none}}

@@ -5,8 +5,8 @@
  * moves between devices only by the local-network own-device transfer now.
  *
  * These are byte-identical ports of `buildLinkQr` from
- * `/home/antigravity/cm-wt/qrlink/src/core/crypto/link-qr.ts` (the mobile
- * repo's scanner-side counterpart), kept here rather than imported across
+ * `src/core/crypto/link-qr.ts` in the mobile app (the
+ * scanner-side counterpart), kept here rather than imported across
  * repos so this package has no cross-repo build dependency. Do not change
  * either output format without changing that file too — a mismatch means a
  * real phone cannot parse a real desktop's QR.

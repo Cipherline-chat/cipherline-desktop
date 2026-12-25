@@ -10,15 +10,17 @@
 //!
 //! Everything here runs on the UI thread; `call` may come from any other thread. Nothing logs an address or host.
 use super::web_policy::{host_ok, strict_search_host, Input, CONNECTIONS};
-use super::web_slot::{change_arg, document_headers, go_arg, open_arg, page_text, rect_arg, shortcut_allowed, slot_arg, user_agent, Change, Go, Key, Open, Rect, Seen, Slot, State, Verdict};
+use super::web_slot::{change_arg, document_headers, go_arg, nearly_blank, open_arg, page_text, rect_arg, shortcut_allowed, slot_arg, snapshot_open, user_agent, BANNER_SCRIPT, PICTURE_MAX_BYTES, Change, Go, Key, Open, Rect, Seen, Slot, State, Verdict};
 use crate::embeds::snapshot_proxy::{default_resolve, ProxyOptions, ProxyResolve, SlotRules, SnapshotProxy};
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine as _;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -29,7 +31,7 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, FillRect, GetStockObject, SetDCBrushColor, SetWindowRgn, DC_BRUSH, HBRUSH, HDC};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetKeyState, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT};
-use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, PostMessageW, RegisterClassW, SetTimer, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA, WINDOW_EX_STYLE, WM_APP, WM_ERASEBKGND, WM_TIMER, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
+use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, PostMessageW, RegisterClassW, SetTimer, SetWindowPos, ShowWindow, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNA, WINDOW_EX_STYLE, WM_APP, WM_ERASEBKGND, WM_TIMER, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
 
 /// What the app around it provides. `post` runs a job on the UI thread; the others are called on it.
 pub struct Deps {
@@ -58,6 +60,8 @@ const WM_NAVIGATE: u32 = WM_APP + 2;
 const CLASS: PCWSTR = w!("CipherlineWebSlot");
 
 thread_local! { static PAGE: RefCell<Option<Rc<Page>>> = const { RefCell::new(None) }; }
+// The throw-away view a card's picture is being taken of (one at a time). Never `current`: nothing a member does reaches it.
+thread_local! { static SHOT: RefCell<Option<Rc<Page>>> = const { RefCell::new(None) }; }
 
 fn deps() -> Option<&'static Deps> {
     DEPS.get()
@@ -127,6 +131,11 @@ pub fn call(name: &str, arg: &Value) -> Result<Value, String> {
             let s = slot_arg(arg).map_err(bad)?;
             (d.post)(Box::new(move || { let a = find(&s).and_then(|p| { p.look(); let a = p.slot.borrow().address(); a }); let _ = tx.send(Ok(json!(a))); }));
         }
+        "picked" => {
+            let s = slot_arg(arg).map_err(bad)?;
+            (d.post)(Box::new(move || { let a = find(&s).and_then(|p| { p.look(); let a = p.slot.borrow().picked(); a }); let _ = tx.send(Ok(json!(a))); }));
+        }
+        "snapshot" => return snapshot(d, snapshot_open(arg, &hex(16)).map_err(bad)?),
         "focus" => {
             let s = slot_arg(arg).map_err(bad)?;
             (d.post)(Box::new(move || { if let Some(p) = find(&s) { p.focus(); } let _ = tx.send(Ok(json!(true))); }));
@@ -150,6 +159,9 @@ pub fn escape_pressed() {
 
 /// Our own page was loaded again or went away: whatever it had open goes too. UI thread.
 pub fn drop_all() {
+    if let Some(p) = SHOT.with(|x| x.borrow_mut().take()) {
+        p.teardown();
+    }
     if let Some(p) = PAGE.with(|x| x.borrow_mut().take()) {
         p.teardown();
     }
@@ -174,7 +186,7 @@ fn open(o: Open) -> Result<Value, String> {
         }
     }
     drop_all();
-    let p = Page::start(o)?;
+    let p = Page::start(o, false)?;
     PAGE.with(|x| *x.borrow_mut() = Some(p.clone()));
     if p.slot.borrow_mut().begin(now()) {
         p.create();
@@ -193,6 +205,8 @@ struct View {
 
 struct Page {
     serial: u64,
+    /// A card's picture is taken of it: under our own page, at a fixed size, telling the renderer nothing.
+    shot: bool,
     slot: RefCell<Slot>,
     proxy: RefCell<Option<SnapshotProxy>>,
     port: u16,
@@ -217,7 +231,7 @@ struct Page {
 }
 
 unsafe extern "system" fn frame_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    let mine = || current().filter(|p| p.frame == h);
+    let mine = || current().filter(|p| p.frame == h).or_else(|| SHOT.with(|s| s.borrow().clone()).filter(|p| p.frame == h));
     match msg {
         WM_TIMER => {
             if let Some(p) = mine() {
@@ -273,7 +287,7 @@ fn text(f: impl FnOnce(*mut PWSTR) -> windows::core::Result<()>) -> String {
 }
 
 impl Page {
-    fn start(o: Open) -> Result<Rc<Page>, String> {
+    fn start(o: Open, shot: bool) -> Result<Rc<Page>, String> {
         let d = deps().ok_or("not started")?;
         let (owner, _) = (d.window)().ok_or("no window")?;
         let (user, pass, realm) = (hex(12), hex(24), hex(16));
@@ -301,9 +315,12 @@ impl Page {
         let dir = d.folder.join(format!("{}-{serial}-{}", std::process::id(), hex(4)));
         std::fs::create_dir_all(&dir).map_err(|_| "folder")?;
         let frame = unsafe { make_frame(HWND(owner as _)) }.map_err(|_| "window")?;
-        ACTIVE.store(serial, Ordering::SeqCst);
+        if !shot {
+            ACTIVE.store(serial, Ordering::SeqCst);
+        }
         Ok(Rc::new(Page {
             serial,
+            shot,
             port: proxy.port,
             slot: RefCell::new(Slot::new(o, now())),
             proxy: RefCell::new(Some(proxy)),
@@ -334,7 +351,7 @@ impl Page {
             let mut s = self.slot.borrow_mut();
             (s.take(), matches!(s.state(), State::Stopped | State::Closed))
         };
-        if let Some(d) = deps() {
+        if let Some(d) = deps().filter(|_| !self.shot) {
             for e in events {
                 (d.emit)(e);
             }
@@ -1022,6 +1039,16 @@ impl Page {
         let c = self.view.borrow().as_ref().map(|v| v.controller.clone());
         let scale = deps().and_then(|d| (d.window)()).map(|(_, s)| s);
         unsafe {
+            if self.shot {
+                let _ = SetWindowPos(self.frame, Some(HWND_BOTTOM), 0, 0, SHOT_WIDTH, SHOT_HEIGHT, SWP_NOACTIVATE);
+                let _ = ShowWindow(self.frame, SW_SHOWNA);
+                if let Some(c) = &c {
+                    let _ = c.SetBounds(RECT { left: 0, top: 0, right: SHOT_WIDTH, bottom: SHOT_HEIGHT });
+                    let _ = c.SetIsVisible(true);
+                }
+                self.slot.borrow_mut().placed(true, now());
+                return;
+            }
             let (Some(r), Some(z)) = (r, scale) else {
                 let _ = ShowWindow(self.frame, SW_HIDE);
                 if let Some(c) = &c {
@@ -1157,6 +1184,118 @@ impl Page {
             }
         });
     }
+}
+
+const SHOT_WIDTH: i32 = 1280;
+const SHOT_HEIGHT: i32 = 720;
+const SNAPSHOT_MS: u64 = 8000;
+/// A page that never finishes loading is pictured as it is at this point.
+const LOAD_MS: u64 = 6000;
+const SETTLE_MS: u64 = 1200;
+
+/// The picture of a page on a card (Electron web/snapshot.ts): a second, throw-away view loads the page's saved starting
+/// address with the same proxy, rules, adult label and refusals, is pictured, and goes. No picture is an ordinary answer
+/// (null). Runs off the UI thread.
+fn snapshot(d: &'static Deps, o: Open) -> Result<Value, String> {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Ok(Value::Null);
+    }
+    let out = take_picture(d, o);
+    (d.post)(Box::new(|| {
+        if let Some(p) = SHOT.with(|s| s.borrow_mut().take()) {
+            p.teardown();
+        }
+    }));
+    BUSY.store(false, Ordering::SeqCst);
+    Ok(out.unwrap_or(Value::Null))
+}
+
+/// One question to the view being pictured, on the UI thread, answered here.
+fn ask_shot<T: Send + 'static>(d: &Deps, until: Instant, f: impl FnOnce(&Rc<Page>, Sender<T>) + Send + 'static) -> Option<T> {
+    let (tx, rx) = channel::<T>();
+    (d.post)(Box::new(move || {
+        if let Some(p) = SHOT.with(|s| s.borrow().clone()).filter(|p| !p.gone.get()) {
+            f(&p, tx);
+        }
+    }));
+    rx.recv_timeout(until.saturating_duration_since(Instant::now())).ok()
+}
+
+fn take_picture(d: &'static Deps, o: Open) -> Option<Value> {
+    let began = Instant::now();
+    let until = began + Duration::from_millis(SNAPSHOT_MS);
+    let (tx, rx) = channel::<bool>();
+    (d.post)(Box::new(move || {
+        let Ok(p) = Page::start(o, true) else { return };
+        SHOT.with(|x| *x.borrow_mut() = Some(p.clone()));
+        let go = p.slot.borrow_mut().begin(now());
+        if go {
+            p.create();
+        }
+        p.flush();
+        let _ = tx.send(go);
+    }));
+    if !rx.recv_timeout(Duration::from_millis(SNAPSHOT_MS)).ok()? {
+        return None;
+    }
+    let phase = || ask_shot(d, until, |p, tx| { let s = p.slot.borrow(); let _ = tx.send((s.state(), s.committed_page())); });
+    loop {
+        let (state, committed) = phase()?;
+        match state {
+            State::Ready => break,
+            State::Loading if began.elapsed() < Duration::from_millis(LOAD_MS) => std::thread::sleep(Duration::from_millis(100)),
+            State::Loading if committed => break,
+            _ => return None,
+        }
+    }
+    ask_shot::<()>(d, until, |p, tx| {
+        p.cdp("", "Emulation.setDeviceMetricsOverride", json!({ "width": SHOT_WIDTH, "height": SHOT_HEIGHT, "deviceScaleFactor": 1, "mobile": false }), move |_| { let _ = tx.send(()); });
+    })?;
+    std::thread::sleep(Duration::from_millis(SETTLE_MS));
+    if phase()?.0 == State::Stopped {
+        return None;
+    }
+    let adult = ask_shot(d, until, |p, tx| p.ask_page(&page_text().facts, move |v| { let _ = tx.send(v["adult"] == true); }))?;
+    let banner = ask_shot(d, until, |p, tx| p.ask_page(BANNER_SCRIPT, move |v| { let _ = tx.send(v == true); }))?;
+    if adult || banner {
+        return None;
+    }
+    let png = ask_shot(d, until, |p, tx| {
+        let clip = json!({ "x": 0, "y": 0, "width": SHOT_WIDTH, "height": SHOT_HEIGHT, "scale": 0.5 });
+        p.cdp("", "Page.captureScreenshot", json!({ "format": "png", "clip": clip }), move |r| { let _ = tx.send(r.and_then(|r| r["data"].as_str().map(str::to_owned))); });
+    })??;
+    if phase()?.0 == State::Stopped {
+        return None;
+    }
+    card_picture(&B64.decode(png).ok()?)
+}
+
+/// The capture as the card's JPEG, small enough for readers to take it.
+fn card_picture(png_bytes: &[u8]) -> Option<Value> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().ok()?;
+    let mut buf = vec![0; reader.output_buffer_size()?.min(16 << 20)];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let (kind, bytes) = match info.color_type {
+        png::ColorType::Rgb => (jpeg_encoder::ColorType::Rgb, 3),
+        png::ColorType::Rgba => (jpeg_encoder::ColorType::Rgba, 4),
+        _ => return None,
+    };
+    let pixels = &buf[..info.buffer_size()];
+    let (w, h) = (u16::try_from(info.width).ok()?, u16::try_from(info.height).ok()?);
+    if nearly_blank(pixels, bytes) {
+        return None;
+    }
+    for quality in [82, 68, 52, 36] {
+        let mut out = Vec::new();
+        jpeg_encoder::Encoder::new(&mut out, quality).encode(pixels, w, h, kind).ok()?;
+        if !out.is_empty() && out.len() <= PICTURE_MAX_BYTES {
+            return Some(json!({ "bytes": B64.encode(out), "width": info.width, "height": info.height }));
+        }
+    }
+    None
 }
 
 fn scheme(dark: bool) -> Value {

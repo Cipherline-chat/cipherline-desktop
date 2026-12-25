@@ -1,0 +1,97 @@
+/* The small floating window of a game the member left (mini/MiniWindow.tsx). Above what sticks out of the panels,
+   below menus and dialogs. The window itself sets no z-index, so the running frame (z 2, in the same layer) can lie
+   between its background and the parts that take the pointer. */
+.mapp-layer:has(> .mapp-mini){z-index:35}
+/* Settings is a place like any other: the window stays over it (dialogs inside still cover the window). */
+:root:has(.sd-root, .sd-veil) .mapp-layer:has(> .mapp-mini){z-index:101}
+.mapp-positioned--mini{z-index:2;transform-origin:0 0;pointer-events:none;border-radius:0}
+/* With a video: the player fills the picture box and is pressed as ever; the app's page stays the size it had,
+   behind the player, out of sight and reach. Nothing is moved in the document, so the video never loads again. */
+.mapp-positioned--mini.mapp-positioned--mini-video{display:block;pointer-events:auto}
+.mapp-positioned--mini-video > .cl-media-slot--video{position:relative;z-index:1;width:100%;height:100%;min-width:0;border:0}
+.mapp-positioned--mini-video > .cl-media-slot--video .cl-media-slot__stage{width:100%;height:100%;aspect-ratio:auto}
+.mapp-positioned--mini-video > .mapp-frame{position:absolute;left:0;top:0;z-index:0;width:var(--mapp-app-w);height:var(--mapp-app-h)!important;pointer-events:none}
+.mapp-mini-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mapp-mini{
+  position:fixed;box-sizing:border-box;display:flex;flex-direction:column;pointer-events:auto;user-select:none;
+  border:1px solid var(--cl-border);border-radius:14px;background:var(--cl-deep);box-shadow:0 10px 30px rgb(var(--cl-shade-rgb) / .5);
+  -webkit-app-region:no-drag;
+}
+.mapp-mini[data-covered]{visibility:hidden}
+.mapp-mini--need{border-color:var(--cl-lume)}
+.mapp-mini-bar{display:flex;align-items:center;gap:8px;height:34px;flex:none;padding:0 4px 0 10px;cursor:grab;touch-action:none;min-width:0}
+.mapp-mini[data-dragging] .mapp-mini-bar,.mapp-mini[data-dragging] .mapp-mini-picture{cursor:grabbing}
+.mapp-mini-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;color:var(--cl-text)}
+.mapp-mini-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:8px;background:none;color:var(--cl-muted);cursor:pointer}
+.mapp-mini-x:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.mapp-mini-picture{flex:none;display:block;width:100%;padding:0;border:0;background:var(--cl-abyss);cursor:pointer;touch-action:none}
+.mapp-mini-picture--video{cursor:default}
+.mapp-mini-box{display:block;width:100%;height:100%}
+.mapp-mini-foot{display:flex;align-items:center;gap:8px;height:40px;flex:none;padding:0 6px}
+.mapp-mini-need{
+  flex:0 1 auto;min-width:0;padding:3px 9px;border-radius:8px;background:var(--cl-lume);color:var(--cl-on-lume);
+  font-size:14px;line-height:1.15;font-weight:900;overflow:hidden;max-height:34px;
+}
+.mapp-mini-back{
+  flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:28px;padding:0 8px;
+  border:1px solid var(--cl-border);border-radius:9px;background:var(--cl-raise);color:var(--cl-text);font-size:12.5px;font-weight:700;cursor:pointer;overflow:hidden;
+}
+.mapp-mini-back svg{flex:none}
+.mapp-mini-back span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapp-mini-back:hover{border-color:var(--cl-lume)}
+/* Beside a label the button says it with its arrow once the window is too narrow for both. */
+.mapp-mini{container-type:inline-size}
+@container (max-width: 289px){
+  .mapp-mini-need ~ .mapp-mini-back{flex:0 0 34px}
+  .mapp-mini-need ~ .mapp-mini-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .mapp-mini-need{flex:1 1 auto;text-align:center}
+}
+.mapp-mini-x:focus-visible,.mapp-mini-back:focus-visible,.mapp-mini-grip:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
+/* The frame covers the picture button, so its focus ring is drawn round the whole window. */
+.mapp-mini:has(.mapp-mini-picture:focus-visible){outline:2px solid var(--cl-glow);outline-offset:3px}
+/* Stays lit until the member goes back; pulses a few times when it comes (one a second), and once more, slowly. */
+.mapp-mini-ring{position:absolute;inset:-1px;z-index:4;border-radius:14px;border:2px solid var(--cl-lume);pointer-events:none}
+.mapp-mini-ring--pulse{animation:mapp-mini-pulse 1s ease-out 4}
+.mapp-mini-ring--again{animation:mapp-mini-pulse 1.8s ease-in-out 1}
+@keyframes mapp-mini-pulse{
+  0%{box-shadow:0 0 0 0 rgb(var(--cl-lume-rgb) / .0)}
+  35%{box-shadow:0 0 0 6px rgb(var(--cl-lume-rgb) / .45),0 0 28px 8px rgb(var(--cl-lume-rgb) / .55)}
+  100%{box-shadow:0 0 0 0 rgb(var(--cl-lume-rgb) / .0)}
+}
+@media (prefers-reduced-motion: reduce){.mapp-mini-ring--pulse,.mapp-mini-ring--again{animation:none}}
+.mapp-mini-grip{position:absolute;z-index:5;width:14px;height:14px;touch-action:none}
+.mapp-mini-grip::after{content:'';position:absolute;inset:3px;border:0 solid var(--cl-muted);opacity:.7}
+.mapp-mini-grip--tl{left:-2px;top:-2px;cursor:nwse-resize}
+.mapp-mini-grip--tl::after{border-left-width:2px;border-top-width:2px;border-top-left-radius:5px}
+.mapp-mini-grip--tr{right:-2px;top:-2px;cursor:nesw-resize}
+.mapp-mini-grip--tr::after{border-right-width:2px;border-top-width:2px;border-top-right-radius:5px}
+.mapp-mini-grip--bl{left:-2px;bottom:-2px;cursor:nesw-resize}
+.mapp-mini-grip--bl::after{border-left-width:2px;border-bottom-width:2px;border-bottom-left-radius:5px}
+.mapp-mini-grip--br{right:-2px;bottom:-2px;cursor:nwse-resize}
+.mapp-mini-grip--br::after{border-right-width:2px;border-bottom-width:2px;border-bottom-right-radius:5px}
+/* The choice behind the X: beside the window, so it never covers the picture. */
+.mapp-mini-ask{
+  position:absolute;right:-1px;left:-1px;z-index:6;display:flex;flex-direction:column;gap:8px;padding:12px;
+  border:1px solid var(--cl-border);border-radius:12px;background:var(--cl-deep);box-shadow:0 10px 30px rgb(var(--cl-shade-rgb) / .5);
+  color:var(--cl-text);font-size:13px;line-height:1.35;cursor:default;
+}
+.mapp-mini-ask--above{bottom:calc(100% + 8px)}
+.mapp-mini-ask--below{top:calc(100% + 8px)}
+.mapp-mini-ask-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.mapp-mini-busy{display:flex;align-items:center;gap:8px;color:var(--cl-muted)}
+.mapp-mini-failed{margin:0;color:var(--cl-flash-text);font-weight:700}
+/* Two apps, one small window: each row is one answer. Equal weight, so neither is the bright button. */
+.mapp-keep{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.mapp-keep-row{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:11px 12px;text-align:start;cursor:pointer;
+  border:1px solid var(--cl-border);border-radius:14px;background:var(--cl-raise);color:var(--cl-text);
+  transition:background-color 150ms ease,border-color 150ms ease;
+}
+.mapp-keep-name{flex:1;min-width:0;font-size:15px;line-height:20px;font-weight:700;overflow-wrap:anywhere}
+.mapp-keep-do{flex:none;padding:6px 14px;border:1px solid rgb(var(--cl-bright-rgb) / .22);background:rgb(var(--cl-bright-rgb) / .08);border-radius:10px;font-size:13.5px;font-weight:700;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease}
+.mapp-keep-row:hover:not(:disabled),.mapp-keep-row:focus-visible{border-color:var(--cl-lume)}
+.mapp-keep-row:hover:not(:disabled) .mapp-keep-do,.mapp-keep-row:focus-visible .mapp-keep-do{background:var(--cl-lume);border-color:var(--cl-lume);color:var(--cl-on-lume)}
+.mapp-keep-row:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mapp-keep-row:active:not(:disabled) .mapp-keep-do{transform:translateY(1px)}
+.mapp-keep-row:disabled{opacity:.6;cursor:default}
+@media (prefers-reduced-motion:reduce){.mapp-keep-row,.mapp-keep-do{transition:none}}

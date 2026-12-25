@@ -524,7 +524,7 @@ export const FullscreenOverlay = ({
     // the strip's own band is set from `strip.height` verbatim, and the
     // console is `position: fixed` against the viewport, whose bottom edge IS
     // the strip's bottom edge. `fullscreenConsoleBox()` is a NOMINAL figure
-    // derived from the control/gap/padding constants (the dock: 312x114)
+    // derived from the control/gap/padding constants (the dock: 240x90)
     // — a claim about what CSS will paint, never an observation of it. If the
     // rendered block is ever a different height (a live-share segment that
     // reflows, a seventh control, an OS text-scale setting, a stray padding
@@ -837,6 +837,9 @@ export const FullscreenOverlay = ({
             '--cl-call-dock-bottom',
             `${consoleBottom + consoleHeight + FS_CONSOLE_DOCK_GAP_PX}px`,
         );
+        // What the controls lie on decides their look: the strip is in the theme's colours, video is not (themes.ts
+        // DARK_ISLAND_SELECTORS).
+        document.getElementById(CONSOLE_ROOT_ID)?.setAttribute('data-over', strip.height > 0 ? 'strip' : 'video');
     }, [isFullscreen, strip.height, consoleHeight]);
 
     // ── All hooks are registered above this line. Safe to early-return now. ──

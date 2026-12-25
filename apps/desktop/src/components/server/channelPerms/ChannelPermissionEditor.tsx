@@ -66,7 +66,7 @@ export interface ChannelPermissionEditorProps {
     syncCategoryName?: string | null;
     onSync?: () => void;
     /** Replace the channel kind's rows with these (App settings: the app channel's rows plus the app's own). */
-    sectionsOverride?: ReadonlyArray<{ section: string; title: string; permissions: ReadonlyArray<{ key: string; bit: bigint; label: string; description?: string }> }>;
+    sectionsOverride?: ReadonlyArray<{ section: string; title: string; permissions: ReadonlyArray<{ key: string; bit: bigint; label: string; description?: string; /** Not there at all: the row shows why and cannot be set. */ off?: string }> }>;
     /** Replace "this channel" in the reasons, e.g. "this app". */
     tierLabelOverride?: string;
 }
@@ -550,7 +550,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-3">
                                 {sections.map(sec => {
-                                    const bits = sec.permissions.map(p => p.bit);
+                                    const bits = sec.permissions.filter(p => !('off' in p && p.off)).map(p => p.bit);
                                     const secMask = bits.reduce((m, b) => m | b, 0n);
                                     // Nothing in this section is changeable by the caller → the
                                     // section control is off; a partly editable section stays on and
@@ -581,14 +581,15 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                                     // hold HERE cannot be changed in either direction, only left as
                                                     // the server has it.
                                                     const cantChange = (p.bit & ~guard.editable) !== 0n;
+                                                    const off = 'off' in p ? (p.off as string | undefined) : undefined;
                                                     return (
                                                         <div key={p.key} className="flex items-center gap-3 px-3 py-[7px]">
                                                             <div className="min-w-0 flex-1">
                                                                 <div className="text-[12.5px] text-cl-text leading-tight">{p.label}</div>
-                                                                {p.description && <div className="text-[10.5px] text-cl-faint leading-snug truncate">{p.description}</div>}
+                                                                {(off || p.description) && <div className="text-[10.5px] text-cl-faint leading-snug truncate">{off || p.description}</div>}
                                                             </div>
                                                             <div className="w-[230px] shrink-0 text-right" aria-live="polite">
-                                                                {reason && (
+                                                                {reason && !off && (
                                                                     <div className={`text-[11px] leading-tight truncate ${allowed ? 'text-cl-lume-text/90' : 'text-cl-flash-text/90'}`} title={describeReason(reason)}>
                                                                         <span className="font-bold mr-1" aria-hidden="true">{allowed ? '✓' : '✕'}</span>
                                                                         {!effPreview && tri === 'inherit' && <span className="text-cl-faint">{i18n.t('Inherits ·')}{' '}</span>}
@@ -601,7 +602,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                                                 value={tri}
                                                                 onChange={t => set(p.bit, t, `${p.label} → ${t} for ${selName}`)}
                                                                 label={i18n.t('{pLabel} for {selName}', { pLabel: p.label, selName })}
-                                                                disabled={locked ? true : (cantChange ? BIT_UNEDITABLE : undefined)}
+                                                                disabled={off ? { allow: off, deny: off, inherit: off } : locked ? true : (cantChange ? BIT_UNEDITABLE : undefined)}
                                                             />
                                                         </div>
                                                     );

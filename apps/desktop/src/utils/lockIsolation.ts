@@ -24,7 +24,7 @@
  * as it was found.
  */
 
-/** Opt a node out of isolation: only for things with no interactive content that the window needs (the frameless drag strip). */
+/** Opt a node out of isolation: only for window chrome, never app content (the frameless drag strip; Next's minimise / maximise / close bar, desktop-host/shim/electron-api.js). */
 export const LOCK_EXEMPT_ATTR = 'data-lock-exempt';
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);

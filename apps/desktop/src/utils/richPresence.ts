@@ -29,6 +29,10 @@ export interface GameDetail {
     start: number | null;
     /** Epoch ms. */
     end: number | null;
+    /** An app's status (apps contract §38): the app's id. Read "In <app>", not "Playing". */
+    app?: string;
+    /** That status's sealed part: its words and its join (miniapps/abilities/status/join.ts). */
+    join?: string;
 }
 
 /** What the preload bridge delivers for `game:detected` / `getCurrentGame()`. */
@@ -47,7 +51,12 @@ export interface WireGameDetail {
     party_max?: number | null;
     start?: number | null;
     end?: number | null;
+    app?: string;
+    join?: string;
 }
+
+const APP_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const JOIN_RE = /^[A-Za-z0-9_-]{16,4000}$/;
 
 const text = (v: unknown): string | null =>
     typeof v === 'string' && v.trim() && v.trim().length <= DETAIL_TEXT_MAX ? v.trim() : null;
@@ -73,14 +82,29 @@ function build(details: unknown, state: unknown, size: unknown, max: unknown, st
 }
 
 export function isEmptyDetail(d: GameDetail | null | undefined): boolean {
-    return !d || (!d.details && !d.state && d.partyMax === null && d.start === null && d.end === null);
+    return !d || (!d.details && !d.state && d.partyMax === null && d.start === null && d.end === null && !d.app);
+}
+
+/**
+ * The game somebody is really playing, for everything that reacts to games (call titles, friends' activity, sorting by who
+ * plays). An app's status (apps contract §38) arrives in the same field to be shown under the name, and is never a game.
+ */
+export function realGame(entry: { current_game?: string | null; current_game_detail?: { app?: string } | null } | null | undefined): string | null {
+    return entry?.current_game_detail?.app ? null : entry?.current_game ?? null;
 }
 
 /** A `game_detail` from the server (a friend's). Anything malformed → null. */
 export function parseWireGameDetail(v: unknown, now: number = Date.now()): GameDetail | null {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const o = v as Record<string, unknown>;
-    return build(o.details, o.state, o.party_size, o.party_max, o.start, o.end, now);
+    // Only the server's record carries an app's status: a local Rich Presence program cannot claim to be one. Its words are
+    // sealed in `join` (miniapps/abilities/status); anything readable beside it was not written by the sender.
+    if (typeof o.app !== 'string' || !APP_RE.test(o.app)) return build(o.details, o.state, o.party_size, o.party_max, o.start, o.end, now);
+    return {
+        details: null, state: null, partySize: null, partyMax: null, start: null, end: null,
+        app: o.app,
+        ...(typeof o.join === 'string' && JOIN_RE.test(o.join) ? { join: o.join } : {}),
+    };
 }
 
 /** A bridge detail (own). Same rules; never trusts the shape blindly. */
@@ -91,10 +115,13 @@ export function parseBridgeDetail(v: unknown, now: number = Date.now()): GameDet
 }
 
 export function toWireGameDetail(d: GameDetail): WireGameDetail {
+    // An app's status: the server gets the app's id and the sealed part, none of the words shown here.
+    if (d.app) return { app: d.app, ...(d.join ? { join: d.join } : {}) };
     return {
         details: d.details, state: d.state,
         party_size: d.partySize, party_max: d.partyMax,
         start: d.start, end: d.end,
+        ...(d.app ? { app: d.app } : {}), ...(d.join ? { join: d.join } : {}),
     };
 }
 
@@ -102,13 +129,14 @@ export function sameWireDetail(a: WireGameDetail | null | undefined, b: WireGame
     if (!a || !b) return !a && !b;
     return (a.details ?? null) === (b.details ?? null) && (a.state ?? null) === (b.state ?? null)
         && (a.party_size ?? null) === (b.party_size ?? null) && (a.party_max ?? null) === (b.party_max ?? null)
-        && (a.start ?? null) === (b.start ?? null) && (a.end ?? null) === (b.end ?? null);
+        && (a.start ?? null) === (b.start ?? null) && (a.end ?? null) === (b.end ?? null)
+        && a.app === b.app && a.join === b.join;
 }
 
 export function sameDetail(a: GameDetail | null | undefined, b: GameDetail | null | undefined): boolean {
     if (!a || !b) return !a && !b;
     return a.details === b.details && a.state === b.state && a.partySize === b.partySize
-        && a.partyMax === b.partyMax && a.start === b.start && a.end === b.end;
+        && a.partyMax === b.partyMax && a.start === b.start && a.end === b.end && a.app === b.app && a.join === b.join;
 }
 
 export function clock(ms: number): string {

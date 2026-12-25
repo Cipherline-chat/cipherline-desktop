@@ -67,7 +67,7 @@ export function moveErrorText(code: MoveErrorCode | 'unexpected'): string {
         case 'copy-failed': return "Copying to the new location failed. The drive or share may have disconnected, or it’s read-only.";
         case 'verify-failed': return "The copy didn’t match the original when it was read back, so it wasn’t used.";
         case 'switch-failed': return "Cipherline couldn’t save the new location setting.";
-        case 'cancelled': return 'The move was cancelled.';
+        case 'cancelled': return 'The move was canceled.';
         case 'unexpected': return 'Something went wrong during the move.';
     }
 }

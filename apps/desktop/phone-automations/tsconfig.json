@@ -1,0 +1,9 @@
+{
+  // tsc --noEmit -p apps/desktop/phone-automations (tsconfig.app.json covers only ../src).
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "pruneCss.ts", "vite.config.ts", "../src/env.d.ts", "../src/psl.d.ts", "../src/virtual-modules.d.ts"],
+  "exclude": []
+}

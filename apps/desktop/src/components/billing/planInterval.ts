@@ -212,7 +212,7 @@ export function switchResultMessage(
     if (kind === 'undo') {
         return r.pending_interval
             ? t('Your switch to {pending_interval} is still scheduled. Please try again.', { pending_interval: intervalAdverbLower(r.pending_interval) })
-            : (r.plan_interval === 'year' ? t('Switch cancelled. You stay on yearly billing.') : t('Switch cancelled. You stay on monthly billing.'));
+            : (r.plan_interval === 'year' ? t('Switch canceled. You stay on yearly billing.') : t('Switch canceled. You stay on monthly billing.'));
     }
     if (requested === 'year' && r.plan_interval === 'year') return t('You are now on yearly billing.');
     if (requested === 'month' && r.pending_interval === 'month') {

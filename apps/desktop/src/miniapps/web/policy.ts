@@ -29,6 +29,10 @@ export interface WebHost {
     close(a: { slot: string }): Promise<void>;
     still(a: { slot: string }): Promise<Uint8Array | null>;
     address(a: { slot: string }): Promise<string | null>;
+    /** §27: the address and how it came to be. Missing on a host that does not say (Next): then everything is warned about. */
+    picked?(a: { slot: string }): Promise<{ url: string; link: boolean; typed: boolean } | null>;
+    /** §27: a picture of a listed page, from a view of its own. Missing on a host that cannot: cards then have the stand-in. */
+    snapshot?(a: { url: string; sites: WebSiteRule[]; within?: string; dark: boolean }): Promise<{ bytes: Uint8Array; width: number; height: number } | null>;
     /** Keyboard into the page (never in view-only); Esc comes back. */
     focus?(a: { slot: string }): Promise<void>;
     onEvent(cb: (e: WebHostEvent) => void): () => void;

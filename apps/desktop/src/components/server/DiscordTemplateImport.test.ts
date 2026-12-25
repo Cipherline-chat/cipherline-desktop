@@ -123,7 +123,7 @@ describe('Create Server → Import from a Discord template', () => {
         expect(onPreviewTemplate).toHaveBeenCalledWith('https://discord.new/BX8jqYy8vu3y');
         expect(input(/Server name/).value).toBe('Fusion');
         expect(document.activeElement).toBe(input(/Server name/));
-        for (const n of ['Text channels', 'Calls', 'Primary Channels', 'general_chat', 'Private Voice', 'Admin', 'Bots', '@everyone']) {
+        for (const n of ['Channels', 'Primary Channels', 'general_chat', 'Private Voice', 'Admin', 'Bots', '@everyone']) {
             expect(text()).toContain(n);
         }
         expect(document.querySelectorAll('[aria-label="Private"]').length).toBeGreaterThanOrEqual(4);

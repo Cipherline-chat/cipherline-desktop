@@ -8,6 +8,9 @@ vi.mock('axios', () => {
 const refreshServerEmojis = vi.fn();
 vi.mock('../../hooks/useServerEmojis', () => ({ refreshServerEmojis: (...a: unknown[]) => refreshServerEmojis(...a) }));
 
+const prefetchServerEmojis = vi.fn();
+vi.mock('../serverEmojiLoader', () => ({ prefetchServerEmojis: (...a: unknown[]) => prefetchServerEmojis(...a) }));
+
 const put = vi.fn(async () => {});
 const has = vi.fn(() => true);
 vi.mock('../personalEmoji/service', () => ({ personalEmojis: () => ({ store: { put, has } }) }));
@@ -27,7 +30,7 @@ const row = (server_id: string, name: string) => ({
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 beforeEach(() => {
-    axiosGet.mockReset(); refreshServerEmojis.mockReset(); put.mockClear(); has.mockReset(); has.mockReturnValue(true);
+    axiosGet.mockReset(); prefetchServerEmojis.mockReset(); refreshServerEmojis.mockReset(); put.mockClear(); has.mockReset(); has.mockReturnValue(true);
     emojiListCache.clear(); resetOtherServerEmojis();
 });
 
@@ -58,6 +61,11 @@ describe('ensureOtherServerEmojis', () => {
         // Fresh: a second open asks nothing.
         await ensureOtherServerEmojis('tok', [S1, S2]);
         expect(axiosGet).toHaveBeenCalledTimes(1);
+    });
+    it('also fetches the images in the background, so they are there when the picker opens', async () => {
+        axiosGet.mockResolvedValue({ data: { servers: [{ server_id: S1, emojis: [row(S1, 'a')] }] } });
+        await ensureOtherServerEmojis('tok', [S1]);
+        expect(prefetchServerEmojis).toHaveBeenCalledWith(S1, emojiListCache.get(S1), 'tok');
     });
     it('an API without the route (404) falls back to each server list, and remembers that', async () => {
         axiosGet.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });

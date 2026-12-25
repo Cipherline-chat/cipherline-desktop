@@ -9,6 +9,7 @@ import { emitMascotCue } from '../../hooks/useMascotCue';
 import { settingsSearchPool } from '../../utils/settingsSearchNote';
 import { recordEggFound } from '../../utils/eggProgress';
 import { searchSettingsIndex } from './settingsSearchIndex';
+import { appsClosedNow } from '../../miniapps/closedFlag';
 import { t, tx, tDynamic } from '../../i18n';
 
 /**
@@ -110,7 +111,7 @@ export const DepthGauge: React.FC<DepthGaugeProps> = ({ active, onSelect, appVer
     // own label matches OR any setting inside it does (settingsSearchIndex —
     // labels + typed-synonyms per pane). Deep matches carry the matched
     // setting labels so the nav item can show WHICH setting it found.
-    const deepHits = useMemo(() => searchSettingsIndex(q), [q]);
+    const deepHits = useMemo(() => searchSettingsIndex(q, appsClosedNow()), [q]);
     const filtered = useMemo(() => ZONES.map(z => ({
         ...z,
         items: z.items

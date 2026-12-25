@@ -79,16 +79,17 @@ export interface PickerCategory { id: string; name: string; icon: { svg: string 
  * Without a server context the Server tab and its placeholder do not exist at
  * all, so it can never be reported empty. An empty list becomes the placeholder.
  * `search: ','` pre-fills emoji-mart's search haystack so the placeholder can
- * never match a query.
+ * never match a query. `mineTab` false leaves My Emojis out altogether.
  */
 export function buildEmojiTabCategories(
     server: readonly PickerEmojiInput[],
     mine: readonly PickerEmojiInput[],
     placeholderSrc: string,
     serverTab: boolean,
+    mineTab = true,
 ): { categories: PickerCategory[]; emptyTabs: EmojiTabId[] } {
     const emptyTabs: EmojiTabId[] = [];
-    const categories = EMOJI_TABS.filter(tab => serverTab || tab.id !== 'server').map(tab => {
+    const categories = EMOJI_TABS.filter(tab => (tab.id === 'server' ? serverTab : mineTab)).map(tab => {
         const list = tab.id === 'server' ? server : mine;
         let emojis: unknown[];
         if (list.length > 0) {
@@ -181,6 +182,15 @@ export interface OtherServerInput {
     emojis: readonly PickerEmojiInput[];
 }
 
+/** Longest server name shown as a section heading, so the "Hide" button keeps its room. */
+export const SERVER_HEADING_MAX = 24;
+
+/** A long server name, cut with "..." (by code point, so an emoji is never split). */
+export function shortServerName(name: string): string {
+    const chars = [...name];
+    return chars.length > SERVER_HEADING_MAX ? `${chars.slice(0, SERVER_HEADING_MAX).join('').trimEnd()}...` : name;
+}
+
 export interface OtherServersBuild {
     categories: PickerCategory[];
     /** The server sections actually shown, in order (index i = the i-th section after the anchor). */
@@ -213,7 +223,7 @@ export function buildOtherServerCategories(
     };
     const sections = shownServers.map(s => ({
         id: otherServerCategoryId(s.serverId),
-        name: s.name,
+        name: shortServerName(s.name),
         // No icon on purpose: emoji-mart then files it under the anchor's tab.
         emojis: s.emojis.map(e => ({ id: e.id, name: e.name, keywords: [e.name], skins: [{ src: e.src }] })),
     })) as unknown as PickerCategory[];

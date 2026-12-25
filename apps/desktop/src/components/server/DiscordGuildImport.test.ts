@@ -556,7 +556,7 @@ describe('background import (owner: "do other stuff while servers are importing"
         await flush();
         await flush();
         expect(api.cancel).toHaveBeenCalled();
-        expect(text()).toContain('Cancelled. Nothing was created.');
+        expect(text()).toContain('Canceled. Nothing was created.');
         expect(button(/Import server/)).toBeTruthy();    // the consent step again
         expect(job.getImportJob()).toBeNull();
         expect(h.importGuild).not.toHaveBeenCalled();

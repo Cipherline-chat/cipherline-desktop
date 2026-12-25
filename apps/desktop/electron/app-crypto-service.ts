@@ -192,7 +192,7 @@ export class AppCryptoService {
 
     private identitySeed(): Buffer {
         const hex = this.deps.store.get('identity_priv');
-        if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) throw new AppCryptoError('MALFORMED', 'device identity key not initialised');
+        if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) throw new AppCryptoError('MALFORMED', 'device identity key not initialized');
         return Buffer.from(hex, 'hex');
     }
 

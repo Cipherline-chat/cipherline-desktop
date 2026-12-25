@@ -3,6 +3,7 @@
  * contract (`Miniapps` in `@cipherline/shared`, packages/shared/miniapps; docs/plans/apps/contract.md). Only the
  * renderer-local pieces live here: the feature header, the limits in the shape the host code reads, and the chat card.
  */
+import type { EmbedImage } from '@cipherline/shared';
 import { Miniapps } from '@cipherline/shared';
 
 export type Layout = Miniapps.Layout;
@@ -58,7 +59,11 @@ export type HostEventName =
     | 'files.changed' | 'call.changed' | 'media.state' | 'web.state' | 'web.sites' | 'visibility' | 'theme.changed' | 'fullscreen.changed'
     | 'topic.event' | 'topic.changed' | 'topic.redacted' | 'topic.removed' | 'inbox.changed'
     | 'host.closing' | 'open'
-    | 'verify.changed';
+    | 'verify.changed'
+    | 'session.here' | 'room.changed' | 'rooms.changed'
+    // §31: what a host can do changed, and the abilities' own events (§32-42).
+    | 'features.changed' | 'files.dropped' | 'transfer.progress' | 'account.changed' | 'helper.event' | 'helper.state' | 'helper.changed' | 'helper.job'
+    | 'call.people' | 'message.picked' | 'access.changed' | 'gamepad.state';
 
 /** contract §4.4, §7.5, §9: the limits the renderer host enforces, read from the shared table. */
 const M = Miniapps.MiniappLimits;
@@ -98,7 +103,26 @@ export interface MiniappCardContent {
     session_id?: string;
     title: string;
     body: string;
+    /** §21: `title` / `body` with their server emojis as `<:name:id>`, drawn where pictures can be. Older apps read the plain ones. */
+    rich_title?: string;
+    rich_body?: string;
     image?: string;
+    /** §30: what Cipherline draws itself (a puzzle's rows, a drawing); title and body say the same in words. */
+    data?: Miniapps.CardData;
+    /** §42: a value that changes, shown under the text while the card is on screen. */
+    live?: { helper?: string; name: string };
+    /** §27: the listed website this card is about, as the sharer's Cipherline named it. A card with it draws a picture area. */
+    site?: string;
+    /** §27: the picture of that page, an ordinary encrypted attachment like a card builder's. Absent = a drawn stand-in. */
+    picture?: EmbedImage;
     /** `payload` is the app's JSON payload (≤ 1 KB), carried as its JSON text. */
     button: { label: string; payload: string };
+    /**
+     * Set when the card is sent into a DM or group chat (owner 2026-12-20): the server the app is in, which a channel
+     * message gets from its channel. A reader who is not in that server sees an `invite` to it when the sender could
+     * make one, else that they are not part of the server, with no Join.
+     */
+    server_id?: string;
+    /** A server invite code for that server, made by the sender's client only if the API let them make invites. */
+    invite?: string;
 }

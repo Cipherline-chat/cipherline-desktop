@@ -2,9 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Import, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { ClButton, ClConfirm } from '../../cl';
 import { useAuth } from '../../../contexts/AuthContext';
-import { getActiveCustomThemeId, realTheme, startThemePreview, stopThemePreview, useThemePreference, useThemePreview } from '../../../theme/engine';
+import { getActiveCustomThemeId, realTheme, startThemePreview, useThemePreference, useThemePreview } from '../../../theme/engine';
 import { customThemeFromBase, customThemeFromTheme, deriveCustomTheme, type CustomThemeDef, type StoredCustomTheme } from '../../../theme/customTheme';
 import { useCustomThemes } from '../../../theme/customThemeLibrary';
+import { chooseCustomTheme } from '../../../theme/activeThemeMirror';
 import { CustomThemeEditor } from './CustomThemeEditor';
 import { CustomThemeExportDialog, CustomThemeImportDialog } from './CustomThemeShareDialog';
 import { CustomThemeMini } from './CustomThemePreview';
@@ -15,14 +16,11 @@ import * as i18n from '../../../i18n';
  * Settings → Appearance → Theme → "Your themes": the custom theme library
  * (theme/customThemeLibrary.ts) as picker tiles under the built-in ones, plus
  * Create / Import, and Edit / Duplicate / Share / Delete on each tile.
- * Picking a tile (and Save in the editor, Save and use on an import) PREVIEWS
- * it on the whole app (engine.startThemePreview): the bar's Keep makes it this
- * device's theme (activeThemeMirror.chooseCustomTheme), and without Keep the
- * real theme comes back by itself after 15 s. Colours are never contrast-
- * corrected, so this is what stops a black-on-black theme stranding anyone.
- * Editing the theme IN USE writes nothing until Keep (the library entry IS the
- * device's theme); reverting reopens the editor with the edit so nothing is
- * lost. The library itself follows the account (backups + the `themes` sync
+ * Picking a tile (and Save in the editor) applies and keeps the theme at once
+ * (activeThemeMirror.chooseCustomTheme). Only a theme somebody else sent is
+ * previewed first (owner, 2026-12-24): "Save and use" on an import previews it
+ * on the whole app (engine.startThemePreview) until Keep.
+ * The library itself follows the account (backups + the `themes` sync
  * slot). Free for everyone (owner decision D5).
  */
 
@@ -46,16 +44,10 @@ export const CustomThemes: React.FC = () => {
     const [dialog, setDialog] = useState<Dialog>(null);
     const minis = useMemo(() => new Map(lib.items.map((t) => [t.id, deriveCustomTheme(stripId(t), t.id)])), [lib.items]);
 
-    /** A library theme on the whole app, waiting for Keep on the preview bar. */
-    const tryTheme = (id: string, def: CustomThemeDef) => { startThemePreview(def, { libraryId: id, source: 'settings' }); };
-    const pickTheme = (t: StoredCustomTheme) => {
-        // The theme in use: nothing to try (and while previewing, back to it = Revert).
-        if (t.id === activeId) { if (previewing) stopThemePreview(); return; }
-        tryTheme(t.id, stripId(t));
-    };
+    const applyTheme = (id: string, def: CustomThemeDef) => { void chooseCustomTheme(uid, id, def); };
     // Keyboard, as the built-in tiles above (ThemePicker): one Tab stop for the
-    // tiles (the one on screen, else the first), arrow keys move focus only
-    // (a pick moves focus to the preview bar's Keep); each tile's Edit /
+    // tiles (the one on screen, else the first), arrow keys move focus only;
+    // each tile's Edit /
     // Duplicate / Share / Delete stay ordinary Tab stops.
     const pickRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const shownId = previewing ? previewing.libraryId : activeId;
@@ -67,25 +59,15 @@ export const CustomThemes: React.FC = () => {
         const n = lib.items.length;
         pickRefs.current[(i + step + n) % n]?.focus();
     };
-    const createAndTry = (def: CustomThemeDef): boolean => {
+    const createAndUse = (def: CustomThemeDef): boolean => {
         const entry = lib.create(def);
         if (!entry) return false;
-        tryTheme(entry.id, stripId(entry));
+        applyTheme(entry.id, stripId(entry));
         return true;
     };
     const saveEdit = (theme: StoredCustomTheme, def: CustomThemeDef): boolean => {
-        if (theme.id === activeId) {
-            // The theme in use: its library entry IS the device's theme, so nothing
-            // is written until Keep. Reverting reopens the editor with the edit.
-            if (!lib.ready) return false;
-            startThemePreview(def, {
-                libraryId: theme.id, source: 'settings', pendingEdit: true,
-                onRevert: () => setDialog({ kind: 'edit', theme: { ...def, id: theme.id } }),
-            });
-            return true;
-        }
         if (!lib.update(theme.id, def)) return false;
-        tryTheme(theme.id, def);
+        applyTheme(theme.id, def);
         return true;
     };
     const canAdd = lib.ready && !lib.full;
@@ -96,7 +78,7 @@ export const CustomThemes: React.FC = () => {
             <div className="ctl-head">
                 <div>
                     <h4>{i18n.t('Your themes')}</h4>
-                    <p className="sd-sub">{i18n.t('Make your own from a few colours. They are saved in your encrypted backups and follow you to your other devices.')}</p>
+                    <p className="sd-sub">{i18n.t('Make your own from a few colors. They are saved in your encrypted backups and follow you to your other devices.')}</p>
                 </div>
                 <div className="ctl-head-actions">
                     <ClButton variant="ghost" size="sm" onClick={() => setDialog({ kind: 'import' })} disabled={!canAdd}><Import size={14} /> {' '}{i18n.t('Import')}</ClButton>
@@ -115,9 +97,9 @@ export const CustomThemes: React.FC = () => {
                                 ref={(el) => { pickRefs.current[i] = el; }}
                                 tabIndex={i === Math.max(0, shownIndex) ? 0 : -1}
                                 aria-pressed={t.id === shownId}
-                                onClick={() => pickTheme(t)}
+                                onClick={() => applyTheme(t.id, stripId(t))}
                                 onKeyDown={(e) => onPickKeyDown(e, i)}
-                                aria-label={on ? i18n.t('{tName}, in use', { tName: t.name }) : i18n.t('Preview {tName}', { tName: t.name })}
+                                aria-label={on ? i18n.t('{tName}, in use', { tName: t.name }) : i18n.t('Use {tName}', { tName: t.name })}
                             >
                                 <span className="tp-pic">
                                     <CustomThemeMini theme={mini} />
@@ -145,7 +127,7 @@ export const CustomThemes: React.FC = () => {
                 >
                     <span className="ctl-new-ic" aria-hidden="true"><Plus size={18} strokeWidth={2.5} /></span>
                     <span className="tp-label">{i18n.t('Create theme')}</span>
-                    <span className="tp-desc">{addHint || i18n.t('Pick any colours you like, with a live preview.')}</span>
+                    <span className="tp-desc">{addHint || i18n.t('Pick any colors you like, with a live preview.')}</span>
                 </button>
             </div>
 
@@ -154,7 +136,7 @@ export const CustomThemes: React.FC = () => {
                     mode="create"
                     initial={dialog.seed}
                     onCancel={() => setDialog(null)}
-                    onSave={(def) => { const ok = createAndTry(def); if (ok) setDialog(null); return ok; }}
+                    onSave={(def) => { const ok = createAndUse(def); if (ok) setDialog(null); return ok; }}
                 />
             )}
             {dialog?.kind === 'edit' && (
@@ -177,7 +159,7 @@ export const CustomThemes: React.FC = () => {
                     onImport={(def, useIt) => {
                         const entry = lib.create(def);
                         if (!entry) return false;
-                        if (useIt) tryTheme(entry.id, stripId(entry));
+                        if (useIt) startThemePreview(stripId(entry), { libraryId: entry.id, source: 'settings' });
                         setDialog(null);
                         return true;
                     }}

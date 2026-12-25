@@ -14,7 +14,15 @@ import type { Costume } from '../../utils/easterEggs';
  */
 export const KeysCostume: React.FC<{ costume: Costume }> = ({ costume }) => (
     <g className="k2-costume" data-costume={costume} transform="rotate(-9 55 16)" aria-hidden="true">
-        {costume === 'witch' ? (
+        {costume === 'santa' ? (
+            <>
+                <path d="M39 17 C41 2 52 -10 63 -10 C70 -10 75 -6 78 0 C69 -2 66 2 70 10 L73 17 Z" fill="#D62F33" />
+                <path d="M63 -10 C70 -10 75 -6 78 0 C72 -1 68 -3 63 -3 Z" fill="#B3202A" />
+                <rect x="36" y="12" width="41" height="9" rx="4.5" fill="#FFFFFF" />
+                <rect x="36" y="17" width="41" height="4" rx="2" fill="#D5DEEC" />
+                <circle cx="79" cy="2" r="5.4" fill="#FFFFFF" />
+            </>
+        ) : costume === 'witch' ? (
             <>
                 {/* Cone with a bent tip, then the brim over its base. */}
                 <path d="M40 17 C44 4 49 -8 56 -17 C58 -22 63 -24 69 -22 C64 -19 63 -14 65 -8 C69 2 71 10 72 17 Z" fill="#3A2A66" />

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import {
-    BLUEPRINT_FEATURE_TAGS, BLUEPRINT_JSON_SCHEMA, BLUEPRINT_SCHEMA, CURRENT_BLUEPRINT_MAJOR, DEFAULT_MERGE, Permissions, RUNNER_BACKED_FEATURES, TEMPLATES, TEMPLATE_ORDER,
+    BLUEPRINT_FEATURE_TAGS, BLUEPRINT_JSON_SCHEMA, BLUEPRINT_SCHEMA, CURRENT_BLUEPRINT_MAJOR, DEFAULT_MERGE, Permissions, RUNNER_BACKED_FEATURES, TEMPLATES, PROGRAM_EXTENSIONS, TEMPLATE_ORDER,
     diffBlueprint, mergeSafety, migrateBlueprint, normalizeDescribed, planIsEmpty, requiredFeatures, roleIsDangerousForAutomation, summarizeBlueprint,
     templateAvailability, toPortable, validateBlueprint, visibleTemplates, type BlueprintV1, type Op,
 } from '@cipherline/shared';
@@ -49,7 +49,9 @@ describe('the templates', () => {
         const dir = join(__dirname, '../../../../../packages/shared/blueprint/templates');
         const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
         expect(files.map((f) => f.slice(0, -5)).sort()).toEqual([...TEMPLATE_ORDER].sort());
-        for (const f of files) expect(TEMPLATES.find((t) => `${t.id}.json` === f)!.blueprint).toEqual(JSON.parse(readFileSync(join(dir, f), 'utf8')));
+        for (const f of files) expect(TEMPLATES.find((t) => `${t.id}.json` === f)!.blueprint).toEqual(JSON.parse(readFileSync(join(dir, f), 'utf8'),
+            // The one value not written in the files: the list of program files (templates.ts fills it).
+            (_key, v) => (v?.id === 'preset.risky_files' ? { ...v, params: { ...v.params, deny_ext: [...PROGRAM_EXTENSIONS] } } : v)));
     });
 
     it.each(TEMPLATE_ORDER.map((id) => [id]))('%s: no role, menu, automation, welcome or onboarding step can ever hand out a dangerous role (decision 19)', (id) => {
@@ -299,10 +301,29 @@ describe('validateBlueprint: strict, with every problem and its path', () => {
         expect(codes(e)).toContain('UNRESOLVED_REF');
     });
 
-    it('a call channel must sit in a calls category and a text channel in a text one', () => {
+    it('a call may sit in a text category and a text channel in a calls one, like in the channel list', () => {
         const bp = gaming();
-        const voice = bp.structure!.channels.find((c) => c.kind === 'huddle')!; voice.category = 'k:community';
-        expect(codes(bp)).toContain('CATEGORY_KIND');
+        const voice = bp.structure!.channels.find((c) => c.kind === 'huddle')!; const callsCat = voice.category; voice.category = 'k:community';
+        bp.structure!.channels.find((c) => c.kind === 'text')!.category = callsCat;
+        expect(codes(bp)).toEqual([]);
+        voice.category = 'k:nowhere';
+        expect(codes(bp)).toContain('UNRESOLVED_REF');
+    });
+
+    it('a described server with placed calls is valid, and its file keeps the order the list draws', () => {
+        // Text and calls categories count in different ranges on a server (channel-layout.ts TOP_BAND_BASE); a file has one plain order.
+        const BASE = 1_000_000_000;
+        const bp = gaming(); const cats = bp.structure!.categories; const drawn = [...cats].sort((a, b) => a.position - b.position).map((c) => c.ref);
+        const server = clone(bp); for (const c of server.structure!.categories) if (c.kind === 'huddle') c.position += BASE;
+        expect(validateBlueprint(server, { ...ctx, described: true }).errors).toEqual([]);
+        expect(codes(server)).toContain('POSITION');
+        const out = toPortable(server).doc;
+        expect(codes(out)).toEqual([]);
+        expect([...out.structure!.categories].sort((a, b) => a.position - b.position).map((c) => c.ref)).toEqual(drawn);
+        // A server nobody has rearranged: its calls are drawn after its text categories, and that is what the file says too.
+        const old = clone(bp); let t = 0, h = 0; for (const c of old.structure!.categories) c.position = c.kind === 'huddle' ? (h += 1000) : (t += 1000);
+        const kinds = [...toPortable(old).doc.structure!.categories].sort((a, b) => a.position - b.position).map((c) => c.kind);
+        expect(kinds.indexOf('huddle')).toBe(kinds.lastIndexOf('text') + 1);
     });
 
     it('word lists are never inline in a shared setup (only an explicit personal export may carry them)', () => {

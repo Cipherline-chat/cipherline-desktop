@@ -185,6 +185,29 @@ export async function encodeWebpThumb(src: CanvasImageSource, w: number, h: numb
     return null;
 }
 
+/**
+ * A picture small enough to ride INSIDE the message (at most `maxBytes`), from
+ * one already encoded here: what goes out when the upload fails or misses the
+ * send deadline, so the preview never loses its picture (2026-12-24: a music
+ * card was left with a bare note icon). Null when it cannot be drawn.
+ */
+export async function shrinkThumb(t: EncodedThumb, maxBytes: number): Promise<EncodedThumb | null> {
+    let bitmap: ImageBitmap;
+    try { bitmap = await createImageBitmap(t.blob); } catch { return null; }
+    try {
+        // A square cover is drawn at up to 200 px; the longest edge of a 16:9 frame is 1.8x that.
+        for (const edge of [480, 360, 280, 200, 128]) {
+            const out = await encodeWebpThumb(bitmap, bitmap.width, bitmap.height, edge);
+            if (out && out.blob.size <= maxBytes) return { ...out, ...(t.designed ? { designed: true as const } : {}) };
+        }
+        return null;
+    } catch {
+        return null;
+    } finally {
+        bitmap.close();
+    }
+}
+
 /** Standard base64 of bytes (chunked; no stack blow-up on 12 KB). */
 export function bytesToBase64(b: Uint8Array): string {
     let s = '';

@@ -14,7 +14,7 @@
 import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
 import { recordFullUser, status as directoryStatus, type DirectoryEntry } from '../../utils/deviceDirectory';
-import { miniappsApi, type EventRow, type SessionRow } from '../api';
+import { miniappsApi, type EventRow, type InstallMember, type SessionRow } from '../api';
 import { MiniappError, type AppUserId } from '../contract';
 import type { MiniappsPlatformHost, RecordCtx } from '../host';
 import { NOBODY, type OpenResult, type SealedEvent } from '../sync/eventReader';
@@ -46,7 +46,31 @@ async function fill(token: string, installId: string, ids: string[]): Promise<vo
     const missing = [...new Set(ids)].filter(id => !m.toApp.has(id) && !m.toUser.has(id));
     for (let i = 0; i < missing.length; i += 100) {
         const { members } = await miniappsApi.members(token, installId, missing.slice(i, i + 100));
-        for (const x of members) if (missing.includes(x.user_id) || missing.includes(x.app_user_id)) pair(m, x.user_id, x.app_user_id);
+        for (const x of members) if (missing.includes(x.user_id) || missing.includes(x.app_user_id)) { pair(m, x.user_id, x.app_user_id); keepProfile(installId, x); }
+    }
+}
+
+// ── names and pictures the server gives for people the roster has not loaded (contract §20.3) ──
+
+const PROFILE_TTL_MS = 5 * 60_000;
+export interface MemberProfile { name: string | null; avatar_url: string | null; at: number }
+const profiles = new Map<string, MemberProfile>();
+function keepProfile(installId: string, x: InstallMember): void {
+    // An older API says neither, and then there is nothing to keep.
+    if (x.name === undefined && x.avatar_url === undefined) return;
+    profiles.set(`${installId}/${x.user_id}`, {
+        name: typeof x.name === 'string' ? x.name : null, avatar_url: typeof x.avatar_url === 'string' ? x.avatar_url : null, at: Date.now(),
+    });
+}
+export const memberProfile = (installId: string, userId: string): MemberProfile | null => profiles.get(`${installId}/${userId}`) ?? null;
+
+/** Asks for the profiles that are missing or old, 100 at a time. */
+export async function ensureProfiles(token: string, installId: string, userIds: string[]): Promise<void> {
+    const old = [...new Set(userIds)].filter(u => { const p = memberProfile(installId, u); return !p || Date.now() - p.at > PROFILE_TTL_MS; });
+    for (let i = 0; i < old.length; i += 100) {
+        const batch = old.slice(i, i + 100);
+        const { members } = await miniappsApi.members(token, installId, batch);
+        for (const x of members) if (batch.includes(x.user_id)) keepProfile(installId, x);
     }
 }
 
@@ -65,26 +89,55 @@ export async function toUserIds(token: string, installId: string, appIds: AppUse
 /** Seeds the map with the member's own pair (from `/me`), so their own events never need a lookup. */
 export function rememberSelf(installId: string, userId: string, appUserId: AppUserId): void { pair(mapFor(installId), userId, appUserId); }
 
-export function _resetRecordsForTests(): void { maps.clear(); pubs.clear(); identity = null; }
+export function _resetRecordsForTests(): void { maps.clear(); pubs.clear(); profiles.clear(); batchGone = false; identity = null; }
 
 // ── author device keys ──────────────────────────────────────────────────────
 
 const PUB_TTL_MS = 5 * 60_000;
-const pubs = new Map<string, { at: number; devices: Record<string, string> }>();
+const pubs = new Map<string, { at: number; devices: Record<string, string>; denied?: boolean }>();
+/** An API older than the batch route (contract §20.5): asked once, then one author at a time as before. */
+let batchGone = false;
 
-async function devicePub(token: string, userId: string, deviceId: string): Promise<string | null> {
+function keepKeys(userId: string, rows: DirectoryEntry[]): { at: number; devices: Record<string, string> } {
+    recordFullUser(userId, rows);
+    const devices: Record<string, string> = {};
+    for (const r of rows) {
+        const pub = r.identity_key_pub_b64 ?? r.identity_pub_b64;
+        if (typeof r.device_id === 'string' && typeof pub === 'string') devices[r.device_id] = pub;
+    }
+    const hit = { at: Date.now(), devices };
+    pubs.set(userId, hit);
+    return hit;
+}
+
+/** Several authors' keys in one request (`POST /keys/identity_keys/batch`), so a long log does not ask once per author. */
+export async function prefetchKeys(token: string, userIds: string[]): Promise<void> {
+    const need = [...new Set(userIds)].filter(u => { const h = pubs.get(u); return !h || Date.now() - h.at > PUB_TTL_MS; });
+    if (need.length < 2 || batchGone) return;
+    for (let i = 0; i < need.length; i += 100) {
+        const batch = need.slice(i, i + 100);
+        try {
+            const res = await axios.post(apiUrl`/keys/identity_keys/batch`, { user_ids: batch }, { headers: { Authorization: `Bearer ${token}` } });
+            const users = (res.data as { users?: Record<string, DirectoryEntry[]> })?.users;
+            if (!users || typeof users !== 'object') return;
+            for (const u of batch) {
+                // Somebody left out is somebody this member may not look up: remembered, not asked for one at a time.
+                if (Array.isArray(users[u])) keepKeys(u, users[u]);
+                else pubs.set(u, { at: Date.now(), devices: {}, denied: true });
+            }
+        } catch (e) {
+            if ((e as { response?: { status?: number } })?.response?.status === 404) batchGone = true;
+            return; // the single route answers for whoever is still missing
+        }
+    }
+}
+
+export async function devicePub(token: string, userId: string, deviceId: string): Promise<string | null> {
     let hit = pubs.get(userId);
+    if (hit?.denied && Date.now() - hit.at <= PUB_TTL_MS) return null;
     if (!hit || Date.now() - hit.at > PUB_TTL_MS || !hit.devices[deviceId]) {
         const res = await axios.get(apiUrl`/keys/identity_keys?user_id=${userId}`, { headers: { Authorization: `Bearer ${token}` } });
-        const rows = (Array.isArray(res.data) ? res.data : []) as DirectoryEntry[];
-        recordFullUser(userId, rows);
-        const devices: Record<string, string> = {};
-        for (const r of rows) {
-            const pub = r.identity_key_pub_b64 ?? r.identity_pub_b64;
-            if (typeof r.device_id === 'string' && typeof pub === 'string') devices[r.device_id] = pub;
-        }
-        hit = { at: Date.now(), devices };
-        pubs.set(userId, hit);
+        hit = keepKeys(userId, (Array.isArray(res.data) ? res.data : []) as DirectoryEntry[]);
     }
     const pub = hit.devices[deviceId] ?? null;
     // The directory is the same check message attribution uses: a device listed under another account is refused.
@@ -129,6 +182,7 @@ export interface RecordScope { token: string; host: MiniappsPlatformHost; instal
 /** Server rows → session-log records: authors mapped to AppUserIds. A row whose author can't be mapped keeps its number (author null). */
 export async function rowsToRecords(scope: RecordScope, rows: EventRow[]): Promise<SealedEvent[]> {
     const map = await toAppUserIds(scope.token, scope.installId, rows.map(r => r.author_user_id));
+    await prefetchKeys(scope.token, rows.filter(r => r.ct !== '').map(r => r.author_user_id));
     return rows.map(r => ({ seq: r.seq, author: map.get(r.author_user_id) ?? null, sealed: r }));
 }
 
@@ -178,7 +232,7 @@ export async function askForAppKey(channelId: string): Promise<void> {
     try { await ensureKey?.(channelId); } catch { /* the next try asks again */ }
 }
 
-async function latestEpoch(channelId: string): Promise<number> {
+export async function latestEpoch(channelId: string): Promise<number> {
     const api = (globalThis as unknown as { electronAPI?: { getLatestChannelEpoch?: (c: string) => Promise<number | null> } }).electronAPI;
     let e = await api?.getLatestChannelEpoch?.(channelId);
     if (typeof e !== 'number' && ensureKey) {
@@ -190,7 +244,7 @@ async function latestEpoch(channelId: string): Promise<number> {
 }
 
 export async function sealHere(scope: RecordScope, kind: RecordCtx['kind'], type: string, body: unknown, clientEventId: string, upto?: number) {
-    if (!identity) throw new MiniappError('MINIAPP_OFFLINE', 'not signed in');
+    if (!identity) throw new MiniappError('MINIAPP_INTERNAL', 'not signed in');
     const ctx: RecordCtx = {
         channel_id: scope.channelId, epoch: await latestEpoch(scope.channelId), install_id: scope.installId, session_id: scope.sessionId,
         kind, author_user_id: identity.userId, author_device_id: identity.deviceId, client_event_id: clientEventId,
@@ -204,9 +258,11 @@ export async function sealHere(scope: RecordScope, kind: RecordCtx['kind'], type
 }
 
 /** Seal one event on this device and append it. Answers the server-assigned seq. */
-export async function sealAndAppend(scope: RecordScope, type: string, body: unknown, clientEventId: string): Promise<number> {
+export async function sealAndAppend(scope: RecordScope, type: string, body: unknown, clientEventId: string, rules?: string[]): Promise<number> {
     if (notASessionId(scope.sessionId)) throw new MiniappError('MINIAPP_BAD_REQUEST', 'not a session');
-    const res = await miniappsApi.append(scope.token, scope.sessionId, await sealHere(scope, 'event', type, body, clientEventId));
+    const sealed = await sealHere(scope, 'event', type, body, clientEventId);
+    // §41: beside the sealed record, not inside it: the server says which of these the author meets.
+    const res = await miniappsApi.append(scope.token, scope.sessionId, { ...sealed, ...(rules?.length ? { rules } : {}) });
     return res.seq;
 }
 

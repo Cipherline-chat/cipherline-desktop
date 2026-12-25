@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "Thao tác này xóa khóa danh tính, cài đặt và lịch sử tin nhắn cục bộ của thiết bị này. Không thể hoàn tác; những gì có trong bản sao lưu được mã hóa vẫn có thể khôi phục sau đó.\n\nChỉ tiếp tục nếu bạn vừa chọn “Bắt đầu lại”.",
  "You were mentioned": "Bạn được nhắc đến",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "Khóa khôi phục của bạn giải mã mọi thứ Cipherline lưu trên thiết bị này — lịch sử tin nhắn, cài đặt và danh tính của thiết bị này — cùng mọi bản sao lưu mà nó đã ghi. Khóa không bao giờ thay đổi, nên ai có được một bản sao sẽ giữ quyền truy cập đó.\n\nChỉ tiếp tục nếu bạn vừa yêu cầu xem nó. Cipherline sẽ không bao giờ yêu cầu bạn chia sẻ nó với bất kỳ ai.",
- "{count} unread": "{count} chưa đọc"
+ "{count} unread": "{count} chưa đọc",
+ "Switch Cipherline to Staging builds?": "Chuyển Cipherline sang bản Staging?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Bản Staging được phát hành tự động và chưa được kiểm thử để phát hành. Từ giờ Cipherline sẽ tải về và cài đặt các bản này trên máy tính này cho đến khi bạn chuyển lại bản Ổn định.\n\nChỉ làm vậy nếu bạn được yêu cầu thử bản tiền phát hành.",
+ "Switch to Staging": "Chuyển sang Staging"
 }

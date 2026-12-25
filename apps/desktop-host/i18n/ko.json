@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "이 기기의 신원 키, 설정, 로컬 메시지 기록이 삭제돼요. 되돌릴 수 없지만, 암호화된 백업에 있는 내용은 나중에 복원할 수 있어요.\n\n방금 “새로 시작”을 선택했을 때만 계속하세요.",
  "You were mentioned": "멘션을 받았어요",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "복구 키는 Cipherline가 이 기기에 보관하는 모든 것(메시지 기록, 설정, 이 기기의 신원)과 지금까지 만든 모든 백업을 복호화해요. 이 키는 절대 바뀌지 않아서, 사본을 얻은 사람은 누구든 그 접근 권한을 계속 갖게 돼요.\n\n방금 직접 보기를 요청했을 때만 계속하세요. Cipherline은 이 키를 누구에게도 공유하라고 요청하지 않아요.",
- "{count} unread": "읽지 않음 {count}개"
+ "{count} unread": "읽지 않음 {count}개",
+ "Switch Cipherline to Staging builds?": "Cipherline을 Staging 빌드로 전환할까요?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Staging 빌드는 자동으로 게시되며 출시 테스트를 거치지 않습니다. 안정 버전으로 다시 전환할 때까지 Cipherline이 앞으로 이 컴퓨터에 해당 빌드를 내려받아 설치합니다.\n\n사전 출시 빌드를 테스트해 달라는 요청을 받은 경우에만 진행하세요.",
+ "Switch to Staging": "Staging으로 전환"
 }

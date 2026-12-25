@@ -390,6 +390,11 @@ export function storedSystemRowProblem(row: Record<string, unknown>): string | n
     const c = row.content;
     if (!isRecord(c) || c.type !== 'system') return null;
     if (c.kind === UNDECRYPTABLE_KIND || c.kind === 'encrypted') return null;
+    // A bot / webhook post's local row (utils/apps/appRowMessages.ts APP_ROW_KIND): the server's envelope, no sender.
+    if (c.kind === 'app_row') {
+        return row.sender_user_id === null && row.sender_device_id === '' && isRecord(c.raw) && c.raw.message_id === row.id
+            ? null : 'bot row with a message sender';
+    }
     if (c.kind === 'member_event') {
         return row.sender_user_id === null && (row.sender_device_id === '' || row.sender_device_id === undefined)
             ? null : 'member_event row with a message sender';
@@ -449,6 +454,19 @@ function isConvertedLegacyMemberLine(row: Record<string, unknown>): boolean {
         && isRecord(c.data) && c.data.reason === 'malformed';
 }
 
+/**
+ * A bot post's row that an earlier load had replaced with the stand-in ('app_row' was not a known kind, so every bot
+ * message read "A message couldn't be shown" after a restart). A member's stand-in always carries the sender's id, so
+ * this shape is only ever that; dropped, and the next history read brings the post back.
+ */
+function isConvertedAppRow(row: Record<string, unknown>): boolean {
+    const c = row.content;
+    return row.sender_user_id === null && row.sender_device_id === '' && typeof row.conversation_id === 'string'
+        && typeof row.id === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(row.id)
+        && isRecord(c) && c.type === 'system' && c.kind === UNDECRYPTABLE_KIND
+        && isRecord(c.data) && c.data.reason === 'malformed';
+}
+
 /** The stand-in content for a row that cannot be shown (renders as "A message couldn't be shown"). */
 export function unshowablePlaceholderContent(): { type: 'system'; kind: typeof UNDECRYPTABLE_KIND; data: { reason: 'malformed' } } {
     return { type: 'system', kind: UNDECRYPTABLE_KIND, data: { reason: 'malformed' } };
@@ -471,7 +489,7 @@ export function sanitizeStoredThreads<M extends Record<string, unknown[]>>(map: 
             const row = thread[i];
             let replacement: unknown = row;
             if (!isRecord(row)) replacement = undefined;
-            else if (isConvertedLegacyMemberLine(row)) replacement = undefined;
+            else if (isConvertedLegacyMemberLine(row) || isConvertedAppRow(row)) replacement = undefined;
             else if (storedContentProblem(row.content) !== null || storedSystemRowProblem(row) !== null) {
                 replacement = { ...row, content: unshowablePlaceholderContent() };
             } else if (isRecord(row.reactions) && Object.keys(row.reactions).some(isReservedObjectKey)) {

@@ -18,8 +18,10 @@ import {
     type AutomationListView, type AutomationRowView, type SimulateResult, type TryInput,
 } from '../../components/server/community/automationsModel';
 import { problemsFromError, sentence } from '../../components/server/community/automationBuilderModel';
+import { CreateRoleDialog } from '../../components/server/community/automationBuilder/CreateRoleDialog';
+import { createServerRole } from '../../components/server/roles/createRole';
 import { useToast } from '../../contexts/ToastContext';
-import { UnsavedChangesContext, useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesContext, useReportDirty, useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { apiUrl } from '../../utils/apiPath';
 import { t } from '../../i18n';
 import { matching, newAppDoc, sheetTitle } from './appAutomations';
@@ -29,21 +31,40 @@ import '../../styles/mod-community.css';
 import '../../styles/mod-automations-builder.css';
 import '../ui/miniapps.css';
 
-export const AutomationSheetHost: React.FC = () => {
+/** Only the phones' page (apps/desktop/phone-automations) passes these; on computers the sheet is opened with neither. */
+interface HostExtras {
+    /** Offer "+ Create a role…" in the role pickers (the server checks the permission again). */
+    mayCreateRoles?: boolean;
+    /** Told whether there are unsaved changes, so a phone can guard its back gesture. */
+    onUnsaved?: (dirty: boolean) => void;
+}
+
+export const AutomationSheetHost: React.FC<HostExtras> = extras => {
     const open = useSyncExternalStore(subscribeSheet, currentSheet, currentSheet);
     if (!open) return null;
-    return <Sheet key={open.id} open={open} />;
+    return <Sheet key={open.id} open={open} {...extras} />;
 };
 
 interface Editing { row: AutomationRowView | null; doc: AnyAutomationDoc }
 
-const Sheet: React.FC<{ open: OpenSheet }> = ({ open }) => {
+const Sheet: React.FC<{ open: OpenSheet } & HostExtras> = ({ open, mayCreateRoles = false, onUnsaved }) => {
     const { serverId, installId, appName, ref, token, userId } = open.req;
     const toast = useToast();
     const server = useMemo(() => ({ server_id: serverId }), [serverId]);
     const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
     const lookup = useRolesAndChannels(serverId, token);
-    const ctx = useBuilderCtx({ server, token, userId, lookup, needsApps: true });
+    const [newRole, setNewRole] = useState<{ resolve: (id: string | null) => void } | null>(null);
+    const onCreateRole = useMemo(() => (mayCreateRoles ? () => new Promise<string | null>(resolve => setNewRole({ resolve })) : undefined), [mayCreateRoles]);
+    const ctx = useBuilderCtx({ server, token, userId, lookup, needsApps: true, onCreateRole });
+    const closeNewRole = (id: string | null) => { newRole?.resolve(id); setNewRole(null); };
+    const createRole = async (name: string): Promise<string | null> => {
+        try {
+            const created = await createServerRole(serverId, token, name);
+            await lookup.reload();
+            closeNewRole(created?.role_id ?? null);
+            return null;
+        } catch (e) { return mapAutomationError(e, t('Failed to create role')).message; }
+    };
     const [rows, setRows] = useState<AutomationRowView[] | null>(null);
     const [failed, setFailed] = useState<string | null>(null);
     const [editing, setEditing] = useState<Editing | null>(null);
@@ -52,6 +73,7 @@ const Sheet: React.FC<{ open: OpenSheet }> = ({ open }) => {
     const saved = useRef(false);
     const unsaved = useUnsavedChangesGuard(t('This automation'));
     const close = () => unsaved.guard(() => finishSheet(open, saved.current));
+    useReportDirty(unsaved.dirty, onUnsaved);
 
     const load = useCallback(async (): Promise<AutomationRowView[] | null> => {
         setFailed(null);
@@ -157,6 +179,7 @@ const Sheet: React.FC<{ open: OpenSheet }> = ({ open }) => {
                 <ClButton variant="ghost" size="sm" onClick={close}>{t('Close')}</ClButton>
             </DialogFooter>
             {unsaved.dialog}
+            {mayCreateRoles && <CreateRoleDialog open={newRole !== null} onCreate={createRole} onClose={() => closeNewRole(null)} existing={ctx.grantable} onUseExisting={closeNewRole} />}
             <ClConfirm open={confirmDel !== null} danger loading={deleting} onClose={() => setConfirmDel(null)} onConfirm={() => void remove()}
                 title={t('Delete {count}?', { count: confirmDel?.name ?? '' })} message={t('It stops running right away. Past runs stay in the run log until they expire.')} confirmLabel={t('Delete automation')} />
         </ClModal>

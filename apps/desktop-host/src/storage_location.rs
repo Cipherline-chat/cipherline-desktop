@@ -780,7 +780,7 @@ pub fn move_error_text(code: &str) -> &'static str {
         "copy-failed" => "Copying to the new location failed. The drive or share may have disconnected, or it’s read-only.",
         "verify-failed" => "The copy didn’t match the original when it was read back, so it wasn’t used.",
         "switch-failed" => "Cipherline couldn’t save the new location setting.",
-        "cancelled" => "The move was cancelled.",
+        "cancelled" => "The move was canceled.",
         _ => "Something went wrong during the move.",
     }
 }

@@ -110,14 +110,14 @@ describe('scrubbing', () => {
 
     it('identifying strings planted in detail never survive', () => {
         const { body } = buildDiagnosticReport(base('screen_share', {
-            scrub: { sensitiveTerms: TERMS, homeDir: 'C:\\Users\\Dawson Kraai' },
+            scrub: { sensitiveTerms: TERMS, homeDir: 'C:\\Users\\Alex Rivera' },
             callEvents: [ev(9, 'join', {
                 who: 'Mira Okafor', room: 'Pixel Pirates', mail: 'mira@example.org', url: 'https://evil.example.com/x?token=abc',
-                path: 'C:\\Users\\Dawson Kraai\\Desktop\\tax return.pdf', sid: 'PA_8fKq2LmZx9Qw', uid: '3f9a12bc-1d2e-4f50-8a6b-9c0d1e2f3a4b', ip: '203.0.113.9',
+                path: 'C:\\Users\\Alex Rivera\\Desktop\\tax return.pdf', sid: 'PA_8fKq2LmZx9Qw', uid: '3f9a12bc-1d2e-4f50-8a6b-9c0d1e2f3a4b', ip: '203.0.113.9',
             })],
         }));
         const s = JSON.stringify(body.payload.call_events);
-        for (const leak of ['Mira', 'Okafor', 'Pixel', 'mira@', 'evil.example', 'abc', 'Dawson', 'tax return', 'PA_8f', '3f9a12bc', '203.0.113.9']) {
+        for (const leak of ['Mira', 'Okafor', 'Pixel', 'mira@', 'evil.example', 'abc', 'Alex', 'tax return', 'PA_8f', '3f9a12bc', '203.0.113.9']) {
             expect(s, `leaked ${leak}`).not.toContain(leak);
         }
         expect(body.payload.call_events![0].detail).toMatchObject({ who: '<name>', room: '<name>', mail: '<email>' });

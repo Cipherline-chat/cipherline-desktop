@@ -407,9 +407,7 @@ impl Engine {
 
     /// The 32-byte channel key this device holds for (channel, epoch), or None.
     fn held_key(&self, channel: &str, epoch: i64) -> Option<Zeroizing<[u8; 32]>> {
-        let b64 = channels::get_key_b64(&self.vault, channel, epoch)?;
-        let raw = Zeroizing::new(B64.decode(b64).ok()?);
-        Some(Zeroizing::new(<[u8; 32]>::try_from(raw.as_slice()).ok()?))
+        held_channel_key(&self.vault, channel, epoch)
     }
 
     /// main.ts `setChannelKey(..., kfpDate(rotatesAtIso))` for a key a link just opened. An unreadable stamp
@@ -436,6 +434,10 @@ impl Engine {
                 let signer = identity::identity_signing_key(&self.vault).ok();
                 let prekeys = identity::spk_candidates(&self.vault).into_iter().map(|(_, k)| k).collect();
                 return Ok(crate::miniapps::service::inbox_call(args, &mut self.vault, signer, prekeys, now));
+            }
+            "miniappsHelper" => {
+                let signer = identity::identity_signing_key(&self.vault).ok();
+                return Ok(crate::miniapps::service::helper_call(args, &mut self.vault, signer, &|v, c, e| held_channel_key(v, c, e), now));
             }
             _ => {}
         }
@@ -725,6 +727,8 @@ impl Engine {
                 let r = channels::set_key(&mut self.vault, s(args, 0, "channelId")?, int(args, 1, "epoch")?, s(args, 2, "keyB64")?, s(args, 3, "rotatesAt")?, opt_s(args, 4))?;
                 json!(r)
             }
+            "exportAllChannelKeys" => channels::export_all(&self.vault),
+            "installTransferredChannelKeys" => channels::install_transferred(&mut self.vault, arg(args, 0))?,
             "getChannelKey" => json!(channels::get_key_b64(&self.vault, s(args, 0, "channelId")?, int(args, 1, "epoch")?)),
             "getLatestChannelEpoch" => json!(channels::latest_epoch(&self.vault, s(args, 0, "channelId")?)),
             "getLatestChannelEpochRotatesAt" => {
@@ -1351,4 +1355,11 @@ mod tests {
         let opened = e.call("secureKvOpen", &[json!([{ "k": "theme", "o": "u1", "b": b }, { "k": "bad", "o": 5, "b": "AA==" }])]).unwrap();
         assert_eq!(opened, json!([{ "k": "theme", "v": "night" }]));
     }
+}
+
+/// A channel key this device holds, as bytes.
+fn held_channel_key(vault: &Vault, channel: &str, epoch: i64) -> Option<Zeroizing<[u8; 32]>> {
+    let b64 = channels::get_key_b64(vault, channel, epoch)?;
+    let raw = Zeroizing::new(B64.decode(b64).ok()?);
+    Some(Zeroizing::new(<[u8; 32]>::try_from(raw.as_slice()).ok()?))
 }

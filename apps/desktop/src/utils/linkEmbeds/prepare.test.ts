@@ -123,7 +123,7 @@ describe('finalizeEmbeds', () => {
         expect(sanitizeLinkEmbeds(out, embedUrlsOf(text))).toEqual(out);
         expect(LINK_EMBED_THUMB_INLINE_MAX_BYTES).toBeGreaterThanOrEqual(500);
     });
-    it('a slow or failed upload drops only the thumbnail, within the budget', async () => {
+    it('with no canvas to shrink it, a slow or failed upload drops only the thumbnail, within the budget', async () => {
         const slow = vi.fn(() => new Promise<never>(() => {}));
         const t0 = Date.now();
         const out = await finalizeEmbeds(text, [prep('https://a.example/2', 40_000)], slow, 150);
@@ -131,6 +131,28 @@ describe('finalizeEmbeds', () => {
         expect(out).toEqual([{ url: 'https://a.example/2', kind: 'card', title: 'T' }]);
         const failing = vi.fn(async () => { throw new Error('500'); });
         expect((await finalizeEmbeds(text, [prep('https://a.example/2', 40_000)], failing, 500))[0].thumb).toBeUndefined();
+    });
+    // 2026-12-24: a YouTube Music card was sent with its title and a bare note icon.
+    it('a slow, failed or missing upload sends a small inline copy of the picture instead', async () => {
+        vi.stubGlobal('createImageBitmap', async () => ({ width: 920, height: 518, close() {} }));
+        vi.stubGlobal('OffscreenCanvas', class {
+            constructor(public width: number, public height: number) {}
+            getContext() { return { drawImage() {} }; }
+            // Bigger than the inline cap until the longest edge is down to 360 px.
+            async convertToBlob() { return new NodeBlob([new Uint8Array(this.width > 360 ? 20_000 : 6_000)], { type: 'image/webp' }); }
+        });
+        try {
+            const slow = vi.fn(() => new Promise<never>(() => {}));
+            const failing = vi.fn(async () => { throw new Error('500'); });
+            for (const upload of [slow, failing, null]) {
+                const out = await finalizeEmbeds(text, [prep('https://a.example/2', 40_000)], upload, 100);
+                expect(out[0].thumb).toMatchObject({ mime: 'image/webp', width: 360, height: 203 });
+                expect(out[0].thumb?.inline_b64).toBeTruthy();
+                expect(sanitizeLinkEmbeds(out, embedUrlsOf(text))).toEqual(out);
+            }
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
     it('takeAndFinalize: one budget for waiting and uploading; nothing ready = nothing sent', async () => {
         const slowUpload = vi.fn(() => new Promise<never>(() => {}));

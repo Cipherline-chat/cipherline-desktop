@@ -45,6 +45,8 @@ interface Props {
     /** A PARENT says "play now" (e.g. the pointer is over the rail tile around
      *  this icon). Transient, unlike `animate`. */
     playing?: boolean;
+    /** Hover and `playing` move nothing (reduced motion, or an invite scrolled out of sight); `animate` is then left off too. */
+    still?: boolean;
     /** This is the server's BANNER, drawn wide (masthead, settings preview),
      *  not its icon. Tells the image cache to keep the full picture: without it
      *  the cache treats the image like an avatar, and a build that shrinks
@@ -61,12 +63,14 @@ const BANNER_KIND = { kind: 'banner' } as const;
 export const ServerIcon = React.memo(ServerIconImpl);
 ServerIcon.displayName = 'ServerIcon';
 
-function ServerIconImpl({ serverId, name, attachmentId, keyB64, nonceB64, token, className, animate = false, playing = false, banner = false }: Props) {
+function ServerIconImpl({ serverId, name, attachmentId, keyB64, nonceB64, token, className, animate = false, playing: told = false, still = false, banner = false }: Props) {
     const inlineKey = (attachmentId && keyB64 && nonceB64) ? { keyB64, nonceB64 } : null;
     // Only a validated image URL (blob:, data:image/*, trusted https) ever reaches <img src>.
     const fullUrl = safeImageSrc(useEncryptedAvatar(attachmentId, token, inlineKey, banner ? BANNER_KIND : undefined)) ?? null;
     const mime = avatarUrlMime(fullUrl);
-    const [hovered, setHovered] = useState(false);
+    const [over, setHovered] = useState(false);
+    const hovered = over && !still;
+    const playing = told && !still;
     const url = useStillGate(fullUrl, mime, animate || hovered || playing);
     // Kept on while `animate` is true: clicking a rail tile turns `animate` on under
     // the pointer, and dropping these then missed the leave, so the icon kept playing

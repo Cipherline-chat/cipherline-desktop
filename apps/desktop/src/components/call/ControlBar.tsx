@@ -135,14 +135,11 @@ function buildResolutionOptions(has1440p: boolean, has2160p = false): { value: S
 // it's a pure constant, no reason to re-allocate it every render.
 type Tone = 'neutral' | 'live' | 'off' | 'danger';
 const toneStyle: Record<Tone, React.CSSProperties> = {
-    // No fill at all — an idle control is a hairline ring over the blurred
-    // backdrop, nothing more. The ring itself lives in CSS (.cl-ctrlbtn):
-    // setting it inline here would outrank the :focus-visible rule and
-    // silently swallow the focus indicator.
-    // The dock (index.css) fills idle controls through --cl-ctrl-fill; the fullscreen glass block leaves it unset.
+    // A quiet fill (--cl-ctrl-fill, index.css) and a hairline ring. The ring lives in CSS (.cl-ctrlbtn):
+    // setting it inline here would outrank the :focus-visible rule and silently swallow the focus indicator.
     neutral: { background: 'var(--cl-ctrl-fill, transparent)', color: 'rgb(var(--cl-bright-rgb) / 0.92)' },
     live:    { background: 'var(--cl-lume)', color: 'var(--cl-on-lume)' },
-    off:     { background: 'rgb(var(--cl-flash-rgb) / 0.16)', color: 'var(--cl-flash-text)' },
+    off:     { background: 'var(--cl-ctrl-off, rgb(var(--cl-flash-rgb) / 0.16))', color: 'var(--cl-flash-text)' },
     // No drop shadow — it pooled under the button and read as a backing plate.
     danger:  { background: 'var(--cl-flash)', color: '#fff' },
 };
@@ -959,7 +956,7 @@ export const ControlBar = ({
     const camOn    = !!localParticipant?.isCameraEnabled;
 
     return (
-        <div className="shrink-0 w-full bg-transparent px-1 pt-1.5 pb-2 select-none">
+        <div className="shrink-0 w-full select-none">
             {menuPortal}
             {micMenu.menu}
             {deafenMenu.menu}

@@ -15,12 +15,26 @@ export interface ShelfEncoded {
 /** P8 `encode/encodeForShelf`: sniff, refuse programs and anything outside `accept`, re-encode, check `maxBytes` on the OUTPUT. */
 export type ShelfEncoder = (input: ArrayBuffer, opts: { accept: readonly ('audio' | 'image')[]; maxBytes: number; maxAudioSeconds?: number }) => Promise<ShelfEncoded>;
 
+/** A shelf sound for the call: `key` names the file (install + file id), `load` opens it. */
+export interface CallSound { key: string; load(): Promise<ArrayBuffer> }
+
+/** The app asking: its server, and whether it is Cipherline's own. */
+export interface SoundViewer { installId: string; appName: string; serverId: string; own: boolean }
+
 /** P8 `callsound/callSoundHost`. `play` resolves null when the sound started, else the refusal reason. */
 export interface CallSoundHost {
-    state(): { in_call: boolean; can_speak: boolean };
-    onChange(fn: (s: { in_call: boolean; can_speak: boolean }) => void): () => void;
-    play(bytes: ArrayBuffer, volume?: number): Promise<'not_in_call' | 'cannot_speak' | 'deafened' | 'rate_limited' | null>;
-    stop(): void;
+    state(viewer: SoundViewer): { in_call: boolean; can_speak: boolean };
+    onChange(viewer: SoundViewer, fn: (s: { in_call: boolean; can_speak: boolean }) => void): () => void;
+    play(viewer: SoundViewer, sound: CallSound, volume?: number): Promise<'not_in_call' | 'cannot_speak' | 'deafened' | 'rate_limited' | null>;
+    stop(installId: string): void;
+    /** An app that may play sounds is open (so the call can get ready); returns the release. */
+    hold?(viewer: SoundViewer): () => void;
+    /** The member is using a held app, so the call stays (or gets) ready. */
+    use?(installId: string): void;
+    /** A held app is out of sight: let the call's sound track go. */
+    rest?(installId: string): void;
+    /** The sounds of a held app, to be decoded before a press. */
+    board?(installId: string, sounds: readonly CallSound[]): void;
 }
 
 let encoder: ShelfEncoder | null = null;
@@ -35,11 +49,14 @@ export const callSoundHost = (): CallSoundHost | null => callSound;
 export interface MediaSlotHandle {
     handle(method: string, params: unknown): Promise<unknown>;
     dispose(): void;
+    subscribe(fn: () => void): () => void;
+    /** `video` + `consent`: a video is on screen (the small window shows the player); `roomy`: the app has a window of its own open. */
+    snapshot(): { roomy: boolean; need?: number; video: unknown; consent: string | null };
 }
 export interface MediaSlotModule {
     create(opts: { serverId: string; userId: string; emit(ev: unknown): void }): MediaSlotHandle;
     /** Drawn above the app frame, outside it (`<MediaSlot controller appName />`). */
-    Slot: import('react').ComponentType<{ controller: never; appName: string }>;
+    Slot: import('react').ComponentType<{ controller: never; appName: string; place?: { left: number; top: number; width: number; height: number } | null }>;
     methods: readonly string[];
 }
 let media: MediaSlotModule | null = null;

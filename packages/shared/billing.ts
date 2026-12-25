@@ -835,7 +835,7 @@ export function founderCancelPrompt(
     const now = formatPlanPrice(plan.amount, plan.currency, { period });
     const later = regularPriceAfterFoundersLabel({ period });
     return {
-        title: 'Cancelling ends your founding price for good',
+        title: 'Canceling ends your founding price for good',
         warning: `Your ${now} is a founding price. It lasts only while your subscription stays active, and once it ends it can't be claimed again: `
             + `if you come back later you'll pay ${later}. `
             + `Changed your mind before your paid period runs out? Resume, and you keep your founding price.`,

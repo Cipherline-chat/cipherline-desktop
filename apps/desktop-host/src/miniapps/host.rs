@@ -113,6 +113,13 @@ impl Frames {
     pub fn revoked(&self) -> &HashSet<String> {
         &self.revoked
     }
+    /// The release of an open frame, unless it was revoked (what an ability asks before it does anything).
+    pub fn open_release(&self, release_id: &str) -> Option<Release> {
+        if self.revoked.contains(release_id) {
+            return None;
+        }
+        self.by_host.values().find(|(r, _)| r.release_id == release_id).map(|(r, _)| r.clone())
+    }
     pub fn load_revoked(&mut self, ids: impl IntoIterator<Item = String>) {
         self.revoked.extend(ids);
     }

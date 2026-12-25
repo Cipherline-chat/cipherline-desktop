@@ -1,3 +1,0 @@
-ab5|window:ShareRigGame|40000|--enc nv --ablate 5
-ab4|window:ShareRigGame|40000|--enc nv --ablate 4
-ab5mf|window:ShareRigGame|40000|--enc mf --ablate 5

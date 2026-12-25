@@ -1,7 +1,7 @@
 // Owner 2026-12-12/13: an app takes one of three shapes (text / full / panel), opens with a click, stays open while
 // the member browses, puts a clicked channel's chat beside it, and closes with its X or a second click on its row. The placement rules (stage.ts) and the store's open/close transitions.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { appShapeOf, cinemaLayout, shapeLayout, stagePlacement, type AppShape } from '../stage';
+import { appShapeOf, chatCovered, cinemaLayout, mediaPlaces, shapeLayout, stagePlacement, type AppShape } from '../stage';
 import { miniappsStore } from '../store';
 
 describe('stagePlacement', () => {
@@ -24,6 +24,39 @@ describe('stagePlacement', () => {
     it('a live call keeps the right panel when a full app has nothing beside it', () => {
         expect(at('full', false, true)).toEqual({ pane3: 'app', pane4: 'members' });
         expect(at('text', false, true)).toEqual({ pane3: 'app', pane4: 'members' });
+    });
+});
+
+// Owner 2026-12-24: with an app open, the channel behind it lit its icon and never got its dot.
+describe('chatCovered', () => {
+    const on = (shape: AppShape | null, companion = false, fullscreen: string | null = null) => chatCovered({ stage: { serverId: 's1', shape }, companion, fullscreen }, 's1');
+    it('agrees with the placement: covered exactly when neither pane shows the chat', () => {
+        for (const shape of ['text', 'full', 'panel'] as const) for (const companion of [false, true]) {
+            const at = stagePlacement({ shape, companion, callNeedsPanel: false });
+            expect(on(shape, companion)).toBe(at.pane3 !== 'chat' && at.pane4 !== 'chat');
+        }
+    });
+    it('an app whose shape is not known yet is drawn over the chat', () => expect(on(null)).toBe(true));
+    it('full screen covers it whatever the shape', () => { expect(on('panel', false, 'i')).toBe(true); expect(on('text', true, 'i')).toBe(true); });
+    it('no app, or an app in another server, covers nothing', () => {
+        expect(chatCovered({ stage: null, companion: false }, 's1')).toBe(false);
+        expect(chatCovered({ stage: { serverId: 's2', shape: 'text' }, companion: false }, 's1')).toBe(false);
+    });
+    it('an app in the small window covers nothing, and covers again when it is big again', () => {
+        expect(chatCovered({ stage: { serverId: 's1', shape: 'text', installId: 'i' }, companion: false, fullscreen: 'i', floating: true }, 's1')).toBe(false);
+        miniappsStore.reset();
+        miniappsStore.setFrontServer('s1');
+        miniappsStore.openStage({ installId: 'i', serverId: 's1', channelId: 'c', appId: 'cl.boardnight', shape: 'text' });
+        miniappsStore.open({ installId: 'i', channelId: 'c', serverId: 's1', appId: 'cl.boardnight', releaseId: 'r', sessionId: 'table', layout: 'center', roomy: true });
+        expect(miniappsStore.coversChat('s1')).toBe(true);
+        miniappsStore.setFrontServer(null); // a DM
+        expect(miniappsStore.coversChat('s1')).toBe(false);
+        miniappsStore.setFrontServer('s1');
+        expect(miniappsStore.coversChat('s1')).toBe(true);
+        miniappsStore.dismissStage(); // its X
+        expect(miniappsStore.coversChat('s1')).toBe(false);
+        miniappsStore.openStage({ installId: 'i', serverId: 's1', channelId: 'c', appId: 'cl.boardnight' });
+        expect(miniappsStore.coversChat('s1')).toBe(true);
     });
 });
 
@@ -138,5 +171,49 @@ describe('cinemaLayout (Watch Party: video beside or above the app)', () => {
             expect(sideW).toBeGreaterThanOrEqual(320);
             expect(sideW).toBeLessThanOrEqual(400);
         }
+    });
+});
+
+describe('mediaPlaces (the two boxes, and room for the app\'s windows)', () => {
+    it('follows the cinema layout', () => {
+        expect(mediaPlaces(1100, 650, false)).toMatchObject({ side: true, video: { width: 770, height: 650 }, app: { left: 770, top: 0 } });
+        expect(mediaPlaces(560, 600, false)).toMatchObject({ side: false, video: { width: 560, height: 315 }, app: { left: 0, top: 315 } });
+    });
+    it('with a window open the app gets more, and the video stays at least 200 high and 200 wide', () => {
+        for (const [w, h] of [[1205, 1070], [1100, 650], [700, 650], [560, 600], [440, 500], [1600, 950]]) {
+            const closed = mediaPlaces(w, h, false), open = mediaPlaces(w, h, true);
+            const area = (p: typeof open) => (w - p.app.left) * (h - p.app.top);
+            expect(area(open)).toBeGreaterThanOrEqual(area(closed));
+            expect(open.video.height).toBeGreaterThanOrEqual(200);
+            expect(open.video.width).toBeGreaterThanOrEqual(Math.min(w, 340));
+        }
+        expect(mediaPlaces(1205, 1070, true)).toMatchObject({ side: true, app: { left: 1205 - 554, top: 0 } });
+    });
+});
+
+describe('mediaPlaces and the height an app says it needs (§24)', () => {
+    it('without one, and when the usual place already leaves enough, nothing changes', () => {
+        for (const [w, h] of [[520, 640], [900, 700], [1205, 1070], [1700, 900], [280, 480]]) {
+            expect(mediaPlaces(w, h, false, { need: 0 })).toEqual(mediaPlaces(w, h, false));
+            expect(mediaPlaces(w, h, false, { need: 100 })).toEqual(mediaPlaces(w, h, false));
+        }
+    });
+    it('the video gets the rest, and never less than 200', () => {
+        const p = mediaPlaces(520, 640, false, { need: 420 });
+        expect(p).toMatchObject({ side: false, video: { width: 520, height: 220 }, app: { top: 220 } });
+        expect(mediaPlaces(520, 640, false, { need: 4000 }).video.height).toBe(200);
+    });
+    it('goes beside the app when that shows it larger, and a few pixels do not move it back', () => {
+        const wide = mediaPlaces(860, 620, false, { need: 400 });
+        expect(wide.side).toBe(true);
+        expect(wide.video.width).toBeGreaterThanOrEqual(340);
+        expect(860 - wide.app.left).toBeGreaterThanOrEqual(320);
+        for (let need = 250; need <= 600; need += 1) {
+            const was = mediaPlaces(860, 620, false, { need }).side;
+            expect(mediaPlaces(860, 620, false, { need: need + 4, side: was }).side || !was).toBe(true);
+        }
+    });
+    it('a window of the app\'s own is placed as before', () => {
+        expect(mediaPlaces(900, 650, true, { need: 500 })).toEqual(mediaPlaces(900, 650, true));
     });
 });

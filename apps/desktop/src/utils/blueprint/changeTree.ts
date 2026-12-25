@@ -9,7 +9,7 @@
  * is DISPLAY ONLY: what runs is still the plan and the direct ops the review's fingerprint covers.
  */
 import type { BlueprintV1, FieldChange, Op, Plan, Resolution } from '@cipherline/shared';
-import { compareLayoutItems, isLabelDividerStyle, mergeTopLevel, type LayoutItemKind } from '@cipherline/shared';
+import { TOP_BAND_BASE, compareLayoutItems, isLabelDividerStyle, mergeTopLevel, type LayoutItemKind } from '@cipherline/shared';
 import { fieldText, safetyChangeText, type ConflictRow } from './templateApplyModel';
 import { t } from '../../i18n';
 import { dangerousPermissions } from '../mcpAssistant/batch';
@@ -25,7 +25,7 @@ export interface TreeStructure {
      *  channel / category ref it is drawn just above; absent = the end of its container. */
     dividers?: TreeDividerIn[];
 }
-export interface TreeDividerIn { id: string | null; ref: string; category: string | null; style: string; label: string | null; color: string | null; position: number | null; before?: string | null }
+export interface TreeDividerIn { id: string | null; ref: string; category: string | null; style: string; label: string | null; color: string | null; position: number | null; before?: string | null; list?: 'calls' }
 
 const MAX_CHANNELS = 600, MAX_CATEGORIES = 200, MAX_ROLES = 250, MAX_DIVIDERS = 300;
 
@@ -34,6 +34,7 @@ function readDividers(v: unknown): TreeDividerIn[] {
     return arr(v).slice(0, MAX_DIVIDERS).map(rec).filter((x) => !!s(x.ref, 200) || !!s(x.id, 80)).map((x) => ({
         id: s(x.id, 80), ref: s(x.ref, 200) ?? `d:${s(x.id, 80)}`, category: s(x.category, 200), style: s(x.style, 20) ?? 'line',
         label: s(x.label, 64), color: s(x.color, 9), position: typeof x.position === 'number' && Number.isFinite(x.position) ? x.position : null, before: s(x.before, 200),
+        ...(x.list === 'calls' ? { list: 'calls' as const } : {}),
     }));
 }
 
@@ -306,12 +307,14 @@ export function buildChangeTree(input: TreeInput): ChangeTree {
     const parentOf = new Map<TreeItem, TreeItem | null>();
     const order = new Map<TreeItem, number>();
     const top: TreeItem[] = [];
+    const callsItems = new Set<TreeItem>(); // Calls categories and dividers (a call says so itself)
     const curCatByRef = new Map<string, string>(); // current category ref -> key
     const catKey = (c: { id: string | null; ref: string }) => lc(c.id ?? c.ref);
 
     for (const c of [...(current?.categories ?? [])].sort((a, b) => a.position - b.position)) {
         const it: TreeItem = { key: `cat:${catKey(c)}`, kind: 'category', name: c.name, mark: 'same', details: [], children: [], ...lookOf(c) };
         cats.set(catKey(c), it); curCatByRef.set(lc(c.ref), catKey(c)); order.set(it, c.position);
+        if (c.kind === 'huddle') callsItems.add(it);
     }
     for (const c of current?.categories ?? []) {
         const it = cats.get(catKey(c))!;
@@ -327,6 +330,7 @@ export function buildChangeTree(input: TreeInput): ChangeTree {
     for (const d of current?.dividers ?? []) {
         const it: TreeItem = { key: `div:${lc(d.id ?? d.ref)}`, kind: 'divider', name: d.label ?? '', mark: 'same', details: [], look: { style: d.style, color: d.color } };
         divs.set(lc(d.ref), it); if (d.id) divs.set(lc(d.id), it); order.set(it, d.position ?? 0);
+        if (d.list === 'calls') callsItems.add(it);
         attach(it, d.category ? cats.get(curCatByRef.get(lc(d.category)) ?? '') ?? null : null);
     }
 
@@ -379,7 +383,8 @@ export function buildChangeTree(input: TreeInput): ChangeTree {
     for (const o of ops) if (o.op === 'create_category') {
         const want = desired?.categories.find((c) => c.ref === o.ref);
         const it: TreeItem = { key: `cat:${lc(o.ref)}`, kind: 'category', name: o.name, mark: 'add', details: o.kind === 'huddle' ? [t('A category for calls')] : [], children: [], ...(want ? lookOf(want) : {}) };
-        cats.set(lc(o.ref), it); order.set(it, NEW + (want?.position ?? 0));
+        if (o.kind === 'huddle') callsItems.add(it);
+        cats.set(lc(o.ref), it); order.set(it, NEW + (want?.position ?? 0) + (o.kind === 'huddle' ? TOP_BAND_BASE : 0));
     }
     // then into their parent (a new sub-category may sit in another new category)
     for (const o of ops) if (o.op === 'create_category') {
@@ -488,10 +493,12 @@ export function buildChangeTree(input: TreeInput): ChangeTree {
         for (const it of list) if (it.children) sortChildren(it.children);
     };
     {
-        const leaves = top.filter((i) => i.kind !== 'category').map(asLayout);
+        // Calls sit in the same list; the shared rule knows which of them somebody has placed.
+        const callsSide = (it: TreeItem) => it.kind === 'call' || callsItems.has(it);
+        const leaves = top.filter((i) => i.kind !== 'category').map((it) => ({ ...asLayout(it), calls: callsSide(it) }));
         const fresh = leaves.filter((l) => l.position >= NEW);
         const old = leaves.filter((l) => l.position < NEW);
-        const merged = mergeTopLevel(old, top.filter((i) => i.kind === 'category').map((it) => ({ id: it.key, position: order.get(it) ?? 0, it })));
+        const merged = mergeTopLevel(old, top.filter((i) => i.kind === 'category').map((it) => ({ id: it.key, position: order.get(it) ?? 0, calls: callsSide(it), it })));
         const pre = merged.findIndex((e) => e.type === 'category');
         const list = merged.map((e) => e.item.it);
         list.splice(pre < 0 ? list.length : pre, 0, ...fresh.sort(compareLayoutItems).map((x) => x.it)); // new loose items: above the categories

@@ -146,6 +146,8 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         }
     }
 
+    // A described server carries its rows' real positions, and the top level uses the whole range (channel-layout.ts TOP_BAND_BASE).
+    const maxPosition = ctx.described ? 2_147_483_647 : 1_000_000;
     const cats = arr(structure?.categories, 'structure.categories', BLUEPRINT_LIMITS.categories, 'categories');
     const catParents: Array<[string, unknown, string]> = [];
     cats.forEach((c, i) => {
@@ -156,7 +158,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         if (c.id !== undefined && !ctx.described) bad(`${p}.id`, 'ID_NOT_PORTABLE', 'A portable setup never carries ids.');
         const e = channelNameError(c.name); if (e) bad(`${p}.name`, 'NAME', e);
         if (c.kind !== 'text' && c.kind !== 'huddle') bad(`${p}.kind`, 'KIND', 'kind must be "text" or "huddle".');
-        if (!isInt(c.position, 0, 1_000_000)) bad(`${p}.position`, 'POSITION', 'position must be a whole number.');
+        if (!isInt(c.position, 0, maxPosition)) bad(`${p}.position`, 'POSITION', 'position must be a whole number.');
         if (ref && (c.kind === 'text' || c.kind === 'huddle')) catKind.set(ref, c.kind);
         if (c.icon_name !== undefined && c.icon_name !== null && !isChannelIconName(c.icon_name)) bad(`${p}.icon_name`, 'ICON', 'Unknown channel icon.');
         const styled = c.header_style !== undefined && c.header_style !== null;
@@ -170,7 +172,6 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         if (!isRef(parent) || refKind(parent) !== 'category' || !catKind.has(parent)) bad(`${p}.parent`, 'UNRESOLVED_REF', `parent "${String(parent)}" is not a category in this setup.`);
         else if (parent === self) bad(`${p}.parent`, 'CYCLE', 'A category cannot be its own parent.');
         else if (catParents.some(([, , s]) => s === parent)) bad(`${p}.parent`, 'DEPTH', 'A sub-category cannot hold sub-categories: only one level.');
-        else if (catKind.get(parent) !== catKind.get(self)) bad(`${p}.parent`, 'CATEGORY_KIND', 'A sub-category must be the same kind (text or calls) as its parent.');
     }
 
     function checkOverrides(v: unknown, path: string): void {
@@ -204,11 +205,9 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         if (c.id !== undefined && !ctx.described) bad(`${p}.id`, 'ID_NOT_PORTABLE', 'A portable setup never carries ids.');
         const e = channelNameError(c.name); if (e) bad(`${p}.name`, 'NAME', e);
         if (c.kind !== 'text' && c.kind !== 'huddle') bad(`${p}.kind`, 'KIND', 'kind must be "text" or "huddle".');
-        if (!isInt(c.position, 0, 1_000_000)) bad(`${p}.position`, 'POSITION', 'position must be a whole number.');
+        if (!isInt(c.position, 0, maxPosition)) bad(`${p}.position`, 'POSITION', 'position must be a whole number.');
         if (c.category !== null && c.category !== undefined) {
             if (!isRef(c.category) || refKind(c.category) !== 'category' || !catKind.has(c.category)) bad(`${p}.category`, 'UNRESOLVED_REF', `category "${String(c.category)}" is not in this setup.`);
-            else if (c.kind === 'huddle' && catKind.get(c.category) !== 'huddle') bad(`${p}.category`, 'CATEGORY_KIND', 'A call channel must sit in a calls category.');
-            else if (c.kind === 'text' && catKind.get(c.category) !== 'text') bad(`${p}.category`, 'CATEGORY_KIND', 'A text channel must sit in a text category.');
         }
         if (c.topic !== undefined && c.topic !== null && (typeof c.topic !== 'string' || c.topic.length > 500)) bad(`${p}.topic`, 'TOPIC', 'topic must be at most 500 characters.');
         if (c.icon_name !== undefined && c.icon_name !== null && !isChannelIconName(c.icon_name)) bad(`${p}.icon_name`, 'ICON', 'Unknown channel icon.');

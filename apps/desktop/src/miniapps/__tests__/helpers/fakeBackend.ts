@@ -5,12 +5,13 @@
  * The real API is covered separately by apps/api/src/miniapps/miniapps.pg.spec.ts against real Postgres.
  */
 import { MiniappsApiError } from '../../api';
-import type { EventRow, InstallMe, SealedBody, SessionRow, ShelfRow } from '../../api';
+import type { EventRow, InstallMe, RoomRow, SealedBody, SealedRow, SessionRow, ShelfRow } from '../../api';
 import type { MiniappManifest } from '../../contract';
 
 export interface FakeUser { userId: string; appUserId: string; name: string; manager: boolean; deviceId: string; /** Replaces the action table (a role override). */ actions?: string[] }
 
 interface Sess { row: SessionRow; events: Array<EventRow & { bytes: number }>; snaps: Array<EventRow & { upto_seq: number }> }
+interface Room { join: 'open' | 'invite'; max: number; code: string; card: SealedRow | null; over: boolean; banned: Set<string>; /** another app's room: the install it really belongs to */ install?: string }
 interface FileRec { row: ShelfRow; blob: Uint8Array | null; hasMeta: boolean; slotBytes: number }
 
 const err = (status: number, code?: string) => new MiniappsApiError(code ?? (status === 404 ? 'MINIAPPS_NOT_AVAILABLE' : status === 403 ? 'FORBIDDEN' : status === 429 ? 'RATE_LIMITED' : 'ERROR'), status);
@@ -34,6 +35,27 @@ export class FakeBackend {
     /** The server is out of storage: slots and snapshots answer 413 MINIAPP_STORAGE_FULL. */
     storageFull = false;
 
+    /** §19: the room rows beside the private sessions. `roomsOn` false = the server without the SQL. */
+    rooms = new Map<string, Room>();
+    roomsOn = true;
+    /** Member pictures the members route names (`avatar_url`, §20.3). */
+    avatars = new Map<string, string>();
+    private roomRow(u: FakeUser, sid: string): RoomRow {
+        const s = this.sessions.get(sid)!, r = this.rooms.get(sid)!;
+        const inIt = s.row.players.includes(u.userId);
+        return {
+            session_id: sid, install_id: r.install ?? this.installId, created_by: s.row.created_by, join: r.join, max_members: r.max, members: s.row.players.length, here: 0,
+            faces: s.row.players.slice(0, 6), me: !inIt ? 'none' : s.row.created_by === u.userId ? 'owner' : 'member', can_manage: s.row.created_by === u.userId || u.manager,
+            code: inIt ? r.code : null, card: r.card, created_at: '2026-12-23T00:00:00.000Z', active_at: '2026-12-23T00:00:00.000Z',
+        };
+    }
+    /** The room, or the 404 a room this member may not see answers. */
+    private visible(u: FakeUser, sid: string, code?: string): Room {
+        const s = this.sessions.get(sid), r = this.rooms.get(sid);
+        if (!s || !r || !(s.row.players.includes(u.userId) || r.join === 'open' || code === r.code)) throw err(404);
+        return r;
+    }
+
     constructor(readonly manifest: MiniappManifest) {
         this.sessions.set(this.installId, { row: { session_id: this.installId, install_id: this.installId, mode: 'shared', created_by: 'owner', spectators: true, head_seq: 0, players: [] }, events: [], snaps: [] });
     }
@@ -56,7 +78,8 @@ export class FakeBackend {
     me(u: FakeUser, capabilities = this.manifest.capabilities): InstallMe {
         return {
             install_id: this.installId, app_id: this.manifest.id, release_id: '44444444-4444-4444-8444-444444444444', pending_release_id: null,
-            channel_id: this.channelId, capabilities: [...capabilities], settings: Object.fromEntries((this.manifest.settings ?? []).map((s) => [s.id, s.default])),
+            channel_id: this.channelId, capabilities: [...capabilities], abilities_off: [], settings: Object.fromEntries((this.manifest.settings ?? []).map((s) => [s.id, s.default])),
+            rooms: this.roomsOn,
             actions: this.actionsOf(u), can_manage: u.manager, app_user_id: u.appUserId as never, storage: { stored_bytes: 0, cap_bytes: null },
         };
     }
@@ -78,19 +101,87 @@ export class FakeBackend {
 
     // ---- the miniappsApi surface the host calls (token = the caller's user id)
     api = {
+        // §35 / §36: what the API would answer, unsigned (the real signing is tested in apps/api).
+        identityToken: async (token: string, install: string, host: string) => {
+            this.gate();
+            const u = this.byToken(token), iat = Math.floor(Date.now() / 1000);
+            const part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+            const claims = { aud: `${this.manifest.id}@${host}`, sub: u.appUserId, inst: install, act: this.actionsOf(u), jti: `jti-${++this.n}`, iat, exp: iat + 300 };
+            return { jwt: `${part({ alg: 'EdDSA', typ: 'cipherline-app+jwt', kid: 'fake' })}.${part(claims)}.c2ln`, expires_ms: (iat + 300) * 1000 };
+        },
+        accountStatus: async (token: string) => { this.gate(); this.byToken(token); return { state: 'not_allowed' as const, needs: 1 }; },
+        withdrawMemberYes: async (token: string) => { this.gate(); this.byToken(token); return {}; },
+        giveMemberYes: async (token: string) => { this.gate(); this.byToken(token); return {}; },
+        // §39: everybody in this rig has agreed.
+        proximityAgreed: async (token: string, _install: string, ids: string[]) => { this.gate(); this.byToken(token); return { user_ids: ids }; },
         members: async (token: string, _install: string, ids: string[]) => {
             this.gate(); this.byToken(token);
-            const out: Array<{ user_id: string; app_user_id: never }> = [];
+            const out: Array<{ user_id: string; app_user_id: never; name: string; avatar_url: string | null }> = [];
             for (const id of ids) {
                 const u = this.users.get(id) ?? this.byApp(id);
-                if (u) out.push({ user_id: u.userId, app_user_id: u.appUserId as never });
+                if (u) out.push({ user_id: u.userId, app_user_id: u.appUserId as never, name: u.name, avatar_url: this.avatars.get(u.userId) ?? null });
             }
             return { members: out };
         },
         memberGrants: async (token: string) => { this.gate(); this.byToken(token); return [...this.users.values()].map((u) => ({ user_id: u.userId, actions: this.actionsOf(u) })); },
+        rooms: async (token: string, _i: string, q: { mine?: boolean } = {}) => {
+            this.gate(); const u = this.byToken(token);
+            const rows = [...this.rooms].filter(([sid, r]) => !r.over && (this.sessions.get(sid)!.row.players.includes(u.userId) || (!q.mine && r.join === 'open'))).map(([sid]) => this.roomRow(u, sid));
+            return { rooms: rows, next: null };
+        },
+        createRoom: async (token: string, _i: string, body: { session_id: string; join: 'open' | 'invite'; max_members?: number; card: SealedBody }) => {
+            this.gate(); const u = this.byToken(token);
+            if (!this.roomsOn) throw new MiniappsApiError('MIGRATION_PENDING', 503);
+            const row: SessionRow = { session_id: body.session_id, install_id: this.installId, mode: 'private', created_by: u.userId, spectators: false, head_seq: 0, players: [u.userId] };
+            this.sessions.set(body.session_id, { row, events: [], snaps: [] });
+            this.rooms.set(body.session_id, { join: body.join, max: body.max_members ?? 100, code: `code${String(this.rooms.size).padStart(18, 'x')}`, card: { ...body.card, author_user_id: u.userId } as SealedRow, over: false, banned: new Set() });
+            return this.roomRow(u, body.session_id);
+        },
+        room: async (token: string, sid: string, code?: string) => {
+            this.gate(); const u = this.byToken(token);
+            const r = this.visible(u, sid, code);
+            return r.over ? { session_id: sid, install_id: this.installId, ended: true as const } : this.roomRow(u, sid);
+        },
+        roomMembers: async (token: string, sid: string) => {
+            this.gate(); const u = this.byToken(token); const s = this.sess(u, sid);
+            if (!s.row.players.includes(u.userId)) throw err(404);
+            return { user_ids: [...s.row.players], next: null };
+        },
+        joinRoom: async (token: string, sid: string, code?: string) => {
+            this.gate(); const u = this.byToken(token);
+            const s = this.sessions.get(sid), r = this.rooms.get(sid);
+            if (!s || !r) throw err(404);
+            if (r.over) throw new MiniappsApiError('MINIAPP_ROOM_ENDED', 410);
+            if (!s.row.players.includes(u.userId)) {
+                if (r.banned.has(u.userId) || (r.join === 'invite' && code !== r.code)) throw new MiniappsApiError('MINIAPP_ROOM_CLOSED', 403);
+                if (s.row.players.length >= r.max) throw new MiniappsApiError('MINIAPP_ROOM_FULL', 409);
+                s.row.players = [...s.row.players, u.userId];
+            }
+            return this.roomRow(u, sid);
+        },
+        updateRoom: async (token: string, sid: string, body: { join?: 'open' | 'invite'; max_members?: number; new_code?: true; card?: SealedBody }) => {
+            this.gate(); const u = this.byToken(token); const r = this.visible(u, sid);
+            if (body.join) r.join = body.join;
+            if (body.max_members) r.max = body.max_members;
+            if (body.new_code) r.code = `${r.code.slice(1)}y`;
+            if (body.card) r.card = { ...body.card, author_user_id: u.userId } as SealedRow;
+            return this.roomRow(u, sid);
+        },
+        leaveRoom: async (token: string, sid: string) => {
+            this.gate(); const u = this.byToken(token); const s = this.sess(u, sid);
+            s.row.players = s.row.players.filter((p) => p !== u.userId);
+            if (!s.row.players.length) this.rooms.get(sid)!.over = true;
+            return {};
+        },
+        endRoom: async (token: string, sid: string) => { this.gate(); this.visible(this.byToken(token), sid).over = true; return {}; },
+        kickFromRoom: async (token: string, sid: string, userId: string) => {
+            this.gate(); const u = this.byToken(token); const r = this.visible(u, sid); const s = this.sessions.get(sid)!;
+            s.row.players = s.row.players.filter((p) => p !== userId); r.banned.add(userId);
+            return {};
+        },
         sessions: async (token: string) => {
             this.gate(); const u = this.byToken(token);
-            return { sessions: [...this.sessions.values()].filter((s) => s.row.mode === 'shared' || s.row.players.includes(u.userId) || s.row.spectators).map((s) => ({ ...s.row, players: [...s.row.players], head_seq: s.events.length })) };
+            return { sessions: [...this.sessions.values()].filter((s) => !this.rooms.has(s.row.session_id)).filter((s) => s.row.mode === 'shared' || s.row.players.includes(u.userId) || s.row.spectators).map((s) => ({ ...s.row, players: [...s.row.players], head_seq: s.events.length })) };
         },
         createSession: async (token: string, _i: string, body: { players: string[]; spectators?: boolean }) => {
             this.gate(); const u = this.byToken(token);
@@ -116,13 +207,18 @@ export class FakeBackend {
             this.gate(); const u = this.byToken(token); const s = this.sess(u, sid);
             return { events: s.events.filter((e) => e.seq > after).slice(0, 200), head_seq: s.events.length };
         },
+        // Rules per item (§41): this stand-in holds none, so nothing is stamped and there is nothing to change.
+        rules: async () => ({ rules: [] }),
+        createRule: async () => { throw new MiniappsApiError('MINIAPP_NOT_ALLOWED', 403); },
+        updateRule: async () => { throw new MiniappsApiError('MINIAPP_NOT_FOUND', 404); },
+        removeRule: async () => undefined as never,   // as the server: removing a rule that is not there is fine
         append: async (token: string, sid: string, body: SealedBody) => {
             this.gate(); const u = this.byToken(token); const s = this.sess(u, sid, true);
             const dup = s.events.find((e) => e.author_device_id === body.author_device_id && e.client_event_id === body.client_event_id);
             if (dup) return { seq: dup.seq, duplicate: true };
             if (s.events.length >= this.liveEventCap && !s.snaps.length) throw new MiniappsApiError('MINIAPP_SNAPSHOT_NEEDED', 409);
             const seq = s.events.length + 1;
-            s.events.push({ ...body, seq, author_user_id: u.userId, bytes: body.ct.length });
+            s.events.push({ ...body, ...{ rules: undefined }, seq, author_user_id: u.userId, bytes: body.ct.length });
             return { seq };
         },
         snapshot: async (token: string, sid: string) => {

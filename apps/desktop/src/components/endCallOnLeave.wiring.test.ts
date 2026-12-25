@@ -23,6 +23,7 @@ const servers = read('..', 'hooks', 'useServers.ts');
 const realtime = read('..', 'hooks', 'useRealtime.ts');
 const gatewayEvents = read('..', 'utils', 'callTransition.ts');
 const panel = read('server', 'ServerContextPanel.tsx');
+const callRow = read('server', 'calls', 'CallChannelRow.tsx');
 const card = read('server', 'HuddleCallCard.tsx');
 const floating = read('call', 'FloatingHuddleCard.tsx');
 const voiceSettings = read('..', 'hooks', 'useVoiceSettings.ts');
@@ -222,14 +223,15 @@ describe('the switch lives in the Calls channel settings, not on the call', () =
 });
 
 describe('the card line, the channel setting and the voice default', () => {
-    it('the notice reaches the call card, in the server panel and the floating card', () => {
-        expect(panel.match(/endsNote=\{endsNote\}/g)).toHaveLength(2);
+    it('the notice reaches the call\'s row in the channel list and the floating card', () => {
+        expect(callRow.match(/<EndsNote text=\{note\} \/>/g)).toHaveLength(2); // a room\'s one call, and each of several
+        expect(callRow).toContain('data-testid="call-ends-when-note"');
         expect(card).toContain('data-testid="call-ends-when-note"');
         expect(card).toContain('title={endsNote}');
         expect(floating).toContain('endsNote={endsNote}');
         expect(dash).toContain('endsNote={endsWhenNotice(');
-        // Driven by the CHANNEL setting the client already holds - both call sites pass the channel.
-        expect(panel).toContain('endsWhenNotice(c, h, userId,');
+        // Driven by the CHANNEL setting the client already holds - every call site passes the channel.
+        expect(callRow.match(/endsWhenNotice\((only|call), ch, data\.userId,/g)).toHaveLength(2);
         expect(between(dash, 'endsNote={endsWhenNotice(', 'token={token}')).toContain('liveHuddleCall, activeHuddleChannel, userId,');
     });
 

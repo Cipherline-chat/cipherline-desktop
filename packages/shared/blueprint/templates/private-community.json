@@ -480,31 +480,7 @@
         "category": "protect",
         "kind": "attachments",
         "params": {
-          "deny_ext": [
-            "exe",
-            "msi",
-            "bat",
-            "cmd",
-            "com",
-            "scr",
-            "pif",
-            "cpl",
-            "lnk",
-            "reg",
-            "hta",
-            "vbs",
-            "vbe",
-            "js",
-            "jse",
-            "wsf",
-            "wsh",
-            "ps1",
-            "jar",
-            "apk",
-            "dmg",
-            "pkg",
-            "app"
-          ]
+          "deny_ext": []
         },
         "actions": [
           {

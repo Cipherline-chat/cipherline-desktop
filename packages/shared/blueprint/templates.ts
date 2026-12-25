@@ -4,6 +4,7 @@
 import type { BlueprintV1 } from './types';
 import { requiredFeatures, missingFeatures } from './capabilities';
 import { TEMPLATE_DATA } from './templates/data';
+import { PROGRAM_EXTENSIONS } from '../programFiles';
 
 export interface TemplateEntry {
     id: string;
@@ -19,7 +20,9 @@ export interface TemplateEntry {
 export const TEMPLATE_ORDER = ['gaming', 'friends', 'community', 'private-community', 'study', 'creator', 'open-source', 'business', 'esports', 'book-club', 'support', 'family'] as const;
 
 export const TEMPLATES: readonly TemplateEntry[] = TEMPLATE_ORDER.map((id) => {
-    const bp = TEMPLATE_DATA[id] as BlueprintV1;
+    // "Block risky files" blocks the one list of program files; the template files leave it empty.
+    const bp = JSON.parse(JSON.stringify(TEMPLATE_DATA[id]), (_key, v) => (v?.id === 'preset.risky_files' && v.params
+        ? { ...v, params: { ...v.params, deny_ext: [...PROGRAM_EXTENSIONS] } } : v)) as BlueprintV1;
     return { id, version: bp.meta.template?.version ?? '1.0.0', title: bp.meta.title, tagline: bp.server?.description ?? '', description: bp.meta.description ?? '', blueprint: bp };
 });
 

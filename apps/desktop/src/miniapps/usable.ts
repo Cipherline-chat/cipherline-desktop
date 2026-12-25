@@ -7,6 +7,7 @@
  * MINIAPPS_ACCESS, exactly like the probe). Cached for the session (until the token changes or `resetMiniappsUsable`),
  * like the old bot hook; a network failure is not cached, so the next mount asks again.
  */
+import { setAppsClosedFlag } from './closedFlag';
 import { useEffect, useSyncExternalStore } from 'react';
 import { miniappsApi, MiniappsApiError } from './api';
 
@@ -19,7 +20,7 @@ let value: MiniappsUsable | null = null;
 let inflight: Promise<void> | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
-const emit = () => { version++; for (const l of [...listeners]) l(); };
+const emit = () => { version++; setAppsClosedFlag(value?.enabled === false); for (const l of [...listeners]) l(); };
 
 /** Pure: turn a probe answer into the usable state. A missing `can_install` means "yes when enabled" (the server still checks). */
 export function usableFromProbe(me: { enabled?: unknown; can_install?: unknown } | null | undefined): MiniappsUsable {
@@ -77,6 +78,12 @@ export function peekMiniappsUsable(): MiniappsUsable | null { return value; }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const snapshot = () => version;
+
+/** True once the server has said apps are not open to this account (not while the answer is still on its way). */
+export function useAppsClosed(token: string | null): boolean {
+    useMiniappsUsable(token);
+    return !!token && cachedFor === token && value?.enabled === false;
+}
 
 /** React view of the probe. `enabled` is false until the answer arrives (install UI stays hidden while unknown). */
 export function useMiniappsUsable(token: string | null): MiniappsUsable {

@@ -66,8 +66,22 @@ pub const PROD_BUILD: bool = match option_env!("CL_NEXT_CHANNEL") {
     None => false,
 };
 
-/// The feed this build reads.
+/// The feed this build reads until the user picks a channel in Settings.
 pub const FEED: Feed = if PROD_BUILD { PROD_FEED } else { STAGING_FEED };
+
+/// Vault entry for the channel picked in Settings (Electron's `updateChannel`). Not one of the
+/// renderer-writable keys: only `updaterSetChannel` writes it.
+pub const CHANNEL_STORE_KEY: &str = "updateChannel";
+
+/// The feed for the saved choice; none (or anything else) is the build's own [`FEED`].
+/// Whatever the choice, a version is only offered when [`is_newer`] (no downgrades, as in Electron).
+pub fn feed_for(choice: Option<&str>) -> &'static Feed {
+    match choice {
+        Some("latest") => &PROD_FEED,
+        Some("staging") => &STAGING_FEED,
+        _ => &FEED,
+    }
+}
 
 /// The exact bytes that are signed for `manifest_bytes`.
 pub fn signed_message(feed: &Feed, manifest_bytes: &[u8]) -> Vec<u8> {
@@ -280,6 +294,15 @@ mod tests {
         let expect = if option_env!("CL_NEXT_CHANNEL") == Some("latest") { "latest.yml" } else { "staging.yml" };
         assert_eq!(PROD_BUILD, expect == "latest.yml");
         assert_eq!(FEED.manifest, expect);
+    }
+
+    #[test]
+    fn saved_channel_picks_the_feed() {
+        assert_eq!(feed_for(Some("latest")).manifest, "latest.yml");
+        assert_eq!(feed_for(Some("staging")).manifest, "staging.yml");
+        for none in [None, Some(""), Some("beta")] {
+            assert_eq!(feed_for(none).manifest, FEED.manifest);
+        }
     }
 
     #[test]

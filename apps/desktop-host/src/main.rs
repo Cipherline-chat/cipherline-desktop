@@ -28,6 +28,7 @@ mod crash_host;
 #[cfg(windows)]
 mod crash_trace;
 mod process_host;
+mod clipboard_host;
 mod handover_host;
 mod boost_host;
 mod rpc_host;
@@ -36,6 +37,7 @@ mod share_host;
 mod theme_host;
 mod near_host;
 mod memory_host;
+mod repaint_host;
 mod smoke_host;
 mod storage_host;
 mod storage_shell;
@@ -149,6 +151,7 @@ pub(crate) fn begin_quit() {
     QUITTING.store(true, Ordering::SeqCst);
     crash_host::clear_marker();
     near_host::shutdown();
+    miniapps_host::shutdown();
 }
 /// The window's close was confirmed with "Quit anyway" while an import runs: the re-issued close goes through
 /// (Electron: `closeConfirmedWhileImporting`).
@@ -332,7 +335,8 @@ async fn cl_bytes(fs: tauri::State<'_, SharedFs>, method: String, args: Vec<Valu
 async fn cl_put(fs: tauri::State<'_, SharedFs>, request: tauri::ipc::Request<'_>) -> Result<Value, String> {
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_owned);
     let method = header("cl-method").ok_or("cl_put: no method")?;
-    if !cl_host::bridge::FS_PUT_METHODS.iter().any(|(m, _)| *m == method) {
+    let apps = cl_host::miniapps::service::BYTE_METHODS.contains(&method.as_str());
+    if !apps && !cl_host::bridge::FS_PUT_METHODS.iter().any(|(m, _)| *m == method) {
         return Err(format!("cl_put: {method} is not a byte write"));
     }
     let args_json = B64.decode(header("cl-args").unwrap_or_default()).map_err(|_| "cl_put: bad arguments")?;
@@ -349,6 +353,10 @@ async fn cl_put(fs: tauri::State<'_, SharedFs>, request: tauri::ipc::Request<'_>
     };
     let fs = fs.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        // An app's file going to disk (contract 32): the same checks as without bytes.
+        if apps {
+            return Ok(miniapps_host::put(&method, &args, &body));
+        }
         cl_host::bridge::fs_call(&mut fs.lock().unwrap_or_else(|p| p.into_inner()), &method, &args, Some(&body))
             .unwrap_or_else(|| Err("cl_put: unknown method".into()))
     })
@@ -594,7 +602,7 @@ fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -
     if action.starts_with("near") {
         return near_host::invoke(action, args);
     }
-    if let Some(r) = share_host::action(app, action, args).or_else(|| annot_host::action(app, action, args)).or_else(|| drive_host::action(app, engine, action, args)).or_else(|| media_host::action(app, action, args)).or_else(|| update_host::action(app, action, args)).or_else(|| deeplink_host::action(action, args)).or_else(|| perf_host::action(app, action, args)).or_else(|| staging_host::action(engine, action, args)).or_else(|| crash_host::action(action, args)).or_else(|| process_host::action(action, args)).or_else(|| handover_host::action(&storage_host::data_dir(), action, args)).or_else(|| storage_host::action(app, engine, action, args)).or_else(|| theme_host::action(app, engine, action, args)).or_else(|| discord_import_host::action(engine, action, args)).or_else(|| cl_host::embeds::ipc::action(action, args)) {
+    if let Some(r) = share_host::action(app, action, args).or_else(|| annot_host::action(app, action, args)).or_else(|| drive_host::action(app, engine, action, args)).or_else(|| media_host::action(app, action, args)).or_else(|| update_host::action(app, engine, action, args)).or_else(|| deeplink_host::action(action, args)).or_else(|| perf_host::action(app, action, args)).or_else(|| staging_host::action(app, engine, action, args)).or_else(|| crash_host::action(action, args)).or_else(|| process_host::action(action, args)).or_else(|| handover_host::action(&storage_host::data_dir(), action, args)).or_else(|| storage_host::action(app, engine, action, args)).or_else(|| theme_host::action(app, engine, action, args)).or_else(|| discord_import_host::action(engine, action, args)).or_else(|| cl_host::embeds::ipc::action(action, args)) {
         return r;
     }
     match action {
@@ -702,10 +710,16 @@ fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -
         }
 
         // ── clipboard ─────────────────────────────────────────────────────
-        "readClipboard" => Ok(json!(arboard::Clipboard::new().and_then(|mut c| c.get_text()).unwrap_or_default())),
+        "readClipboard" => {
+            // Both lines, no content: a process that dies in the read leaves only the first.
+            cl_host::hlog!("clipboard: read");
+            let text = clipboard_host::with(|c| c.get_text()).unwrap_or_default();
+            cl_host::hlog!("clipboard: read done");
+            Ok(json!(text))
+        }
         "writeClipboard" => {
             let t = sarg(args, 0)?;
-            arboard::Clipboard::new().and_then(|mut c| c.set_text(t)).map_err(|e| e.to_string())?;
+            clipboard_host::with(|c| c.set_text(t)).map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
         "clipboardWriteImage" => {
@@ -718,7 +732,7 @@ fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -
                 return Err("image too large".into());
             }
             let data = arboard::ImageData { width: img.width() as usize, height: img.height() as usize, bytes: img.rgba().to_vec().into() };
-            arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).map_err(|e| e.to_string())?;
+            clipboard_host::with(|c| c.set_image(data)).map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
 
@@ -1162,9 +1176,24 @@ fn open_in_browser(url: &str) -> Result<(), String> {
         Err(format!("could not open the link (ShellExecute {})", r.0 as isize))
     }
 }
+/// The program that takes links of this address's scheme (Electron's `getApplicationNameForProtocol`): `Some("")` =
+/// none, `None` = this system gives no answer.
+#[cfg(windows)]
+fn link_handler_name(url: &str) -> Option<String> {
+    use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME};
+    let scheme = windows::core::HSTRING::from(url.split_once(':')?.0);
+    let mut buf = [0u16; 260];
+    let mut len = buf.len() as u32;
+    let r = unsafe { AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME, &scheme, None, Some(windows::core::PWSTR(buf.as_mut_ptr())), &mut len) };
+    Some(if r.is_ok() { String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1).min(buf.len())]) } else { String::new() })
+}
+#[cfg(not(windows))]
+fn link_handler_name(_url: &str) -> Option<String> {
+    None
+}
 #[cfg(not(windows))]
 fn open_in_browser(url: &str) -> Result<(), String> {
-    std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 // ── tray ─────────────────────────────────────────────────────────────────
@@ -1504,6 +1533,7 @@ fn open_engine() -> Engine {
     // Where the data is (Settings → Storage; src/storage_host.rs decided it before this runs).
     let profile = storage_host::data_dir();
     handover_host::adopt_at_boot(&profile);
+    handover_host::ensure_start_menu_shortcut(&profile);
     let resolved = keystore::load_or_create_poc_key(&profile);
     boot_mark("key-ready");
     // Never panics: an unreadable vault starts the app locked (boot_vault.rs).
@@ -1660,6 +1690,9 @@ fn main() {
                 cl_host::share::set_window_focused(*focused);
                 if *focused {
                     memory_host::wake(w.app_handle());
+                    repaint_host::shown(w.app_handle());
+                } else if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true) {
+                    repaint_host::hidden();
                 }
                 let ev = if *focused {
                     "cl:window-focus"
@@ -1673,6 +1706,10 @@ fn main() {
                 let _ = w.emit_to("main", ev, ());
             }
             tauri::WindowEvent::Resized(_) => {
+                // Minimizing an unfocused window raises no focus event.
+                if w.is_minimized().unwrap_or(false) {
+                    repaint_host::hidden();
+                }
                 let max = w.is_maximized().unwrap_or(false);
                 let _ = w.emit_to("main", "cl:maximize-change", max);
                 if let Some(ww) = w.app_handle().get_webview_window("main") {
@@ -1703,9 +1740,12 @@ fn main() {
                 let to_tray = engine_for_close.lock().map(|e| cl_host::bridge::pref(&e.vault, "minimizeToTray")).unwrap_or(false);
                 let is_quitting = QUITTING.load(Ordering::SeqCst);
                 let hides_to_tray = to_tray && !is_quitting;
+                // How the app ended, for a "closed unexpectedly" report with no crash behind it (host.log only).
+                cl_host::hlog!("window: close asked{}", if hides_to_tray { " (hides to tray)" } else { "" });
                 if hides_to_tray {
                     api.prevent_close();
                     let _ = w.hide();
+                    repaint_host::hidden();
                     let _ = w.emit_to("main", "cl:window-hide", ());
                 } else if cl_host::discord_import::quit_guard::should_ask_before_close(cl_host::discord_import::quit_guard::CloseState {
                     is_quitting,
@@ -1724,6 +1764,7 @@ fn main() {
                     });
                 }
             }
+            tauri::WindowEvent::Destroyed => cl_host::hlog!("window: destroyed"),
             _ => {}
             }
         })
@@ -1894,6 +1935,9 @@ fn main() {
                 })
                 .build()?;
             boot_mark("window-built");
+            if start_hidden {
+                repaint_host::hidden();
+            }
             // Work the first paint does not need, while WebView2 starts its own processes: the replay ledgers
             // (deferred in open_engine) and the one-time GIF file rename.
             {
@@ -1972,7 +2016,11 @@ fn main() {
         // (OS wake/unlock comes from src/power_host.rs: RunEvent::Resumed fires once at
         // startup on desktop, never after a sleep.)
         .run(move |app, event| {
+            if let tauri::RunEvent::Exit = event {
+                cl_host::hlog!("exit: event loop ended");
+            }
             if let tauri::RunEvent::ExitRequested { .. } = event {
+                cl_host::hlog!("exit: asked");
                 begin_quit();
                 media_host::shutdown();
                 let _ = app.emit_to("main", "cl:before-quit", ());

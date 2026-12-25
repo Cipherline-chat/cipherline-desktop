@@ -17,11 +17,12 @@ import { loadInstall, type InstallData } from '../runtime/installData';
 import { sendCard } from '../cards/sendCard';
 import { miniappsStore, type OpenView } from '../store';
 import { miniappsApi } from '../api';
-import { onWebSitesChanged } from '../runtime/wsBus';
+import { onAppOff, onWebSitesChanged } from '../runtime/wsBus';
 import { WebController, WEB_METHODS } from '../web';
 import type { AppSettingsTabName } from '../runtime/settingsTab';
 import { firstOpenConsent, hostTrustArgs } from './unreviewedRules';
 import { t } from '../../i18n';
+import { EmojiText } from '../emoji/EmojiText';
 
 interface Props {
     token: string;
@@ -30,15 +31,20 @@ interface Props {
     visible: boolean;
     /** `ui.openPermissions` / `ui.openSettings` from the page: switch the dialog's tab. */
     onOpenTab: (tab: AppSettingsTabName, action?: string) => void;
+    /** `ui.unsaved` from the page. */
+    onUnsaved: (unsaved: boolean) => void;
+    /** `ui.ownSettings` from the page (true), or it will not come: the page cannot be shown (false). */
+    onOwnSettings: (own: boolean) => void;
 }
 
-export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, visible, onOpenTab }) => {
+export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, visible, onOpenTab, onUnsaved, onOwnSettings }) => {
     const host = miniappsHost();
     const toast = useToast();
     const [data, setData] = useState<InstallData | null>(null);
     const [frame, setFrame] = useState<{ id: string; src: string } | null>(null);
-    const [problem, setProblem] = useState<null | 'failed' | 'stopped' | 'consent' | 'no-host'>(host ? null : 'no-host');
+    const [problem, setProblem] = useState<null | 'failed' | 'stopped' | 'off' | 'consent' | 'no-host'>(host ? null : 'no-host');
     const [attempt, setAttempt] = useState(0);
+    useEffect(() => { if (problem) onOwnSettings(false); }, [problem, onOwnSettings]);
 
     useEffect(() => {
         if (!host) return;
@@ -53,7 +59,10 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
             opened = f.frame_id;
             if (live) setFrame({ id: f.frame_id, src: f.frame_src });
             else void host.closeFrame(f.frame_id).catch(() => { /* gone */ });
-        }).catch(() => { if (live) setProblem('failed'); });
+        }).catch((e: unknown) => {
+            const code = (e as { code?: string })?.code ?? '';
+            if (live) setProblem(code.includes('DISABLED') || code.includes('REVOKED') ? 'off' : 'failed');
+        });
         const offStopped = host.onFrameStopped(e => { if (e.frame_id === opened && live) setProblem('stopped'); });
         return () => {
             live = false;
@@ -61,6 +70,11 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
             if (opened) void host.closeFrame(opened).catch(() => { /* gone */ });
         };
     }, [host, token, installId, attempt]);
+
+    // Turned off while this page is open: it goes, like every other place the app is shown (contract §11.5).
+    useEffect(() => onAppOff(off => {
+        if (data && off.appId === data.me.app_id && (off.releaseId === null || off.releaseId === data.me.release_id)) { setProblem('off'); setFrame(null); }
+    }), [data]);
 
     const view: OpenView | null = useMemo(() => (data ? {
         installId, channelId: data.me.channel_id, serverId, appId: data.me.app_id, releaseId: data.me.release_id,
@@ -97,11 +111,12 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
         const text = problem === 'no-host' ? t('This version of Cipherline can\'t open apps yet.')
             : problem === 'consent' ? t('Open {app} once from its channel first. Its own settings page shows up here after that.', { app: data?.release.manifest.name ?? t('the app') })
             : problem === 'stopped' ? t('The settings page stopped.')
+            : problem === 'off' ? t('Cipherline turned this app off.')
             : t('The settings page could not be opened. Check your connection, then try again.');
         return (
             <div className="mapp-settings-frame mapp-settings-frame--notice" role="status">
                 <div className="app-card-sub">{text}</div>
-                {(problem === 'failed' || problem === 'stopped') && <ClButton size="sm" variant="ghost" onClick={() => { setProblem(null); setFrame(null); setAttempt(n => n + 1); }}>{t('Try again')}</ClButton>}
+                {(problem === 'failed' || problem === 'stopped' || problem === 'off') && <ClButton size="sm" variant="ghost" onClick={() => { setProblem(null); setFrame(null); setAttempt(n => n + 1); }}>{t('Try again')}</ClButton>}
             </div>
         );
     }
@@ -128,14 +143,17 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
                 surface="settings"
                 onStop={() => setProblem('stopped')}
                 openAppSettings={onOpenTab}
+                setUnsaved={onUnsaved}
+                ownSettings={() => onOwnSettings(true)}
                 rosterIds={() => peekRoster(serverId)?.members.map(m => m.user_id) ?? []}
                 memberName={(uid) => { const m = peekRoster(serverId)?.members.find(x => x.user_id === uid); return m ? (m.nickname || m.username) : null; }}
+                memberAvatar={(uid) => peekRoster(serverId)?.members.find(x => x.user_id === uid)?.avatar_url ?? null}
                 sendCard={(c) => sendCard(serverId, data.me.channel_id, c)}
                 extraHandlers={webHandlers}
                 subscribeWeb={web ? (fn) => { webListeners.current.add(fn); return () => { webListeners.current.delete(fn); }; } : undefined}
                 ui={{
                     setTitle: () => { /* the dialog's title stays the app's name */ },
-                    toast: (x) => toast.push({ kind: 'info', title: name, message: x }),
+                    toast: (x) => toast.push({ kind: 'info', title: name, message: <EmojiText text={x} serverId={serverId} /> }),
                     setBadge: () => { /* not drawn */ },
                     requestFullscreen: () => { /* not on the settings tab */ },
                     exitFullscreen: () => { /* not on the settings tab */ },

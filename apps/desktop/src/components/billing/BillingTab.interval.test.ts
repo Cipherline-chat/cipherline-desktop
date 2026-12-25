@@ -219,7 +219,7 @@ describe('a pending switch', () => {
         await click(q('interval-undo')!.querySelector('button'));
         expect(ctx.changeInterval).toHaveBeenCalledTimes(1);
         expect(ctx.changeInterval).toHaveBeenCalledWith('year');
-        expect(stable.pushes[0]).toMatchObject({ kind: 'success', message: 'Switch cancelled. You stay on yearly billing.' });
+        expect(stable.pushes[0]).toMatchObject({ kind: 'success', message: 'Switch canceled. You stay on yearly billing.' });
     });
     it('no pending line when nothing is scheduled', async () => {
         ctx.status = yearlyStatus();

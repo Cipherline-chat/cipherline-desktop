@@ -177,7 +177,7 @@ export interface HistoryProgress { channelIndex: number; channels: number; chann
 export interface HistoryState { importId?: string; channelsDone: Set<string>; reports: ChannelReport[]; completed?: boolean }
 export const newHistoryState = (): HistoryState => ({ channelsDone: new Set(), reports: [] });
 
-export class HistoryAborted extends Error { constructor() { super('Cancelled'); } }
+export class HistoryAborted extends Error { constructor() { super('Canceled'); } }
 
 const realSleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 

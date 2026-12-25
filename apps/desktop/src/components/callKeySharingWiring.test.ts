@@ -1,3 +1,4 @@
+import { DM_NOTIFY_TYPES } from '../utils/messageNotifText';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,8 +47,9 @@ describe('receiving a call_key_request', () => {
         expect(dashboard).toContain("content.key_id !== CALL_KEY_ID_SHARE && !(typeof content.epoch === 'number' && content.epoch > 1)");
     });
     it('never becomes a thread row, an unread count or a notification', () => {
-        // The unread/notify loop counts only these content types.
-        expect(dashboard).toContain("(isPlaceholder || ['text', 'attachment', 'server_invite', 'safety_number', 'klipy_gif', 'pro_gift'].includes(m.content.type))");
+        // The unread/notify loop counts only the content types of this list (utils/messageNotifText.ts).
+        expect(dashboard).toContain('(isPlaceholder || DM_NOTIFY_TYPES.has(m.content.type))');
+        for (const t of ['call_key', 'call_key_request']) expect(DM_NOTIFY_TYPES.has(t)).toBe(false);
     });
 });
 

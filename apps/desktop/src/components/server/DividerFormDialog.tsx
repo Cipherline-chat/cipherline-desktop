@@ -42,7 +42,7 @@ interface Props {
 }
 
 const STYLE_NAMES: Record<DividerStyle, string> = {
-    get label() { return t('Centred'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); }, get line() { return t('Line'); }, get dots() { return t('Dots'); }, get space() { return t('Blank space'); },
+    get label() { return t('Centered'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); }, get line() { return t('Line'); }, get dots() { return t('Dots'); }, get space() { return t('Blank space'); },
 };
 const sectionLabel = 'text-[10.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint mb-1.5';
 /** Drop characters the server would refuse, as the user types. */
@@ -169,8 +169,8 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                                 <div className="text-[11px] text-cl-faint mt-1">{t('Shown exactly as typed. Paste in any symbols or emoji you like.')}</div>
                             </div>
                             <div>
-                                <div className={sectionLabel}>{t('Colour')}</div>
-                                <LayoutColorPicker value={color} onChange={setColor} label={t('Divider colour')} />
+                                <div className={sectionLabel}>{t('Color')}</div>
+                                <LayoutColorPicker value={color} onChange={setColor} label={t('Divider color')} />
                             </div>
                         </>
                     )}

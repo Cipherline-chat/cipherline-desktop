@@ -342,7 +342,7 @@ function aesDecrypt(key: Buffer, bundle: Buffer): Buffer {
 function loadIdentityPrivKey(): crypto.KeyObject {
     const privHex = secureStore.get('identity_priv');
     const pubB64  = secureStore.get('identity_pub');
-    if (!privHex || !pubB64) throw new Error('[E2EE] Identity key not initialised — run ensureSignalIdentity first');
+    if (!privHex || !pubB64) throw new Error('[E2EE] Identity key not initialized — run ensureSignalIdentity first');
     return crypto.createPrivateKey({
         key: { kty: 'OKP', crv: 'Ed25519',
                d: Buffer.from(privHex, 'hex').toString('base64url'),

@@ -85,7 +85,11 @@ const LightArt: React.FC = () => (
  * moves to the PIN field, wraps inside this overlay, and on unlock returns to
  * whatever had it (or to the body if that is gone).
  */
-const ScreenLockOverlay: React.FC<{ screenLock: ScreenLockHook }> = ({ screenLock }) => {
+const ScreenLockOverlay: React.FC<{
+    screenLock: ScreenLockHook;
+    /** The page-drawn window buttons (Linux fallback only): the title bar's own are behind the lock. */
+    windowControls?: React.ReactNode;
+}> = ({ screenLock, windowControls }) => {
     const { logout } = useAuth();
     const [pin, setPin] = useState('');
     const [error, setError] = useState(false);
@@ -212,6 +216,10 @@ const ScreenLockOverlay: React.FC<{ screenLock: ScreenLockHook }> = ({ screenLoc
                 overflow: 'hidden',
             }}
         >
+            {windowControls && (
+                <div className="no-drag" style={{ position: 'absolute', top: 3, right: 12, zIndex: 2 }}>{windowControls}</div>
+            )}
+
             {/* Dark-scheme themes: the loading screen's dots, behind everything
                 (see LockScreenField). Light-scheme themes never start it (its
                 light-on-dark dots are made for the deep) and draw LightArt. */}

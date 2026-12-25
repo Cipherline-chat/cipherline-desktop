@@ -8,7 +8,7 @@
 import React from 'react';
 import { ParticipantEvent, type Participant, type Track } from 'livekit-client';
 import { isRealFrameSize, releaseHeldFrame, type HeldFrame } from '../utils/shareHoldFrame';
-import { stashViewFrame, takeViewFrame } from '../utils/shareViewFrame';
+import { frameFromSibling, stashViewFrame, takeViewFrame } from '../utils/shareViewFrame';
 
 export interface ShareViewFrameOptions {
     /** Remote screen-share tiles only. */
@@ -35,8 +35,10 @@ export function useShareViewFrame({ enabled, participant, source, videoRef, live
     // Before first paint, so there is no black frame in between.
     React.useLayoutEffect(() => {
         if (!enabled) return;
-        const sid = participant.getTrackPublication(source)?.trackSid;
-        const taken = takeViewFrame(participant.identity, String(source), sid);
+        const pub = participant.getTrackPublication(source);
+        // This runs before the new element is attached, so every attached element is another view.
+        const taken = takeViewFrame(participant.identity, String(source), pub?.trackSid)
+            ?? frameFromSibling(pub?.track?.attachedElements ?? [], videoRef.current);
         if (!taken) return;
         frameRef.current = taken;
         setFrame(taken);

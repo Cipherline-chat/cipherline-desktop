@@ -53,18 +53,7 @@ export function categoryDeleteConfirm(input: {
     hasSubcategories: boolean;
     /** null = unknown (could not load its overrides): let the server decide. */
     isPrivate: boolean | null;
-    /** Which panel the category is in; a Calls category's channels stay in the Calls panel. */
-    panel?: 'text' | 'calls';
 }): CategoryDeleteConfirm {
-    if (input.panel === 'calls') {
-        // What CategoriesService.delete does to a top-level Calls category:
-        // its channels and dividers move to the top of the Calls panel. (The
-        // Calls panel's old confirm said they would be DELETED - they never were.)
-        return {
-            title: t('Delete "{inputName}"?', { inputName: input.name }),
-            message: t('Its Calls channels and dividers move to the top of the Calls panel, outside any category.'),
-        };
-    }
     if (input.isSub) {
         return {
             title: t('Delete "{inputName}"?', { inputName: input.name }),

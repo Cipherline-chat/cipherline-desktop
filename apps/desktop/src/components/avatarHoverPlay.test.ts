@@ -54,16 +54,17 @@ describe('EncryptedAvatar `playing` prop', () => {
 });
 
 describe('server member rows pass hover state to the avatar', () => {
-    it('renders the member row, the in-call row and the voice-channel row through HoverPlayRow', () => {
+    const people = read('server/calls/CallPeople.tsx');
+    it('renders the member row and the row of a person in a call through HoverPlayRow', () => {
         expect(panel).toContain("import { HoverPlayRow } from './HoverPlayRow'");
-        expect((panel.match(/<HoverPlayRow\b/g) ?? []).length).toBe(3);
-        expect((panel.match(/<\/HoverPlayRow>/g) ?? []).length).toBe(3);
-        expect((panel.match(/\{\(playing\) => \(<>/g) ?? []).length).toBe(3);
+        expect((panel.match(/<HoverPlayRow\b/g) ?? []).length).toBe(1);
+        expect((people.match(/<HoverPlayRow\b/g) ?? []).length).toBe(1);
+        for (const src of [panel, people]) expect((src.match(/\{\(playing\) => \(<>/g) ?? []).length).toBe(1);
     });
 
     it('hands `playing` to the avatar in each of them (the drag overlay chip stays static)', () => {
-        expect((panel.match(/playing=\{playing\}/g) ?? []).length).toBe(3);
-        const memberTile = panel.slice(panel.indexOf('const renderMemberTile'), panel.indexOf('// ── Huddle channel delete'));
+        for (const src of [panel, people]) expect((src.match(/playing=\{playing\}/g) ?? []).length).toBe(1);
+        const memberTile = panel.slice(panel.indexOf('const renderMemberTile'), panel.indexOf("// ── The calls of the channel list (section 'calls')"));
         expect(memberTile).toContain('<HoverPlayRow');
         expect(memberTile).toContain('playing={playing}');
     });

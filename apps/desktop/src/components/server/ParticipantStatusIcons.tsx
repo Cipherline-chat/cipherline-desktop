@@ -59,33 +59,33 @@ export const ParticipantStatusIcons: React.FC<{
     const icons: React.ReactNode[] = [];
     // Server-moderation badges — red, highest visual priority. The wrapper's
     // title is "Server muted" (+ " · 23 h left" for a moderator, who has the expiry).
-    if (serverMuted) icons.push(<span key="sma" title={titles.muted} className="inline-flex"><MicOff className={ic('text-red-500')} /></span>);
-    if (serverDeafened) icons.push(<span key="sd" title={titles.deafened} className="inline-flex"><HeadphoneOff className={ic('text-red-500')} /></span>);
-    if (pmeta?.serverMutedVideo) icons.push(<VideoOff key="smv" className={ic('text-red-500')} />);
-    if (pmeta?.serverMutedScreenShare) icons.push(<MonitorOff key="sms" className={ic('text-red-500')} />);
+    if (serverMuted) icons.push(<span key="sma" title={titles.muted} className="inline-flex"><MicOff className={ic('text-red-500')} aria-label={titles.muted} /></span>);
+    if (serverDeafened) icons.push(<span key="sd" title={titles.deafened} className="inline-flex"><HeadphoneOff className={ic('text-red-500')} aria-label={titles.deafened} /></span>);
+    if (pmeta?.serverMutedVideo) icons.push(<VideoOff key="smv" className={ic('text-red-500')} aria-label={t('Camera turned off by a moderator')} />);
+    if (pmeta?.serverMutedScreenShare) icons.push(<MonitorOff key="sms" className={ic('text-red-500')} aria-label={t('Screen share turned off by a moderator')} />);
     // Self-deafen — participant toggled deafen themselves. (Independent of a
     // moderator's server deafen: both can show.)
-    if (selfDeafened) icons.push(<Headphones key="d" className={ic('text-red-400')} />);
+    if (selfDeafened) icons.push(<Headphones key="d" className={ic('text-red-400')} aria-label={t('Deafened')} />);
     // Self-mute — participant muted their own mic. A server mute's red badge
     // already says the mic is off, so it is not doubled; a server DEAFEN says
     // nothing about the mic, so it does not hide this.
     if (selfMuted && !serverMuted && !selfDeafened) {
-        icons.push(<MicOff key="m" className={ic('text-red-400')} />);
+        icons.push(<MicOff key="m" className={ic('text-red-400')} aria-label={t('Muted')} />);
     }
     // Client-side local mute — only visible to the viewer; gray.
     if (!selfMuted && !selfDeafened && isLocalMutedByMe) {
-        icons.push(<MicOff key="lm" className={ic('text-cl-faint')} />);
+        icons.push(<MicOff key="lm" className={ic('text-cl-faint')} aria-label={t('Muted for you')} />);
     }
     // Screen share — gray MonitorOff when the viewer has hidden it.
     if (hasScreenShare && !pmeta?.serverMutedScreenShare) {
         icons.push(inThisCall && screenHidden
-            ? <MonitorOff key="ss" className={ic('text-cl-faint')} />
+            ? <MonitorOff key="ss" className={ic('text-cl-faint')} aria-label={t('Sharing screen, hidden for you')} />
             : <Monitor key="ss" className={ic('text-cl-muted')} aria-label={t('Sharing screen')} />);
     }
     // Camera — gray VideoOff when the viewer has hidden it.
     if (hasCamera && !pmeta?.serverMutedVideo) {
         icons.push(inThisCall && videoHidden
-            ? <VideoOff key="cam" className={ic('text-cl-faint')} />
+            ? <VideoOff key="cam" className={ic('text-cl-faint')} aria-label={t('Camera on, hidden for you')} />
             : <Video key="cam" className={ic('text-cl-muted')} aria-label={t('Camera on')} />);
     }
     if (icons.length === 0) return null;

@@ -16,6 +16,77 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-25
+
+### What's new
+
+- **Merry Christmas.** Claim five free holiday profile pieces until New Year's, and look for snow and lights from December 24 to 26.
+- **Calls live in the channel list.** A server's calls are now rows in the list, with the names of who is in them, and they can sit next to your channels.
+- **Your emojis, ready to go.** Emojis from your other servers show up as soon as you open the picker.
+- **Keep your backups safe.** Cipherline reminds you to set up backups, and backups now need a passphrase.
+- **Reinstalling is easier.** You can restore from your old data folder, and restoring a backup shows a progress bar.
+- **Themes change right away.** Pick one in Settings and it applies at once.
+- **Your stickers, your way.** Right-click your own sticker to rename or delete it.
+
+### Changes
+
+- Christmas: a claim card with five profile pieces (until December 31), plus a greeting, lights, snow and a holiday hat for Keys on December 24 to 26.
+- Server calls are ordinary rows of the channel list. You can drag them into categories, and a drop now lands where the preview shows.
+- Call controls are a slimmer frosted strip, and a compact card in fullscreen.
+- Right-clicking a person in a call works while you are viewing another server.
+- Other servers' emojis load ahead of the picker, and long server names are cut short.
+- You can restore from your old data folder after reinstalling, with a progress bar while a backup restores.
+- A reminder appears when backups are not set up. Automatic backups require a passphrase.
+- Themes picked in Settings apply at once. Only a theme somebody sent you is previewed first.
+- Right-click your own sticker to rename or delete it.
+- Direct messages and group chats with no chats yet show their own empty screen.
+- Achievement and level-up pop-ups wait until you have finished setting up a new account.
+- @everyone stays quiet if you only get notifications for your keywords.
+- The window buttons work while the app is locked.
+- Link previews keep their picture when the upload is slow.
+- The "that was a lot at once" pop-up no longer appears for things Cipherline does by itself.
+- A game you add by hand is the one shown, and there are fewer false crash reports.
+- Signing a computer in from your phone also brings over your channel keys and server rules (the phone app needs its matching update).
+- Calls: your microphone and video are only sent once end-to-end encryption is ready.
+- "Connect Steam" in your profile showcase starts the Steam sign-in.
+- A second view of a screen share that is not moving shows the picture at once.
+- Windows: fixed the window closing at the sign-up code step.
+- Windows: the Update channel setting now works, so you can go back to the stable version.
+- Bios, server names and server descriptions refuse slurs, and bios refuse profanity.
+- Text throughout the app uses American English.
+
+### Security
+
+- GHSA-6746-99mh-37fc (axios, fixed in 1.23.0)
+- GHSA-26pv-57r2-4g6r (axios, fixed in 1.23.0)
+- GHSA-fp33-4hh4-xjj5 (mammoth, fixed in 1.12.3)
+- GHSA-wp8c-jm64-5g84 (parse5, fixed in 8.1.1)
+- GHSA-67xj-gfww-g738 (postcss-selector-parser, fixed in 7.2.1)
+- GHSA-rfgr-cjwv-66j6 (semver, fixed in 5.7.3)
+- GHSA-p4f5-76q4-ffq7 (vite, fixed in 7.3.8)
+- GHSA-25mm-r35j-6hgm (tar, fixed in 8.2.0)
+- GHSA-mhqm-9wj8-w7r4 (tar, fixed in 8.2.0)
+- GHSA-jmj2-9c5q-vw73 (tar, fixed in 8.2.0)
+- GHSA-hqgx-p3r3-2cfg (tar, fixed in 8.2.0)
+- GHSA-gvrf-jx37-rjv5 (tar, fixed in 8.2.0)
+- GHSA-6wwr-g865-f46r (tar, fixed in 8.2.0)
+- GHSA-4pf9-5fpx-xmr6 (tar, fixed in 8.2.0)
+- GHSA-3wwj-8j6r-q339 (tar, fixed in 8.2.0)
+- GHSA-98v3-7xjr-fg83 (tar, fixed in 8.2.0)
+- GHSA-wpwg-r92p-fjjh (tar, fixed in 8.2.0)
+- GHSA-rgjp-p5j7-w36x (tar, fixed in 8.2.0)
+- GHSA-qv2w-fc3h-pm27 (tar, fixed in 8.2.0)
+- GHSA-p96f-8xj2-g85p (tar, fixed in 8.2.0)
+- GHSA-mpg7-vg3p-wc3m (tar, fixed in 8.2.0)
+- GHSA-ffhw-4r4q-5cwv (tar, fixed in 8.2.0)
+- GHSA-7c32-79xj-j3jp (tar, fixed in 8.2.0)
+- GHSA-72fp-85cc-g945 (tar, fixed in 8.2.0)
+- GHSA-xm6h-2993-3ch9 (tar, fixed in 8.2.0)
+- GHSA-9hmx-4f52-v64x (tar, fixed in 8.2.0)
+- GHSA-5qxq-cgm8-6j7r (tar, fixed in 8.2.0)
+- GHSA-343g-5v7x-x325 (tar, fixed in 8.2.0)
+- GHSA-9239-v992-p74f (tar, fixed in 8.2.0)
+
 ## [0.2.5] - 2026-12-21
 
 Cipherline Desktop now shares one version number with Cipherline Next and the phone apps. This release carries everything since 0.1.12 and replaces the never-published 0.1.13.

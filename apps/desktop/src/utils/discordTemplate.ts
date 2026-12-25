@@ -8,6 +8,7 @@
  * server already computed.
  */
 
+import { mergeTopLevel } from '@cipherline/shared';
 import { t } from '../i18n';
 export type TemplateKind = 'text' | 'huddle';
 
@@ -139,29 +140,32 @@ export function templateErrorMessage(err: unknown): string {
 // ── Preview tree ──────────────────────────────────────────────────────────
 
 export interface PreviewGroup {
-    /** null = uncategorized (shown first, like the sidebar). */
+    /** null = channels in no category. */
     category: TemplateCategory | null;
     channels: TemplateChannel[];
 }
 
-/** Channels arranged like the server will show them: one list per panel
- *  (text sidebar / Calls panel), uncategorized first, then categories, all by
- *  position. Empty uncategorized groups are dropped; empty categories kept. */
-export function buildPreviewTree(bp: TemplateBlueprint): { text: PreviewGroup[]; calls: PreviewGroup[] } {
-    const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
-    const panel = (kind: TemplateKind): PreviewGroup[] => {
-        const groups: PreviewGroup[] = [];
-        const loose = bp.channels.filter((c) => c.kind === kind && c.category_ref === null).sort(byPos);
-        if (loose.length) groups.push({ category: null, channels: loose });
-        for (const cat of bp.categories.filter((c) => c.kind === kind).sort(byPos)) {
-            groups.push({
-                category: cat,
-                channels: bp.channels.filter((c) => c.category_ref === cat.ref).sort(byPos),
-            });
+/** Channels arranged like the server will show them: one list, text channels
+ *  and calls together, in the order the channel list draws (@cipherline/shared
+ *  mergeTopLevel). Loose channels next to each other form one group. */
+export function buildPreviewTree(bp: TemplateBlueprint): PreviewGroup[] {
+    const groups: PreviewGroup[] = [];
+    const order = mergeTopLevel(
+        bp.channels.filter((c) => c.category_ref === null)
+            .map((c) => ({ kind: 'channel' as const, id: c.ref, position: c.position, calls: c.kind === 'huddle', channel: c })),
+        bp.categories.map((c) => ({ id: c.ref, position: c.position, calls: c.kind === 'huddle', category: c })),
+    );
+    for (const e of order) {
+        if (e.type === 'category') {
+            const channels = bp.channels.filter((c) => c.category_ref === e.item.id).sort((a, b) => a.position - b.position);
+            groups.push({ category: e.item.category, channels });
+            continue;
         }
-        return groups;
-    };
-    return { text: panel('text'), calls: panel('huddle') };
+        const last = groups[groups.length - 1];
+        if (last && last.category === null) last.channels.push(e.item.channel);
+        else groups.push({ category: null, channels: [e.item.channel] });
+    }
+    return groups;
 }
 
 /** Roles from most to least powerful (the way a role list reads). */

@@ -11,7 +11,7 @@ export const SETTINGS_HELP: Partial<Record<ServerSettingsTab, { title: string; l
     overview: { get title() { return t('Overview'); }, lines: ['The name, description, icon and banner everyone sees. Names and icons are readable by the server, like an address on a door, so keep anything private out of them.'] },
     storage: { get title() { return t('Storage'); }, lines: ['How much saved space this server uses and what happens when it runs out. Saved items are encrypted; only members can open them.'] },
     members: { get title() { return t('Members'); }, lines: ['Everyone in the server. Use the chips to find people who joined this week, are timed out or are banned.', 'Moderate opens one window for Warn, Time out, Kick and Ban, with the member\'s history beside it.', 'Ban by ID bans people who never joined, from a pasted list of IDs.'] },
-    roles: { get title() { return t('Roles'); }, lines: ['Roles bundle permissions and a colour. A role can only manage roles below it. Moderators need the role-order to match who should be able to act on whom.'] },
+    roles: { get title() { return t('Roles'); }, lines: ['Roles bundle permissions and a color. A role can only manage roles below it. Moderators need the role-order to match who should be able to act on whom.'] },
     invites: { get title() { return t('Invites'); }, lines: ['Every invite, active and past. Revoking an invite stops new joins through it; people already in stay.'] },
     emojis: { get title() { return t('Emojis'); }, lines: ['Custom emojis members can use in messages and reactions.'] },
     stickers: { get title() { return t('Stickers'); }, lines: ['Custom stickers members can send.'] },

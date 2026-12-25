@@ -39,7 +39,7 @@ export const AnimatedImageDialog: React.FC<{
             <div data-testid="animated-dialog" className="dlg-form">
                 <DialogBody>
                     <DialogText>
-                        {t('It is centred and scaled to fill the frame, like this. On lists it shows the first frame and plays on hover; on your profile card it plays.')}</DialogText>
+                        {t('It is centered and scaled to fill the frame, like this. On lists it shows the first frame and plays on hover; on your profile card it plays.')}</DialogText>
                     <div className="flex justify-center" style={{ marginTop: 14 }}>
                         {target && <Preview key={target.file.name + target.file.size} file={target.file} isAvatar={isAvatar} />}
                     </div>

@@ -602,6 +602,9 @@ export async function applyBackupContainer(
             // `att:` records are planned as a whole (`attPlan`): single records and split parts alike.
             case 'att': break;
             case 'sound': blobRecords.push({ id: r.id, kind: 'sound', key: rest }); break;
+            // Channel keys travel only in an own-device transfer, and the transfer port installs them (utils/nearKeys.ts) before this
+            // runs. A backup restore never reads one, so a stray record cannot plant a key.
+            case 'keys': tick(); break;
             // A record kind this build does not know was written by a NEWER
             // build. Skip it and restore everything else: refusing the whole
             // backup over it (as this did until 2026-10) meant every new record

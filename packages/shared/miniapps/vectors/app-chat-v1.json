@@ -1,0 +1,348 @@
+{
+ "options": [
+  "pictures",
+  "files",
+  "gifs",
+  "stickers",
+  "voice",
+  "polls",
+  "reactions",
+  "link_previews"
+ ],
+ "chats": [
+  {
+   "name": "left out",
+   "manifest": {},
+   "expect": null
+  },
+  {
+   "name": "false",
+   "manifest": {
+    "chat": false
+   },
+   "expect": null
+  },
+  {
+   "name": "true",
+   "manifest": {
+    "chat": true
+   },
+   "expect": {
+    "pictures": true,
+    "files": true,
+    "gifs": true,
+    "stickers": true,
+    "voice": true,
+    "polls": true,
+    "reactions": true,
+    "link_previews": true
+   }
+  },
+  {
+   "name": "empty options",
+   "manifest": {
+    "chat": {}
+   },
+   "expect": {
+    "pictures": true,
+    "files": true,
+    "gifs": true,
+    "stickers": true,
+    "voice": true,
+    "polls": true,
+    "reactions": true,
+    "link_previews": true
+   }
+  },
+  {
+   "name": "files and GIFs off",
+   "manifest": {
+    "chat": {
+     "files": false,
+     "gifs": false
+    }
+   },
+   "expect": {
+    "pictures": true,
+    "files": false,
+    "gifs": false,
+    "stickers": true,
+    "voice": true,
+    "polls": true,
+    "reactions": true,
+    "link_previews": true
+   }
+  },
+  {
+   "name": "everything off",
+   "manifest": {
+    "chat": {
+     "pictures": false,
+     "files": false,
+     "gifs": false,
+     "stickers": false,
+     "voice": false,
+     "polls": false,
+     "reactions": false,
+     "link_previews": false
+    }
+   },
+   "expect": {
+    "pictures": false,
+    "files": false,
+    "gifs": false,
+    "stickers": false,
+    "voice": false,
+    "polls": false,
+    "reactions": false,
+    "link_previews": false
+   }
+  },
+  {
+   "name": "not a chat",
+   "manifest": {
+    "chat": "yes"
+   },
+   "expect": null
+  },
+  {
+   "name": "a list",
+   "manifest": {
+    "chat": []
+   },
+   "expect": null
+  },
+  {
+   "name": "null",
+   "manifest": {
+    "chat": null
+   },
+   "expect": null
+  },
+  {
+   "name": "unchecked: a value that is not true or false",
+   "manifest": {
+    "chat": {
+     "files": "no"
+    }
+   },
+   "expect": {
+    "pictures": true,
+    "files": false,
+    "gifs": true,
+    "stickers": true,
+    "voice": true,
+    "polls": true,
+    "reactions": true,
+    "link_previews": true
+   }
+  },
+  {
+   "name": "unchecked: an unknown key",
+   "manifest": {
+    "chat": {
+     "hats": false
+    }
+   },
+   "expect": {
+    "pictures": true,
+    "files": true,
+    "gifs": true,
+    "stickers": true,
+    "voice": true,
+    "polls": true,
+    "reactions": true,
+    "link_previews": true
+   }
+  }
+ ],
+ "messages": [
+  {
+   "name": "text",
+   "content": {
+    "type": "text"
+   },
+   "kind": "always"
+  },
+  {
+   "name": "sticker",
+   "content": {
+    "type": "text",
+    "sticker": {
+     "id": "s"
+    }
+   },
+   "kind": "stickers"
+  },
+  {
+   "name": "photo",
+   "content": {
+    "type": "attachment",
+    "mime": "image/png"
+   },
+   "kind": "pictures"
+  },
+  {
+   "name": "video",
+   "content": {
+    "type": "attachment",
+    "mime": "video/mp4"
+   },
+   "kind": "pictures"
+  },
+  {
+   "name": "document",
+   "content": {
+    "type": "attachment",
+    "mime": "application/pdf"
+   },
+   "kind": "files"
+  },
+  {
+   "name": "sound file",
+   "content": {
+    "type": "attachment",
+    "mime": "audio/mpeg"
+   },
+   "kind": "files"
+  },
+  {
+   "name": "voice message",
+   "content": {
+    "type": "attachment",
+    "mime": "audio/webm",
+    "voice": {
+     "duration_ms": 1000
+    }
+   },
+   "kind": "voice"
+  },
+  {
+   "name": "GIF",
+   "content": {
+    "type": "klipy_gif"
+   },
+   "kind": "gifs"
+  },
+  {
+   "name": "reaction",
+   "content": {
+    "type": "reaction"
+   },
+   "kind": "reactions"
+  },
+  {
+   "name": "card",
+   "content": {
+    "type": "card",
+    "card": {}
+   },
+   "kind": "always"
+  },
+  {
+   "name": "card with a picture",
+   "content": {
+    "type": "card",
+    "card": {
+     "image": {}
+    }
+   },
+   "kind": "pictures"
+  },
+  {
+   "name": "app card",
+   "content": {
+    "type": "miniapp_card"
+   },
+   "kind": "always"
+  },
+  {
+   "name": "edit",
+   "content": {
+    "type": "edit"
+   },
+   "kind": "always"
+  },
+  {
+   "name": "delete",
+   "content": {
+    "type": "delete"
+   },
+   "kind": "always"
+  },
+  {
+   "name": "call event",
+   "content": {
+    "type": "call_event"
+   },
+   "kind": "not_written"
+  },
+  {
+   "name": "unknown",
+   "content": {
+    "type": "hologram"
+   },
+   "kind": "not_written"
+  }
+ ],
+ "validation": [
+  {
+   "chat": true,
+   "errors": []
+  },
+  {
+   "chat": false,
+   "errors": []
+  },
+  {
+   "chat": {},
+   "errors": []
+  },
+  {
+   "chat": {
+    "files": false
+   },
+   "errors": []
+  },
+  {
+   "chat": "yes",
+   "errors": [
+    "chat: true, false, or an object of options, for example {\"files\": false}"
+   ]
+  },
+  {
+   "chat": 1,
+   "errors": [
+    "chat: true, false, or an object of options, for example {\"files\": false}"
+   ]
+  },
+  {
+   "chat": [],
+   "errors": [
+    "chat: true, false, or an object of options, for example {\"files\": false}"
+   ]
+  },
+  {
+   "chat": null,
+   "errors": [
+    "chat: true, false, or an object of options, for example {\"files\": false}"
+   ]
+  },
+  {
+   "chat": {
+    "hats": true
+   },
+   "errors": [
+    "chat: unknown option \"hats\". Options: pictures, files, gifs, stickers, voice, polls, reactions, link_previews"
+   ]
+  },
+  {
+   "chat": {
+    "files": "no"
+   },
+   "errors": [
+    "chat.files: true or false"
+   ]
+  }
+ ]
+}

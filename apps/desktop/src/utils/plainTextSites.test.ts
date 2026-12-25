@@ -35,6 +35,7 @@ const RAW_TEXT_SITES: { file: string; line: string; why: string }[] = [
     { file: 'components/ChatPane.tsx', line: "const msgText = msg.content?.type === 'text' ? (msg.content.text ?? '') : '';", why: 'mention highlight test' },
     { file: 'components/ChatPane.tsx', line: "messageTextMatches(m.content.text, chatSearch)", why: 'search match; messageTextMatches strips formatting' },
     { file: 'components/Dashboard.tsx', line: "messageTextMentionsUser(m.content.text ?? '', userId)", why: 'mention detection' },
+    { file: 'components/Dashboard.tsx', line: "String(m.content.text ?? '').includes(`<@u:${userId}:`)", why: 'mention detection: searches for the raw mention token (muted group ping rule)' },
     { file: 'utils/notificationDecision.ts', line: "const text = content.type === 'text' ? (content.text ?? '') : '';", why: 'mention / keyword decision' },
     { file: 'components/PinnedMessagesPanel.tsx', line: "const text = msg?.content?.text ?? msg?.content?.filename ?? '';", why: 'search match; messageTextMatches strips formatting' },
     // ── handed to a surface that applies toPlainText itself ─────────────────

@@ -8,6 +8,7 @@ import type { ClSelectOption } from './cl';
 import { openExternalLink } from '../utils/openExternalLink';
 import ScreenLockSettings from './ScreenLockSettings';
 import TrustedWebsitesSettings from './TrustedWebsitesSettings';
+import { ConnectionsCard } from '../miniapps/ui/ConnectionsCard';
 import { useGifSettings } from '../hooks/useGifSettings';
 import { klipyConfigured, KLIPY_NOTICE_TEXT } from '../utils/klipy';
 import ExplicitBlurSettings from './explicit/ExplicitBlurSettings';
@@ -194,6 +195,8 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ privacy, screenLock, 
                 (Google's app-verification bar: "prominently displayed in your
                 app interface"). Opened through the validated external-link path.
                 A quiet footer rather than a card of rows: two links, one line. */}
+            <ConnectionsCard />
+
             <div className="sd-card sd-card--bare" data-labels="Policies">
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                     <p className="sd-sub" style={{ margin: 0, maxWidth: '44ch' }}>{t('What we can see, what we can’t, and what you agreed to. The same text as on cipherline.chat.')}</p>

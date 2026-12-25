@@ -52,6 +52,8 @@ export interface ProfileActivity {
      * title, the time ticking live.
      */
     rich?: GameDetail | null;
+    /** An app's status with a Join (apps contract §38): whose it is, so that this device can try to open it. */
+    join?: { userId: string; token: string | null; appId: string; app: string; blob: string } | null;
 }
 
 /** A connected account, drawn as a card on the Integrations tab. */

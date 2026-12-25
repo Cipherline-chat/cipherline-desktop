@@ -7,6 +7,7 @@
 import { MiniappError } from '../contract';
 import type { MiniappsApiError } from '../api';
 import { accountKind, showsOthers, siteFor, webUrl, WebLimits, type WebHost, type WebHostEvent, type WebHostOpen, type WebInput, type WebLinks, type WebRect, type WebSite, type WebSiteRule, type WebWhy } from './policy';
+import type { Picked } from './startAddress';
 
 export interface WebListAnswer { sites: WebSite[]; may_edit: boolean; on: 'off' | 'desktop' | 'all' }
 export type WebReportReason = 'adult' | 'harmful' | 'scam' | 'other';
@@ -34,6 +35,10 @@ interface Asked {
     url: string; within?: string; links: WebLinks; input: WebInput; sound: boolean; zoom: number; layout: 'auto' | 'desktop' | 'mobile'; dark: boolean;
     start?: number; refresh_min?: number; idle_min?: number; present: boolean;
 }
+/** A picture of a listed page for a card (contract §27). `site` is the listed website; `picture` is null when none could be made. */
+export interface CardPage { site: string; picture: Promise<{ bytes: Uint8Array; width: number; height: number } | null> }
+/** The address a manager is asked about before the app may have it, with what they see of the page. */
+export type StartAsk = Picked & { still: Uint8Array | null };
 export type WebState = 'closed' | 'asking' | 'loading' | 'ready' | 'stopped';
 export interface WebSnapshot {
     state: WebState; why: WebWhy | null;
@@ -49,17 +54,23 @@ export interface WebSnapshot {
     warned: boolean;
     /** The address the member is asked to show to everyone, or null. */
     share: string | null;
+    /** `web.pickStart`: the question about a new starting page, or null. */
+    start: StartAsk | null;
+    /** Closed because nobody could see it (hidden for a minute, or another app's page took the window's one slot): its place stays, and it loads again there. */
+    away: boolean;
     version: number;
 }
 
 class Refused extends Error { readonly why: string; constructor(why: string) { super(why); this.why = why; } }
 
 const NOTICE_MS = 6000;
+/** A little more than the host's own limit (8 s): a card never waits longer for its picture. */
+const SNAPSHOT_WAIT_MS = 9000;
 let current: WebController | null = null; // one slot per window, like the platform host's
 function takeOver(c: WebController): void { if (current && current !== c) current.replaced(); current = c; }
 
 export class WebController {
-    private s: WebSnapshot = { state: 'closed', why: null, host: null, ask: [], canBack: false, canForward: false, atStart: true, show: 'app', bar: 'top', px: 0, mobile: false, present: false, input: 'scroll', dark: false, notice: null, warned: false, share: null, version: 0 };
+    private s: WebSnapshot = { state: 'closed', why: null, host: null, ask: [], canBack: false, canForward: false, atStart: true, show: 'app', bar: 'top', px: 0, mobile: false, present: false, input: 'scroll', dark: false, notice: null, warned: false, share: null, start: null, away: false, version: 0 };
     private listeners = new Set<() => void>();
     private asked: Asked | null = null;
     private slot: string | null = null;
@@ -67,6 +78,8 @@ export class WebController {
     private mayEdit = false;
     private on: WebListAnswer['on'] = 'off';
     private goodAt = -Infinity;
+    /** The last failed read got no answer at all (the network), not a refusal. */
+    private listOffline = false;
     private reading: Promise<boolean> | null = null;
     private usedAt = -Infinity;
     private usedSinceStart = false;
@@ -78,6 +91,7 @@ export class WebController {
     private tick: ReturnType<typeof setInterval> | null = null;
     private unsub: (() => void) | null = null;
     private shareDone: ((v: { url: string } | null) => void) | null = null;
+    private startDone: ((v: { url: string } | null) => void) | null = null;
     /** The last `web.state`, starting at what an app assumes before it heard one. */
     private sent = JSON.stringify({ state: 'closed', can_back: false, can_forward: false, at_start: true, used: false });
     private turn = 0;
@@ -96,7 +110,7 @@ export class WebController {
     subscribe = (l: () => void): (() => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
     snapshot = (): WebSnapshot => this.s;
     private put(p: Partial<WebSnapshot>): void {
-        this.s = { ...this.s, ...p, version: this.s.version + 1 };
+        this.s = { ...this.s, ...(p.state ? { away: false } : {}), ...p, version: this.s.version + 1 };
         for (const l of this.listeners) l();
         this.tell();
     }
@@ -125,7 +139,7 @@ export class WebController {
             if (JSON.stringify(this.sites) !== before) { this.d.emit('web.sites', {}); this.applyList(); }
             else if (r.on === 'off') this.applyList();
             return true;
-        }, () => false).finally(() => { this.reading = null; });
+        }, (e: unknown) => { this.listOffline = (e as { status?: unknown })?.status === null; return false; }).finally(() => { this.reading = null; });
         return this.reading;
     }
     /** A push says the list changed. */
@@ -156,7 +170,7 @@ export class WebController {
         if (this.d.listOnly && !LIST_METHODS.has(method)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'websites are not shown on the settings page');
         switch (method) {
             case 'web.sites': {
-                if (this.now() - this.goodAt > 5_000 && !(await this.refreshList()) && this.goodAt === -Infinity) throw new MiniappError('MINIAPP_OFFLINE', 'the site list could not be read');
+                if (this.now() - this.goodAt > 5_000 && !(await this.refreshList()) && this.goodAt === -Infinity) throw new MiniappError(this.listOffline ? 'MINIAPP_OFFLINE' : 'MINIAPP_INTERNAL', 'the site list could not be read');
                 return { sites: this.sites, may_edit: this.mayEdit, available: (this.d.listOnly || !!this.d.host) && this.on !== 'off' };
             }
             case 'web.addSite': {
@@ -173,6 +187,7 @@ export class WebController {
             case 'web.close': this.close(); return {};
             case 'web.area': this.put({ show: p.show as 'page', bar: p.bar as 'top', px: p.px as number }); return {};
             case 'web.share': return this.share();
+            case 'web.pickStart': return this.pickStart();
             default: throw new MiniappError('MINIAPP_UNSUPPORTED', method);
         }
     }
@@ -185,7 +200,8 @@ export class WebController {
             if (x.code === 'MINIAPP_WEB_UNCHECKED') throw new Refused('unchecked');
             if (x.status === 403) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed');
             if (x.status === 429) throw new MiniappError('MINIAPP_RATE_LIMITED', 'too many');
-            throw new MiniappError('MINIAPP_OFFLINE', x.code ?? 'failed');
+            if (x.status === 404) throw new MiniappError('MINIAPP_NOT_FOUND', x.code ?? 'not found');
+            throw new MiniappError(x.status == null ? 'MINIAPP_OFFLINE' : 'MINIAPP_INTERNAL', x.code ?? 'failed');
         }
     }
 
@@ -279,7 +295,47 @@ export class WebController {
         this.endShare(null);
         return new Promise((ok) => { this.shareDone = ok; this.put({ share: url }); });
     }
+    /** The address of the open page for whoever may set the site list (the server says who). The app gets it after a yes. */
+    private async pickStart(): Promise<{ url: string } | null> {
+        await this.refreshList();
+        if (!this.mayEdit) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed');
+        const slot = this.slot;
+        if (!slot || this.s.state !== 'ready' || !this.d.host) return null;
+        const host = this.d.host;
+        const still = await host.still({ slot }).catch(() => null);
+        // Read last, so what is asked about is what is on screen; what is answered is exactly what was shown.
+        const picked = host.picked ? await host.picked({ slot }).catch(() => null)
+            : await host.address({ slot }).then((url) => (url ? { url, link: false, typed: false } : null), () => null);
+        if (!picked || this.slot !== slot) return null;
+        this.endShare(null);
+        return new Promise((ok) => { this.startDone = ok; this.put({ start: { ...picked, still } }); });
+    }
+    /** `url`: the address to hand over (the one shown, with or without what follows `?`), or null for Cancel. */
+    endStart(url: string | null): void {
+        const f = this.startDone;
+        this.startDone = null;
+        if (this.s.start !== null) this.put({ start: null });
+        f?.(url ? { url } : null);
+    }
+    /**
+     * The picture for a card about `url` (contract §27): only a listed address, only for a member who already said yes to
+     * that site, and from a view of its own. null when the address is not on the list.
+     */
+    async cardPage(url: string, within: string | undefined, dark: boolean): Promise<CardPage | null> {
+        if (this.now() - this.goodAt > WebLimits.LIST_READ_MS) await this.refreshList();
+        const u = webUrl(url);
+        const rule = this.rule(url);
+        if (!u || !rule || this.on === 'off' || accountKind(u) || showsOthers(u)) return null;
+        const host = this.d.host;
+        const picture = host?.snapshot && this.now() - this.goodAt <= WebLimits.LIST_GOOD_MS && this.d.hasConsent(rule.host)
+            ? Promise.race([
+                host.snapshot({ url: u.href, sites: [rule], ...(within !== undefined ? { within } : {}), dark }).catch(() => null),
+                new Promise<null>((ok) => setTimeout(() => ok(null), SNAPSHOT_WAIT_MS)),
+            ]) : Promise.resolve(null);
+        return { site: u.hostname.replace(/^www\./, ''), picture };
+    }
     endShare(yes: boolean | null): void {
+        if (yes === null) this.endStart(null);
         const f = this.shareDone; const url = this.s.share;
         this.shareDone = null;
         if (url !== null) this.put({ share: null });
@@ -308,7 +364,7 @@ export class WebController {
         }
         if (e.type !== 'state') return;
         if (e.state === 'stopped') { this.stop(e.why ?? 'broken', true); return; }
-        if (e.state === 'closed') { this.slot = null; this.lapsed = true; if (this.s.state !== 'stopped') this.put({ state: 'closed', canBack: false, canForward: false, atStart: true }); return; }
+        if (e.state === 'closed') { this.slot = null; this.lapsed = true; if (this.s.state !== 'stopped') this.put({ state: 'closed', away: true, canBack: false, canForward: false, atStart: true }); return; }
         if (e.state === 'ready') this.tries = 0;
         if (e.state === 'ready' && this.newlyOpen) { this.newlyOpen = false; this.notice('open_now'); } // back at the start: say that the link works now
         this.put({ state: e.state, why: null, host: e.host ?? this.s.host, canBack: e.can_back, canForward: e.can_forward, atStart: e.at_start });
@@ -329,8 +385,8 @@ export class WebController {
         this.put({ state: 'stopped', why, host: (u && siteFor(u.hostname, this.sites)?.host) || this.s.host, ask: [], canBack: false, canForward: false, atStart: true, notice: null, ...(why === 'signin' || why === 'payment' ? { warned: true } : {}) });
     }
     private dropSlot(): void { if (this.slot) { void this.d.host?.close({ slot: this.slot }).catch(() => undefined); this.slot = null; } }
-    /** Another app's page took the window's one slot. */
-    replaced(): void { this.turn++; this.slot = null; this.endShare(null); this.put({ state: 'closed', canBack: false, canForward: false, atStart: true }); }
+    /** Another app's page took the window's one slot. Out of sight, it comes back when it is looked at again; two on screen at once would take it from each other for ever. */
+    replaced(): void { this.turn++; this.slot = null; this.endShare(null); this.lapsed = this.rect === null && !!this.asked; this.put({ state: 'closed', away: this.lapsed, canBack: false, canForward: false, atStart: true }); }
     close(): void { this.turn++; this.dropSlot(); this.asked = null; this.lapsed = false; this.endShare(null); if (this.s.state !== 'closed') this.put({ state: 'closed', why: null, host: null, ask: [], canBack: false, canForward: false, atStart: true, notice: null, warned: false }); }
 
     /** Once a second: list age, refresh, idle. Both clocks wait until nobody has touched the page for 30 s. */
@@ -344,7 +400,7 @@ export class WebController {
         if (this.slot && n - this.goodAt > WebLimits.LIST_GOOD_MS) { this.stop('offline'); return; }
         this.tell(); // `used` runs out by itself
         // Nothing reloads by itself under somebody who shows this page to everyone.
-        if (this.s.state !== 'ready' || this.inUse() || this.s.share || a.present) return;
+        if (this.s.state !== 'ready' || this.inUse() || this.s.share || this.s.start || a.present) return;
         if (a.idle_min && (this.usedSinceStart || !this.s.atStart) && n - Math.max(this.usedAt, this.openedAt) >= a.idle_min * 60_000) {
             this.usedSinceStart = false; this.dropSlot(); this.put({ warned: false }); void this.start(); return;
         }
@@ -370,4 +426,4 @@ export class WebController {
     }
 }
 const LIST_METHODS = new Set(['web.sites', 'web.addSite', 'web.removeSite']);
-export const WEB_METHODS = ['web.sites', 'web.addSite', 'web.removeSite', 'web.open', 'web.set', 'web.go', 'web.close', 'web.area', 'web.share'] as const;
+export const WEB_METHODS = ['web.sites', 'web.addSite', 'web.removeSite', 'web.open', 'web.set', 'web.go', 'web.close', 'web.area', 'web.share', 'web.pickStart'] as const;

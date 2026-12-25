@@ -136,8 +136,8 @@ export const CardBuilder: React.FC<CardBuilderProps> = ({ server, token, userId,
                 </section>
 
                 <section className="mcb-step" aria-labelledby="msg-s2">
-                    <div className="mcb-step-head"><h4 className="mcb-step-title" id="msg-s2">{t('Accent colour')}</h4></div>
-                    <div className="mmsg-swatches" role="radiogroup" aria-label={t('Accent colour')}>
+                    <div className="mcb-step-head"><h4 className="mcb-step-title" id="msg-s2">{t('Accent color')}</h4></div>
+                    <div className="mmsg-swatches" role="radiogroup" aria-label={t('Accent color')}>
                         {CARD_COLORS.map(c => (
                             <button key={c.value || 'brand'} type="button" role="radio" aria-checked={d.color === c.value} aria-label={c.label} title={c.label} className="mmsg-swatch"
                                 data-on={d.color === c.value} style={c.value ? ({ ['--sw' as string]: c.value } as React.CSSProperties) : undefined} onClick={() => edit(x => ({ ...x, color: c.value }))} />
@@ -147,7 +147,7 @@ export const CardBuilder: React.FC<CardBuilderProps> = ({ server, token, userId,
 
                 <section className="mcb-step" aria-labelledby="msg-s-look">
                     <div className="mcb-step-head"><h4 className="mcb-step-title" id="msg-s-look">{t('Look')}</h4></div>
-                    <p className="mcm-hint">{t('Give the card its own background, border, corners, shadow and text colour, or start from a template. You can also write CSS: it is read through a strict list of allowed properties and only ever changes this card, never the app around it.')}</p>
+                    <p className="mcm-hint">{t('Give the card its own background, border, corners, shadow and text color, or start from a template. You can also write CSS: it is read through a strict list of allowed properties and only ever changes this card, never the app around it.')}</p>
                     <div className="mcb-actions" style={{ justifyContent: 'flex-start' }}>
                         <ClButton size="sm" variant="ghost" onClick={() => setStyling(true)} data-testid="msg-style"><Paintbrush size={14} aria-hidden="true" /> {(d.style ? t('Change the look…') : t('Style this card…'))}</ClButton>
                         {d.style && <ClButton size="sm" variant="ghost" onClick={() => edit(x => ({ ...x, style: null }))}>{t('Back to plain')}</ClButton>}

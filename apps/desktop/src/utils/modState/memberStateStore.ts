@@ -40,7 +40,7 @@ export interface TimelineNotice {
     reasonPublic: string | null;
     caseNumber: number | null;
     /** `removed`: how many of MY messages a moderator removed, and where. Only the author ever sees this; others see nothing. */
-    removed?: { count: number; channelId: string; channelName: string | null };
+    removed?: { count: number; channelId: string; channelName: string | null; appChat?: boolean };
     warn?: { open: number; nextRemaining: number | null; nextAction: string | null; withinDays: number; expiresAt: number | null };
 }
 
@@ -187,7 +187,7 @@ export function setLockdown(s: MemberState, serverId: string, until: number | nu
  * A moderator removed some of MY messages (`channel:messages_redacted`, a purge or a ban clean-up): one private line for me, merged into
  * the previous one for the same channel so a purge of 30 messages is ONE line, not thirty. Others get nothing (the messages just go).
  */
-export function reduceMyMessagesRemoved(s: MemberState, p: { serverId: string; serverName: string; channelId: string; channelName: string | null; count: number }, now: number): MemberState {
+export function reduceMyMessagesRemoved(s: MemberState, p: { serverId: string; serverName: string; channelId: string; channelName: string | null; appChat?: boolean; count: number }, now: number): MemberState {
     if (p.count <= 0) return s;
     const prev = s.timeline.find(n => n.kind === 'removed' && n.serverId === p.serverId && n.removed?.channelId === p.channelId && now - n.at < 5 * 60_000);
     if (prev && prev.removed) {
@@ -196,7 +196,7 @@ export function reduceMyMessagesRemoved(s: MemberState, p: { serverId: string; s
     }
     return pushTimeline(s, {
         id: nid('rm', p.serverId, now), serverId: p.serverId, serverName: p.serverName, kind: 'removed', at: now, until: null, reasonPublic: null, caseNumber: null,
-        removed: { count: p.count, channelId: p.channelId, channelName: p.channelName },
+        removed: { count: p.count, channelId: p.channelId, channelName: p.channelName, appChat: p.appChat },
     });
 }
 

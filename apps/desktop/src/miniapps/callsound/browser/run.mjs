@@ -5,7 +5,7 @@
 // speaker is still heard, and turning it back on brings the sound back.
 //
 //   node apps/desktop/src/miniapps/callsound/browser/run.mjs --pw <playwright-core dir> --chrome <chromium>
-//        [--url ws://127.0.0.1:7880] [--env /home/antigravity/Cipherline/.env] [--e2ee] [--free]
+//        [--url ws://127.0.0.1:7880] [--env <repo>/.env] [--e2ee] [--free]
 // --e2ee: both people use the call's frame encryption (key provider + worker), as a real call does.
 // --free: the speaker's token is the FREE-account grant (canPublishSources microphone + unknown, as calls.service.ts mints it);
 //         without `unknown` LiveKit refuses the sound track and the Soundboard showed "internal error".

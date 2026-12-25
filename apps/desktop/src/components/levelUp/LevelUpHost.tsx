@@ -8,6 +8,7 @@ import { getHasActiveCall } from '../../utils/activeCallRegistry';
 import { quietEnough } from '../../utils/moments';
 import { serverCardGate } from '../../utils/automationNotices';
 import { holdToasts } from '../../utils/toastHold';
+import { setupQuietMs } from '../../utils/setupQuiet';
 import {
     decideLevelUp, levelUpCopy, levelUpKey, levelUpMotion, parseLevelUpRecord, serializeLevelUpRecord,
     type LevelUpMotion, type LevelUpRecord, type LevelUpVariant,
@@ -159,6 +160,7 @@ export const LevelUpHost: React.FC = () => {
     const tryPlay = useCallback((): boolean => {
         const p = pending.current;
         if (!p || !userId || playingRef.current) return false;
+        if (setupQuietMs() > 0) return false; // signup setup, or just after it
         if (!quietEnough({
             hidden: document.visibilityState === 'hidden',
             inCall: getHasActiveCall(),

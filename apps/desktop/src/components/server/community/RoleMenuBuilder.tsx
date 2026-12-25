@@ -115,7 +115,7 @@ export const RoleMenuBuilder: React.FC<RoleMenuBuilderProps> = ({ serverId, toke
                         <div className="mcb-step-head"><span className="mcb-num" aria-hidden="true">1</span><h4 className="mcb-step-title" id="rmb-s1">{t('Name and channel')}</h4></div>
                         <div className="mcb-fields">
                             <div className="mcb-field"><label className="mcb-label" htmlFor="rmb-name">{t('Name')}</label>
-                                <ClInput id="rmb-name" ref={nameRef} value={d.name} maxLength={60} placeholder={t('Pick your colour')} error={tried && !d.name.trim()} onChange={e => setD(x => ({ ...x, name: e.target.value }))} data-testid="rmb-name" /></div>
+                                <ClInput id="rmb-name" ref={nameRef} value={d.name} maxLength={60} placeholder={t('Pick your color')} error={tried && !d.name.trim()} onChange={e => setD(x => ({ ...x, name: e.target.value }))} data-testid="rmb-name" /></div>
                             <div className="mcb-field"><span className="mcb-label" id="rmb-ch-l">{t('Shown in')}</span>
                                 <ClSelect<string> ariaLabel={t('Channel the menu is shown in')} value={d.channel_id ?? ''} options={channelOptions} onChange={v => setD(x => ({ ...x, channel_id: v || null }))} /></div>
                         </div>
@@ -181,7 +181,7 @@ export const RoleMenuBuilder: React.FC<RoleMenuBuilderProps> = ({ serverId, toke
                                     <RolePicker roles={roles.filter(r => !r.is_everyone)} value={d.also_remove_role_ids} onChange={ids => setD(x => ({ ...x, also_remove_role_ids: ids }))} label={t('Picking also takes away')} max={25} />
                                 </SettingRow>
                                 <SettingRow label={t('Linked menus')} hint={t('Menus with the same link name act as one: a pick in one clears the roles from the others.')}>
-                                    <ClInput aria-label={t('Link name')} value={d.group_id} maxLength={40} placeholder={t('e.g. colours')} onChange={e => setD(x => ({ ...x, group_id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '') }))} />
+                                    <ClInput aria-label={t('Link name')} value={d.group_id} maxLength={40} placeholder={t('e.g. colors')} onChange={e => setD(x => ({ ...x, group_id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '') }))} />
                                 </SettingRow>
                                 <SettingRow label={t('Ends on')} hint={t('After this the menu stops working. Leave empty to keep it open.')}>
                                     <input type="date" className="inp" aria-label={t('Menu ends on')} value={d.expires_at.slice(0, 10)} onChange={e => setD(x => ({ ...x, expires_at: e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : '' }))} />

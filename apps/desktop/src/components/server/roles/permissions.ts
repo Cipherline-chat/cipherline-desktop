@@ -248,6 +248,22 @@ export const channelPermissionSections = (kind: ChannelKind): ChannelPermSection
 export const channelPermissionMask = (kind: ChannelKind): bigint =>
     channelPermissionRows(kind).reduce((m, r) => m | r.bit, 0n);
 
+/**
+ * The category editor's sections. A category holds text channels and calls alike, so it shows both kinds' rows, each bit
+ * once: what a call channel adds to Access and Moderation joins those sections, and "In a call" stands on its own.
+ */
+export const categoryPermissionSections = (): Array<{ section: string; title: string; permissions: ChannelPermRow[] }> => {
+    const text = channelPermissionSections('text'), calls = channelPermissionSections('huddle');
+    const seen = new Set(text.flatMap(s => s.permissions.map(p => p.key)));
+    const added = (section: ChannelPermSection) => (calls.find(s => s.section === section)?.permissions ?? []).filter(p => !seen.has(p.key));
+    return text.flatMap((s): Array<{ section: string; title: string; permissions: ChannelPermRow[] }> => (s.section === 'participate'
+        ? [s, { section: 'call', title: SECTION_TITLES.huddle.participate, permissions: added('participate') }]
+        : [{ ...s, permissions: [...s.permissions, ...added(s.section)] }]));
+};
+
+/** Every bit the category editor shows. */
+export const categoryPermissionMask = (): bigint => channelPermissionMask('text') | channelPermissionMask('huddle');
+
 /** Flat text-channel list (derived; kept for older callers and tests). */
 export const TEXT_CHANNEL_PERMS: { key: PermissionKey; label: string; bit: bigint }[] =
     channelPermissionRows('text').map(({ key, label, bit }) => ({ key, label, bit }));

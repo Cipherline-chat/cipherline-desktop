@@ -49,6 +49,8 @@ export const THEME_PRESETS: ReadonlyArray<{ id: string; label: string; theme: Pr
     { id: 'abyss', get label() { return i18n.t('Abyss'); }, theme: { primary: '#243056', accent: '#0b0f1e' } },
     { id: 'coral', get label() { return i18n.t('Coral'); }, theme: { primary: '#ff8fb1', accent: '#ff6b5e' } },
     { id: 'sunken', get label() { return i18n.t('Sunken'); }, theme: { primary: '#ffc94d', accent: '#0e8f7c' } },
+    { id: 'candy-cane', get label() { return i18n.t('Candy cane'); }, theme: { primary: '#ff4d55', accent: '#ffe9e4' } },
+    { id: 'evergreen', get label() { return i18n.t('Evergreen'); }, theme: { primary: '#2fae66', accent: '#d62f33' } },
 ];
 
 // ── contrast maths (WCAG 2.x relative luminance) ─────────────────────────────

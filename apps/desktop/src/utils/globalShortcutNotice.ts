@@ -148,14 +148,14 @@ export function portalBindingNotice(
             title: t('System-wide shortcuts are not set up'),
             text: hyprland
                 ? t('{where} accepted Cipherline\'s request but assigned no keys: Hyprland leaves that to you. Until you bind them, these shortcuts only work while Cipherline is focused.', { where })
-                : t('{where} accepted Cipherline\'s request but assigned no keys, so these shortcuts only work while Cipherline is focused. If a shortcut dialog was cancelled or a key cleared, the desktop remembers that and will not ask again: set the keys in its shortcut settings.', { where }),
+                : t('{where} accepted Cipherline\'s request but assigned no keys, so these shortcuts only work while Cipherline is focused. If a shortcut dialog was canceled or a key cleared, the desktop remembers that and will not ask again: set the keys in its shortcut settings.', { where }),
             notBound: missing, hyprland, hyprlandIds: [...notBound],
         };
     }
     return {
         title: t('Some shortcuts are not system-wide'),
         text: `${where} assigned keys for ${joinNames(bound.map(labelOf))}. ${joinNames(missing)} only ${missing.length === 1 ? 'works' : 'work'} while Cipherline is focused`
-            + (hyprland ? '.' : `: the desktop has no key for ${missing.length === 1 ? 'it' : 'them'} (a cleared key or a cancelled dialog is remembered). Set ${missing.length === 1 ? 'it' : 'them'} in your desktop's shortcut settings.`),
+            + (hyprland ? '.' : `: the desktop has no key for ${missing.length === 1 ? 'it' : 'them'} (a cleared key or a canceled dialog is remembered). Set ${missing.length === 1 ? 'it' : 'them'} in your desktop's shortcut settings.`),
         notBound: missing, hyprland, hyprlandIds: [...notBound],
     };
 }

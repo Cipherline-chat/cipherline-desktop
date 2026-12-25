@@ -3,4 +3,5 @@ export interface EmojiImageRef { serverId: string | null; attachmentId: string; 
 export async function loadEmojiUrl(ref: EmojiImageRef): Promise<string | null> { return pngFor(ref.attachmentId); }
 export async function loadEmojiUrls(refs: EmojiImageRef[]) { return refs.map(r => pngFor(r.attachmentId)); }
 export function prefetchServerEmojis() {}
-export function peekEmojiUrl(id: string) { return pngFor(id); }
+// Nothing in memory yet, as on a real first open: the picker must fill the tiles when images arrive.
+export function peekEmojiUrl(_id: string): string | null { return null; }

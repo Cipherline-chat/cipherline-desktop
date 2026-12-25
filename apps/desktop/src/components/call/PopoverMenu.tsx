@@ -14,6 +14,7 @@ import {
     selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
 import { t } from '../../i18n';
+import { portalEventWall } from './portalEventWall';
 import { popoverFitTop, POPOVER_VIEWPORT_MARGIN } from './popoverFit';
 
 /**
@@ -273,7 +274,7 @@ export const PopoverMenu = ({
     const canGrantAnnotation = useAnnotationStore(selectCanGrantAnnotation(localIdentity ?? '', userId ?? ''));
     const grantTarget = useAnnotationStore(selectGrantTarget(localIdentity ?? ''));
     return (
-        <div className="cl-kit">
+        <div className="cl-kit" {...portalEventWall}>
             <div
                 ref={fitRef}
                 role="menu"
@@ -488,7 +489,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
     useEscape(onClose);
     const fitRef = useFitInViewport(popoverRef);
     return (
-        <div className="cl-kit">
+        <div className="cl-kit" {...portalEventWall}>
             <div
                 ref={fitRef}
                 role="menu"

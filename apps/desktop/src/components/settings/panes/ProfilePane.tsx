@@ -48,6 +48,7 @@ import { TimeZonePicker } from './TimeZonePicker';
 import { usernameFieldState, usernameBlocksSave, usernameSaveError } from '../../../utils/usernameField';
 import { requestOpenSettings } from '../../../utils/openSettingsRequest';
 import { useSteamCard } from '../../../hooks/useProfileRelations';
+import { useSteamConnect } from '../../../hooks/useSteamConnect';
 import { readItemOptions } from '../../../utils/profileCosmetics';
 import * as i18n from '../../../i18n';
 
@@ -141,6 +142,8 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
     }, [user?.user_id, token]);
     const proSince = ownPublic?.pro_since ?? null;
     const toast = useToast();
+    // One Steam sign-in flow for every Connect Steam control on this pane.
+    const steamFlow = useSteamConnect({ token: token ?? null, userId: user?.user_id, linked: !!user?.steam, onChanged: refreshProfile });
 
     const [usernameDraft, setUsernameDraft] = useState(user?.username || '');
     const [bio, setBio] = useState(user?.bio || '');
@@ -703,9 +706,10 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                         }}
                         onPreview={onPreview}
                         onSaved={refreshAfter}
+                        steamFlow={steamFlow}
                     />
                     {/* Steam lives ONLY here (owner, 2026-10-28): connect / unlink, and the stats switch. */}
-                    <ProfileSteamSection token={token ?? null} userId={user?.user_id} linked={!!user?.steam} onChanged={refreshProfile} />
+                    <ProfileSteamSection token={token ?? null} userId={user?.user_id} linked={!!user?.steam} onChanged={refreshProfile} flow={steamFlow} />
                     {/* Imported Discord messages moved to Activity & Style > Activity (owner, 2026-12-07). */}
                     </PaneTabPanel>
 

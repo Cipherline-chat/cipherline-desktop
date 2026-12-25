@@ -131,3 +131,30 @@ export function findAppLinks(text: string, max = 5): AppLink[] {
     }
     return out;
 }
+
+// ---------------------------------------------------------------- §19 room invites
+
+/**
+ * An invite to a room is an ordinary app link (or card button) whose payload is `{"$room": <room id>, "c": <its code>}`.
+ * A client from before rooms still reads it as an app link and opens the app at its lobby. The code sits after the `#`
+ * with the rest, so no web server ever sees it. Keys starting with `$` belong to Cipherline: an app cannot send them.
+ */
+export interface RoomInvite { room: string; code: string }
+
+export const ROOM_CODE_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+export const roomInvitePayload = (i: RoomInvite): { $room: string; c: string } => ({ $room: i.room, c: i.code });
+
+/** The room a payload (JSON text or value) invites to, or null when it is an app's own payload. */
+export function parseRoomInvite(payload: unknown): RoomInvite | null {
+    let v = payload;
+    if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return null; } }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const o = v as Record<string, unknown>;
+    if (typeof o.$room !== 'string' || typeof o.c !== 'string' || !OPAQUE_ID_RE.test(o.$room) || !ROOM_CODE_RE.test(o.c)) return null;
+    return { room: o.$room, code: o.c };
+}
+
+/** A payload an app made may not use the host's own keys (`$…`) at its top level. */
+export const usesHostKey = (payload: unknown): boolean =>
+    !!payload && typeof payload === 'object' && !Array.isArray(payload) && Object.keys(payload).some((k) => k.startsWith('$'));

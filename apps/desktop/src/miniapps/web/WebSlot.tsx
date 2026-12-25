@@ -6,10 +6,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Flag, Globe, Minimize2, Mouse, Radio } from 'lucide-react';
 import { ClButton } from '../../components/cl';
-import type { WebController, WebReportReason, WebSnapshot } from './webController';
-import { covered, ours, PAGE_RADIUS, pageRect } from './placement';
+import type { StartAsk, WebController, WebReportReason, WebSnapshot } from './webController';
+import { addressWarnings, withoutExtras, type AddressWarning } from './startAddress';
+import { covered, cutAround, ours, PAGE_RADIUS, pageRect, tooltipOver } from './placement';
 import type { WebRect, WebWhy } from './policy';
 import { t } from '../../i18n';
+import { useEscape } from '../../hooks/useEscape';
 import { useWebSnapshot } from './useWebSnapshot';
 import './web-slot.css';
 
@@ -45,10 +47,12 @@ export const WebSlot: React.FC<{ controller: WebController; appName: string; vis
     const host = s.host ?? '';
     const live = s.state === 'ready' || s.state === 'loading';
     useEffect(() => { if (!live) setReporting(null); }, [live, host]);
-    const card = !live || s.share !== null || reporting !== null;
+    // Closed only because nobody could see it (App Settings open over it for a minute): its place stays, or nothing would ever ask for it again.
+    const away = s.state === 'closed' && s.away;
+    const card = !(live || away) || s.share !== null || s.start !== null || reporting !== null;
     const still = usePagePlacement(c, area, visible && s.show === 'page' && !card, s.mobile, fullscreen ? 0 : PAGE_RADIUS);
 
-    if (s.show !== 'page' || s.state === 'closed') return null;
+    if (s.show !== 'page' || (s.state === 'closed' && !away)) return null;
     return (
         <section className={`cl-web${fullscreen ? ' cl-web--full' : ''}`} aria-label={host ? t('Website: {host}', { host }) : t('Website')}>
             <div className="cl-web-strip">
@@ -68,11 +72,15 @@ export const WebSlot: React.FC<{ controller: WebController; appName: string; vis
                 {/* Only the page's own rectangle: the native view sits exactly here. Enter takes the keyboard into the page, Esc brings it back. */}
                 <div ref={area} className="cl-web-page" data-dark={s.dark || undefined} hidden={card}
                     {...(s.input !== 'view' && s.state === 'ready' ? { tabIndex: 0, role: 'button', 'aria-label': t('Press Enter to use the keyboard in this page. Esc comes back.'), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); c.focusPage(); } } } : {})}>
-                    {still && <img className="cl-web-still" src={still.url} alt="" style={still.style} />}
+                    {still && (still.url
+                        ? <img className="cl-web-still" src={still.url} alt="" style={still.style} />
+                        // No picture to stand in (the page was never on screen yet): said, never a blank rectangle.
+                        : <p className="cl-web-waiting">{t('The page shows here again when what is over it closes.')}</p>)}
                 </div>
                 {card && (
                     s.state === 'asking' ? <Ask hosts={s.ask} host={host} app={appName} onAnswer={(y) => c.answer(y)} />
                         : s.state === 'stopped' ? <Stopped say={stoppedText(s.why ?? 'broken', host || t('The website'))} onAgain={() => c.retry()} />
+                            : s.start !== null ? <Start ask={s.start} onAnswer={(u) => c.endStart(u)} />
                             : s.share !== null ? <Share url={s.share} onAnswer={(y) => c.endShare(y)} />
                                 : <Report host={reporting ?? host} onSend={(r) => c.report(reporting ?? host, r)} onClose={() => setReporting(null)} />
                 )}
@@ -119,6 +127,46 @@ const Share: React.FC<{ url: string; onAnswer: (yes: boolean) => void }> = ({ ur
     </Card>
 );
 
+const WARN: Record<AddressWarning, () => string> = {
+    typed: () => t('Something was typed on this website, and the address may carry it.'),
+    script: () => t('The website made this address itself, not a link you pressed. It may hold a session ID.'),
+    query: () => t('The part after ? or # can hold names, search words or a session ID.'),
+    code: () => t('Part of this address looks like a code that may belong only to you.'),
+};
+
+/** §27: what a manager sees before the app gets the address of the open page. Focus starts on the safer choice. */
+const Start: React.FC<{ ask: StartAsk; onAnswer: (url: string | null) => void }> = ({ ask, onAnswer }) => {
+    const warnings = addressWarnings(ask);
+    const short = withoutExtras(ask.url);
+    const [cut, setCut] = useState(!!short && warnings.length > 0);
+    const [picture, setPicture] = useState<string | null>(null);
+    useEffect(() => {
+        if (!ask.still) return;
+        const url = URL.createObjectURL(new Blob([ask.still as BlobPart], { type: 'image/jpeg' }));
+        setPicture(url);
+        return () => URL.revokeObjectURL(url);
+    }, [ask.still]);
+    const url = cut && short ? short : ask.url;
+    const ref = useRef<HTMLDivElement>(null);
+    useEscape(() => onAnswer(null));
+    useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('.cl-web-card__actions button')?.focus(); }, []);
+    return (
+        <div ref={ref} className="cl-web-card" role="alertdialog" aria-label={t('Use this as the starting page?')}>
+            <h3>{t('Use this as the starting page?')}</h3>
+            {picture && <img className="cl-web-card__shot" src={picture} alt={t('What you see of the page now')} />}
+            {/* The whole address stays in view; what is left out is struck through. */}
+            <p className="cl-web-card__url">{url}{url !== ask.url && ask.url.startsWith(url) && <s>{ask.url.slice(url.length)}</s>}</p>
+            {warnings.length > 0 && <ul className="cl-web-card__warn" role="note">{warnings.map((w) => <li key={w}>{WARN[w]()}</li>)}</ul>}
+            {short && <label className="cl-web-card__tick"><input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} /><span>{t('Save it without the part after ? or #')}</span></label>}
+            <p className="cl-web-card__small">{t('Everyone who opens this page starts at this address. A struck-out part is not saved.')}</p>
+            <div className="cl-web-card__actions">
+                <ClButton variant="ghost" size="sm" onClick={() => onAnswer(null)}>{t('Cancel')}</ClButton>
+                <ClButton size="sm" onClick={() => onAnswer(url)}>{t('Use this as the starting page')}</ClButton>
+            </div>
+        </div>
+    );
+};
+
 const REASONS: Array<[WebReportReason, () => string]> = [['adult', () => t('Adult or sexual')], ['harmful', () => t('Harmful or violent')], ['scam', () => t('A scam, or it asks for passwords')], ['other', () => t('Something else')]];
 const Report: React.FC<{ host: string; onSend: (r: WebReportReason) => Promise<boolean>; onClose: () => void }> = ({ host, onSend, onClose }) => {
     const [pick, setPick] = useState<WebReportReason | null>(null);
@@ -138,7 +186,7 @@ const Report: React.FC<{ host: string; onSend: (r: WebReportReason) => Promise<b
     );
 };
 
-interface Still { url: string; style: React.CSSProperties }
+interface Still { url: string | null; style: React.CSSProperties }
 /** Keeps the native view on its rectangle, and swaps it for a still picture while something of ours lies over it. */
 function usePagePlacement(c: WebController, ref: React.RefObject<HTMLDivElement | null>, on: boolean, mobile: boolean, radius: number): Still | null {
     const [still, setStill] = useState<Still | null>(null);
@@ -161,7 +209,7 @@ function usePagePlacement(c: WebController, ref: React.RefObject<HTMLDivElement 
             void Promise.race([c.still(), new Promise<null>((ok) => setTimeout(() => ok(null), 150))]).then((b) => {
                 if (mine !== turn) return;
                 waiting = false;
-                if (!b) return;
+                if (!b) { setStill({ url: null, style: {} }); return; }
                 url = URL.createObjectURL(new Blob([b as BlobPart], { type: 'image/jpeg' }));
                 setStill({ url, style: { left: r.x - box.left, top: r.y - box.top, width: r.width, height: r.height, borderRadius: r.radius } });
             });
@@ -171,12 +219,17 @@ function usePagePlacement(c: WebController, ref: React.RefObject<HTMLDivElement 
             const el = ref.current;
             const o = opt.current;
             const box = el?.getBoundingClientRect();
-            const r = o.on && el && box ? pageRect(box, o.mobile, o.radius) : null;
+            let r = o.on && el && box ? pageRect(box, o.mobile, o.radius) : null;
+            // The small window stays where it is and the page ends beside it. Not while it is dragged: the page would
+            // be laid out again at every step, so a still picture stands in until it is let go.
+            const mini = r ? document.querySelector('.mapp-mini:not([data-dragging]):not([data-covered])') : null;
+            if (r && mini) r = cutAround(r, mini.getBoundingClientRect());
             if (!r) cover(false, null, undefined);
             else if (now - lastCheck > (now < closeLook ? 60 : 250)) {
                 lastCheck = now;
                 // Once something is found with the fine grid, only the fine grid may say it is gone: a narrow menu fits between the coarse points.
-                cover(covered(r, now < closeLook || over ? 28 : 90, (x, y) => document.elementFromPoint(x, y), ours(el!)), r, box);
+                cover(covered(r, now < closeLook || over ? 28 : 90, (x, y) => document.elementFromPoint(x, y), ours(el!))
+                    || tooltipOver(r, document.querySelectorAll('[role="tooltip"]')), r, box);
             }
             if (waiting) return;
             const want = over ? null : r;

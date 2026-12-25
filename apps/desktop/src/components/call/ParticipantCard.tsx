@@ -14,6 +14,7 @@ import { usePersistentVolume, usePersistentNsEnabled, useParticipantMetadata, us
 import { useCallPersonalization } from '../../utils/callPersonalizationStore';
 import { speakingShadow } from '../../utils/callPersonalizationStyle';
 import { useParticipantAudio } from '../../hooks/useParticipantAudio';
+import { TooFarMark, useTooFar } from '../../miniapps/abilities/proximity/ui';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useOpenProfile } from '../../contexts/ProfileOpenContext';
 import { useCallServerCtx } from '../../contexts/CallServerCtx';
@@ -127,6 +128,10 @@ export const ParticipantCard = ({
         nsEnabled,
     });
 
+    // Apps: proximity has turned this person down to nothing (miniapps/abilities/proximity). Their camera tile
+    // says the same (VideoTile); a screen share is never touched.
+    const tooFar = useTooFar(p.identity) && !isLocal && !bot;
+
     // Server-moderation flags derived from the reactive `meta` object above
     // (useParticipantMetadata subscribes to ParticipantMetadataChanged, so
     // toggling any server-mute flag re-renders this component automatically).
@@ -231,13 +236,14 @@ export const ParticipantCard = ({
                 avatarId={avatarToUse}
                 token={token}
                 speaking={speaking}
-                silenced={silenced}
+                silenced={silenced || tooFar}
                 roleColor={roleColor}
                 roleSecondary={roleSecondary}
                 onClick={(e) => handleToggle(e)}
                 onContextMenu={handleContextMenu}
                 avatarRef={buttonRef as unknown as React.Ref<HTMLDivElement>}
                 badges={<>
+                    {tooFar && <TooFarMark compact />}
                     {/* Ping + signal bars — local user only, server calls only */}
                     {showLocalPing && isLocal && <LocalPingReadout stats={callStats} />}
                     {/* Server-moderation badges — saturated red so they're
@@ -340,7 +346,7 @@ export const ParticipantCard = ({
             roleColor={roleColor}
             roleSecondary={roleSecondary}
             speaking={isSpeaking && !isLocalMuted && !isMuted && !isLocalDeafened && !isDeafened}
-            dimmed={isMuted || isDeafened || isLocalMuted || isLocalDeafened}
+            dimmed={isMuted || isDeafened || isLocalMuted || isLocalDeafened || tooFar}
             onClick={(e) => handleToggle(e)}
             onContextMenu={handleContextMenu}
             buttonRef={buttonRef}
@@ -370,6 +376,7 @@ export const ParticipantCard = ({
                     ) : null}
             </>}
         >
+            {tooFar && <TooFarMark compact />}
             {ownShareMenu}
             {botMenu}
             {showPopover && !isLocal && !bot && ReactDOM.createPortal(

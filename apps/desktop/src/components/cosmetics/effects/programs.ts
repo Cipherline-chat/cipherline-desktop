@@ -14,6 +14,7 @@ import { hexToHsl, hslToRgb, shade, type HSL } from '../colour';
 import { glowSprite, lvl, sprite, type FxEnv, type FxProgram } from './engine';
 import { simplex3 } from './noise';
 import { monthOne } from './monthOne';
+import { HOLIDAY_EFFECTS } from './holiday';
 
 const TAU = Math.PI * 2;
 const area = (env: FxEnv) => Math.max(0.35, Math.min(1.6, (env.w * env.h) / (340 * 470)));
@@ -969,4 +970,5 @@ export const EFFECT_PROGRAMS: Readonly<Record<string, FxProgram<any>>> = {
     'ghost-lights': ghostLights,
     'first-snow': firstSnow,
     'month-one': monthOne,
+    ...HOLIDAY_EFFECTS,
 };

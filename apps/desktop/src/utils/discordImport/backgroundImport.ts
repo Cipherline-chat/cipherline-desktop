@@ -284,7 +284,7 @@ async function structurePhase(c: Ctx): Promise<void> {
         if (!live(c)) return;
         if (err instanceof ImportAborted) {
             tellMain(false);
-            set({ phase: 'cancelled', error: i18n.t('Cancelled. Nothing was created.') });
+            set({ phase: 'cancelled', error: i18n.t('Canceled. Nothing was created.') });
             return;
         }
         const st = c.runState;

@@ -57,7 +57,7 @@ export const CustomThemePreview: React.FC<{ theme: Theme; label?: string; compac
                         <i className="ctp-av ctp-av--a" />
                         <div className="ctp-body">
                             <div className="ctp-meta"><b className="ctp-name ctp-name--role">{t('Maya')}</b><span className="ctp-time">{t('Today 9:41')}</span></div>
-                            <p>{tx('New colours are live. Notes at <span>cipherline.chat/themes</span>', undefined, { span: (chunks) => <span className="ctp-link">{chunks}</span> })}</p>
+                            <p>{tx('New colors are live. Notes at <span>cipherline.chat/themes</span>', undefined, { span: (chunks) => <span className="ctp-link">{chunks}</span> })}</p>
                         </div>
                     </div>
                     <div className="ctp-msg ctp-msg--mention">

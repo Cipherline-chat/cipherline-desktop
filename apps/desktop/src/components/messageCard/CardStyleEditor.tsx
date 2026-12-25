@@ -147,7 +147,7 @@ function StopRows({ stops, label, onChange }: { stops: CardGradientStop[]; label
                 </div>
             ))}
             {stops.length < CARD_LIMITS.stops.max && (
-                <button type="button" className="cse-add" onClick={() => onChange(even([...stops, { color: stops[stops.length - 1].color, at: 100 }]))}>{i18n.t('+ Add a colour')}</button>
+                <button type="button" className="cse-add" onClick={() => onChange(even([...stops, { color: stops[stops.length - 1].color, at: 100 }]))}>{i18n.t('+ Add a color')}</button>
             )}
         </div>
     );
@@ -210,9 +210,9 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                     if (k === 'solid') return set({ background: { type: 'solid', color: bg?.type === 'solid' ? bg.color : '#131a30' } });
                     if (k === 'gradient') return set({ background: { type: 'linear', angle: 135, stops: [{ color: '#1d2b64', at: 0 }, { color: '#0f3b3a', at: 100 }] } });
                     return set({ background: PATTERNS.stripes('#ffffff0d', '#00000000', 10) });
-                }} options={[{ v: 'none', label: i18n.t('None') }, { v: 'solid', label: i18n.t('Colour') }, { v: 'gradient', label: i18n.t('Gradient') }, { v: 'pattern', label: i18n.t('Pattern') }]} />
+                }} options={[{ v: 'none', label: i18n.t('None') }, { v: 'solid', label: i18n.t('Color') }, { v: 'gradient', label: i18n.t('Gradient') }, { v: 'pattern', label: i18n.t('Pattern') }]} />
                 {bg?.type === 'solid' && (
-                    <CardColorField label={i18n.t('Background colour')} value={bg.color} onChange={(c) => set({ background: { type: 'solid', color: c } })} />
+                    <CardColorField label={i18n.t('Background color')} value={bg.color} onChange={(c) => set({ background: { type: 'solid', color: c } })} />
                 )}
                 {bg && bg.type !== 'solid' && bgKind === 'gradient' && (
                     <>
@@ -227,7 +227,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                         )}
                         <StopRows
                             stops={bg.stops}
-                            label={i18n.t('Gradient colour')}
+                            label={i18n.t('Gradient color')}
                             onChange={(stops) => set({ background: { ...bg, stops } as CardBackground })}
                         />
                     </>
@@ -238,11 +238,11 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                             <Chips label={i18n.t('Pattern')} value={bg.type === 'repeating-radial' ? 'rings' : 'stripes'} onChange={(p) => set({ background: PATTERNS[p](bg.stops[0].color, bg.stops[bg.stops.length - 1].color, bg.stops[bg.stops.length - 1].at) })}
                                 options={[{ v: 'stripes', label: i18n.t('Stripes') }, { v: 'rings', label: i18n.t('Rings') }]} />
                         </Row>
-                        <Row label={i18n.t('Colours')}>
-                            <CardColorField label={i18n.t('Pattern colour')} value={bg.stops[0].color} onChange={(c) => set({ background: PATTERNS[bg.type === 'repeating-radial' ? 'rings' : 'stripes'](c, bg.stops[bg.stops.length - 1].color, bg.stops[bg.stops.length - 1].at) })} />
+                        <Row label={i18n.t('Colors')}>
+                            <CardColorField label={i18n.t('Pattern color')} value={bg.stops[0].color} onChange={(c) => set({ background: PATTERNS[bg.type === 'repeating-radial' ? 'rings' : 'stripes'](c, bg.stops[bg.stops.length - 1].color, bg.stops[bg.stops.length - 1].at) })} />
                         </Row>
                         <Row label={i18n.t('Between')}>
-                            <CardColorField label={i18n.t('Pattern gap colour')} value={bg.stops[bg.stops.length - 1].color} onChange={(c) => set({ background: PATTERNS[bg.type === 'repeating-radial' ? 'rings' : 'stripes'](bg.stops[0].color, c, bg.stops[bg.stops.length - 1].at) })} />
+                            <CardColorField label={i18n.t('Pattern gap color')} value={bg.stops[bg.stops.length - 1].color} onChange={(c) => set({ background: PATTERNS[bg.type === 'repeating-radial' ? 'rings' : 'stripes'](bg.stops[0].color, c, bg.stops[bg.stops.length - 1].at) })} />
                         </Row>
                         <Row label={i18n.t('Size')}>
                             <Slider label={i18n.t('Pattern size')} value={bg.stops[bg.stops.length - 1].at} min={CARD_LIMITS.repeatPeriodMin} max={30} unit="%" onChange={(n) => set({ background: PATTERNS[bg.type === 'repeating-radial' ? 'rings' : 'stripes'](bg.stops[0].color, bg.stops[bg.stops.length - 1].color, n) })} />
@@ -262,7 +262,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                     if (k === 'none') return set({}, ['border']);
                     if (k === 'colour') return set({ border: { width: 1, style: 'solid', color: 'theme(accent / 40%)' } });
                     return set({ border: { width: 2, style: 'solid', gradient: { angle: 135, stops: [{ color: 'theme(accent)', at: 0 }, { color: '#a78bfa', at: 100 }] } } });
-                }} options={[{ v: 'none', label: i18n.t('None') }, { v: 'colour', label: i18n.t('Colour') }, { v: 'gradient', label: i18n.t('Gradient') }]} />
+                }} options={[{ v: 'none', label: i18n.t('None') }, { v: 'colour', label: i18n.t('Color') }, { v: 'gradient', label: i18n.t('Gradient') }]} />
                 {border && 'color' in border && (
                     <>
                         <Row label={i18n.t('Width')} hint={Array.isArray(border.width) ? i18n.t('Top, right, bottom, left') : undefined}>
@@ -282,8 +282,8 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                             <Chips label={i18n.t('Border style')} value={border.style} onChange={(st: CardBorderStyle) => set({ border: { ...border, style: st } })}
                                 options={CARD_BORDER_STYLES.map(v => ({ v, label: v[0].toUpperCase() + v.slice(1) }))} />
                         </Row>
-                        <Row label={i18n.t('Colour')}>
-                            <CardColorField label={i18n.t('Border colour')} value={Array.isArray(border.color) ? border.color[0] : border.color} onChange={(c) => set({ border: { ...border, color: c } })} />
+                        <Row label={i18n.t('Color')}>
+                            <CardColorField label={i18n.t('Border color')} value={Array.isArray(border.color) ? border.color[0] : border.color} onChange={(c) => set({ border: { ...border, color: c } })} />
                         </Row>
                     </>
                 )}
@@ -293,7 +293,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                         <Row label={i18n.t('Angle')}><Slider label={i18n.t('Border gradient angle')} value={border.gradient.angle} min={0} max={359} unit="°" onChange={(a) => set({ border: { ...border, gradient: { ...border.gradient, angle: a } } })} /></Row>
                         <StopRows
                             stops={border.gradient.stops}
-                            label={i18n.t('Border colour')}
+                            label={i18n.t('Border color')}
                             onChange={(stops) => set({ border: { ...border, gradient: { ...border.gradient, stops } } })}
                         />
                     </>
@@ -326,7 +326,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                 {shadows.map((sh, i) => (
                     <div className="cse-sub" key={i}>
                         <Row label={i === 0 ? i18n.t('Shadow 1') : i18n.t('Shadow 2')}>
-                            <CardColorField label={i18n.t('Shadow {value} colour', { value: i + 1 })} value={sh.color} onChange={(c) => set({ shadows: shadows.map((x, j) => (j === i ? { ...x, color: c } : x)) })} />
+                            <CardColorField label={i18n.t('Shadow {value} color', { value: i + 1 })} value={sh.color} onChange={(c) => set({ shadows: shadows.map((x, j) => (j === i ? { ...x, color: c } : x)) })} />
                             <button type="button" className="cse-icon-btn" aria-label={i18n.t('Remove shadow {value}', { value: i + 1 })} onClick={() => set(shadows.length > 1 ? { shadows: shadows.filter((_, j) => j !== i) } : {}, shadows.length > 1 ? [] : ['shadows'])}><Trash2 size={14} /></button>
                         </Row>
                         <Row label={i18n.t('Blur')}><Slider label={i18n.t('Shadow {value} blur', { value: i + 1 })} value={sh.blur} min={0} max={CARD_LIMITS.shadowBlur.max} onChange={(n) => set({ shadows: shadows.map((x, j) => (j === i ? { ...x, blur: n } : x)) })} /></Row>
@@ -343,28 +343,28 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
 
             <section className="cse-sec" aria-labelledby="cse-text-h">
                 <h4 id="cse-text-h">{i18n.t('Text')}</h4>
-                <Row label={i18n.t('Colour')} hint={resolved?.notes.textAdjusted ? i18n.t('Adjusted for readability (was {ratio}:1)', { ratio: resolved.notes.textAdjusted.ratio }) : i18n.t('Readers always see it at 3:1 or better')}>
-                    <Chips label={i18n.t('Text colour')} value={style?.text ? 'custom' : 'auto'} onChange={(v) => (v === 'auto' ? set({}, ['text']) : set({ text: '#f4f7ff' }))}
+                <Row label={i18n.t('Color')} hint={resolved?.notes.textAdjusted ? i18n.t('Adjusted for readability (was {ratio}:1)', { ratio: resolved.notes.textAdjusted.ratio }) : i18n.t('Readers always see it at 3:1 or better')}>
+                    <Chips label={i18n.t('Text color')} value={style?.text ? 'custom' : 'auto'} onChange={(v) => (v === 'auto' ? set({}, ['text']) : set({ text: '#f4f7ff' }))}
                         options={[{ v: 'auto', label: i18n.t('Automatic') }, { v: 'custom', label: i18n.t('Custom') }]} />
-                    {style?.text && <CardColorField label={i18n.t('Text colour')} value={style.text} onChange={(c) => set({ text: c })} />}
+                    {style?.text && <CardColorField label={i18n.t('Text color')} value={style.text} onChange={(c) => set({ text: c })} />}
                 </Row>
                 <Row label={i18n.t('Glow')}>
                     <Chips label={i18n.t('Text glow')} value={style?.textGlow ? 'on' : 'off'} onChange={(v) => (v === 'off' ? set({}, ['textGlow']) : set({ textGlow: { color: 'theme(accent / 40%)', blur: 6 } }))}
                         options={[{ v: 'off', label: i18n.t('Off') }, { v: 'on', label: i18n.t('On') }]} />
                     {style?.textGlow && (
                         <>
-                            <CardColorField label={i18n.t('Text glow colour')} value={style.textGlow.color} onChange={(c) => set({ textGlow: { ...style.textGlow!, color: c } })} />
+                            <CardColorField label={i18n.t('Text glow color')} value={style.textGlow.color} onChange={(c) => set({ textGlow: { ...style.textGlow!, color: c } })} />
                             <Slider label={i18n.t('Text glow blur')} value={style.textGlow.blur} min={CARD_LIMITS.textGlowBlur.min} max={CARD_LIMITS.textGlowBlur.max} onChange={(n) => set({ textGlow: { ...style.textGlow!, blur: n } })} />
                         </>
                     )}
                 </Row>
                 <Row label={i18n.t('Align')}>
                     <Chips label={i18n.t('Text alignment')} value={style?.align ?? 'left'} onChange={(a: CardAlign) => set({ align: a })}
-                        options={[{ v: 'left', label: i18n.t('Left') }, { v: 'center', label: i18n.t('Centre') }, { v: 'right', label: i18n.t('Right') }]} />
+                        options={[{ v: 'left', label: i18n.t('Left') }, { v: 'center', label: i18n.t('Center') }, { v: 'right', label: i18n.t('Right') }]} />
                 </Row>
                 <Row label={i18n.t('Headings')}>
                     <Chips label={i18n.t('Heading alignment')} value={style?.headingAlign ?? style?.align ?? 'left'} onChange={(a: CardAlign) => set({ headingAlign: a })}
-                        options={[{ v: 'left', label: i18n.t('Left') }, { v: 'center', label: i18n.t('Centre') }, { v: 'right', label: i18n.t('Right') }]} />
+                        options={[{ v: 'left', label: i18n.t('Left') }, { v: 'center', label: i18n.t('Center') }, { v: 'right', label: i18n.t('Right') }]} />
                 </Row>
                 <Row label={i18n.t('Spacing')}>
                     <Slider label={i18n.t('Letter spacing')} value={style?.letterSpacing ?? 0} min={CARD_LIMITS.letterSpacing.min} max={CARD_LIMITS.letterSpacing.max} step={0.1} onChange={(n) => set({ letterSpacing: n })} />
@@ -377,7 +377,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                     options={[{ v: 'off', label: i18n.t('Off') }, { v: 'on', label: i18n.t('On') }]} />
                 {style?.stripe && (
                     <>
-                        <CardColorField label={i18n.t('Stripe colour')} value={style.stripe.color} onChange={(c) => set({ stripe: { ...style.stripe!, color: c } })} noAlpha />
+                        <CardColorField label={i18n.t('Stripe color')} value={style.stripe.color} onChange={(c) => set({ stripe: { ...style.stripe!, color: c } })} noAlpha />
                         <Row label={i18n.t('Width')}><Slider label={i18n.t('Stripe width')} value={style.stripe.width} min={CARD_STRIPE_LIMITS.min} max={CARD_STRIPE_LIMITS.max} onChange={(n) => set({ stripe: { ...style.stripe!, width: n } })} /></Row>
                     </>
                 )}
@@ -433,9 +433,9 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
             {(notes?.textAdjusted || notes?.backgroundDropped || notes?.autoText) && (
                 <p className="cse-note" role="status">
                     <Info size={13} />
-                    {notes.backgroundDropped ? i18n.t('No text colour can be read on this background, so readers see it without the background.')
-                        : notes.textAdjusted ? i18n.t('Text colour adjusted for readability: it was {ratio}:1 against the card, so readers see it lightened or darkened to at least 3:1.', { ratio: notes.textAdjusted.ratio })
-                            : i18n.t('The text colour is chosen automatically so it stays readable on this background.')}
+                    {notes.backgroundDropped ? i18n.t('No text color can be read on this background, so readers see it without the background.')
+                        : notes.textAdjusted ? i18n.t('Text color adjusted for readability: it was {ratio}:1 against the card, so readers see it lightened or darkened to at least 3:1.', { ratio: notes.textAdjusted.ratio })
+                            : i18n.t('The text color is chosen automatically so it stays readable on this background.')}
                 </p>
             )}
             <div className="cse-body">

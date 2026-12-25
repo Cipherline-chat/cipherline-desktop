@@ -9,8 +9,10 @@ import { isVideoId } from './youtubeProtocol';
 
 export const MEDIA_METHODS = [
     'media.youtube.load', 'media.youtube.play', 'media.youtube.pause', 'media.youtube.seek',
-    'media.youtube.rate', 'media.youtube.close', 'media.youtube.info',
+    'media.youtube.rate', 'media.youtube.close', 'media.youtube.info', 'media.youtube.thumbs', 'media.youtube.makeRoom', 'media.youtube.hands',
 ] as const;
+/** The most pictures one `media.youtube.thumbs` asks for (contract §24). */
+export const THUMBS_MAX = 20;
 export type MediaMethod = typeof MEDIA_METHODS[number];
 
 export const MAX_SECONDS = 86_400; // the shared bridge schema's limit
@@ -18,10 +20,12 @@ export const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 export type MediaRequest =
     | { m: 'media.youtube.load'; p: { video_id: string; start?: number } }
-    | { m: 'media.youtube.play' | 'media.youtube.pause' | 'media.youtube.close'; p: undefined }
+    | { m: 'media.youtube.play' | 'media.youtube.pause' | 'media.youtube.close' | 'media.youtube.hands'; p: undefined }
     | { m: 'media.youtube.seek'; p: { seconds: number } }
     | { m: 'media.youtube.rate'; p: { rate: number } }
-    | { m: 'media.youtube.info'; p: { video_id: string } };
+    | { m: 'media.youtube.info'; p: { video_id: string } }
+    | { m: 'media.youtube.thumbs'; p: { ids: string[] } }
+    | { m: 'media.youtube.makeRoom'; p: { on: boolean; height?: number } };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const only = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).every((k) => keys.includes(k));
@@ -41,6 +45,7 @@ export function parseMediaRequest(m: string, p: unknown): MediaRequest | null {
         case 'media.youtube.play':
         case 'media.youtube.pause':
         case 'media.youtube.close':
+        case 'media.youtube.hands':
             // No params. `{}` is tolerated as "no params"; anything inside it is not.
             if (p !== undefined && !(isObj(p) && Object.keys(p).length === 0)) return null;
             return { m, p: undefined };
@@ -53,6 +58,13 @@ export function parseMediaRequest(m: string, p: unknown): MediaRequest | null {
         case 'media.youtube.info':
             if (!isObj(p) || !only(p, ['video_id']) || !isVideoId(p.video_id)) return null;
             return { m, p: { video_id: p.video_id } };
+        case 'media.youtube.thumbs':
+            if (!isObj(p) || !only(p, ['ids']) || !Array.isArray(p.ids) || p.ids.length < 1 || p.ids.length > THUMBS_MAX || !p.ids.every(isVideoId)) return null;
+            return { m, p: { ids: [...new Set(p.ids as string[])] } };
+        case 'media.youtube.makeRoom':
+            if (!isObj(p) || !only(p, ['on', 'height']) || typeof p.on !== 'boolean') return null;
+            if (p.height !== undefined && !(Number.isInteger(p.height) && (p.height as number) >= 0 && (p.height as number) <= 4000)) return null;
+            return { m, p: { on: p.on, ...(p.height !== undefined ? { height: p.height as number } : {}) } };
         default:
             return null;
     }

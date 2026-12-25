@@ -107,6 +107,8 @@ export interface ModelInput {
     /** Per-channel level overrides (channel id → level); see BadgeInput.channelNotifMode. */
     channelNotifPrefs?: Record<string, NotifMode>;
     activeChannelId: string | null;
+    /** The channel of the app open in this server: its row shows nothing either (contract §25). */
+    openAppChannelId?: string | null;
 }
 
 export const channelKey = (channelId: string) => `ch:${channelId}`;
@@ -129,7 +131,7 @@ export function buildUnreadModel(i: ModelInput): Map<string, ModelEntry> {
         serverNotifMode: i.serverNotifMode,
         channelNotifMode: i.channelNotifPrefs?.[id],
         channelMuted: i.mutedChannelIds?.has(id) ?? false,
-        active: i.activeChannelId === id,
+        active: i.activeChannelId === id || i.openAppChannelId === id,
     });
     const mentionsOf = (id: string) => i.mentionCounts?.[id] ?? 0;
 

@@ -94,4 +94,34 @@ describe.skipIf(!runnable)('a hostile website in the web slot (real Electron)', 
         expect(o.followed).toEqual({ 'real click on a link': ['https://club.org/page2?x=1'], 'real click on a link of a slow website': ['https://club.org/slow?x=2'], 'script clicks the link by itself': [], 'typed search': [], 'real click after typing': [] });
         expect(o.searchUrl).toBe('https://club.org/search?q=my+secret');
     }, 200_000);
+
+    it('the picture on a card is of a new view, or there is none (§27)', () => {
+        const o = run({ WEB_ONLY: 'picture' });
+        type S = { got: boolean; ms: number; size?: number; width?: number; height?: number; rgb?: number[] };
+        const p = o.picture as Record<string, S> & { memberSees: string; memberViewKept: boolean; memberFocus: boolean[][]; ownerTyped: string; twoAtOnce: boolean[]; viewsLeft: number; requestsToEvil: number };
+        expect(p.memberSees, 'the member typed').toMatch(/rgb\(238, 0, 0\)/);
+        expect(p.mine.got).toBe(true); expect(p.mine.rgb![1], 'green: nothing of the member\'s view').toBeGreaterThan(p.mine.rgb![0] + 60);
+        expect(p.memberViewKept).toBe(true); expect(p.memberFocus, 'the page being used keeps the keyboard').toEqual([[false, true], [false, true]]); expect(p.ownerTyped, 'the keyboard stays with Cipherline').toBe('abc');
+        for (const k of ['rich', '/hopok?n=3']) { expect(p[k], k).toMatchObject({ got: true, width: 640, height: 360 }); expect(p[k].size).toBeLessThanOrEqual(150 * 1024); }
+        for (const k of ['/blank', '/banner', '/adult-meta', '/adult-header', '/refuse', '/broken', '/to-login', '/to-evil', '/to-lan', '/hop?n=3', 'https://evil.example.org/x', '/login', 'outsideWithin']) expect(p[k].got, k).toBe(false);
+        for (const k of ['rich', '/hang', '/forever', '/blank']) expect(p[k].ms, k).toBeLessThan(10_000);
+        expect(p.twoAtOnce).toEqual([false, true]); expect(p.viewsLeft).toHaveLength(1); expect(p.requestsToEvil).toBe(0);
+        quiet(o);
+    }, 200_000);
+
+    it('a new starting page: the address comes with what is known about it (§27)', () => {
+        const o = run({ WEB_ONLY: 'start' });
+        type P = { url: string; link: boolean; typed: boolean } | null;
+        const s = o.start as { asOpened: P; afterALink: P; scriptJustBefore: P; veryLong: number | null; strange: string; afterTyping: P; redirects: P; altKeys: string[]; altScrollOnly: string };
+        expect(s.asOpened).toEqual({ url: 'https://club.org/nav', link: true, typed: false });
+        expect(s.afterALink).toEqual({ url: 'https://club.org/page2?x=1', link: true, typed: false });
+        expect(s.scriptJustBefore).toEqual({ url: 'https://club.org/changed?sid=abc123', link: false, typed: false });
+        expect(s.veryLong === null || s.veryLong > 2048).toBe(true);
+        expect(s.strange).toMatch(/^https:\/\/club\.org\/[\x21-\x7e]+$/);
+        expect(s.afterTyping).toMatchObject({ url: 'https://club.org/search?q=my+secret', typed: true, link: false });
+        expect(s.redirects?.url).toBe('https://club.org/rich');
+        expect(s.altKeys).toEqual(['https://club.org/nav', 'https://club.org/page2?x=1', 'https://club.org/nav']);
+        expect(s.altScrollOnly).toBe('https://club.org/page2');
+        quiet(o);
+    }, 200_000);
 });

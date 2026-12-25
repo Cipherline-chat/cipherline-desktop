@@ -1,0 +1,11 @@
+/* Settings → Privacy → Connections (§31.5). Sits in an sd-card; colors are the settings ones. */
+.mapp-conn-note { margin: 8px 0 0; font-size: 13px; color: var(--cl-muted); }
+.mapp-conn-list, .mapp-conn-lines { list-style: none; margin: 0; padding: 0; }
+.mapp-conn-app { padding: 12px 0; border-top: 1px solid var(--cl-border); }
+.mapp-conn-app:first-child { border-top: none; }
+.mapp-conn-name { font-weight: 700; font-size: 14px; color: var(--cl-text); overflow-wrap: anywhere; }
+.mapp-conn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.mapp-conn-what { flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--cl-muted); overflow-wrap: anywhere; }
+.mapp-conn-hide { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.mapp-conn-said { margin: 8px 0 0; font-size: 12px; color: var(--cl-muted); }
+.mapp-conn-said:empty { display: none; }

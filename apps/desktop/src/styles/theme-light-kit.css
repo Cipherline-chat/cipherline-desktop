@@ -342,15 +342,6 @@
 :where(:root[data-scheme="light"]) .cl-allclear-head {
     color: var(--cl-ok-text)
 }
-:where(:root[data-scheme="light"]) .cl-invite-card {
-    box-shadow: 0 2px 10px rgb(var(--cl-shade-rgb) / .28)
-}
-:where(:root[data-scheme="light"]) .cl-invite-eyebrow {
-    color: var(--cl-lume-text)
-}
-:where(:root[data-scheme="light"]) .cl-invite-err {
-    color: var(--cl-flash-text)
-}
 :where(:root[data-scheme="light"]) .cl-sn-card {
     box-shadow: 0 2px 10px rgb(var(--cl-shade-rgb) / .28)
 }

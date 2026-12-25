@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useAppsClosed } from '../miniapps/usable';
+import { miniappsSessionToken } from '../miniapps/cards/sendCard';
+import { useSyncExternalStore } from 'react';
+import { activityToShow, appStatus } from '../miniapps/abilities/status/store';
 import { Gamepad2, Plus, X, RefreshCw, EyeOff, Trash2, PlayCircle, ListTree, Radio, Users } from 'lucide-react';
 import { type GameSettingsHook } from '../hooks/useGameSettings';
 import { ClToggle, ClButton, ClInput, ClSelect } from './cl';
@@ -47,6 +51,7 @@ function useTick(active: boolean): number {
 
 
 const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSettings, currentGame, currentGameProcess, onIgnoreCurrentGame, currentGameDetail = null, currentGameSource = null }) => {
+    const appsClosed = useAppsClosed(miniappsSessionToken());
     // Egg: the "nothing detected" hint rotates by day (the plain line is always first in the pool).
     const noGameLine = usePlayfulLine(i18n.tDynamic(NO_GAME_POOL[0]), NO_GAME_POOL, dayNumber(new Date()));
     const { settings, setShowGameActivity, setShareGameDetails, addCustomGame, removeCustomGame, addIgnoredProcess, removeIgnoredProcess } = gameSettings;
@@ -87,7 +92,10 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
     const exeLabel = currentGameProcess && !currentGameProcess.startsWith('rpc:') ? `${currentGameProcess}.exe` : null;
     const localLines = currentGame ? detailLines(currentGameDetail, now) : [];
     const shareDetails = settings.shareGameDetails !== false;
-    const shared = sharedPreviewLines(currentGame, currentGameDetail, settings.showGameActivity, shareDetails, now);
+    // An app's status (apps contract §38) shows before a detected game.
+    const app = useSyncExternalStore(appStatus.subscribe, appStatus.current);
+    const mine = activityToShow({ game: currentGame, detail: currentGameDetail }, settings.showGameActivity ? app : null);
+    const shared = sharedPreviewLines(mine.game, mine.detail, settings.showGameActivity, shareDetails, now);
 
     const customGameProcessNames = new Set(settings.customGames.map(g => g.processName));
     const ignoredSet = new Set(settings.ignoredProcesses);
@@ -170,7 +178,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                         </div>
                     )}
                 </div>
-                {currentGame && (
+                {mine.game && (
                     <div className="sd-row" data-testid="game-share-preview">
                         <span className={`sd-tile${shared ? '' : ' sd-tile--dim'}`}><Users size={16} /></span>
                         <div className="sd-rl">
@@ -181,6 +189,9 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                         </div>
                     </div>
                 )}
+                <p className="sd-sub" data-testid="status-order">{appsClosed
+                    ? i18n.t('One thing shows under your name at a time: your custom status first, then your game, then music or video.')
+                    : i18n.t('One thing shows under your name at a time: your custom status first, then an app you let set it, then your game, then music or video.')}</p>
             </div>
 
             {/* Custom Games */}

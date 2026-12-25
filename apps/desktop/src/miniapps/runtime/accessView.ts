@@ -8,8 +8,8 @@ import { apiUrl } from '../../utils/apiPath';
 import { peekRoster, refreshRoster } from '../../utils/serverRosterCache';
 import { roleFromWire } from '../../components/server/channelPerms/effectivePermissions';
 import { miniappsApi } from '../api';
-import type { AppUserId } from '../contract';
-import { combinedDraft, withAppBase } from '../ui/appPermissions';
+import type { ActionDecl, AppUserId } from '../contract';
+import { combinedDraft, namedActions, withAppBase } from '../ui/appPermissions';
 import { whoCanDo } from '../ui/whoCanDo';
 import type { BridgeAccessView } from './settingsTab';
 
@@ -26,14 +26,17 @@ export const roleColorNum = (c: number | null | undefined): number | null =>
 
 export async function loadAccessView(a: {
     token: string; serverId: string; installId: string; appName: string;
+    /** The app's actions as its manifest names them. */
+    declared: readonly ActionDecl[];
     toAppUserIds: (userIds: string[]) => Promise<Map<string, AppUserId>>;
     memberName: (userId: string) => string | null;
 }): Promise<BridgeAccessView> {
-    const [view, wireRoles, roster] = await Promise.all([
+    const [saved, wireRoles, roster] = await Promise.all([
         miniappsApi.access(a.token, a.installId),
         axios.get(apiUrl`/servers/${a.serverId}/roles`, { headers: { Authorization: `Bearer ${a.token}` } }).then(r => (r.data ?? []) as WireRole[]),
         refreshRoster(a.serverId, a.token).catch(() => peekRoster(a.serverId)),
     ]);
+    const view = { ...saved, actions: namedActions(saved.actions, a.declared) };
     const roles = withAppBase(wireRoles.map(roleFromWire));
     const colors = new Map(wireRoles.map(r => [r.role_id, roleColorNum(r.color)]));
     const members = (roster?.members ?? []).map(m => ({ user_id: m.user_id, name: m.nickname || m.username, role_ids: m.role_ids }));

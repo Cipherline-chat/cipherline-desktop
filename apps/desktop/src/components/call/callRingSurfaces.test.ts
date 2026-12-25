@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
  *   VideoTile.tsx         border overlay, camera-off centre avatar, name-pill avatar
  *   ScreenShareGate.tsx   the "click to watch" card border
  *   FloatingHuddleCard.tsx  the floating call card's rows
- *   SpeakingRing.tsx      used by ServerContextPanel's two voice/Calls rosters
+ *   SpeakingRing.tsx      used by the people under a call in the channel list (server/calls/CallPeople)
  */
 const COMPONENTS = join(__dirname, '..');
 
@@ -39,7 +39,7 @@ describe('speaking indicators use the ring-colour resolver', () => {
         const consumers = files.filter(f => /useFastIsSpeaking\(|useIsCallParticipantSpeaking\(|<SpeakingRing\b/.test(readFileSync(f, 'utf8')));
         // Sanity: the scan actually finds the known surfaces.
         const names = consumers.map(f => relative(COMPONENTS, f));
-        for (const known of ['call/ParticipantCard.tsx', 'call/VideoTile.tsx', 'call/ScreenShareGate.tsx', 'call/FloatingHuddleCard.tsx', 'server/ServerContextPanel.tsx']) {
+        for (const known of ['call/ParticipantCard.tsx', 'call/VideoTile.tsx', 'call/ScreenShareGate.tsx', 'call/FloatingHuddleCard.tsx', 'server/calls/CallPeople.tsx']) {
             expect(names).toContain(known);
         }
         const missing = consumers.filter(f => {
@@ -55,8 +55,8 @@ describe('speaking indicators use the ring-colour resolver', () => {
         expect(src).toMatch(/speakingShadow\(ring_color/);
     });
 
-    it('both server rosters go through SpeakingRing with a glow, not a class', () => {
-        const src = read('server/ServerContextPanel.tsx');
+    it('the call rows of the channel list go through SpeakingRing with a glow, not a class', () => {
+        const src = read('server/calls/CallPeople.tsx'); // a person's row, and the faces on "N more"
         expect((src.match(/<SpeakingRing\b/g) ?? []).length).toBe(2);
         expect(src).not.toMatch(/speakingClassName/);
     });
@@ -82,7 +82,7 @@ describe('speaking indicators use the ring-colour resolver', () => {
     });
 
     it('no profile-theme tint on any call surface (owner removed it from call lists and DM calls, 2026-10-25)', () => {
-        for (const rel of ['call/ParticipantCard.tsx', 'call/FloatingHuddleCard.tsx', 'call/VideoTile.tsx', 'server/ServerContextPanel.tsx']) {
+        for (const rel of ['call/ParticipantCard.tsx', 'call/FloatingHuddleCard.tsx', 'call/VideoTile.tsx', 'server/calls/CallPeople.tsx', 'server/calls/CallChannelRow.tsx']) {
             expect(read(rel)).not.toMatch(/theme(Row|Tile)Background|VoiceRowTint/);
         }
     });
@@ -131,7 +131,7 @@ const RING_DRAWERS = [
 ];
 /** Files that mention speaking but paint nothing in the speaker's colour. Each needs a reason. */
 const NO_RING_PAINT: Record<string, string> = {
-    'components/server/ServerContextPanel.tsx': 'draws its rosters only through <SpeakingRing> (asserted above: exactly 2)',
+    'components/server/calls/CallPeople.tsx': 'draws its people only through <SpeakingRing> (asserted above: exactly 2)',
     'components/CallPane.tsx': 'CallSpeakingReporter only feeds the isSpeaking map up to the host; no pixels',
     'hooks/useSpeakerPromotion.ts': 'reads who is speaking only to ORDER tiles (promote/demote with hysteresis) in the grid and the focused-view strip; paints nothing',
     'components/SidebarConference.tsx': 'pushes speaking into callSpeakingStore / tray / call-media presence / active-speaker ordering; every visible ring is drawn by the tiles and cards it renders',
@@ -177,7 +177,7 @@ const NOT_THE_SPEAKING_RING: Array<{ file: string; snippet: string; why: string 
 describe('speaking sweep: nothing paints a speaking colour behind the resolver\'s back', () => {
     it('the scan sees the known surfaces (guards the sweep itself against rotting)', () => {
         const seen = mentioningSpeaking.map(rel);
-        for (const f of [...RING_DRAWERS, 'components/server/ServerContextPanel.tsx', 'components/SidebarConference.tsx', 'components/CallPane.tsx']) expect(seen).toContain(f);
+        for (const f of [...RING_DRAWERS, 'components/server/calls/CallPeople.tsx', 'components/SidebarConference.tsx', 'components/CallPane.tsx']) expect(seen).toContain(f);
         expect(logicFiles.length).toBeGreaterThan(200);
         expect(cssFiles.length).toBeGreaterThan(5);
     });

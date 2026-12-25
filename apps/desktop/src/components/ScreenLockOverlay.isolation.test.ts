@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -199,5 +201,31 @@ describe('Screen Lock isolation', () => {
         render(true);
         render(false);
         expect($('#curtain').hasAttribute('inert')).toBe(true);
+    });
+});
+
+describe('Screen Lock window buttons', () => {
+    it("Next's caption bar (a child of <body>) stays usable while locked", () => {
+        const shim = readFileSync(resolve(__dirname, '../../../desktop-host/shim/electron-api.js'), 'utf8');
+        const mount = shim.slice(shim.indexOf("bar.id = 'cl-next-caption';"), shim.indexOf("btn('"));
+        expect(mount).toContain("bar.setAttribute('data-lock-exempt', '');");
+        const bar = document.createElement('div');
+        bar.id = 'late-toast';
+        bar.setAttribute('data-lock-exempt', '');
+        bar.innerHTML = '<button>Close</button>';
+        document.body.appendChild(bar);
+        render(true);
+        expect(isInert(bar.querySelector('button'))).toBe(false);
+    });
+
+    it('the Linux fallback buttons are drawn on the lock screen itself', () => {
+        act(() => {
+            root.render(React.createElement(ScreenLockOverlay, {
+                screenLock: lockStub(),
+                windowControls: React.createElement('button', { id: 'win-close' }, 'Close'),
+            }));
+        });
+        expect(overlay()?.contains($('#win-close'))).toBe(true);
+        expect(isInert($('#win-close'))).toBe(false);
     });
 });

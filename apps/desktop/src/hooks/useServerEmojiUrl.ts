@@ -85,12 +85,24 @@ export function useServerEmojiUrls(
             const u = peekEmojiUrl(r.attachmentId);
             if (u) batcher.resolve(r.attachmentId, u);
         }
-        void loadEmojiUrls(toLoad, token, 'visible').then(results => {
-            // Failures still count as settled, so the final publish is not
-            // held back waiting for an emoji that will never arrive.
-            results.forEach((u, i) => { if (!u) batcher.fail(toLoad[i].attachmentId); });
-        });
-        return () => { unsubs.forEach(u => u()); batcher.dispose(); };
+        let alive = true;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const load = (wanted: EmojiImageRef[], attempt: number) => {
+            void loadEmojiUrls(wanted, token, 'visible').then(results => {
+                if (!alive) return;
+                const failed = wanted.filter((_, i) => !results[i]);
+                // Failures still count as settled, so the final publish is not
+                // held back waiting for an emoji that will never arrive.
+                failed.forEach(r => batcher.fail(r.attachmentId));
+                // Retried like the single-emoji hook; a success reaches the
+                // batcher through the subscription above.
+                if (failed.length && attempt < RETRY_DELAYS_MS.length) {
+                    timer = setTimeout(() => load(failed, attempt + 1), RETRY_DELAYS_MS[attempt]);
+                }
+            });
+        };
+        load(toLoad, 0);
+        return () => { alive = false; if (timer) clearTimeout(timer); unsubs.forEach(u => u()); batcher.dispose(); };
     }, [stableRefs, key, token, flushMs]);
 
     // Before the first publish for this emoji set, whatever is already in

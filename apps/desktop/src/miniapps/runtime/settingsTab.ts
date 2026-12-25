@@ -7,6 +7,8 @@
  *   access.get          Manage. Who holds Use, Manage and each action, from what is SAVED (runtime/accessView.ts).
  *   ui.openPermissions  Manage + click. App Settings on Permissions.
  *   ui.openSettings     Manage + click. App Settings on the app's tab.
+ *   ui.unsaved          Manage. The settings page holds changes that are not saved: App Settings asks before it closes.
+ *   ui.ownSettings      Manage. The settings page draws the declared settings itself: App Settings leaves them out.
  *   chat.copyLink       chat.post_card + click. The host builds the app link and writes it to the clipboard.
  *
  * Manage is per install (`/installs/:id/me` → `can_manage`), the same thing that lets a member open App Settings.
@@ -30,6 +32,10 @@ export interface SettingsTabDeps {
     settings: () => Record<string, boolean | number | string>;
     /** Opens App Settings on a tab (or switches tabs when this frame is inside it). */
     openAppSettings: (tab: AppSettingsTabName, action?: string) => void;
+    /** The settings page only: whether it holds changes that are not saved. Elsewhere there is nothing to guard. */
+    setUnsaved?: (unsaved: boolean) => void;
+    /** The settings page only: it draws the declared settings itself. */
+    ownSettings?: () => void;
     loadAccess: () => Promise<BridgeAccessView>;
     /** Writes text to the clipboard; false when the system refused. */
     copyText: (text: string) => Promise<boolean>;
@@ -61,9 +67,12 @@ export function createSettingsTabHandlers(d: SettingsTabDeps): Record<string, Ha
         'access.get': async () => { manager(); return d.loadAccess(); },
         'ui.openPermissions': async p => { manager(); d.openAppSettings('permissions', typeof p.action === 'string' ? p.action : undefined); },
         'ui.openSettings': async () => { manager(); d.openAppSettings('settings'); },
+        'ui.unsaved': async p => { manager(); d.setUnsaved?.(p.unsaved === true); },
+        'ui.ownSettings': async () => { manager(); d.ownSettings?.(); },
         'chat.copyLink': async p => {
             const problem = Miniapps.appLinkTitleProblem(p.title) ?? Miniapps.appLinkPayloadProblem(p.payload);
             if (problem) throw new MiniappError('MINIAPP_BAD_REQUEST', problem);
+            if (Miniapps.usesHostKey(p.payload)) throw new MiniappError('MINIAPP_BAD_REQUEST', 'keys starting with $ belong to Cipherline');
             const link = Miniapps.buildAppLink(d.installId, p.title as string, p.payload);
             const copied = await d.copyText(link);
             if (copied) d.notice('copied');

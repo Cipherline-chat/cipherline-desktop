@@ -177,7 +177,7 @@ export const ReadabilityCards: React.FC = () => {
                 <Row first icon={<ScanLine size={16} />} title={t('Always show focus outline')} desc={t('A strong ring around whatever has focus, also after a mouse click. Off keeps the ring for keyboard use only.')}>
                     <ClToggle checked={prefs.focus === 'on'} onChange={v => set('focus', v ? 'on' : 'off')} aria-label={t('Always show focus outline')} />
                 </Row>
-                <Row icon={<Link2 size={16} />} title={t('Underline links')} desc={t('Links in messages are always underlined, not only coloured.')}>
+                <Row icon={<Link2 size={16} />} title={t('Underline links')} desc={t('Links in messages are always underlined, not only colored.')}>
                     <ClToggle checked={prefs.links === 'on'} onChange={v => set('links', v ? 'on' : 'off')} aria-label={t('Underline links')} />
                 </Row>
             </div>

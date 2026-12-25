@@ -20,7 +20,7 @@ const base = (over: Partial<BundleInput> = {}): BundleInput => ({
     category: 'screen_share', trigger: 'manual', now: NOW, system: SYSTEM,
     settings: buildSettingsSnapshot({ hardwareAcceleration: true }),
     entitlement: null, perfLog: [], webrtc: null, recentErrors: [],
-    scrub: { sensitiveTerms: ['dawson_kraai', 'nightowl42'], homeDir: 'C:\\Users\\Dawson' },
+    scrub: { sensitiveTerms: ['alex_rivera', 'nightowl42'], homeDir: 'C:\\Users\\Alex' },
     ...over,
 });
 const ev = (agoS: number, kind: string, detail?: CallEventInput['detail']): CallEventInput => ({ t: NOW - agoS * 1000, kind, ...(detail ? { detail } : {}) });
@@ -116,7 +116,7 @@ describe('size trimming keeps the share context', () => {
 });
 
 describe('PRIVACY: a hostile producer cannot smuggle addresses, candidates, SIDs or names into the new events', () => {
-    const SECRETS = ['203.0.113.77', '192.168.1.20', '2001:db8::dead:beef', 'TR_RealSid123', 'PA_ident77', 'dawson_kraai', 'nightowl42', 'candidate:842163049'];
+    const SECRETS = ['203.0.113.77', '192.168.1.20', '2001:db8::dead:beef', 'TR_RealSid123', 'PA_ident77', 'alex_rivera', 'nightowl42', 'candidate:842163049'];
     it('nested values and non-identifier keys are dropped by the builder; oversized strings too', () => {
         const hostile = [
             ev(5, 'share_net', { share_ref: REF, kbps: 1, remote_address: 'x' }),
@@ -130,7 +130,7 @@ describe('PRIVACY: a hostile producer cannot smuggle addresses, candidates, SIDs
     });
 
     it('the scrubber is the last line of defence: a planted address or name in a string value is still removed', () => {
-        const events = [ev(5, 'share_rx_start', { share_ref: REF, decoder: 'dawson_kraai on 203.0.113.77 TR_RealSid123' })];
+        const events = [ev(5, 'share_rx_start', { share_ref: REF, decoder: 'alex_rivera on 203.0.113.77 TR_RealSid123' })];
         const body = buildDiagnosticReport(base({ pinnedCallEvents: events })).body;
         const text = JSON.stringify(body);
         for (const s of SECRETS) expect(text, s).not.toContain(s);

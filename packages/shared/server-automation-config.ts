@@ -203,8 +203,14 @@ export function validateRoleMenu(input: unknown): ConfigValidation<RoleMenu> {
             const alsoRemove = new Set(((o.also_remove_role_ids as string[]) ?? []).map((x) => x.toLowerCase()));
             for (const r of roles) if (alsoRemove.has(r)) bad('also_remove_role_ids', 'SELF_REMOVE', 'A menu cannot remove a role it also offers.');
         }
-        return o as unknown as RoleMenu;
+        // The two role lists may be left out by a writer (AI connector, template): every reader expects arrays.
+        return withRoleMenuDefaults(o as unknown as RoleMenu);
     });
+}
+
+/** Fill the role lists a stored menu may lack (rows saved before the validator filled them). */
+export function withRoleMenuDefaults(menu: RoleMenu): RoleMenu {
+    return { ...menu, blocked_role_ids: menu.blocked_role_ids ?? [], also_remove_role_ids: menu.also_remove_role_ids ?? [] };
 }
 
 // ------------------------------------------------------------------ onboarding questions → roles (plan 6.4.2)

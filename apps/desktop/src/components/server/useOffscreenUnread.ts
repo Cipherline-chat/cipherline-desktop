@@ -33,9 +33,12 @@ export interface OffscreenUnreadState {
 
 const EMPTY: OffscreenUnreadState = { above: null, below: null };
 
-const readView = (el: HTMLElement): ScrollView => ({
-    scrollTop: el.scrollTop, clientHeight: el.clientHeight, scrollHeight: el.scrollHeight,
-});
+/** What the reader sees of the list. A call's controls lie over its end as frosted glass (index.css "Call strip"): a row
+ *  behind them is not in view, and the empty space that lets the last row scroll clear of them is not list. */
+const readView = (el: HTMLElement): ScrollView => {
+    const covered = parseFloat(getComputedStyle(el).scrollPaddingBottom) || 0;
+    return { scrollTop: el.scrollTop, clientHeight: el.clientHeight - covered, scrollHeight: el.scrollHeight - covered };
+};
 
 /** Flash a row. Restarts cleanly if it is already pulsing (remove → reflow → add). */
 export function pulseElement(el: HTMLElement): void {
@@ -122,7 +125,8 @@ export function useOffscreenUnread({ scroller, model, reducedMotion, onExpandCat
         if (model.size === 0 || typeof requestAnimationFrame !== 'function') { measure(); return; }
         if (!modelRafRef.current) modelRafRef.current = requestAnimationFrame(() => { modelRafRef.current = 0; measure(); });
     }, [model, measure, scroller, scrollToAnchorElement]);
-    useEffect(() => () => { if (modelRafRef.current) cancelAnimationFrame(modelRafRef.current); }, []);
+    // Cleared as well as canceled: a stale id would read as "already planned" and no later unread would be measured until a scroll.
+    useEffect(() => () => { if (modelRafRef.current) { cancelAnimationFrame(modelRafRef.current); modelRafRef.current = 0; } }, []);
 
     // (b) scroll, (c) resize.
     useEffect(() => {

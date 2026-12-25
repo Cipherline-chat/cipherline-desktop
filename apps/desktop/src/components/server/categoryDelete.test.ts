@@ -51,19 +51,10 @@ describe('delete with contents: counts and copy (2026-11-17)', () => {
         expect(isEmptyContents({ channels: 0, subcategories: 0, dividers: 0 })).toBe(true);
     });
 
-    it('"category only" in the Calls panel says where the channels go (the old copy wrongly said they were deleted)', () => {
-        const c = categoryDeleteConfirm({ name: 'Lounges', isSub: false, hasSubcategories: false, isPrivate: null, panel: 'calls' });
-        expect(c.message).toBe('Its Calls channels and dividers move to the top of the Calls panel, outside any category.');
-        const panel = readEn(resolve(__dirname, 'ServerContextPanel.tsx'));
-        expect(panel).not.toContain('All Calls channels inside will also be deleted');
-    });
-
-    it('wiring: both panels delete the subtree in ONE request, never channel by channel', () => {
+    it('wiring: the subtree is deleted in ONE request, never channel by channel', () => {
         const list = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
-        const panel = readEn(resolve(__dirname, 'ServerContextPanel.tsx'));
         const dash = readEn(resolve(__dirname, '../Dashboard.tsx'));
         expect(dash).toContain('/categories/${cat.category_id}/delete-with-contents');
-        expect(panel).toContain('/categories/${cat.category_id}/delete-with-contents');
         const withContents = list.slice(list.indexOf('const deleteCategoryWithContentsNow'), list.indexOf('const requestDeleteCategory'));
         expect(withContents).toContain('onDeleteCategoryWithContentsApi(cat, expectedCounts(contents))');
         expect(withContents).not.toMatch(/for \(|\.forEach\(|onDeleteChannelApi/);
@@ -165,7 +156,7 @@ describe('wiring', () => {
         expect(footer).toContain('{confirmDisabled ? (');
         expect(footer).toContain('<ClButton size="sm" onClick={() => startClose(onCancel)}>Got it</ClButton>');
         // The danger confirm only exists on the other branch.
-        expect(footer.slice(footer.indexOf(') : ('))).toContain('variant="danger"');
-        expect(footer.slice(0, footer.indexOf(') : ('))).not.toContain('variant="danger"');
+        expect(footer.slice(footer.indexOf(') : ('))).toContain("'danger'");
+        expect(footer.slice(0, footer.indexOf(') : ('))).not.toContain('danger');
     });
 });

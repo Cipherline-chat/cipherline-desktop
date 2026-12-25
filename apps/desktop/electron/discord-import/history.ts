@@ -497,7 +497,7 @@ export async function fetchChannelWindow(
                 const wait = Math.max(delays[attempt], e.retryAfterMs ?? 0);
                 if (wait > PAGE_RETRY_MAX_WAIT_MS) throw e;
                 await sleep(wait);
-                if (signal?.aborted) throw new DiscordApiError('aborted', 'Cancelled');
+                if (signal?.aborted) throw new DiscordApiError('aborted', 'Canceled');
             }
         }
     };

@@ -184,6 +184,48 @@ export function setChannelKey(
     return 'stored';
 }
 
+/** Every channel key this device holds, in the stored form (`channel_keys:<id>`): the own-device transfer's `keys:v1` record. */
+export function exportAllChannelKeys(): Record<string, Record<string, { keyHex: string; rotatesAt: string }>> {
+    const out: Record<string, Record<string, { keyHex: string; rotatesAt: string }>> = {};
+    const PREFIX = 'channel_keys:';
+    for (const storeKeyStr of secureStore.keysWithPrefix(PREFIX)) {
+        const channelId = storeKeyStr.slice(PREFIX.length);
+        if (!isValidChannelId(channelId)) continue;
+        const m = getOrLoad(channelId);
+        if (m.size === 0) continue;
+        const byEpoch: Record<string, { keyHex: string; rotatesAt: string }> = {};
+        for (const [epoch, entry] of m.entries()) byEpoch[String(epoch)] = { keyHex: entry.keyHex, rotatesAt: entry.rotatesAt };
+        out[channelId] = byEpoch;
+    }
+    return out;
+}
+
+/**
+ * Install the epochs of a received `keys:v1` record that this device lacks. An epoch already held (same or different key) is left
+ * alone: the registry's arbitration, not a transfer, decides a conflict. Returns the channels that gained at least one epoch.
+ */
+export function installTransferredChannelKeys(
+    channels: Record<string, Record<string, { keyHex?: unknown; rotatesAt?: unknown }>>,
+): { installed: number; channels: string[] } {
+    const gained: string[] = [];
+    let installed = 0;
+    for (const [channelId, epochs] of Object.entries(channels ?? {}).slice(0, 20_000)) {
+        if (!isValidChannelId(channelId) || !epochs || typeof epochs !== 'object') continue;
+        let n = 0;
+        for (const [epochStr, entry] of Object.entries(epochs).slice(0, 1_000)) {
+            const epoch = Number(epochStr);
+            if (!isValidChannelEpoch(epoch) || typeof entry?.keyHex !== 'string' || !/^[0-9a-f]{64}$/i.test(entry.keyHex)) continue;
+            const when = new Date(typeof entry.rotatesAt === 'string' ? entry.rotatesAt : NaN);
+            if (Number.isNaN(when.getTime())) continue;
+            try {
+                if (setChannelKey(channelId, epoch, Buffer.from(entry.keyHex, 'hex').toString('base64'), when) === 'stored') n++;
+            } catch { /* one bad entry never stops the rest */ }
+        }
+        if (n > 0) { installed += n; gained.push(channelId); }
+    }
+    return { installed, channels: gained };
+}
+
 /** SHA-256 fingerprint (base64) of the key we hold for this epoch, or null. */
 export function getChannelKeyFingerprint(channelId: string, epoch: number): string | null {
     const entry = getOrLoad(channelId).get(epoch);

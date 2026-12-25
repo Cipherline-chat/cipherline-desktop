@@ -59,21 +59,15 @@ describe('templateErrorMessage', () => {
 });
 
 describe('buildPreviewTree', () => {
-    it('arranges the fixture like the sidebar and Calls panel will', () => {
+    it('arranges the fixture like the channel list will: calls inside the categories they came in', () => {
         const tree = buildPreviewTree(preview.blueprint);
-        const flat = (groups: ReturnType<typeof buildPreviewTree>['text']) =>
-            groups.map(g => [g.category?.name ?? '(none)', g.channels.map(c => c.name)]);
-        expect(flat(tree.text)).toEqual([
+        expect(tree.map(g => [g.category?.name ?? '(none)', g.channels.map(c => c.name)])).toEqual([
             ['(none)', ['join_and_leave']],
             ['💬 Primary Channels', ['general_chat', 'files_pictures', 'bot_commands']],
             ['📺 Media', ['self_promotion', 'game_clips', 'yt_videos']],
             ['⭐ Special Channels', ['car_discussions', 'memes']],
-            ['🔈Voice Channels', ['music_commands']],
-            ['🔨 Admin stuff', ['private_chat', 'logs']],
-        ]);
-        expect(flat(tree.calls)).toEqual([
-            ['🔈Voice Channels', ['New Channel']],
-            ['🔨 Admin stuff', ['Private Voice']],
+            ['🔈Voice Channels', ['music_commands', 'New Channel']],
+            ['🔨 Admin stuff', ['private_chat', 'logs', 'Private Voice']],
         ]);
     });
 

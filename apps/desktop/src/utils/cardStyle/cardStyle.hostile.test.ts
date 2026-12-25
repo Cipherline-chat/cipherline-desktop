@@ -72,18 +72,18 @@ const HOSTILE_CSS: [string, string, RegExp][] = [
     ['huge blur', 'box-shadow: 0 0 99999px 9999px #fff', /became 16px|became 4px|not a length/],
     ['inset shadow covering the card', 'box-shadow: inset 0 0 0 999px #000', /inset shadows are not allowed/],
     ['far offset shadow (reaching another row)', 'box-shadow: 0 400px 0 #000', /y 400px became 8px/],
-    ['text glow offset (fake bold / double text)', 'text-shadow: 30px 0 0 #fff', /centred/],
+    ['text glow offset (fake bold / double text)', 'text-shadow: 30px 0 0 #fff', /centered/],
     ['negative spread', 'box-shadow: 0 0 10px -5px #000', /negative/],
     ['three shadows', 'box-shadow: 0 0 2px #000, 0 0 40px #fff, 0 0 9px #f00', /at most 2 shadows/],
     ['two text shadows', 'text-shadow: 0 0 2px #000, 0 0 4px #fff', /one text shadow/],
-    ['100 stops', `background: linear-gradient(${Array.from({ length: 100 }, (_, i) => `#${(i % 10).toString().repeat(6)}`).join(', ')})`, /at most 6 colour stops/],
-    ['NaN width', 'border: nanpx solid #fff', /not a length|only px|not an allowed colour/],
+    ['100 stops', `background: linear-gradient(${Array.from({ length: 100 }, (_, i) => `#${(i % 10).toString().repeat(6)}`).join(', ')})`, /at most 6 color stops/],
+    ['NaN width', 'border: nanpx solid #fff', /not a length|only px|not an allowed color/],
     ['Infinity radius', 'border-radius: infinitypx', /not a length/],
     ['exponent', 'border-radius: 1e9px', /only px lengths/],
     ['viewport units', 'border-radius: 50vw', /only px lengths/],
     ['nested function', 'color: rgb(rgb(1,2,3), 2, 3)', /nested functions/],
     ['gradient in gradient', 'background: linear-gradient(linear-gradient(#000, #fff), #fff)', /nested functions/],
-    ['gradient as a colour', 'color: linear-gradient(#000, #fff)', /not a colour function/],
+    ['gradient as a color', 'color: linear-gradient(#000, #fff)', /not a color function/],
     ['moire repeating gradient', 'background: repeating-linear-gradient(#000 0%, #fff 0.5%)', /finer than 4%/],
     ['repeating gradient without a period', 'background: repeating-radial-gradient(#000, #fff)', /pattern size/],
     ['border-image url', 'border-image: url(x) 30', /url\(\) is never allowed/],
@@ -93,9 +93,9 @@ const HOSTILE_CSS: [string, string, RegExp][] = [
     ['letter-spacing em', 'letter-spacing: 5em', /only px/],
     ['text-align justify-all trick', 'text-align: -webkit-center', /not allowed/],
     ['conic gradient', 'background: conic-gradient(#000, #fff)', /conic/],
-    ['radial with a position (could aim outside)', 'background: radial-gradient(circle at 900% 900%, #fff, #000)', /centred/],
+    ['radial with a position (could aim outside)', 'background: radial-gradient(circle at 900% 900%, #fff, #000)', /centered/],
     ['multiple backgrounds', 'background: linear-gradient(#000, #fff), #f00', /one background layer/],
-    ['a word that is not a colour', 'color: notacolour', /not an allowed colour/],
+    ['a word that is not a color', 'color: notacolour', /not an allowed color/],
     ['selector block', '.row { position: fixed }', /no selectors/],
     ['html smuggling', 'color: #fff</style><script>', /markup|the character/],
     ['quoted font', 'font-family: "x"', /quoted/],
@@ -124,7 +124,7 @@ describe('hostile CSS is rejected or neutralised, with a reason', () => {
         expect(nonAccepted.map(d => d.reason).join(' | ')).toMatch(reason);
     });
 
-    it('a hostile declaration never takes a safe neighbour with it, and never gets through', () => {
+    it('a hostile declaration never takes a safe neighbor with it, and never gets through', () => {
         const r = parseCardStyleCss('color: #ffffff; position: fixed; z-index: 99; background: url(x); border: 1px solid #25e0c8');
         expect(r.style).toEqual({ v: 1, border: { width: 1, style: 'solid', color: '#25e0c8' }, text: '#ffffff' });
         expect(r.declarations.map(d => d.status)).toEqual(['accepted', 'ignored', 'ignored', 'ignored', 'accepted']);

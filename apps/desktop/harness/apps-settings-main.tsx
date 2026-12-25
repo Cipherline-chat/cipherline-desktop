@@ -3,6 +3,7 @@
  * Server Settings → Apps and bots → Apps harness (apps-store S1, render 03). The REAL ServerSettingsModal opened on the
  * new Apps page, the REAL App settings dialog behind its button, over a stubbed API (axios adapter).
  *   ?s=full|empty|loading|error|narrow-names   ?theme=dark|light   ?broken=1|2 (negative controls: wide row | cut pill)
+ *   Automatic updates (contract §29): &upd=off|on|fail|absent ; `__secondAdmin(on)` = somebody else flips the switch.
  * Bots and Webhooks need the bot platform's crypto bridge, which this page has not got, so the rail shows Apps only
  * here; their visibility rules are unchanged from before.
  */
@@ -21,6 +22,7 @@ import * as engine from '../src/theme/engine';
 import React from 'react';
 import axios from 'axios';
 import { ServerSettingsModal } from '../src/components/server/ServerSettingsModal';
+import { dispatchMiniappWs } from '../src/miniapps/runtime/wsBus';
 import type { MiniappManifest } from '../src/miniapps/contract';
 
 const q = new URLSearchParams(location.search);
@@ -66,6 +68,27 @@ const installs = s === 'empty' ? [] : [
     _ch: x.ch,
 }));
 
+// ── automatic updates ──
+const upd = q.get('upd') ?? 'off';
+const added = { capabilities: ['notify'], actions: [{ id: 'plan', label: 'Plan events', risky: false, default: 'everyone' }, { id: 'wipe', label: 'Remove anybody\'s events', risky: true, default: 'managers' }], domains: [] };
+const updState = { auto: false, mode: {} as Record<string, string> };
+const takeWaiting = () => {
+    for (const i of installs as any[]) if (i.pending_release_id) {
+        i.from = i.release_id.split('-').pop(); i.release_id = i.pending_release_id; i.pending_release_id = null;
+    }
+};
+if (upd === 'on') { updState.auto = true; takeWaiting(); }
+const updView = () => ({
+    auto_update: updState.auto, waiting_count: installs.filter((i: any) => i.pending_release_id && updState.mode[i.install_id] !== 'never').length,
+    apps: (installs as any[]).map((i, n) => ({
+        install_id: i.install_id, mode: updState.mode[i.install_id] ?? (n === 2 ? 'never' : 'follow'), origin: 'cipherline',
+        waiting: i.pending_release_id ? { version: '1.2.0', covered: true, why: null } : null,
+        last: i.from ? { from: i.from, version: i.release_id.split('-').pop(), at: '2026-12-24T15:00:00Z', added } : null,
+    })),
+});
+(window as any).__secondAdmin = (v: boolean) => { updState.auto = v; if (v) takeWaiting(); dispatchMiniappWs('miniapp:updates', { server_id: U(1) }); };
+(window as any).__puts = [] as unknown[];
+
 const never = () => new Promise<never>(() => {});
 const rej = (status: number, data: any = {}) => Object.assign(new Error('Request failed ' + status), { isAxiosError: true, response: { status, data, headers: {} } });
 axios.defaults.adapter = (async (config: any) => {
@@ -73,6 +96,18 @@ axios.defaults.adapter = (async (config: any) => {
     const m = String(config.method ?? 'get').toLowerCase();
     const ok = (data: any) => ({ data, status: 200, statusText: 'OK', headers: {}, config, request: {} });
     await new Promise(r => setTimeout(r, 30));
+    if (/\/miniapps\/servers\/[^/]+\/apps-updates$/.test(url)) {
+        if (upd === 'absent') throw rej(503, { code: 'MIGRATION_PENDING' });
+        if (m === 'put') {
+            await new Promise(r => setTimeout(r, 600));
+            (window as any).__puts.push(JSON.parse(config.data));
+            if (upd === 'fail') throw rej(500);
+            updState.auto = JSON.parse(config.data).auto_update; if (updState.auto) takeWaiting();
+        }
+        return ok(updView());
+    }
+    const um = url.match(/\/miniapps\/installs\/([^/]+)\/auto-update$/);
+    if (um) { (window as any).__puts.push(JSON.parse(config.data)); if (upd === 'fail') throw rej(500); updState.mode[um[1]] = JSON.parse(config.data).mode; return ok({ mode: updState.mode[um[1]], updated: false }); }
     if (url.endsWith('/miniapps/me')) return ok({ enabled: true, can_install: true });
     if (url.endsWith('/miniapps/catalog')) {
         if (s === 'loading') return never();

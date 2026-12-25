@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "Esto elimina las claves de identidad, los ajustes y el historial local de mensajes de este dispositivo. No se puede deshacer; lo que esté en una copia de seguridad cifrada se podrá restaurar después.\n\nContinúa solo si acabas de elegir «Empezar de cero».",
  "You were mentioned": "Te mencionaron",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "Tu clave de recuperación descifra todo lo que Cipherline guarda en este dispositivo (tu historial de mensajes, los ajustes y la identidad de este dispositivo) y todas las copias de seguridad que ha escrito. Nunca cambia, así que quien obtenga una copia conserva ese acceso.\n\nContinúa solo si acabas de pedir verla. Cipherline nunca te pedirá que la compartas con nadie.",
- "{count} unread": "{count} sin leer"
+ "{count} unread": "{count} sin leer",
+ "Switch Cipherline to Staging builds?": "¿Cambiar Cipherline a las versiones Staging?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Las versiones Staging se publican automáticamente y no se prueban antes de publicarse. A partir de ahora Cipherline las descargará e instalará en este equipo, hasta que vuelvas a Estable.\n\nHazlo solo si te han pedido probar una versión preliminar.",
+ "Switch to Staging": "Cambiar a Staging"
 }

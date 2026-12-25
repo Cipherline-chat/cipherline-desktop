@@ -33,7 +33,7 @@ import { ChannelIconDropdown, ChannelIconRenderer } from './ChannelIconPicker';
 import { ClButton, ClModal, ClInput, ClSegment, ClConfirm, ClSelect } from '../cl';
 import type { PermTier } from './channelPerms/effectivePermissions';
 import { useModalExit } from '../../hooks/useModalExit';
-import { channelPermissionMask } from './roles/permissions';
+import { categoryPermissionMask, categoryPermissionSections } from './roles/permissions';
 import { ChannelPermissionEditor, type CopySource } from './channelPerms/ChannelPermissionEditor';
 import { AccessPresetPicker } from './channelPerms/AccessPresetPicker';
 import { usePermissionData } from './channelPerms/usePermissionData';
@@ -47,9 +47,10 @@ import { channelNameDraftError, CHANNEL_NAME_INPUT_MAX_UNITS } from '../../utils
 import { DIVIDER_LABEL_STYLES, isLabelDividerStyle, normalizeDividerColor, type DividerStyle } from '@cipherline/shared';
 import { ChannelDividerVisual } from './ChannelDividerRow';
 import { LayoutColorPicker } from './LayoutColorPicker';
+import { categoriesInOrder } from './channelTree';
 import { t } from '../../i18n';
 
-const HEADER_STYLE_NAMES: Record<string, string> = { get label() { return t('Centred'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); } };
+const HEADER_STYLE_NAMES: Record<string, string> = { get label() { return t('Centered'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); } };
 
 type Tab = 'overview' | 'permissions';
 
@@ -87,19 +88,21 @@ export const CategoryFormDialog: React.FC<Props> = ({
     const isEdit = !!editing;
     const effectiveKind = editing?.kind ?? kind;
     const isHuddle = effectiveKind === 'huddle';
-    const mask = useMemo(() => channelPermissionMask(effectiveKind), [effectiveKind]);
+    // Whatever it was made as, it can hold text channels and calls: its permissions cover both.
+    const sections = useMemo(() => categoryPermissionSections(), []);
+    const mask = useMemo(() => categoryPermissionMask(), []);
 
     const [tab, setTab] = useState<Tab>(initialTab ?? 'overview');
     const [name, setName] = useState(category?.name ?? '');
     const [iconName, setIconName] = useState<string | null>(category?.icon_name ?? null);
     // Sub-categories: where it sits ('' = top level).
-    // A NEW sub-category always has a parent: one of the top-level text categories.
-    // A parent that is not one (stale id, a sub-category, a Calls category) means
-    // there is no sub-category to make: it is an ordinary category.
+    // A NEW sub-category always has a parent: one of the top-level categories.
+    // A parent that is not one (stale id, a sub-category) means there is no
+    // sub-category to make: it is an ordinary category.
     const [pickedParent, setPickedParent] = useState<string>(() => {
         if (category) return category.parent_category_id ?? '';
         if (!parentCategoryId) return '';
-        const ok = !categories || categories.some(c => c.category_id === parentCategoryId && c.kind === 'text' && !c.parent_category_id);
+        const ok = !categories || categories.some(c => c.category_id === parentCategoryId && !c.parent_category_id);
         return ok ? parentCategoryId : '';
     });
     const isSub = !!pickedParent;
@@ -180,9 +183,8 @@ export const CategoryFormDialog: React.FC<Props> = ({
         if (!token) return [];
         const auth = { headers: { Authorization: `Bearer ${token}` } };
         return [
-            ...(categories ?? [])
+            ...categoriesInOrder(categories ?? [])
                 .filter(c => c.category_id !== editing?.category_id)
-                .sort((a, b) => a.position - b.position)
                 .map(c => ({
                     value: `cat:${c.category_id}`,
                     label: t('Category · {cName}', { cName: c.name }),
@@ -280,12 +282,11 @@ export const CategoryFormDialog: React.FC<Props> = ({
 
     const scopeLabel = name.trim() || (isSub ? 'this sub-category' : t('this category'));
     const noun = isSub ? t('sub-category') : t('category');
-    // "Sits in": the other top-level text categories, or top level.
+    // "Sits in": the other top-level categories, or top level.
     const parentOptions = useMemo(() => [
         { value: '', label: t('Top level (a category)') },
-        ...(categories ?? [])
-            .filter(c => c.kind === 'text' && !c.parent_category_id && c.category_id !== editing?.category_id)
-            .sort((a, b) => a.position - b.position)
+        ...categoriesInOrder(categories ?? [])
+            .filter(c => !c.parent_category_id && c.category_id !== editing?.category_id)
             .map(c => ({ value: c.category_id, label: c.name })),
     ], [categories, editing?.category_id]);
 
@@ -320,6 +321,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                 state={editor}
                 dispatch={dispatch}
                 guard={guard}
+                sectionsOverride={sections}
                 copySources={copySources}
             />
         );
@@ -348,7 +350,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                             <div className="text-[9px] font-mono font-semibold uppercase text-cl-faint truncate m-0" style={{ letterSpacing: '1.3px' }}>
                                 {isSub
                                     ? (isEdit ? (parentCat ? t('Sub-category · in {parentCatName}', { parentCatName: parentCat.name }) : t('Sub-category')) : (parentCat ? t('New Sub-category · in {parentCatName}', { parentCatName: parentCat.name }) : t('New Sub-category')))
-                                    : isEdit ? (isHuddle ? t('Calls Category') : t('Text Category')) : (isHuddle ? t('New Calls Category') : t('New Category'))}
+                                    : isEdit ? (isHuddle ? t('Calls Category') : t('Category')) : (isHuddle ? t('New Calls Category') : t('New Category'))}
                             </div>
                             <h2 className="font-display font-semibold text-[16px] text-cl-text truncate m-0">
                                 {isEdit ? editing!.name : isSub ? t('Create sub-category') : (isHuddle ? t('Create Calls category') : t('Create category'))}
@@ -445,8 +447,8 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                                     })}
                                                 </div>
                                                 <div>
-                                                    <div className={sectionLabel}>{t('Colour')}</div>
-                                                    <LayoutColorPicker value={headerColor} onChange={setHeaderColor} label={t('Divider colour')} />
+                                                    <div className={sectionLabel}>{t('Color')}</div>
+                                                    <LayoutColorPicker value={headerColor} onChange={setHeaderColor} label={t('Divider color')} />
                                                 </div>
                                                 <div className="rounded-[10px] border border-solid border-cl-border px-2 py-1" style={{ background: 'var(--cl-deep)' }} aria-hidden="true">
                                                     <ChannelDividerVisual divider={{ style: headerStyle as DividerStyle, label: name.trim() || (isHuddle ? t('Calls') : t('Channels')), color: headerColor }} />

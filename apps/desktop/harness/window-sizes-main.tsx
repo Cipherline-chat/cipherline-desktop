@@ -709,7 +709,7 @@ const InCallScene: React.FC = () => {
                         onOpenProfile={noop} onStartChat={noop} onOpenDMWithUser={async () => {}} onStartCall={noop} onBlock={noop}
                     />
                 </div>
-                <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none">
+                <div id="call-controlbar-root" className="cl-calldock" data-call-bar="panel">
                     {q.get('joining') === '1' ? (
                         <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} voice={voice} />
                     ) : (
@@ -769,7 +769,7 @@ const DmCallScene: React.FC = () => {
                     </div>
                     <div className="shrink-0 px-2 py-2"><div className="h-10 rounded-xl border border-white/10 bg-white/[0.03] flex items-center gap-2 px-3 text-cl-muted text-[13px]"><Search className="w-4 h-4" />Search in chat</div></div>
                 </div>
-                <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none">
+                <div id="call-controlbar-root" className="cl-calldock" data-call-bar="panel">
                     {joining ? (
                         <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} voice={voice} />
                     ) : (

@@ -14,7 +14,7 @@ import type { RecordCtx } from '../host';
 import { askForAppKey, authorKeyOk, rememberSelf, sealHere, toAppUserIds, type RecordScope } from './records';
 import { mapped } from './dataErrors';
 
-export interface TopicEventOut { seq: number; type: string; body: unknown; author: AppUserId; at: number; reply?: boolean; as?: string; replaces?: number }
+export interface TopicEventOut { seq: number; type: string; body: unknown; author: AppUserId; at: number; reply?: boolean; as?: string; replaces?: number; rules?: string[] }
 export interface TopicRowOut {
     topic_id: string; created_by: AppUserId | null; created: number; last_seq: number; last_at: number; last_by: AppUserId | null;
     replies: number; locked: boolean; card: TopicEventOut | null;
@@ -83,7 +83,7 @@ export function createTopics(d: TopicDeps): { handlers: Record<string, Handler>;
         const author = await idOf(e.author_user_id, authors);
         if (!author) return null;
         identity.set(`${topicId}/${e.seq}`, keyOf(topicId, e));
-        const frame = { seq: e.seq, author, at: e.created_at, ...(e.reply ? { reply: true } : {}), ...(e.as ? { as: e.as } : {}) };
+        const frame = { seq: e.seq, author, at: e.created_at, ...(e.reply ? { reply: true } : {}), ...(e.as ? { as: e.as } : {}), ...(e.rules?.length ? { rules: e.rules } : {}) };
         if (e.redacted) {
             d.redacted.add([keyOf(topicId, e)]);
             return { ...frame, type: Miniapps.TOPIC_REDACTED_TYPE, body: {} };
@@ -151,8 +151,10 @@ export function createTopics(d: TopicDeps): { handlers: Record<string, Handler>;
             if ((p.type as string).startsWith('cl.')) throw new MiniappError('MINIAPP_BAD_REQUEST', 'types starting "cl." belong to Cipherline');
             const s = d.scope();
             const flags = Miniapps.topicFlags(p);
+            const rules = p.rules as string[] | undefined;
+            if (rules && !d.manifest.capabilities.includes('access.scoped')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'missing capability access.scoped');
             const sealed = await sealHere({ ...s, sessionId: sessionOf(p.topic_id as string) }, 'event', p.type as string, Miniapps.topicSealedBody(p.body, flags), p.client_event_id as string);
-            const res = await api.appendTopic(s.token, s.installId, p.topic_id as string, { ...sealed, ...flags });
+            const res = await api.appendTopic(s.token, s.installId, p.topic_id as string, { ...sealed, ...flags, ...(rules?.length ? { rules } : {}) });
             // Known from the start, so erasing it is remembered even if this device never loads it back.
             identity.set(`${p.topic_id}/${res.seq}`, `${p.topic_id}/${sealed.author_device_id}/${sealed.client_event_id}`);
             return { seq: res.seq };

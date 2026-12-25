@@ -299,7 +299,7 @@ export const WelcomeRolesTab: React.FC<WelcomeRolesTabProps> = ({ server, token,
             {menusPhase === 'error' && <KitNote tone="blocked" action={<button type="button" className="mk-link is-strong" onClick={() => void loadMenus()}>{t('Retry')}</button>}><span role="alert" data-testid="mcm-menus-error">{t('Role menus did not load.')}</span></KitNote>}
             {menusPhase === 'loading' && <Skeleton rows={2} label={t('Loading role menus')} />}
             {menusPhase === 'pending' && <p className="mcm-hint" data-testid="mcm-menus-pending">{t('Role menus aren\'t switched on for this server yet.')}</p>}
-            {menusPhase === 'ready' && (menus ?? []).length === 0 && <div className="mcm-state is-slim" data-testid="mcm-menus-empty"><HelpCircle size={18} aria-hidden="true" /><p>{t('No role menus on this server.')}</p>{canEdit && <span>{t('Colour roles, a region or a verify button: members pick, you stay out of it.')}</span>}</div>}
+            {menusPhase === 'ready' && (menus ?? []).length === 0 && <div className="mcm-state is-slim" data-testid="mcm-menus-empty"><HelpCircle size={18} aria-hidden="true" /><p>{t('No role menus on this server.')}</p>{canEdit && <span>{t('Color roles, a region or a verify button: members pick, you stay out of it.')}</span>}</div>}
             {menusPhase === 'ready' && (menus ?? []).length > 0 && (
                 <ul className="mcm-list" aria-label={t('Role menus')} data-testid="mcm-menus">
                     {(menus ?? []).map(m => (

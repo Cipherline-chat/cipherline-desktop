@@ -28,9 +28,9 @@ export function decideFrameRequest(facts: { url: string; frameUrl: string | unde
     if (u.protocol === 'data:' || u.protocol === 'blob:') return 'allow';
     if (u.protocol === `${CLAPP_SCHEME}:` && u.hostname === own) return 'allow';
     // Connected apps (apps-store plan 5.1): https to the signed, approved domains of THIS frame's bundle, nothing else
-    // (no ws:, no http:, no other port). On-device apps have none, so this changes nothing for them (M4).
+    // (§34: `wss:` to the same hosts; never ws:, http: or another port). On-device apps have none, so this changes nothing for them (M4).
     const domains = facts.domainsFor?.(own) ?? [];
-    if (domains.length && appUrlAllowed(facts.url, domains)) return 'allow';
+    if (domains.length && appUrlAllowed(u.protocol === 'wss:' ? `https:${u.href.slice(4)}` : facts.url, domains)) return 'allow';
     return 'block';
 }
 

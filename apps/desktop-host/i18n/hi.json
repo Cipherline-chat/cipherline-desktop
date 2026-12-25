@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "इससे इस डिवाइस की आइडेंटिटी कुंजियाँ, सेटिंग और लोकल संदेश इतिहास मिट जाएगा। इसे पूर्ववत नहीं किया जा सकता; एन्क्रिप्टेड बैकअप में मौजूद चीज़ें बाद में बहाल की जा सकती हैं।\n\nकेवल तभी आगे बढ़ें जब आपने अभी “नए सिरे से शुरू करें” चुना हो।",
  "You were mentioned": "आपका ज़िक्र किया गया",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "आपकी रिकवरी कुंजी वह सब डिक्रिप्ट करती है जो Cipherline इस डिवाइस पर रखता है — आपका संदेश इतिहास, सेटिंग और इस डिवाइस की आइडेंटिटी — और उसके लिखे सभी बैकअप। यह कभी नहीं बदलती, इसलिए जिसे भी इसकी कॉपी मिल जाए उसके पास वह पहुँच बनी रहती है।\n\nकेवल तभी आगे बढ़ें जब आपने अभी इसे देखने को कहा हो। Cipherline आपसे इसे किसी के साथ शेयर करने को कभी नहीं कहेगा।",
- "{count} unread": "{count} अपठित"
+ "{count} unread": "{count} अपठित",
+ "Switch Cipherline to Staging builds?": "Cipherline को Staging बिल्ड पर बदलें?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Staging बिल्ड अपने-आप प्रकाशित होते हैं और रिलीज़ के लिए जाँचे नहीं जाते। जब तक आप Stable पर वापस नहीं जाते, Cipherline अब से इन्हें इस कंप्यूटर पर डाउनलोड और इंस्टॉल करेगा।\n\nऐसा तभी करें जब आपसे किसी प्री-रिलीज़ बिल्ड को आज़माने के लिए कहा गया हो।",
+ "Switch to Staging": "Staging पर बदलें"
 }

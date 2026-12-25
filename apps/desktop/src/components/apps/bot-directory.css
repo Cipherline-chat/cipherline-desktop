@@ -81,13 +81,14 @@
 .bdir-detail .bdir-toolbar{padding-bottom:4px}
 .dlg-body.bdir-detail-body{padding:8px 24px 24px;border-top:1px solid var(--cl-border)}
 .bdir-detail-loading{display:flex;align-items:center;gap:8px;color:var(--cl-muted);padding:24px 0}
-.bdir-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:start;padding-top:12px}
+/* As wide as the list (.bdir-split): wider, and the banner is cut to a strip and the lines get too long to read. */
+.bdir-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:start;padding-top:12px;max-width:1280px}
 .bdir-detail-main{min-width:0;display:flex;flex-direction:column;gap:22px}
 .bdir-detail-main > .bdir-banner + .bdir-hero{margin-top:-58px}
 .bdir-hero{display:flex;gap:16px;align-items:flex-start;min-width:0;position:relative;padding:0 4px}
 .bdir-hero-av{flex:none;display:inline-flex;border-radius:50%;padding:4px;background:var(--deep)}
 .bdir-hero-id{padding-top:44px}
-.bdir-banner{position:relative;width:100%;aspect-ratio:3/1;max-height:200px;min-height:96px;border-radius:14px;overflow:hidden;
+.bdir-banner{position:relative;width:100%;aspect-ratio:3/1;max-height:340px;min-height:96px;border-radius:14px;overflow:hidden;
   background:linear-gradient(120deg,hsl(var(--app-hue,200) 55% 62% / .55),hsl(var(--app-hue,200) 70% 45% / .35));
   box-shadow:inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .08)}
 .bdir-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -112,6 +113,10 @@
 
 .bdir-side{position:sticky;top:0;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--cl-border);background:var(--cl-surface, rgb(var(--cl-bright-rgb) / .03));min-width:0}
 .bdir-add{width:100%;justify-content:center}
+/* "Add to <server>" has the server's name in it: a long one wraps inside the card instead of sticking out of it. */
+.bdir-side .dst-add{align-items:stretch}
+.bdir-side .dst-add .clb{display:block;min-width:0;max-width:100%}
+.bdir-side .dst-add .cap{width:100%;box-sizing:border-box;padding-inline:12px;white-space:normal;overflow-wrap:anywhere}
 .bdir-add-why{font-size:12.5px;color:var(--cl-muted);text-align:center;margin-top:-4px}
 .bdir-facts{margin:0;display:flex;flex-direction:column;gap:10px}
 .bdir-facts > div{display:flex;flex-direction:column;gap:2px;min-width:0}

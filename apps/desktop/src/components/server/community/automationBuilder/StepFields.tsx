@@ -268,7 +268,7 @@ export const ScheduledField: React.FC<{ value: string; ctx: BuilderCtx; onChange
         } finally { setCreating(false); }
     };
     if (!ctx.scheduled) return <p className="mcm-hint">{i18n.t('Scheduled messages are not available here.')}</p>;
-    const options = [...(list ?? []).map(c => ({ value: c.id, label: c.label })), ...(value && list && !list.some(c => c.id === value) ? [{ value, label: i18n.t('A message that was sent or cancelled') }] : [])];
+    const options = [...(list ?? []).map(c => ({ value: c.id, label: c.label })), ...(value && list && !list.some(c => c.id === value) ? [{ value, label: i18n.t('A message that was sent or canceled') }] : [])];
     return (
         <div className="mab-sched-pick">
             {failed ? <p className="mcm-err" role="alert">{i18n.t('Scheduled messages did not load.')}{' '}<button type="button" className="mk-link is-strong" onClick={() => void load()}>{i18n.t('Retry')}</button></p>

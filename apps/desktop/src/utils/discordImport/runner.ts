@@ -134,7 +134,7 @@ export interface RunReport {
     stickersSkipped?: SkippedEmoji[];
 }
 
-export class ImportAborted extends Error { constructor() { super('Cancelled'); } }
+export class ImportAborted extends Error { constructor() { super('Canceled'); } }
 
 const b64ToBlob = (b64: string, mime: string): Blob => {
     const bin = atob(b64);

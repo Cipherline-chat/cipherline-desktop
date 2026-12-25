@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { holdForSetup } from '../../utils/setupQuiet';
 import {
     readOnboarding, resumeStep, shouldShowOnboarding,
     type OnboardingMarker, type OnboardingStepId,
@@ -69,5 +70,7 @@ export function useOnboardingGate(
     }, []);
 
     const active = state.uid === uid && !!state.open && !state.done;
+    // Achievement and level-up pop-ups wait for the setup to close (utils/setupQuiet.ts).
+    useEffect(() => (active ? holdForSetup() : undefined), [active]);
     return { active, initialStep: state.open ?? 'storage', marker: state.marker, done };
 }

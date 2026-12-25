@@ -34,6 +34,8 @@ export interface ActivationWatchDeps {
     /** Subscribe to "a key went to an app's frame" (`electronAPI.miniapps.onFrameKey`). */
     frameKey?: (cb: () => void) => () => void;
     nav?: { userActivation?: { isActive: boolean } };
+    /** When the host itself moved the keyboard into the frame (`keyboardHandover.ts`): not a click. */
+    handedOverAt?: () => number;
     note: (nowMs: number) => void;
     now?: () => number;
     pollMs?: number;
@@ -54,7 +56,7 @@ export function watchActivation(d: ActivationWatchDeps): () => void {
     let ownConfirmAt = -Infinity; // Enter or Space that went to Cipherline itself
     let ownKeyAt = -Infinity;
     const quiet = (ms: number) => { quietUntil = Math.max(quietUntil, now() + ms); };
-    const fallback = () => { if (now() >= quietUntil) d.note(now()); };
+    const fallback = () => { if (now() >= quietUntil && now() - (d.handedOverAt?.() ?? -Infinity) >= QUIET_AFTER_OWN_INPUT_MS) d.note(now()); };
     const sample = () => ({ active: d.nav?.userActivation?.isActive === true, focused: d.doc.activeElement === d.frame });
     const tick = () => {
         if (!inside) return;

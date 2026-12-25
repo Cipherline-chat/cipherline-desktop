@@ -17,10 +17,14 @@ vi.mock('axios', () => ({ default: { post: (...a: unknown[]) => post(...a), dele
 const opened: string[] = [];
 vi.mock('../../../utils/openExternalLink', () => ({ openExternalLink: (u: string) => { opened.push(u); return { ok: /^https:/.test(u) }; } }));
 vi.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ push: vi.fn() }) }));
+vi.mock('../../../hooks/useUserAchievements', () => ({ useUserAchievements: () => ({ data: { unlocked: [] } }) }));
 
 import { ProfileGamesEditor } from './ProfileGamesEditor';
 import { SteamConnect } from './SteamConnect';
 import { SteamLinkRow } from './SteamLinkRow';
+import { ProfileExtrasSection } from './ProfileExtrasSection';
+import { ProfileSteamSection } from './ProfileSteamSection';
+import { useSteamConnect } from '../../../hooks/useSteamConnect';
 import { ProfileLinksEditor } from './ProfileLinksEditor';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -152,5 +156,29 @@ describe('Links editor Steam row (verify-only)', () => {
     it('disabled (a save in flight) disables Connect', () => {
         act(() => root.render(h(ProfileLinksEditor, { links: [], disabled: true, onChange: vi.fn(), steam: steamProps() })));
         expect(btn('Connect Steam').hasAttribute('disabled')).toBe(true);
+    });
+});
+
+describe('Showcase Steam row "Connect Steam" link', () => {
+    const Pane = () => {
+        const flow = useSteamConnect({ token: 't', userId: 'u', linked: false, onChanged: vi.fn() });
+        return h(React.Fragment, null,
+            h(ProfileExtrasSection, { token: 't', userId: 'u', saved: { profile_showcase: { blocks: ['steam'], top_achievements: [] } }, onSaved: vi.fn(), steamFlow: flow }),
+            h(ProfileSteamSection, { token: 't', userId: 'u', linked: false, onChanged: vi.fn(), flow }));
+    };
+    it('starts the same sign-in as the Steam account button, and both show the wait; Cancel ends both', async () => {
+        post.mockResolvedValue({ data: { url: 'https://api.cipherline.chat/v1/steam/openid/start?state=abc' } });
+        act(() => root.render(h(Pane)));
+        act(() => { (host.querySelector('.ps-sec-main') as HTMLElement).click(); });
+        const pointer = () => host.querySelector('[data-testid="showcase-steam-pointer"]')!;
+        const card = () => host.querySelector('[data-testid="steam-connect"]')!;
+        await act(async () => { pointer().querySelector('button')!.click(); });
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(opened).toEqual(['https://api.cipherline.chat/v1/steam/openid/start?state=abc']);
+        expect(card().textContent).toMatch(/Finish in your browser/);
+        expect(pointer().textContent).toMatch(/Finish in your browser.*Cancel/);
+        act(() => { pointer().querySelector('button')!.click(); });
+        expect(card().textContent).toMatch(/Connect Steam/);
+        expect(pointer().textContent).toMatch(/Connect Steam/);
     });
 });

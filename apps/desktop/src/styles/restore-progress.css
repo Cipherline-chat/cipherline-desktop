@@ -1,0 +1,13 @@
+/* Loading bar while a backup restores (components/RestoreProgressBar.tsx). */
+.rsp{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}
+.rsp-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--cl-muted)}
+.rsp-pct{font-variant-numeric:tabular-nums;color:var(--cl-text)}
+.rsp-track{position:relative;height:8px;border-radius:999px;overflow:hidden;background:rgb(var(--cl-bright-rgb) / .09)}
+.rsp-track > i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--cl-lume);transition:width .25s ease-out}
+/* Nothing to measure yet: a sheen runs along the track so it never looks stuck. */
+.rsp-track--busy::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-30%;border-radius:999px;background:rgb(var(--cl-lume-rgb) / .45);animation:rsp-sweep 1.2s ease-in-out infinite}
+@keyframes rsp-sweep{to{left:100%}}
+@media (prefers-reduced-motion: reduce){
+  .rsp-track > i{transition:none}
+  .rsp-track--busy::after{animation:none;left:35%}
+}

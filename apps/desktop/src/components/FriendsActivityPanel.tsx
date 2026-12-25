@@ -1,4 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { realGame } from '../utils/richPresence';
+import { AppTile } from '../miniapps/ui/AppIdentity';
+import { StatusJoinButton } from '../miniapps/abilities/status/JoinButton';
+import { useAppStatusDetail } from '../miniapps/abilities/status/view';
 import { Cake, Hand, Image as ImageIcon, PenLine, Power, Sparkles, UserPlus, Volume2 } from 'lucide-react';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { GameControllerIcon } from './GameControllerIcon';
@@ -132,10 +136,13 @@ const SoloCard: React.FC<{
     index: number;
     /** The game's Rich Presence detail lines, when the friend shares them. */
     rich?: GameDetail | null;
-}> = ({ card, friend, token, onOpenProfile, index, rich = null }) => {
+}> = ({ card, friend, token, onOpenProfile, index, rich: sent = null }) => {
+    const rich = useAppStatusDetail(friend.user_id, sent);
     const { game, media } = card;
     const kind: 'game' | 'listening' | 'watching' = game ? 'game' : media!.kind;
-    const kindLabel = kind === 'game' ? i18n.t('Playing') : kind === 'watching' ? i18n.t('Watching') : i18n.t('Listening to');
+    // An app's status (apps contract §38): "In app", its icon, and Join where this member can use it.
+    const appId = game ? rich?.app : undefined;
+    const kindLabel = appId ? i18n.t('In app') : kind === 'game' ? i18n.t('Playing') : kind === 'watching' ? i18n.t('Watching') : i18n.t('Listening to');
     const title = game ?? media!.track;
     const detail = kind === 'game' ? detailSummary(rich) : [media!.artist, kind === 'listening' ? sourceName(media!.source) : null].filter(Boolean).join(' · ');
     // Playing AND listening: the music as a small second line.
@@ -147,7 +154,9 @@ const SoloCard: React.FC<{
         <li className="fa-card" data-kind={kind} style={{ '--fa-i': Math.min(index, 8) } as React.CSSProperties}>
             <button type="button" className="fa-card-btn" aria-label={label} onClick={e => onOpenProfile(friend.user_id, anchorOf(e))}>
                 <span className="fa-artwrap">
-                    {kind === 'game'
+                    {appId
+                        ? <span className="fa-art" data-kind="game"><AppTile appId={appId} name={game!} size={44} /></span>
+                        : kind === 'game'
                         ? <GameArtBox name={game!} token={token} />
                         : <MediaArt media={media!} />}
                     <span className="fa-art-av"><Avatar friend={friend} token={token} size={22} /></span>
@@ -163,6 +172,7 @@ const SoloCard: React.FC<{
                     {also && <span className="fa-card-also">{also.icon}<span>{also.text}</span></span>}
                 </span>
             </button>
+            {appId && rich?.join && <StatusJoinButton token={token} userId={friend.user_id} appId={appId} app={game!} blob={rich.join} className="fa-app-join" />}
         </li>
     );
 };
@@ -292,7 +302,7 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     );
     const active = useMemo(() => selectActiveNow(friends, {
         isPresent: id => resolveActiveStatus(id, friendStatuses, presence) !== 'offline',
-        gameOf: id => (friendStatuses[id]?.on_mobile ? null : friendStatuses[id]?.current_game ?? null),
+        gameOf: id => (friendStatuses[id]?.on_mobile ? null : realGame(friendStatuses[id])),
         mediaOf: id => {
             const l = listeningVersion.get(id);
             if (!l || l.endsAt <= now) return null;

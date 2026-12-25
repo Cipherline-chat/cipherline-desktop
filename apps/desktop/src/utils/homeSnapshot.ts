@@ -21,6 +21,7 @@
  * scrubbed on the way in (no scripts, frames, forms, event-handler attributes, or any URL but data:image and #
  * fragments), and the overlay is `inert` + aria-hidden: it is a picture, never an interactive surface.
  */
+import { isChristmas } from './christmasDay';
 import { seedAvatarsFromCopy } from './avatarSeed';
 import { secureLocalStore } from './secureLocalStore';
 import { getLocale, intlLocale, t } from '../i18n';
@@ -59,7 +60,8 @@ export interface HomeSnapshot {
 }
 
 /** Home's greeting for an hour of the day (HomePanel and the painted copy share it). */
-export function homeGreeting(hour: number): string {
+export function homeGreeting(hour: number, day: Date = new Date()): string {
+    if (isChristmas(day)) return t('Merry Christmas');
     return hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
 }
 /** Home's date line ("Friday, December 18"). */
@@ -327,7 +329,7 @@ export function buildSnapshotOverlay(snap: HomeSnapshot, now = new Date()): HTML
     const eyebrow = tree.querySelector('[data-ob-anchor="home-eyebrow"]');
     if (eyebrow) eyebrow.textContent = homeDateLine(now);
     const greet = tree.querySelector('[data-ob-anchor="home-greeting"]');
-    if (greet) greet.textContent = `${homeGreeting(now.getHours())}${snap.firstName ? `, ${snap.firstName}` : ''}.`;
+    if (greet) greet.textContent = `${homeGreeting(now.getHours(), now)}${snap.firstName ? `, ${snap.firstName}` : ''}.`;
     const overlay = document.createElement('div');
     overlay.id = OVERLAY_ID;
     overlay.className = 'app-container';

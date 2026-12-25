@@ -56,7 +56,7 @@ const ch = (id: string, name: string, parent: string | null, position: number, k
 }) as ChannelInfo;
 const IDS = { board: 'a0000000-0000-4000-8000-00000000000b', cal: 'a0000000-0000-4000-8000-00000000000c', sound: 'a0000000-0000-4000-8000-00000000000e' };
 const APP_IDS = { board: 'cl.boardnight', cal: 'cl.calendar', sound: 'cl.soundboard' };
-const NAMES = { board: 'Board Night', cal: 'Event Calendar', sound: 'Soundboard' };
+const NAMES = { board: 'Table Flip', cal: 'Event Calendar', sound: 'Soundboard' };
 const SHAPES = { board: 'text', cal: 'full', sound: 'panel' } as const;
 type AppKey = keyof typeof IDS;
 const appCh = (k: AppKey, pos: number) => ch(`app-${k}`, NAMES[k], 'apps', pos, 'app', { miniapp_install_id: IDS[k], miniapp_app_id: APP_IDS[k], miniapp_platforms: ['desktop'] });

@@ -18,7 +18,6 @@ import {
     templateErrorMessage,
     type DiscordTemplateImportRequest,
     type DiscordTemplatePreview,
-    type PreviewGroup,
 } from '../../utils/discordTemplate';
 import '../../styles/dialog-server.css';
 import { t } from '../../i18n';
@@ -328,11 +327,11 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
 /** The channel tree, arranged the way the new server will show it. */
 export const ChannelTree: React.FC<{ preview: { blueprint: DiscordTemplatePreview['blueprint'] } }> = ({ preview }) => {
     const tree = useMemo(() => buildPreviewTree(preview.blueprint), [preview]);
-    const panel = (title: string, groups: PreviewGroup[], kind: 'text' | 'huddle') => groups.length > 0 && (
-        <div className="mb-3 last:mb-0">
-            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1.5">{title}</h3>
-            {groups.map(g => (
-                <div key={g.category?.ref ?? `none-${kind}`} className="mb-2 last:mb-0">
+    return (
+        <div>
+            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1.5">{t('Channels')}</h3>
+            {tree.map((g, i) => (
+                <div key={g.category?.ref ?? `none-${i}`} className="mb-2 last:mb-0">
                     {g.category && (
                         <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-cl-muted mb-0.5">
                             <span className="truncate">{g.category.name}</span>
@@ -344,7 +343,7 @@ export const ChannelTree: React.FC<{ preview: { blueprint: DiscordTemplatePrevie
                             <li key={c.ref} className="flex items-center gap-1.5 text-[13px] text-cl-text py-[1px] pl-1 min-w-0" title={c.topic ?? undefined}>
                                 {c.icon_name
                                     ? <ChannelIconRenderer name={c.icon_name} size={13} className="text-cl-faint shrink-0" />
-                                    : kind === 'text'
+                                    : c.kind === 'text'
                                         ? <Hash size={13} className="text-cl-faint shrink-0" aria-hidden="true" />
                                         : <Volume2 size={13} className="text-cl-faint shrink-0" aria-hidden="true" />}
                                 <span className="truncate">{c.name}</span>
@@ -365,12 +364,6 @@ export const ChannelTree: React.FC<{ preview: { blueprint: DiscordTemplatePrevie
                 </div>
             ))}
         </div>
-    );
-    return (
-        <>
-            {panel('Text channels', tree.text, 'text')}
-            {panel('Calls', tree.calls, 'huddle')}
-        </>
     );
 };
 

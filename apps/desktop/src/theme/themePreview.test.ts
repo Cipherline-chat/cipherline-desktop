@@ -528,15 +528,16 @@ describe('editing the theme IN USE: nothing is written until Keep', () => {
     });
 });
 
-describe('every theme pick goes through the preview (source checks)', () => {
+describe('what previews and what applies at once (source checks)', () => {
     const read = (...p: string[]) => readFileSync(join(__dirname, '..', 'components', ...p), 'utf8');
-    it('built-in and custom tiles preview instead of applying', () => {
+    it('built-in and custom tiles in Settings apply at once; only an import previews', () => {
         const picker = read('settings', 'panes', 'ThemePicker.tsx');
-        expect(picker).toContain("startBuiltinThemePreview(p, { source: 'settings' })");
-        expect(picker).not.toContain('chooseBuiltinTheme(');
+        expect(picker).toContain('chooseBuiltinTheme(uid, p)');
+        expect(picker).not.toContain('startBuiltinThemePreview');
         const custom = read('settings', 'panes', 'CustomThemes.tsx');
-        expect(custom).toContain("startThemePreview(def, { libraryId: id, source: 'settings' })");
-        expect(custom).not.toMatch(/chooseCustomTheme\(|setCustomTheme\(/);
+        expect(custom).toContain('chooseCustomTheme(uid, id, def)');
+        expect(custom.match(/startThemePreview\(/g)).toHaveLength(1);
+        expect(custom).toContain('if (useIt) startThemePreview(');
     });
     it('chat card / deep link "use" previews; only Keep (themePreviewActions) stores a theme', () => {
         for (const f of ['ThemeLinkEmbed.tsx', 'ThemeDeepLinkHost.tsx']) {

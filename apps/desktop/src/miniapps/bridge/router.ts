@@ -41,9 +41,19 @@ export interface RouterOptions {
 
 const ACTIVATION_CARD = new Set(['chat.postCard', 'session.invite']);
 /** A host dialog or navigation the member must have just asked for with a click in the frame (contract §9.6). */
-const ACTIVATION_CLICK = new Set(['mentions.pick', 'mentions.open', 'email.set', 'automations.edit', 'ui.saveFile', 'inbox.submit', 'inbox.access',
+const ACTIVATION_CLICK = new Set(['mentions.pick', 'mentions.open', 'email.set', 'automations.edit', 'ui.saveFile', 'inbox.submit',
+    // §9.3: one press, one sound
+    'call.playSound', 'inbox.access', 'inbox.audience',
     // §5.5 / §9.5 (2026-12-15)
-    'chat.copyLink', 'ui.openPermissions', 'ui.openSettings']);
+    'chat.copyLink', 'ui.openPermissions', 'ui.openSettings',
+    // §19.4: the host's invite dialog
+    'rooms.invite',
+    // §21: the host's emoji picker
+    'ui.pickEmoji',
+    // §9.7, §27: the web slot's list, the address shown to everyone, the new starting page
+    'web.addSite', 'web.removeSite', 'web.share', 'web.pickStart',
+    // §32-§42: each ability names its own (shared `abilities/`)
+    ...Miniapps.ABILITY_PRESS_METHODS]);
 const ACTIVATION_FULLSCREEN = new Set(['ui.requestFullscreen']);
 
 const fail = (id: number, code: MiniappErrorCode, message: string): BridgeRes => ({ v: 1, id, ok: false, e: { code, message } });
@@ -75,36 +85,36 @@ export function createBridgeRouter(opts: RouterOptions): BridgeRouter {
         };
         // JSON and binary (ArrayBuffer) parts are capped apart (contract §6, M12): 256 KB JSON, 25 MB binary.
         const size = Miniapps.envelopeSizes(raw);
-        if (!size) return fail(idOf(raw), 'MINIAPP_BAD_REQUEST', 'not serialisable');
+        if (!size) return fail(idOf(raw), 'MINIAPP_BAD_REQUEST', 'not serializable');
         const claimed = (raw as { m?: unknown } | null)?.m;
-        if (size.json > Miniapps.paramByteLimit(typeof claimed === 'string' ? claimed : '') + 256) return fail(idOf(raw), 'MINIAPP_TOO_LARGE', 'message too large');
-        if (size.binary > Miniapps.MiniappLimits.BRIDGE_BINARY_BYTES) return fail(idOf(raw), 'MINIAPP_TOO_LARGE', 'binary data too large');
+        const name = typeof claimed === 'string' ? claimed : '';
+        if (size.json > Miniapps.paramByteLimit(name) + 256) return fail(idOf(raw), 'MINIAPP_TOO_LARGE', Miniapps.BridgeWords.messageTooLarge(name, Miniapps.envelopeSizes((raw as { p?: unknown }).p)?.json ?? size.json, Miniapps.paramByteLimit(name)));
+        if (size.binary > Miniapps.binaryByteLimit(name)) return fail(idOf(raw), 'MINIAPP_TOO_LARGE', Miniapps.BridgeWords.binaryTooLarge(name, size.binary, Miniapps.binaryByteLimit(name)));
 
         const parsed = Miniapps.parseRequest(raw);
         if (!parsed.ok) return fail(parsed.id ?? -1, parsed.code, parsed.message);
         const req = parsed.req;
         const id = req.id;
         const m = req.m;
-        if (!bucket.take(now())) return fail(id, 'MINIAPP_RATE_LIMITED', 'too many requests');
+        if (!bucket.take(now())) return fail(id, 'MINIAPP_RATE_LIMITED', Miniapps.BridgeWords.tooManyRequests());
 
         // The capability comes first: an app that never got `media.youtube` is told NOT_ALLOWED even on a host that has no
         // media handler registered for it (it would otherwise learn UNSUPPORTED, which reads as "try again somewhere else").
         const cap = Miniapps.requiredCapability(m);
-        if (cap && !caps.has(cap)) return fail(id, 'MINIAPP_NOT_ALLOWED', 'capability not granted');
+        if (cap && !caps.has(cap)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.missingCapability(m, cap));
         const handler = Object.prototype.hasOwnProperty.call(opts.handlers, m) ? opts.handlers[m] : undefined;
-        if (!handler) return fail(id, 'MINIAPP_UNSUPPORTED', 'method not supported');
-        const problems = Miniapps.validateParams(m, req.p);
-        // A value over its size limit is TOO_LARGE (contract §4.4, §6.5), not a malformed request.
-        if (problems.length) return fail(id, problems.some(x => /larger than/.test(x)) ? 'MINIAPP_TOO_LARGE' : 'MINIAPP_BAD_REQUEST', problems[0].slice(0, 200));
+        if (!handler) return fail(id, 'MINIAPP_UNSUPPORTED', Miniapps.BridgeWords.unsupported(m, cap));
+        const wrong = Miniapps.explainParams(m, req.p);
+        if (wrong) return fail(id, wrong.code, wrong.message);
 
         const t = now();
         if (ACTIVATION_CARD.has(m)) {
-            if (!activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', 'needs a click');
-            if (t - lastCardAt < LIMITS.cardIntervalMs) return fail(id, 'MINIAPP_RATE_LIMITED', 'one card per 10 seconds');
+            if (!activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs));
+            if (t - lastCardAt < LIMITS.cardIntervalMs) return fail(id, 'MINIAPP_RATE_LIMITED', Miniapps.BridgeWords.cardTooSoon(m));
         }
-        if (ACTIVATION_CLICK.has(m) && !activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', 'needs a click');
+        if (ACTIVATION_CLICK.has(m) && !activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs));
         if (ACTIVATION_FULLSCREEN.has(m) && !activation.within(t, LIMITS.fullscreenActivationMs)) {
-            return fail(id, 'MINIAPP_NOT_ALLOWED', 'needs a click');
+            return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.fullscreenActivationMs));
         }
 
         let params = (req.p ?? {}) as Record<string, unknown>;
@@ -126,7 +136,7 @@ export function createBridgeRouter(opts: RouterOptions): BridgeRouter {
         try { result = await clean(result); } catch { return fail(id, 'MINIAPP_INTERNAL', 'internal error'); }
         const out = Miniapps.envelopeSizes(result);
         if (!out) return fail(id, 'MINIAPP_INTERNAL', 'internal error');
-        if (out.json > Miniapps.resultByteLimit(m) || out.binary > Miniapps.MiniappLimits.BRIDGE_BINARY_BYTES) return fail(id, 'MINIAPP_TOO_LARGE', 'result too large');
+        if (out.json > Miniapps.resultByteLimit(m) || out.binary > Miniapps.binaryByteLimit(m)) return fail(id, 'MINIAPP_TOO_LARGE', Miniapps.BridgeWords.resultTooLarge(m));
         return result === undefined ? { v: 1, id, ok: true } : { v: 1, id, ok: true, r: result };
     }
 

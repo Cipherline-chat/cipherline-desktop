@@ -85,8 +85,8 @@ export const ScheduledList: React.FC<ScheduledListProps> = ({ server, token, use
     const doAsk = () => {
         if (!ask || !ctx) return;
         const a = ask; setAsk(null);
-        if (a.kind === 'cancel') void run(a.item.id, () => cancelScheduled(serverId, a.item.id, ctx), t('Scheduled message cancelled.'));
-        else if (a.kind === 'series') void run(a.item.id, () => cancelSeries(serverId, a.item.id, ctx), t('Repeating message cancelled.'));
+        if (a.kind === 'cancel') void run(a.item.id, () => cancelScheduled(serverId, a.item.id, ctx), t('Scheduled message canceled.'));
+        else if (a.kind === 'series') void run(a.item.id, () => cancelSeries(serverId, a.item.id, ctx), t('Repeating message canceled.'));
         else void run(a.item.id, () => cancelScheduled(serverId, a.occurrenceId, ctx), t('The next run was skipped.'));
     };
 

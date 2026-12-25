@@ -75,20 +75,31 @@ export interface OwnSendDeps {
  * Build the function that carries one outgoing control message to ONE device of this account. Best effort: a failure resolves to
  * `false` (the host's own timeouts end the session); it never throws.
  */
-export function createOwnControlSender(deps: OwnSendDeps): (to: string, content: Record<string, unknown>) => Promise<boolean> {
+export function createOwnControlSender(deps: OwnSendDeps, opts: { retryDelaysMs?: readonly number[]; sleep?: (ms: number) => Promise<void> } = {}): (to: string, content: Record<string, unknown>) => Promise<boolean> {
     let conv: Promise<string> | null = null;
+    // A control message that fails to leave (a network blip, a key-bundle claim that raced) used to be dropped on the spot, and the
+    // person then waited out the host's whole timeout for an offer the phone never received (2026-12-20: "nothing transferred").
+    // Now it is tried again twice, a moment apart; a message that cannot be right (not an own device) is never retried.
+    const delays = opts.retryDelaysMs ?? [1_000, 2_500];
+    const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
+    const once = async (to: string, content: Record<string, unknown>): Promise<'sent' | 'refused'> => {
+        if (!isNearOwnControl(content) || content.to !== to) return 'refused';
+        const id = await (conv ??= deps.selfConversationId().catch(e => { conv = null; throw e; }));
+        const devices = (await deps.listDevices(id)).filter(d => d.user_id === deps.userId && d.device_id === to && d.device_id !== deps.deviceId);
+        if (devices.length === 0) return 'refused'; // the target is not one of this account's other devices (or it is this one)
+        const { ciphertext_b64, recipient_device_ids } = await deps.encryptAndAddress(JSON.stringify({ client_msg_id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `near-${Date.now()}`, ...content }), deps.userId, devices, deps.deviceId, id);
+        if (!recipient_device_ids.includes(to)) return 'refused';
+        await deps.post({ conversation_id: id, recipient_device_ids: [to], envelope_type: 'signal_chat', ciphertext_b64, sent_at_client: new Date().toISOString() });
+        return 'sent';
+    };
     return async (to, content) => {
-        try {
-            if (!isNearOwnControl(content) || content.to !== to) return false;
-            const id = await (conv ??= deps.selfConversationId().catch(e => { conv = null; throw e; }));
-            const devices = (await deps.listDevices(id)).filter(d => d.user_id === deps.userId && d.device_id === to && d.device_id !== deps.deviceId);
-            if (devices.length === 0) return false; // the target is not one of this account's other devices (or it is this one)
-            const { ciphertext_b64, recipient_device_ids } = await deps.encryptAndAddress(JSON.stringify({ client_msg_id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `near-${Date.now()}`, ...content }), deps.userId, devices, deps.deviceId, id);
-            if (!recipient_device_ids.includes(to)) return false;
-            await deps.post({ conversation_id: id, recipient_device_ids: [to], envelope_type: 'signal_chat', ciphertext_b64, sent_at_client: new Date().toISOString() });
-            return true;
-        } catch {
-            return false;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                return (await once(to, content)) === 'sent';
+            } catch (e) {
+                if (attempt >= delays.length) { console.warn('[near] could not send a transfer message to the other device', e instanceof Error ? e.message : e); return false; }
+                await sleep(delays[attempt]);
+            }
         }
     };
 }

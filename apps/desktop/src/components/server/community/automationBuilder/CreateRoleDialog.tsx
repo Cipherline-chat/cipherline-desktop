@@ -50,7 +50,7 @@ export const CreateRoleDialog: React.FC<{
             <DialogHeader
                 icon={<Shield size={18} strokeWidth={2.2} />}
                 title={t('Create a role')}
-                subtitle={t('It starts with no permissions, so automations can give it. Change its colour and permissions later in Roles.')}
+                subtitle={t('It starts with no permissions, so automations can give it. Change its color and permissions later in Roles.')}
             />
             <DialogForm onSubmit={() => void submit()} data-testid="mab-create-role">
                 <DialogBody>

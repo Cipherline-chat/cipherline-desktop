@@ -92,8 +92,9 @@ export const DARK_ISLAND_SELECTORS: readonly string[] = [
     '.pcel', '.lvu', '.gb', '.mo-root',
     // The Firewall game.
     '.fw-root',
-    // Fullscreen call console (the stage around video is dark context).
-    '.cl-console',
+    // The call controls while they lie over fullscreen video (dark context). In a panel, and in the fullscreen strip of small
+    // videos, they follow the theme.
+    '#call-fullscreen-controls-root[data-over="video"] .cl-console',
     // Every video / participant tile (VideoTile's root): video is dark context.
     '.cl-tile-hover',
 ];
@@ -764,7 +765,7 @@ export const TAILWIND_COLORS: Readonly<Record<string, PaletteToken>> = {
 /** '#25E0C8' -> '37 224 200' (the space-separated channels Tailwind's `<alpha-value>` pattern needs). */
 export function hexToRgbChannels(hex: string): string {
     const m = /^#([0-9a-f]{6})$/i.exec(hex);
-    if (!m) throw new Error(`theme palette colours must be #RRGGBB, got ${hex}`);
+    if (!m) throw new Error(`theme palette colors must be #RRGGBB, got ${hex}`);
     const n = parseInt(m[1], 16);
     return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
 }

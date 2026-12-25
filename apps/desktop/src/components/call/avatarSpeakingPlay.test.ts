@@ -52,7 +52,7 @@ describe('every call surface feeds its speaking state to the avatar', () => {
         ['call/ParticipantCard.tsx', /bypassFriendGate\s+speaking=\{speaking\}/g, 2],
         ['call/FloatingHuddleCard.tsx', /speaking=\{isSpeaking\}/g, 1],
         ['call/VideoTile.tsx', /speaking=\{avatarSpeaking\}/g, 2],
-        ['server/ServerContextPanel.tsx', /speaking=\{speaking\}/g, 2],
+        ['server/calls/CallPeople.tsx', /speaking=\{speaking\}/g, 1],
     ])('%s', (file, re, n) => {
         expect((src(file).match(re) ?? []).length).toBe(n);
     });

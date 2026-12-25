@@ -2,6 +2,7 @@
  * App manifest (contract §2) and its validator. The API (release upload), both hosts (before running) and the SDK
  * build script all call `validateManifest`. Unknown fields are an error; nothing is coerced.
  */
+import { appChatErrors, type AppChatDecl } from './appchat';
 import { isNameAllowed } from '../name-rules';
 import { appDomainsErrors } from './domains';
 import {
@@ -9,12 +10,14 @@ import {
 } from './ids';
 import { MINIAPP_BRIDGE_VERSION, MINIAPP_MANIFEST_VERSION, MiniappLimits } from './limits';
 import { VERIFY_APP_ID } from './verify';
+import { ABILITIES, ABILITY_CAPABILITIES, type AbilityCapability, type HelperDecl, type MessageActionDecl, type RulesDecl } from './abilities';
 
 export type Capability = 'members.names' | 'chat.post_card' | 'call.sound' | 'media.youtube' | 'ui.fullscreen' | 'files' | 'mentions' | 'topics' | 'inbox'
-    | 'notify' | 'email' | 'automations' | 'verify' | 'web.page';
+    | 'notify' | 'email' | 'automations' | 'verify' | 'web.page' | AbilityCapability;
 export const CAPABILITIES: readonly Capability[] = [
     'members.names', 'chat.post_card', 'call.sound', 'media.youtube', 'ui.fullscreen', 'files', 'mentions', 'topics', 'inbox',
     'notify', 'email', 'automations', 'verify', 'web.page',
+    ...ABILITY_CAPABILITIES,
 ];
 export type Layout = 'center' | 'split' | 'right_panel' | 'call_stage';
 export const LAYOUTS: readonly Layout[] = ['center', 'split', 'right_panel', 'call_stage'];
@@ -38,7 +41,8 @@ export interface ActionDecl {
     risky?: boolean;
 }
 export interface FileShelfDecl {
-    accept: Array<'audio' | 'image'>;
+    /** `any`: any kind of file, under the rules of chat attachments (§32). Alone or beside the two. */
+    accept: Array<'audio' | 'image' | 'any'>;
     max_bytes: number;
     max_audio_seconds?: number;
     upload_action: string;
@@ -96,6 +100,8 @@ export interface MiniappManifest {
     };
     layouts: Layout[];
     shape?: AppShape;
+    /** §2.1: the app's own chat. Left out or false = none. Read it with `appChatOf`. */
+    chat?: AppChatDecl;
     capabilities: Capability[];
     actions: ActionDecl[];
     files?: FileShelfDecl;
@@ -108,7 +114,23 @@ export interface MiniappManifest {
     web?: { manage_action: string };
     domains?: string[];
     bot_application_id?: string;
+    /** §37 */
+    helper?: HelperDecl;
+    /** §40 */
+    message_actions?: MessageActionDecl[];
+    /** §36, with `account.link`. `providers` defaults to ['steam']; `steam_id` to false (the app only learns that the member said yes). */
+    account?: { providers?: Array<'steam' | 'minecraft'>; steam_id?: boolean };
+    /** §41 */
+    rules?: RulesDecl;
 }
+
+/**
+ * Contract §19: an app has rooms when it declares this action; who holds it may open one. An action and not a field of its own,
+ * because every client before 2026-12-23 (and the phone apps) refuses a manifest with a field it does not know: this way one release
+ * runs everywhere, and a host without rooms simply does not announce them.
+ */
+export const ROOMS_ACTION = 'rooms.create';
+export const hasRooms = (m: Pick<MiniappManifest, 'actions'>): boolean => m.actions.some((a) => a.id === ROOMS_ACTION);
 
 /** The shape the host draws an app in: the manifest's own, else `panel` for an app whose first layout is the side
  *  panel, else `text`. */
@@ -122,9 +144,12 @@ export type ManifestResult = { ok: true; manifest: MiniappManifest } | { ok: fal
 const PATH_RE = /^[A-Za-z0-9._/-]{1,128}$/;
 const TOP_FIELDS = [
     'manifest_version', 'id', 'name', 'version', 'description', 'icon', 'banner', 'age_rating', 'kind', 'bridge',
-    'min_host', 'entry', 'platforms', 'sessions', 'layouts', 'shape', 'capabilities', 'actions', 'files', 'settings', 'settings_page', 'topics', 'inbox',
+    'min_host', 'entry', 'platforms', 'sessions', 'layouts', 'shape', 'chat', 'capabilities', 'actions', 'files', 'settings', 'settings_page', 'topics', 'inbox',
     'web', 'domains', 'bot_application_id',
+    ...Object.values(ABILITIES).flatMap((a) => a.manifestFields ?? []),
 ];
+/** Every top-level field a manifest may have: whoever decides something per field can check that none is missed. */
+export const MANIFEST_FIELDS: readonly string[] = TOP_FIELDS;
 const REQUIRED = [
     'manifest_version', 'id', 'name', 'version', 'description', 'icon', 'age_rating', 'kind', 'bridge', 'entry',
     'platforms', 'sessions', 'layouts', 'capabilities', 'actions',
@@ -161,7 +186,7 @@ export function validateManifest(input: unknown): ManifestResult {
 
     if (m.manifest_version !== MINIAPP_MANIFEST_VERSION) errs.push(`manifest_version: unsupported (this validator knows ${MINIAPP_MANIFEST_VERSION})`);
     const id = m.id;
-    if (typeof id !== 'string' || !APP_ID_RE.test(id)) errs.push('id: must match the app id pattern');
+    if (typeof id !== 'string' || !APP_ID_RE.test(id)) errs.push('id: lowercase letters and digits in two or three parts with dots, like "acme.scrim" (the first part starts with a letter and has 2 to 16 characters; later parts may also use "-")');
     const firstParty = typeof id === 'string' && isFirstPartyAppId(id);
 
     if (typeof m.name !== 'string' || m.name.length < 2 || m.name.length > 32) errs.push('name: 2-32 characters');
@@ -194,6 +219,7 @@ export function validateManifest(input: unknown): ManifestResult {
         errs.push('layouts: at least one unique value from center, split, right_panel, call_stage');
     }
     if (m.shape !== undefined && !APP_SHAPES.includes(m.shape as AppShape)) errs.push('shape: one of text, full, panel');
+    errs.push(...appChatErrors(m.chat));
 
     // sessions
     const sess = m.sessions;
@@ -218,8 +244,11 @@ export function validateManifest(input: unknown): ManifestResult {
 
     // capabilities
     const caps = m.capabilities;
-    if (!Array.isArray(caps) || caps.some((c) => !CAPABILITIES.includes(c as Capability)) || new Set(caps).size !== caps.length) {
-        errs.push('capabilities: unique known capabilities only');
+    if (!Array.isArray(caps)) errs.push('capabilities: a list, for example ["members.names"] (or [] for none)');
+    else {
+        const unknown = caps.filter((c) => !CAPABILITIES.includes(c as Capability)).map((c) => (typeof c === 'string' ? `"${c.slice(0, 40)}"` : typeof c));
+        if (unknown.length) errs.push(`capabilities: unknown ${unknown.join(', ')}. Known: ${CAPABILITIES.join(', ')}`);
+        if (new Set(caps).size !== caps.length) errs.push('capabilities: the same capability is listed twice');
     }
     // Checking newcomers is Cipherline's own app only (contract 18.1): no other app may draw, or claim to be, the door of a server.
     if (Array.isArray(caps) && caps.includes('verify') && m.id !== VERIFY_APP_ID) errs.push('capabilities: "verify" belongs to the Cipherline Verification app');
@@ -249,8 +278,8 @@ export function validateManifest(input: unknown): ManifestResult {
         if (!isObj(f)) errs.push('files: expected object');
         else {
             onlyKeys(f, ['accept', 'max_bytes', 'max_audio_seconds', 'upload_action', 'delete_any_action', 'play_action', 'prefetch'], 'files', errs);
-            if (!Array.isArray(f.accept) || f.accept.length < 1 || f.accept.some((c) => c !== 'audio' && c !== 'image') || new Set(f.accept).size !== f.accept.length) {
-                errs.push('files.accept: unique values from audio, image');
+            if (!Array.isArray(f.accept) || f.accept.length < 1 || f.accept.some((c) => c !== 'audio' && c !== 'image' && c !== 'any') || new Set(f.accept).size !== f.accept.length) {
+                errs.push('files.accept: unique values from audio, image, any');
             }
             if (typeof f.max_bytes !== 'number' || !Number.isInteger(f.max_bytes) || f.max_bytes < 1 || f.max_bytes > MiniappLimits.FILE_MAX_BYTES_PRO) {
                 errs.push(`files.max_bytes: integer 1-${MiniappLimits.FILE_MAX_BYTES_PRO}`);
@@ -321,6 +350,10 @@ export function validateManifest(input: unknown): ManifestResult {
             m.settings.forEach((st, i) => validateSetting(st, i, seen, errs));
         }
     }
+
+    // §32-§42: each ability checks its own fields
+    for (const a of Object.values(ABILITIES)) a.checkManifest?.({ manifest: m, caps: Array.isArray(caps) ? caps : [], actionIds, errs });
+    if (Array.isArray(caps) && caps.includes('net.transfer') && m.kind !== 'connected') errs.push('capabilities: "net.transfer" is for apps of kind "connected"');
 
     // §5.5: the app's own page in App Settings
     if (m.settings_page !== undefined && typeof m.settings_page !== 'boolean') errs.push('settings_page: expected boolean');

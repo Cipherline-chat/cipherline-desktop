@@ -101,7 +101,7 @@ const GROUPED: { label: string; keys: IconKey[] }[] = [
     { get label() { return i18n.t('Content'); },        keys: ['ImageIcon', 'Film', 'Music', 'Code', 'FileText', 'Newspaper', 'BookOpen', 'Camera', 'Book', 'Library', 'FileVideo', 'FileAudio'] },
     { get label() { return i18n.t('Activity'); },       keys: ['Gamepad2', 'Trophy', 'Sparkles', 'Zap', 'Heart', 'Star', 'Flame', 'Coffee', 'Rocket', 'PartyPopper', 'Gift', 'Dumbbell'] },
     { get label() { return i18n.t('Tooling'); },        keys: ['Wrench', 'Cog', 'Hammer', 'Cpu', 'Terminal', 'Database', 'Server', 'GitBranch', 'Bug', 'Package'] },
-    { get label() { return i18n.t('Organisation'); },   keys: ['Pin', 'Lock', 'Globe', 'Bell', 'Bookmark', 'Tag', 'FolderOpen', 'Archive', 'Flag', 'ClipboardList'] },
+    { get label() { return i18n.t('Organization'); },   keys: ['Pin', 'Lock', 'Globe', 'Bell', 'Bookmark', 'Tag', 'FolderOpen', 'Archive', 'Flag', 'ClipboardList'] },
     { get label() { return i18n.t('People'); },         keys: ['Users', 'UserPlus', 'Smile', 'ThumbsUp', 'Crown', 'GraduationCap', 'Handshake', 'BadgeHelp'] },
     { get label() { return i18n.t('Creative'); },       keys: ['Pen', 'Brush', 'Palette', 'Scissors', 'Aperture', 'Wand2', 'PaintBucket'] },
     { get label() { return i18n.t('Business'); },       keys: ['BarChart2', 'PieChart', 'TrendingUp', 'DollarSign', 'ShoppingCart', 'ShoppingBag', 'Target', 'Award'] },

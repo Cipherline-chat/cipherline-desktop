@@ -57,6 +57,8 @@ cargo test --no-default-features        # the host library: crypto, vault, bridg
 The Windows app (the installer):
 
 ```bash
+# the installer's small drag plugin is built from source (needs the i686 MinGW compiler, e.g. from WSL or MSYS2)
+bash windows/drag/build.sh
 cargo install tauri-cli --version "^2" --locked
 cargo tauri build --config tauri.bundle.conf.json    # NSIS installer under target/release/bundle/nsis/
 ```

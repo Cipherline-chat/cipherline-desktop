@@ -35,7 +35,7 @@ const ExplicitBlurSettings: React.FC = () => {
         <div className="sd-card" data-setting="blur-explicit-images">
             <h3>{t('Explicit images')}</h3>
             <p className="sd-sub">
-                {t('Blurs or hides pictures, stickers and GIFs that the person who sent them labelled as explicit. The check happens once, on the sender’s device, when they send it, and the label travels inside the encrypted message: your device never scans anything, and nothing about a picture is sent to anyone. It is a comfort filter, not a moderation tool, and it will sometimes get it wrong. Pictures from an older app carry no label and are shown normally.')}</p>
+                {t('Blurs or hides pictures, stickers and GIFs that the person who sent them labeled as explicit. The check happens once, on the sender’s device, when they send it, and the label travels inside the encrypted message: your device never scans anything, and nothing about a picture is sent to anyone. It is a comfort filter, not a moderation tool, and it will sometimes get it wrong. Pictures from an older app carry no label and are shown normally.')}</p>
             <div className="sd-row" style={{ borderTop: 'none' }}>
                 <span className={`sd-tile${on ? '' : ' sd-tile--dim'}`}><EyeOff size={16} /></span>
                 <div className="sd-rl">
@@ -75,7 +75,7 @@ const ExplicitBlurSettings: React.FC = () => {
                 <span className={`sd-tile${on ? '' : ' sd-tile--dim'}`}><SlidersHorizontal size={16} /></span>
                 <div className="sd-rl">
                     <b>{t('Sensitivity')}</b>
-                    <span>{t('Standard acts on pictures labelled explicit. Strict also acts on those labelled suggestive, and will catch more ordinary photos.')}</span>
+                    <span>{t('Standard acts on pictures labeled explicit. Strict also acts on those labeled suggestive, and will catch more ordinary photos.')}</span>
                 </div>
                 <div className="sd-rc">
                     <ClSelect<BlurLevel>

@@ -112,7 +112,7 @@ const ListeningSection: React.FC<{ userId: string | null }> = ({ userId }) => {
             labels={['Share what I’m listening to', 'Listening to', 'Music status', 'Spotify status', 'Include my browser', 'Also share what I’m watching', 'Watching', 'YouTube status']}
         >
             <p className="su-hint" style={{ margin: '0 0 4px' }}>
-                {t('Shows “Listening to” with the song and artist under your name, to friends only, like a game. It is read from your computer’s media controls, so it works with Spotify, Apple Music, TIDAL and more, without signing in anywhere. Your player’s cover stays on this device; friends see the album’s official cover when Cipherline can find it in a public music catalogue.')}</p>
+                {t('Shows “Listening to” with the song and artist under your name, to friends only, like a game. It is read from your computer’s media controls, so it works with Spotify, Apple Music, TIDAL and more, without signing in anywhere. Your player’s cover stays on this device; friends see the album’s official cover when Cipherline can find it in a public music catalog.')}</p>
             <div className="su-row">
                 <span className={`sd-tile${prefs.share ? '' : ' sd-tile--dim'}`}><Headphones size={16} /></span>
                 <div className="su-row-text">
@@ -170,7 +170,7 @@ const ListeningSection: React.FC<{ userId: string | null }> = ({ userId }) => {
             )}
             {preview?.art && !unsupported && (
                 <p className="su-hint" style={{ margin: 0 }}>
-                    {(preview.kind === 'watching' ? t('Only you see the thumbnail. Friends see the title, the channel or app and a TV.') : t('This cover is only for you. Friends see the album’s official cover from a public music catalogue when Cipherline finds one, otherwise a music note.'))}
+                    {(preview.kind === 'watching' ? t('Only you see the thumbnail. Friends see the title, the channel or app and a TV.') : t('This cover is only for you. Friends see the album’s official cover from a public music catalog when Cipherline finds one, otherwise a music note.'))}
                 </p>
             )}
         </SettingsDisclosure>

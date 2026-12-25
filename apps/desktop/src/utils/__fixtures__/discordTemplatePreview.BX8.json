@@ -66,32 +66,10 @@
         "private": false
       },
       {
-        "ref": "k:13:huddle",
-        "name": "🔈Voice Channels",
-        "kind": "huddle",
-        "position": 1000,
-        "overrides": [],
-        "private": false
-      },
-      {
         "ref": "k:16:text",
         "name": "🔨 Admin stuff",
         "kind": "text",
         "position": 5000,
-        "overrides": [
-          {
-            "role_ref": "r:0",
-            "allow": "0",
-            "deny": "2164326400"
-          }
-        ],
-        "private": true
-      },
-      {
-        "ref": "k:16:huddle",
-        "name": "🔨 Admin stuff",
-        "kind": "huddle",
-        "position": 2000,
         "overrides": [
           {
             "role_ref": "r:0",
@@ -119,18 +97,6 @@
             "deny": "10092544"
           }
         ],
-        "private": false
-      },
-      {
-        "ref": "c:15",
-        "name": "New Channel",
-        "kind": "huddle",
-        "topic": null,
-        "icon_name": "Sparkles",
-        "position": 1000,
-        "category_ref": "k:13:huddle",
-        "member_limit": null,
-        "overrides": [],
         "private": false
       },
       {
@@ -162,18 +128,6 @@
         "member_limit": null,
         "overrides": [],
         "private": false
-      },
-      {
-        "ref": "c:19",
-        "name": "Private Voice",
-        "kind": "huddle",
-        "topic": null,
-        "icon_name": "Lock",
-        "position": 1000,
-        "category_ref": "k:16:huddle",
-        "member_limit": null,
-        "overrides": [],
-        "private": true
       },
       {
         "ref": "c:5",
@@ -291,6 +245,30 @@
         "topic": null,
         "icon_name": "FileText",
         "position": 2000,
+        "category_ref": "k:16:text",
+        "member_limit": null,
+        "overrides": [],
+        "private": true
+      },
+      {
+        "ref": "c:15",
+        "name": "New Channel",
+        "kind": "huddle",
+        "topic": null,
+        "icon_name": "Sparkles",
+        "position": 2000,
+        "category_ref": "k:13:text",
+        "member_limit": null,
+        "overrides": [],
+        "private": false
+      },
+      {
+        "ref": "c:19",
+        "name": "Private Voice",
+        "kind": "huddle",
+        "topic": null,
+        "icon_name": "Lock",
+        "position": 3000,
         "category_ref": "k:16:text",
         "member_limit": null,
         "overrides": [],

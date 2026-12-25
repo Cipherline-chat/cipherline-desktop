@@ -17,6 +17,7 @@
  * the device-local "when did I last see a message in this conversation" map
  * Dashboard keeps encrypted at rest. Nothing new is fetched or sent.
  */
+import { realGame } from './richPresence';
 import type { UserStatus } from './userStatusModel';
 import { STATUS_CONFIG } from './userStatusModel';
 import { resolveActiveStatus, type StatusMap, type PresenceMap } from './activeNow';
@@ -40,6 +41,7 @@ export interface PickerStatusEntry {
     custom_status_text?: string | null;
     custom_status_emoji?: string | null;
     current_game?: string | null;
+    current_game_detail?: { app?: string } | null;
     on_mobile?: boolean;
 }
 
@@ -151,7 +153,7 @@ export function toPickerPeople(p: {
                 ? resolveActiveStatus(r.user_id, statuses, presence)
                 : asStatus(r.status);
         const onMobile = live !== 'offline' && !!entry?.on_mobile;
-        const currentGame = live !== 'offline' && !onMobile ? (entry?.current_game ?? null) : null;
+        const currentGame = live !== 'offline' && !onMobile ? realGame(entry) : null;
         const conversationId = r.isSelf ? selfConvId : (dmByUser.get(r.user_id) ?? null);
         const t = conversationId ? p.lastActivityAt?.[conversationId] : undefined;
         return {

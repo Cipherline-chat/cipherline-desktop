@@ -409,3 +409,6 @@ button.pfi-head:focus-visible { outline: 2px solid var(--cl-lume, #25E0C8); outl
 }
 /* A picked image may have transparent pixels (kept as PNG by the cropper): once an <img> is in the frame the placeholder fill comes off so it shows through to the surface behind. The fill stays for the empty/loading state. */
 .pfp-avatar-btn:has(img) { background: transparent; }
+
+/* §38: Join under an app's status. */
+.pfa-app-join { display: block; margin: 4px 0 2px; }

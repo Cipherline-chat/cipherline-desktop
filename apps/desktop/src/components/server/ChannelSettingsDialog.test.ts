@@ -877,3 +877,65 @@ describe('Moderation: Slowmode + Age-restricted (text channels)', () => {
         expect(document.activeElement).toBe(ageSw());
     });
 });
+
+describe('a call is a channel like any other: any category, or none (owner 2026-12-24)', () => {
+    beforeEach(() => { (Element.prototype as unknown as { scrollIntoView: () => void }).scrollIntoView = () => {}; });
+    const cats = [...categories, { ...categories[0], category_id: 'cat-calls', name: 'Old calls', kind: 'huddle' as const, position: 5 }, { ...categories[0], category_id: 'cat-sub', name: 'Inner', parent_category_id: CAT, position: 9 }];
+    const lounge = { ...channel, kind: 'huddle' as const, name: 'Lounge', parent_category_id: null as string | null };
+    const edits = () => calls.filter(c => c[0] === 'PATCH' && !/overrides$/.test(c[1]));
+    const options = () => [...document.querySelectorAll('[role="option"]')].map(o => o.textContent?.trim());
+    const pick = async (label: string) => {
+        await click($('button[aria-label="Category"]'));
+        await click([...document.querySelectorAll('[role="option"]')].find(o => o.textContent?.includes(label)));
+        await flush(260);
+    };
+    const save = () => click([...document.querySelectorAll('button')].find(b => /^Save/.test(b.textContent?.trim() ?? '')));
+
+    it.each(['text', 'huddle'] as const)('%s: every category is offered, sub-categories right after theirs', async (kind) => {
+        await mount({ defaultKind: kind, categories: cats });
+        await click($('button[aria-label="Category"]'));
+        const o = options();
+        expect(o).toHaveLength(4);
+        expect(o.findIndex(x => x?.includes('Inner'))).toBe(o.findIndex(x => x?.includes('Information')) + 1);
+        expect(o.some(x => x?.includes('Old calls'))).toBe(true);
+    });
+
+    it('a new call goes into the text category it was asked for', async () => {
+        await mount({ defaultKind: 'huddle', defaultCategoryId: CAT, categories: cats });
+        await typeName('Movie night');
+        await press(nameInput(), 'Enter');
+        await flush(20);
+        expect(posts()[0][2]).toMatchObject({ kind: 'huddle', parent_category_id: CAT });
+    });
+
+    it('into a category with other permissions: the dialog says who is affected before Save, and sends the new place', async () => {
+        channelOverrides[CH] = [];
+        await mount({ channel: lounge, categories: cats });
+        expect($('[data-testid="call-move-note"]')).toBeNull();
+        await pick('Information');
+        await flush(30);
+        // This category only denies sending messages: nothing for a call, so there is nothing to say.
+        expect($('[data-testid="call-move-note"]')).toBeNull();
+        await save();
+        await flush(30);
+        expect(edits().map(c => (c[2] as Record<string, unknown>).parent_category_id)).toEqual([CAT]);
+    });
+
+    it('out of its category sends null; an edit that does not move it sends no category at all', async () => {
+        await mount({ channel: { ...lounge, parent_category_id: CAT }, categories: cats });
+        await typeName('Lounge 2');
+        await save();
+        await flush(30);
+        expect(edits()[0][2]).not.toHaveProperty('parent_category_id');
+        calls = [];
+        await act(async () => { root.unmount(); });
+        root = createRoot(host);
+        await mount({ channel: { ...lounge, parent_category_id: CAT }, categories: cats });
+        await click($('button[aria-label="Category"]'));
+        await click(document.querySelectorAll('[role="option"]')[0]); // "No category"
+        await flush(260);
+        await save();
+        await flush(30);
+        expect((edits()[0][2] as Record<string, unknown>).parent_category_id).toBeNull();
+    });
+});

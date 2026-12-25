@@ -7,18 +7,26 @@
  * The layer sits below every popover, menu and dialog (z-index 5) and frames only ever cover their slot's rectangle,
  * so an app can never draw over host UI (M6). In full screen the host keeps the APP badge and an exit button above it.
  */
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Minimize2 } from 'lucide-react';
 import { AppFrame } from './AppFrame';
+import { keepKeyboard } from './bridge/keyboardHandover';
+import { appFrameKey, frameKey, isFrameShown, useFrameShown } from './ui/frameBoot';
+import { nextPair, type FramePair } from './framePair';
 import { miniappsStore, useMiniapps, type OpenView } from './store';
+import { MiniWindow } from './mini/MiniWindow';
+import { miniPicture, noteAppSize, appSize, noteAppVideo } from './mini/picture';
+import { fitInto } from './mini/geometry';
 import { miniappsHost } from './host';
-import { MiniappError, type MiniappErrorCode } from './contract';
+import { LIMITS, MiniappError, type MiniappErrorCode } from './contract';
 import { mediaSlotModule } from './runtime/extensions';
-import { cinemaLayout } from './stage';
+import { mediaPlaces } from './stage';
 import { miniappsIdentity } from './runtime/records';
 import { loadInstall, type InstallData } from './runtime/installData';
 import { hostTrustArgs } from './ui/unreviewedRules';
+import { useAppChatButton } from './appChat';
+import { AppChatToggle } from './ui/AppHeader';
 import { sendCard } from './cards/sendCard';
 import { AppTile, MiniAppTag } from './ui/AppIdentity';
 import { useToast } from '../contexts/ToastContext';
@@ -28,6 +36,8 @@ import { onWebSitesChanged } from './runtime/wsBus';
 import { WebController, WebSlot, WEB_METHODS, useWebSnapshot } from './web';
 import { t } from '../i18n';
 import { useEscape } from '../hooks/useEscape';
+import { EmojiText } from './emoji/EmojiText';
+import { Miniapps } from '@cipherline/shared';
 
 // ── slots ──────────────────────────────────────────────────────────────────
 
@@ -83,17 +93,56 @@ export const MiniappFrameLayer: React.FC<{ token: string | null }> = ({ token })
     return createPortal(
         <div className="mapp-layer">
             {Object.values(s.views).filter(v => !v.stopped).map(v => (
-                <ViewFrame key={v.installId} view={v} token={token} fullscreen={s.fullscreen === v.installId} />
+                // An app shown small is not in full screen over whatever the member went to; back in front, it is again.
+                <ViewFrames key={v.installId} view={v} token={token} open={Object.keys(s.views).length}
+                    fullscreen={s.fullscreen === v.installId && !miniappsStore.isSmall(v.installId)} />
             ))}
+            <MiniWindow token={token} />
         </div>,
         document.body,
     );
 };
 
-const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }> = ({ view, token, fullscreen }) => {
+/** A new room draws under the old screen: how long after its state is loaded its first picture (fonts, faces) is there. */
+const DRAWN_MS = 240;
+/** The old screen never stays longer than this; then the slot shows "Opening …". */
+const LINGER_MS = 2_500;
+
+/**
+ * An app that moves between its lobby and a room (contract §19) starts again on a fresh page. Until that page has drawn,
+ * the old screen stays where it is, unhooked and not clickable, so nobody sees a blank panel in between.
+ */
+const ViewFrames: React.FC<{ view: OpenView; token: string; fullscreen: boolean; open: number }> = ({ view, token, fullscreen, open }) => {
+    const [pair, setPair] = useState<FramePair>({ n: 0, view, old: null });
+    const shown = useFrameShown(frameKey(view.installId, view.sessionId));
+    let now = pair;
+    if (pair.view !== view) {
+        if (pair.view.sessionId !== view.sessionId) keepKeyboard(view.installId); // before the old frame goes, and the keyboard with it
+        now = nextPair(pair, view, { shown: isFrameShown(frameKey(pair.view.installId, pair.view.sessionId)), room: open < LIMITS.concurrentFrames && !hasHostPicture(view.installId) });
+        setPair(now);
+    }
+    const old = now.old;
+    const drop = !!old && shown;
+    useEffect(() => {
+        if (!old) return;
+        const id = setTimeout(() => setPair(p => (p.old === old ? { ...p, old: null } : p)), drop ? DRAWN_MS : LINGER_MS);
+        return () => clearTimeout(id);
+    }, [old, drop]);
+    return <>
+        {old && <ViewFrame key={old.n} view={old.view} token={token} fullscreen={fullscreen} leaving />}
+        <ViewFrame key={now.n} view={view} token={token} fullscreen={fullscreen} />
+    </>;
+};
+
+/** A playing video or a website lies over the app in a slot of the host's own: that one closes at once. */
+const hasHostPicture = (installId: string): boolean =>
+    !!document.querySelector(`.mapp-positioned[data-mapp-view="${CSS.escape(installId)}"]:is([data-web], :has(> .cl-media-slot--video))`);
+
+const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean; leaving?: boolean }> = ({ view, token, fullscreen, leaving = false }) => {
     const [data, setData] = useState<InstallData | null>(null);
     const [frame, setFrame] = useState<{ id: string; src: string; session: string } | null>(null);
-    const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+    /** `scale`: drawn small in the floating window; `covered`: a menu or dialog lies where that window is. */
+    const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number; scale?: number; covered?: boolean } | null>(null);
     const [title, setTitle] = useState<string | null>(null);
     const toast = useToast();
     const host = miniappsHost();
@@ -108,6 +157,14 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
         return mediaMod.create({ serverId: view.serverId, userId: uid, emit: (ev) => { for (const l of mediaListeners.current) l(ev); } });
     }, [wantsMedia, mediaMod, view.serverId, view.installId, view.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => () => media?.dispose(), [media]);
+    // A video on screen: shown small, the window is the player itself (YouTube: 200 px at least, never covered).
+    const video = useSyncExternalStore(
+        useMemo(() => (fn: () => void) => media?.subscribe?.(fn) ?? (() => { /* no player */ }), [media]),
+        () => { const snap = media?.snapshot?.(); return !!snap?.video && snap.consent === 'granted'; },
+    );
+    useEffect(() => { noteAppVideo(view.installId, video); return () => noteAppVideo(view.installId, false); }, [view.installId, video]);
+    const videoRef = useRef(video);
+    videoRef.current = video;
     const mediaHandlers = useMemo(() => {
         if (!media || !mediaMod) return undefined;
         return Object.fromEntries(mediaMod.methods.map(m => [m, (p: Record<string, unknown>) => media.handle(m, p).catch((e: unknown) => {
@@ -115,6 +172,19 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
             throw new MiniappError(code && /^MINIAPP_/.test(code) ? code as MiniappErrorCode : 'MINIAPP_INTERNAL', (e as Error)?.message ?? 'media error');
         })]));
     }, [media, mediaMod]);
+
+    const roomy = useSyncExternalStore(
+        useCallback((fn: () => void) => media?.subscribe?.(fn) ?? (() => {}), [media]),
+        () => !!media?.snapshot?.().roomy,
+    );
+    const need = useSyncExternalStore(
+        useCallback((fn: () => void) => media?.subscribe?.(fn) ?? (() => {}), [media]),
+        () => media?.snapshot?.().need ?? 0,
+    );
+    // The app's number counts only when it measured with the video above it: beside the video its column is another width.
+    const [stackNeed, setStackNeed] = useState(0);
+    const sideRef = useRef(false);
+    useEffect(() => { if (!sideRef.current) setStackNeed(need); }, [need]);
 
     // Kiosk style apps: a website an admin listed, in the host's own view (contract §9.7, web/).
     const wantsWeb = !!data && data.me.capabilities.includes('web.page');
@@ -140,7 +210,9 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
     }, [web, view.installId]);
     const webHandlers = useMemo(() => (web ? Object.fromEntries(WEB_METHODS.map((m) => [m, (p: Record<string, unknown>) => web.handle(m, p)])) : undefined), [web]);
     const webNow = useWebSnapshot(web);
-    const webPage = !!webNow && webNow.show === 'page' && webNow.state !== 'closed';
+    const webPage = !!webNow && webNow.show === 'page' && (webNow.state !== 'closed' || webNow.away);
+    const webPageRef = useRef(false);
+    webPageRef.current = webPage;
 
     useEffect(() => {
         let live = true;
@@ -160,7 +232,7 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
                 else { frameOwners.delete(f.frame_id); void host.closeFrame(f.frame_id).catch(() => { /* gone */ }); }
             })
             .catch((e: unknown) => {
-                if (!live) return;
+                if (!live || leavingRef.current) return;
                 const code = (e as { code?: string })?.code ?? '';
                 miniappsStore.stop(view.installId, code.includes('DISABLED') || code.includes('REVOKED') ? 'disabled' : code === 'MINIAPP_OLDER_RELEASE' ? 'older' : 'failed');
             });
@@ -171,6 +243,11 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
         };
     }, [token, view.installId, view.releaseId, view.sessionId, host]);
 
+    // Whatever the platform host reports about the old page is no longer about this app.
+    useEffect(() => { if (leaving && frame) frameOwners.delete(frame.id); }, [leaving, frame]);
+    const leavingRef = useRef(leaving);
+    leavingRef.current = leaving;
+
     // Follow the slot every frame while it is on screen: dividers drag, panels collapse, the window resizes.
     useEffect(() => {
         let raf = 0;
@@ -178,16 +255,37 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
         const tick = () => {
             const el = slots.get(view.installId);
             let next: typeof rect = null;
-            if (fullscreen) { const top = titleBarBottom(); next = { left: 0, top, width: window.innerWidth, height: window.innerHeight - top }; }
+            const small = miniappsStore.isSmall(view.installId);
+            if (small) {
+                // The page keeps the size it had and is scaled where it is: moving it in the document would reload it.
+                const pic = miniPicture();
+                if (pic) {
+                    const box = pic.getBoundingClientRect(), covered = !!pic.closest('[data-covered]');
+                    if (videoRef.current) next = { left: box.left, top: box.top, width: box.width, height: box.height, scale: 1, covered };
+                    else {
+                        const app = appSize(view.installId) ?? { width: 360, height: 480 };
+                        const at = fitInto(box, app);
+                        next = { left: at.left, top: at.top, width: app.width, height: app.height, scale: at.scale, covered };
+                    }
+                }
+            } else if (fullscreen) {
+                // The app starts under the host's full-screen bar, so nothing of the host lies over anything of the app. A web
+                // page has its own bar with the way out (WebSlot), so there is none of ours above it.
+                const top = titleBarBottom() + (webPageRef.current ? 0 : FULL_BAR_H);
+                // A chat opened beside the app stays beside it in full screen: the app ends where that pane begins.
+                const pane = miniappsStore.get().companion ? document.querySelector('[data-testid="mapp-companion-slot"]')?.getBoundingClientRect() : null;
+                next = { left: 0, top, width: pane && pane.width > 0 ? pane.left : window.innerWidth, height: window.innerHeight - top };
+            }
             else if (el && el.isConnected) {
                 const r = el.getBoundingClientRect();
                 if (r.width > 0 && r.height > 0) next = { left: r.left, top: r.top, width: r.width, height: r.height };
             }
-            const k = next ? `${Math.round(next.left)},${Math.round(next.top)},${Math.round(next.width)},${Math.round(next.height)}` : '';
+            if (next && !small) noteAppSize(view.installId, next.width, next.height);
+            const k = next ? `${Math.round(next.left)},${Math.round(next.top)},${Math.round(next.width)},${Math.round(next.height)},${next.scale ?? ''},${next.covered ?? ''}` : '';
             if (k !== last) {
                 last = k;
                 setRect(next);
-                miniappsStore.setVisible(view.installId, !!next);
+                if (!leavingRef.current) miniappsStore.setVisible(view.installId, !!next);
             }
             raf = requestAnimationFrame(tick);
         };
@@ -195,10 +293,18 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
         return () => cancelAnimationFrame(raf);
     }, [view.installId, fullscreen]);
 
-    // Esc always leaves full screen when the host has focus (the platform hosts forward Esc from the frame too).
-    useEscape(() => { miniappsStore.setFullscreen(null); }, !!fullscreen);
-
     const visible = !!rect;
+    const small = rect?.scale !== undefined;
+    // Esc always leaves full screen when the host has focus (the platform hosts forward Esc from the frame too).
+    useEscape(() => { miniappsStore.setFullscreen(null); }, !!fullscreen && !small);
+    // With the keyboard in the app's frame or the video player, Esc never reaches this window: the main process says so.
+    // A player that is itself full screen keeps that Esc for itself.
+    useEffect(() => {
+        if (!fullscreen || small) return;
+        return host?.onFrameEscape?.(() => { if (!document.fullscreenElement) miniappsStore.setFullscreen(null); });
+    }, [host, fullscreen, small]);
+    const smallVideo = small && video;
+    const appAt = smallVideo ? appSize(view.installId) : null;
     // The monitor throttles hidden frames (contract §4.4).
     useEffect(() => {
         if (frame && host) void host.setFrameVisible(frame.id, visible).catch(() => { /* frame gone */ });
@@ -207,22 +313,32 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
     if (!data || !frame || frame.session !== view.sessionId || !host) return null;
     const name = data.release.manifest.name;
     // A wide slot shows the app beside the video instead of under it (media slot apps only; miniapps.css).
-    const cinema = media && rect ? cinemaLayout(rect.width, rect.height) : null;
-    const side = !!cinema?.side;
+    // Small (contract §23): the video fills the little window and the app waits underneath at its own size.
+    const places = media && rect && !small ? mediaPlaces(rect.width, rect.height, roomy, { need: stackNeed, side: sideRef.current }) : null;
+    const side = !!places?.side;
+    if (places) sideRef.current = side;
     return (
+        <>
         <div
-            className={`mapp-positioned${fullscreen ? ' mapp-positioned--full' : ''}${side ? ' mapp-positioned--cinema-side' : ''}`}
+            data-mapp-view={view.installId}
+            // Small: nothing reaches the app (AppFrame makes its own page inert); a playing video stays YouTube's to press.
+            {...(leaving || (small && !smallVideo) ? { inert: true } : {})}
+            className={`mapp-positioned${leaving ? ' mapp-positioned--leaving' : ''}${small ? ' mapp-positioned--mini' : ''}${smallVideo ? ' mapp-positioned--mini-video' : ''}${fullscreen && !small ? ' mapp-positioned--full' : ''}${side ? ' mapp-positioned--cinema-side' : ''}`}
             style={rect
-                ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...(webPage ? { '--web-bar': `${webNow.px}px` } : {}), ...(cinema ? { '--cl-media-stage-h': `${cinema.stageH}px`, '--mapp-side': `${cinema.sideW}px` } as React.CSSProperties : {}) }
-                : { left: -10000, top: 0, width: 1, height: 1, visibility: 'hidden' }}
-            aria-hidden={!visible}
+                ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...(small ? { transform: smallVideo ? undefined : `scale(${rect.scale})`, visibility: rect.covered ? 'hidden' : undefined } : {}), ...(smallVideo ? { '--cl-media-stage-h': `${rect.height}px`, '--mapp-app-w': `${appAt?.width ?? 360}px`, '--mapp-app-h': `${appAt?.height ?? 480}px` } as React.CSSProperties : {}), ...(webPage ? { '--web-bar': `${webNow.px}px` } : {}), ...(places ? { '--mapp-app-x': `${places.app.left}px`, '--mapp-app-y': `${places.app.top}px` } as React.CSSProperties : {}) }
+                // A game kept running out of sight keeps its size too, so its page is not laid out again.
+                : { left: -10000, top: 0, ...(miniappsStore.keptRunning(view.installId) ? appSize(view.installId) ?? { width: 1, height: 1 } : { width: 1, height: 1 }), visibility: 'hidden' }}
+            aria-hidden={!visible || leaving}
             {...(webPage ? { 'data-web': 'page', 'data-web-bar': webNow.bar } : {})}
         >
-            {media && mediaMod && <mediaMod.Slot controller={media as never} appName={name} />}
+            {media && mediaMod && <mediaMod.Slot controller={media as never} appName={name} place={places?.video} />}
             {web && <WebSlot controller={web} appName={name} visible={visible} fullscreen={fullscreen} onExitFullscreen={() => miniappsStore.setFullscreen(null)} />}
             <AppFrame
-                // A new session is a fresh page: the frame reloads and hand-shakes again (contract §7.6).
-                key={view.sessionId}
+                // A new session is a fresh page: the frame reloads and hand-shakes again (contract §7.6). So is anything
+                // else AppFrame's set-up reads: re-running it on the same page closed the app's port and never sent a
+                // new hello, leaving an app that hears nothing more under "Opening …" (Pruva round 4, 2026-12-20: a
+                // second Join on a card changed the view's channel while the session stayed the same).
+                key={appFrameKey(view, frame.src)}
                 view={view}
                 frameSrc={frame.src}
                 manifest={data.release.manifest}
@@ -230,26 +346,33 @@ const ViewFrame: React.FC<{ view: OpenView; token: string; fullscreen: boolean }
                 token={token}
                 host={host}
                 visible={visible}
-                title={t('{app} (app)', { app: title ?? name })}
+                small={small}
+                leaving={leaving}
+                title={t('{app} (app)', { app: Miniapps.plainEmojiText(title ?? name) })}
                 extraHandlers={mediaHandlers || webHandlers ? { ...mediaHandlers, ...webHandlers } : undefined}
+                cardPage={web ? (url, within, dark) => web.cardPage(url, within, dark) : undefined}
                 subscribeWeb={web ? (fn) => { webListeners.current.add(fn); return () => { webListeners.current.delete(fn); }; } : undefined}
                 subscribeMedia={media ? (fn) => { mediaListeners.current.add(fn); return () => { mediaListeners.current.delete(fn); }; } : undefined}
                 rosterIds={() => peekRoster(view.serverId)?.members.map(m => m.user_id) ?? []}
                 memberName={(uid) => { const m = peekRoster(view.serverId)?.members.find(x => x.user_id === uid); return m ? (m.nickname || m.username) : null; }}
+                memberAvatar={(uid) => peekRoster(view.serverId)?.members.find(x => x.user_id === uid)?.avatar_url ?? null}
                 sendCard={(c) => sendCard(view.serverId, view.channelId, c)}
                 ui={{
-                    setTitle: (x) => setTitle(x || null),
-                    toast: (x) => toast.push({ kind: 'info', title: name, message: x }),
+                    setTitle: (x) => { setTitle(x || null); miniappsStore.setViewTitle(view.installId, x || null); },
+                    toast: (x) => toast.push({ kind: 'info', title: name, message: <EmojiText text={x} serverId={view.serverId} /> }),
                     setBadge: () => { /* v1: badges are not drawn (no unread dots for apps, contract §9.1) */ },
                     requestFullscreen: () => miniappsStore.setFullscreen(view.installId),
                     exitFullscreen: () => miniappsStore.setFullscreen(null),
                 }}
             />
-            {/* The web slot's strip carries the way out itself: this badge would lie over the page. */}
-            {fullscreen && !webPage && <FullscreenChrome appId={view.appId} name={name} />}
         </div>
+        {/* Beside the app's box, not in it: the bar stands above the app. The web slot's strip carries the way out itself. */}
+        {fullscreen && !small && !webPage && rect && <FullscreenChrome appId={view.appId} name={name} channelId={view.channelId} box={rect} />}
+        </>
     );
 };
+
+const FULL_BAR_H = 36;
 
 /** Where the window's own title bar ends. It holds the window buttons and drags the window, so an app's top row under it could not be clicked. */
 function titleBarBottom(): number {
@@ -258,20 +381,20 @@ function titleBarBottom(): number {
 }
 
 /** Full screen keeps the APP badge in a corner and says how to leave (contract §9.4, M6). */
-const FullscreenChrome: React.FC<{ appId: string; name: string }> = ({ appId, name }) => {
+const FullscreenChrome: React.FC<{ appId: string; name: string; channelId: string; box: { left: number; top: number; width: number } }> = ({ appId, name, channelId, box }) => {
     const [hint, setHint] = useState(true);
+    const chat = useAppChatButton(channelId);
     useEffect(() => { const id = setTimeout(() => setHint(false), 3_000); return () => clearTimeout(id); }, []);
     return (
-        <>
-            <div className="mapp-full-badge">
-                <AppTile appId={appId} name={name} size={18} />
-                <span className="mapp-full-name">{name}</span>
-                <MiniAppTag compact />
-                <button type="button" className="mapp-full-exit" onClick={() => miniappsStore.setFullscreen(null)} aria-label={t('Leave full screen')}>
-                    <Minimize2 size={14} aria-hidden="true" />
-                </button>
-            </div>
-            {hint && <div className="mapp-full-hint" role="status">{t('Press Esc to leave full screen')}</div>}
-        </>
+        <div className="mapp-full-badge" style={{ left: box.left, top: box.top - FULL_BAR_H, width: box.width, height: FULL_BAR_H }}>
+            <AppTile appId={appId} name={name} size={18} />
+            <span className="mapp-full-name">{name}</span>
+            <MiniAppTag compact />
+            <span className="mapp-full-hint" role="status">{hint ? t('Press Esc to leave full screen') : ''}</span>
+            {chat && <AppChatToggle name={name} chat={chat} className="mapp-full-exit" />}
+            <button type="button" className="mapp-full-exit" onClick={() => miniappsStore.setFullscreen(null)} aria-label={t('Leave full screen')}>
+                <Minimize2 size={14} aria-hidden="true" />
+            </button>
+        </div>
     );
 };

@@ -39,14 +39,14 @@ export const CardColorField: React.FC<CardColorFieldProps> = ({ label, value, on
                         data-token={t}
                         aria-pressed={token === t}
                         aria-label={i18n.t('{label}: theme {TOKEN_LABEL}', { label, TOKEN_LABEL: TOKEN_LABEL[t] })}
-                        title={i18n.t('{TOKEN_LABEL} (theme colour: adapts to the reader\'s theme)', { TOKEN_LABEL: TOKEN_LABEL[t] })}
+                        title={i18n.t('{TOKEN_LABEL} (theme color: adapts to the reader\'s theme)', { TOKEN_LABEL: TOKEN_LABEL[t] })}
                         style={{ background: DESKTOP_CARD_THEME.tokens[t] }}
                         onClick={() => onChange(joinCardColor(t, hex, alpha))}
                     />
                 ))}
                 <span className="cse-color-sep" aria-hidden="true" />
                 <ColourSwatchButton
-                    label={i18n.t('{label}: custom colour', { label })}
+                    label={i18n.t('{label}: custom color', { label })}
                     value={hex}
                     size={22}
                     className={token ? undefined : 'cse-custom-on'}

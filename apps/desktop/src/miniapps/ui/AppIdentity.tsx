@@ -4,9 +4,12 @@
  * BOT tag (components/apps/AppIdentity.tsx); apps get APP, in the violet the design renders use.
  */
 import React from 'react';
-import { AudioLines, CalendarDays, Clapperboard, ClipboardList, Gamepad2, Grid3x3, LayoutGrid, MessagesSquare, Monitor, ShieldCheck, SquarePen } from 'lucide-react';
+import { AudioLines, CalendarDays, Clapperboard, ClipboardList, LayoutGrid, MessagesSquare, Monitor, ShieldCheck } from 'lucide-react';
 import { useClTooltip } from '../../components/cl';
 import { t } from '../../i18n';
+import { PartyBoxGlyph } from './PartyBoxGlyph';
+import { WordNoodleGlyph } from './WordNoodleGlyph';
+import { TableFlipGlyph } from './TableFlipGlyph';
 import './miniapps.css';
 
 interface Look { icon: React.ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }>; hue: string }
@@ -15,14 +18,14 @@ interface Look { icon: React.ComponentType<{ size?: number; strokeWidth?: number
 const LOOKS: Record<string, Look> = {
     'cl.watchparty': { icon: Clapperboard, hue: 'watch' },
     'cl.calendar': { icon: CalendarDays, hue: 'calendar' },
-    'cl.boardnight': { icon: Grid3x3, hue: 'board' },
+    'cl.boardnight': { icon: TableFlipGlyph, hue: 'board' },
     'cl.soundboard': { icon: AudioLines, hue: 'sound' },
     'cl.kiosk': { icon: Monitor, hue: 'web' },
     'cl.forum': { icon: MessagesSquare, hue: 'forum' },
     'cl.forms': { icon: ClipboardList, hue: 'forms' },
     'cl.verification': { icon: ShieldCheck, hue: 'verify' },
-    'cl.wordnight': { icon: SquarePen, hue: 'words' },
-    'cl.partynight': { icon: Gamepad2, hue: 'party' },
+    'cl.wordnight': { icon: WordNoodleGlyph, hue: 'words' },
+    'cl.partynight': { icon: PartyBoxGlyph, hue: 'party' },
 };
 
 export const AppTile: React.FC<{ appId: string; name: string; size?: number; className?: string }> = ({ appId, name, size = 20, className }) => {

@@ -124,7 +124,7 @@ pub fn describe_error(e: &DiscordApiError, token: Option<&str>) -> Value {
             token,
         ),
         ErrorKind::RateLimited => failure_with("rate_limited", "Discord is asking us to slow down. Wait a moment and try again.", token, e.retry_after_ms),
-        ErrorKind::Aborted => failure("aborted", "Cancelled.", token),
+        ErrorKind::Aborted => failure("aborted", "Canceled.", token),
         ErrorKind::Timeout => failure("timeout", "Discord did not answer in time. Check your connection and try again.", token),
         ErrorKind::Network => failure("network", "Could not reach Discord. Check your connection and try again.", token),
         ErrorKind::Server => failure("discord_down", "Discord is having trouble right now. Try again in a minute.", token),

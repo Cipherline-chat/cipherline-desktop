@@ -477,6 +477,8 @@ declare global {
             created_at?: string | null;
         }>) => Promise<Array<{ ok: true; value: string } | { ok: false; error: string }>>;
         setChannelKey: (channelId: string, epoch: number, keyB64: string, rotatesAt: string, replaceIfFingerprintB64?: string) => Promise<'stored' | 'duplicate' | 'conflict'>;
+        exportAllChannelKeys: () => Promise<Record<string, Record<string, { keyHex: string; rotatesAt: string }>>>;
+        installTransferredChannelKeys: (channels: Record<string, Record<string, { keyHex: string; rotatesAt: string }>>) => Promise<{ installed: number; channels: string[] }>;
         getLatestChannelEpoch: (channelId: string) => Promise<number | null>;
         getLatestChannelEpochRotatesAt: (channelId: string) => Promise<string | null>;
         listChannelEpochs: (channelId: string) => Promise<number[]>;

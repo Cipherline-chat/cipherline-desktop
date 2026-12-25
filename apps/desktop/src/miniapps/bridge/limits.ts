@@ -58,7 +58,7 @@ export function wireBytes(value: unknown, seen: Set<object> = new Set()): number
             seen.delete(value);
             return n;
         }
-        default: throw new Error('not serialisable');
+        default: throw new Error('not serializable');
     }
 }
 

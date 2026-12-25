@@ -7,6 +7,7 @@ import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 import { useTheme } from '../theme/engine';
 import { useEscape } from '../hooks/useEscape';
 import { useServerEmojiUrls } from '../hooks/useServerEmojiUrl';
+import { peekEmojiUrl } from '../utils/serverEmojiLoader';
 import type { ServerEmoji } from '../hooks/useServerEmojis';
 import { usePersonalEmojiLibrary } from '../hooks/usePersonalEmojis';
 import { CUSTOM_EMOJI_PLACEHOLDER_SRC, placeholderSrcFor, useFillResolvedPlaceholders } from './emojiPickerPlaceholders';
@@ -28,6 +29,7 @@ import { useContextMenu } from '../hooks/useContextMenu';
 import { useToast } from '../contexts/ToastContext';
 import { MenuHost } from './primitives/MenuHost';
 import * as i18n from '../i18n';
+import { besideSide, rightInside } from './pickerBeside';
 
 // Initialise the picker's own index once at module load (used by the
 // <Picker> component below).
@@ -183,6 +185,14 @@ export interface PickerProps {
     otherServers?: readonly { server_id: string; name: string }[];
     /** The server the picker was opened in (null/omitted in DMs and groups). */
     currentServerId?: string | null;
+    /** True = no My Emojis tab: for a pick whose result others must be able to see (in-chat apps). */
+    noPersonal?: boolean;
+    /** When there is room neither above nor below the anchor, go beside it instead of covering it. */
+    avoidAnchor?: boolean;
+    /** The picker's top stays at or below this (a window title bar above it would take its clicks). */
+    minTop?: number;
+    /** With `avoidAnchor`: what the button belongs to; beside it, the picker stays inside this when it can. */
+    keepIn?: Element | null;
     /** False = the picker is kept alive but hidden (emojiPickerLazy's host keeps ONE
      *  instance between opens so a repeat open is a show, not a rebuild). Default true. */
     active?: boolean;
@@ -237,7 +247,7 @@ const SHADOW_OVERRIDES = `
     ${OTHER_SERVER_BUTTON_CSS}
 `;
 
-const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anchorEl, customEmojis, serverContext = false, token, otherServers, currentServerId = null, active = true }) => {
+const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anchorEl, customEmojis, serverContext = false, token, otherServers, currentServerId = null, active = true, noPersonal = false, avoidAnchor = false, minTop = 0, keepIn = null }) => {
     const ref = useRef<HTMLDivElement>(null);
     const [style, setStyle] = useState<React.CSSProperties>({ opacity: 0, pointerEvents: 'none', position: 'fixed', top: -9999 });
 
@@ -284,7 +294,8 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
     );
     const [listTick, setListTick] = useState(0);
     useEffect(() => emojiListCache.subscribe(() => setListTick(t => t + 1)), []);
-    useEffect(() => { void ensureOtherServerEmojis(token ?? null, otherIds); }, [token, otherIds]);
+    // `active` too: the picker is kept alive between opens, so each re-open has to ask.
+    useEffect(() => { if (active) void ensureOtherServerEmojis(token ?? null, otherIds); }, [active, token, otherIds]);
     const hiddenServerIds = useHiddenEmojiServers();
     const hiddenSet = useMemo(() => new Set(hiddenServerIds), [hiddenServerIds]);
     const otherLists = useMemo(() => {
@@ -325,12 +336,15 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             myEmojis.map(e => ({ id: e.id, name: e.name, src: myUrls[e.id] ?? placeholderSrcFor(e.id) })),
             CUSTOM_EMOJI_PLACEHOLDER_SRC,
             serverContext,
+            !noPersonal,
         );
         const others = buildOtherServerCategories(
             otherLists.map((l): OtherServerInput => ({
                 serverId: l.serverId,
                 name: l.name || i18n.t('A server'),
-                emojis: l.emojis.map(e => ({ id: e.emoji_id, name: e.name, src: otherUrls[e.attachment_id] ?? placeholderSrcFor(e.emoji_id) })),
+                // Not `otherUrls`: an image arriving must not rebuild the whole grid (slow with
+                // many servers). useFillResolvedPlaceholders swaps it into the tile instead.
+                emojis: l.emojis.map(e => ({ id: e.emoji_id, name: e.name, src: peekEmojiUrl(e.attachment_id) ?? placeholderSrcFor(e.emoji_id) })),
             })),
             hiddenSet,
             CUSTOM_EMOJI_PLACEHOLDER_SRC,
@@ -341,7 +355,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         scopeCustomEmojis(ids);
         syncOriginalCategories(categories);
         return { customCategories: categories, emptyTabs: built.emptyTabs, otherBuild: others };
-    }, [customEmojis, resolvedUrls, myEmojis, myUrls, serverContext, otherLists, otherUrls, hiddenSet]);
+    }, [customEmojis, resolvedUrls, myEmojis, myUrls, serverContext, noPersonal, otherLists, hiddenSet]);
 
     // A new `src` does not reach a tile already on screen, like the Frequently Used row.
     const urlById = useMemo(() => {
@@ -462,11 +476,14 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         const compute = () => {
             const r = anchorEl.getBoundingClientRect();
             const MARGIN = 8;
-            const pickerH = ref.current?.offsetHeight || 435;
-            const pickerW = ref.current?.offsetWidth  || 352;
+            // A picker still filling in is only its own border: it is placed by the size it is about to be.
+            const h = ref.current?.offsetHeight ?? 0, w = ref.current?.offsetWidth ?? 0;
+            const pickerH = h > 100 ? h : 435;
+            const pickerW = w > 100 ? w : 352;
 
             // Vertical: prefer above, fall back to below if insufficient space.
-            const spaceAbove = r.top - MARGIN;
+            const top0 = Math.max(MARGIN, minTop + MARGIN);
+            const spaceAbove = r.top - top0;
             let posStyle: Pick<React.CSSProperties, 'top' | 'bottom'>;
             if (spaceAbove >= pickerH) {
                 posStyle = { bottom: window.innerHeight - r.top + MARGIN };
@@ -475,12 +492,21 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
                 posStyle = { top: r.bottom + MARGIN };
             } else {
                 // Not enough room either side — pin to top margin
-                posStyle = { top: MARGIN };
+                posStyle = { top: top0 };
             }
 
             // Horizontal: right-align to anchor, clamp so picker stays on screen.
             const rawRight = window.innerWidth - r.right;
-            const right = Math.max(MARGIN, Math.min(rawRight, window.innerWidth - pickerW - MARGIN));
+            let right = rightInside(Math.max(MARGIN, Math.min(rawRight, window.innerWidth - pickerW - MARGIN)), pickerW, window.innerWidth, keepIn?.getBoundingClientRect());
+
+            // Neither above nor below: beside the anchor, level with it, when the window is wide enough.
+            if (avoidAnchor && spaceAbove < pickerH && window.innerHeight - r.bottom - MARGIN < pickerH) {
+                const side = besideSide(r, pickerW, window.innerWidth, MARGIN, keepIn?.getBoundingClientRect());
+                if (side) {
+                    right = side === 'before' ? window.innerWidth - r.left + MARGIN : window.innerWidth - r.right - MARGIN - pickerW;
+                    posStyle = { top: Math.max(top0, Math.min(r.top + r.height / 2 - pickerH / 2, window.innerHeight - pickerH - MARGIN)) };
+                }
+            }
 
             setStyle({
                 position: 'fixed',
@@ -492,11 +518,14 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             });
         };
 
-        if (reshow) { compute(); return; }
-        // Run after the browser has painted the off-screen picker so offsetHeight is accurate.
-        const raf = requestAnimationFrame(compute);
-        return () => cancelAnimationFrame(raf);
-    }, [anchorEl, active]);
+        // A fresh one is measured after the browser has painted it off-screen, so offsetHeight is accurate.
+        const raf = reshow ? (compute(), 0) : requestAnimationFrame(compute);
+        // Opened from anywhere on the screen (an app's button), it must be placed again when it reaches its full height:
+        // the first measure can be of a picker still filling in, which would then grow past the window's edge.
+        const grown = avoidAnchor && ref.current && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => compute()) : null;
+        if (grown && ref.current) grown.observe(ref.current);
+        return () => { cancelAnimationFrame(raf); grown?.disconnect(); };
+    }, [anchorEl, active, avoidAnchor, minTop, keepIn]);
 
     // Close on outside click (exclude the anchor button itself so the button's
     // own toggle handler can close it without immediately reopening). The
@@ -506,9 +535,10 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         useCallback(
             (t: Node) => !!(ref.current?.contains(t)) || !!(anchorEl?.contains(t))
                 || !!(t as Element).closest?.('.ctxm')
-                // The Add-an-emoji dialog opens over the picker (a portal to <body>).
-                || !!(t as Element).closest?.('.mod'),
-            [anchorEl],
+                // The Add-an-emoji dialog opens over the picker (a portal to <body>). Without My Emojis there is none, and
+                // a dialog is then what the picker was opened OVER: a press on it closes the picker.
+                || (!noPersonal && !!(t as Element).closest?.('.mod')),
+            [anchorEl, noPersonal],
         ),
         active,
         onClose,

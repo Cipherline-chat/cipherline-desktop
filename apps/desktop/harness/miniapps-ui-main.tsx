@@ -2,6 +2,7 @@
 // In-chat apps harness (P5). The REAL miniapps UI (APPS rows, AppHeader, MiniappChannelView layouts, the right-panel
 // claim, full screen, stopped notice, consent sheets, Server Settings → Built-in apps, a card in chat) inside a
 // stand-in desktop shell, against a fake API (axios adapter) and a fake platform host that serves a stub app page.
+//   ?scene=phone-nochat|phone-chat|phone-cards|phone-install|phone-settings: desktop, phone or both (one app of each).
 //   ?scene=center|split|right|full|stopped|install|member|settings|gate|gate-minor|blocked|link|unrev-settings (apps-store S5)   &theme=light   &broken=1 (overflow negative control)
 import React, { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,6 +30,10 @@ import { AddFromLinkDialog } from '../src/miniapps/ui/unreviewed';
 import { MiniappCardView, registerMiniappNavigator } from '../src/miniapps/cards/MiniappCardView';
 import { setMiniappsIdentity } from '../src/miniapps/runtime/records';
 import type { MiniappManifest } from '../src/miniapps/contract';
+import { registerMentionsLinks, type MentionsLinks } from '../src/miniapps/mentions/host';
+import { registerMiniappCardSender } from '../src/miniapps/cards/sendCard';
+import { RoomInviteCard } from '../src/miniapps/cards/RoomInviteCard';
+import { publishAppChats } from '../src/miniapps/appChat';
 
 const q = new URLSearchParams(location.search);
 const scene = q.get('scene') ?? 'center';
@@ -45,7 +50,7 @@ const mf = (id: string, name: string, extra: Partial<MiniappManifest>): MiniappM
     entry: 'index.html', platforms: ['desktop'], sessions: { shared: true }, layouts: ['center'], capabilities: ['members.names'], actions: [], ...extra,
 });
 const MANIFESTS: Record<string, MiniappManifest> = {
-    board: mf('cl.boardnight', 'Board Night', {
+    board: mf('cl.boardnight', 'Table Flip', {
         description: 'Chess and checkers with the people in this channel. Play a private game or a table everyone can watch.',
         sessions: { shared: true, private: { min: 2, max: 2, spectators: true } }, layouts: ['center', 'split'],
         capabilities: ['members.names', 'chat.post_card', 'ui.fullscreen'],
@@ -68,6 +73,12 @@ const MANIFESTS: Record<string, MiniappManifest> = {
         actions: [{ id: 'sounds.add', label: 'Add sounds', default: 'managers' }, { id: 'sounds.remove_any', label: 'Remove anyone\'s sounds', default: 'managers', risky: true }, { id: 'sounds.play', label: 'Play sounds', default: 'everyone' }],
     }),
 };
+// Desktop, phone or both: one app of each kind, the third one phone only (with a chat in one scene).
+const PHONES = scene.startsWith('phone-');
+if (PHONES) {
+    MANIFESTS.board = { ...MANIFESTS.board, platforms: ['desktop', 'phone'] };
+    MANIFESTS.watch = mf('acme.buzzer', 'Pocket Buzzer', { description: 'A buzzer for quiz nights: everyone presses on their own phone.', platforms: ['phone'], capabilities: ['members.names', 'chat.post_card'], ...(scene === 'phone-chat' ? { chat: true } : {}) } as Partial<MiniappManifest>);
+}
 const INSTALLED = ['board', 'cal', 'watch'] as const;
 const S5 = ['gate', 'gate-minor', 'blocked', 'link', 'unrev-settings'].includes(scene);
 const TRUST = {
@@ -92,6 +103,8 @@ axios.defaults.adapter = (async (config) => {
         capabilities: MANIFESTS[k].capabilities, settings: {}, storage_cap_bytes: k === 'board' ? 500 * 1024 * 1024 : null, stored_bytes: 3_400_000, created_at: '2026-12-12T00:00:00Z',
         trust: trustOf(k), can_use: true, can_manage: true,
     })) }, config);
+    if (p.match(/\/miniapps\/rooms\/[^/]+(\/lookup)?$/)) return json({ session_id: 'b0000000-0000-4000-8000-000000000002', install_id: IDS.watch, created_by: ME, join: 'open', max_members: 12, members: 4, here: 3, faces: [], me: 'none', can_manage: false, code: null, card: null }, config);
+    if (p.endsWith('/apps-updates')) return json({ auto_update: false, waiting_count: 0, apps: [] }, config);
     if (p.match(/\/apps-policy$/)) return json({ allow_unreviewed: true, is_owner: true }, config);
     if (p.match(/\/links\/[^/]+$/)) return json({
         app_id: 'dev.lumen.quizbowl', name: 'Quiz Bowl' + long, developer_name: TRUST.developer_name, key_fingerprint: TRUST.key_fingerprint, release_id: 'rel-quiz', version: '0.4.1',
@@ -128,9 +141,17 @@ setMiniappsHostForTests(host);
 setMiniappsIdentity({ userId: ME, deviceId: '44444444-4444-4444-8444-444444444444' });
 miniappsStore.setAccount(ME);
 registerMiniappNavigator(() => true);
+if (PHONES) {
+    registerMiniappCardSender({ token: 'harness-token' } as Parameters<typeof registerMiniappCardSender>[0]);
+    registerMentionsLinks({
+        channels: () => [], openChannel: () => true, openProfile: () => undefined,
+        findApp: (installId) => { const k = keyOf(installId); return { serverId: SERVER, serverName: 'Raid Night', channelId: channelOf(k), appId: MANIFESTS[k].id, name: MANIFESTS[k].name, platforms: MANIFESTS[k].platforms }; },
+    } as MentionsLinks);
+    if (scene === 'phone-chat') publishAppChats({ chats: { [channelOf('watch')]: {} as never }, shown: null, open: () => undefined, close: () => undefined });
+}
 
 const TOKEN = 'harness-token';
-const sceneApp: Record<string, keyof typeof IDS> = { center: 'board', split: 'cal', right: 'cal', full: 'board', stopped: 'board', gate: 'watch', 'gate-minor': 'watch', blocked: 'watch' };
+const sceneApp: Record<string, keyof typeof IDS> = { center: 'board', split: 'cal', right: 'cal', full: 'board', stopped: 'board', gate: 'watch', 'gate-minor': 'watch', blocked: 'watch', 'phone-nochat': 'watch', 'phone-chat': 'watch' };
 const activeKey = sceneApp[scene];
 
 const chat = (
@@ -142,7 +163,13 @@ const chat = (
         <div className="hx-msg"><b>Sam</b>
             <MiniappCardView serverId={SERVER} content={{ type: 'miniapp_card', install_id: IDS.cal, app_id: 'cl.calendar', title: 'Raid night, Friday 8 PM', body: '6 going · 2 maybe', button: { label: 'Open event', payload: '{"event":"e1"}' } }} />
         </div>
-        <div className="hx-composer">Message #board-night</div>
+        {scene === 'phone-cards' && (
+            <div className="hx-msg"><b>Jordan</b>
+                <MiniappCardView serverId={SERVER} content={{ type: 'miniapp_card', install_id: IDS.watch, app_id: 'acme.buzzer', title: 'Quiz night starts at 8', body: 'Bring your phone. 12 seats.', button: { label: 'Join', payload: '{}' } }} />
+                <RoomInviteCard serverId={SERVER} installId={IDS.watch} appId="acme.buzzer" appName="Pocket Buzzer" title="Jordan's buzzer room" invite={{ room: 'b0000000-0000-4000-8000-000000000002', code: 'AbCdEfGh' } as never} />
+            </div>
+        )}
+        <div className="hx-composer">Message #table-flip</div>
     </div>
 );
 
@@ -164,7 +191,7 @@ const Shell: React.FC = () => {
         if (scene === 'stopped' && !v.stopped) miniappsStore.stop(IDS[activeKey], 'memory');
     }, [s]);
     const at = s.stage ? stagePlacement({ shape: s.stage.shape ?? 'text', companion: s.companion, callNeedsPanel: false }) : null;
-    const settings = scene === 'settings' || scene === 'install' || scene === 'link' || scene === 'unrev-settings';
+    const settings = scene === 'phone-settings' || scene === 'settings' || scene === 'install' || scene === 'link' || scene === 'unrev-settings';
     return (
         <div className={`hx-shell${broken ? ' hx-broken' : ''}`}>
             <nav className="hx-list" aria-label="Channels">
@@ -173,7 +200,7 @@ const Shell: React.FC = () => {
                 <div className={`hx-row${!s.stage && !settings ? ' on' : ''}`}># general</div>
                 <div className="hx-cat">Apps</div>
                 {INSTALLED.map(k => (
-                    <AppChannelRow key={k} ch={{ channel_id: channelOf(k), server_id: SERVER, name: MANIFESTS[k].name + (k === 'cal' ? long : ''), miniapp_install_id: IDS[k], miniapp_app_id: MANIFESTS[k].id }}
+                    <AppChannelRow key={k} ch={{ channel_id: channelOf(k), server_id: SERVER, name: MANIFESTS[k].name + (k === 'cal' ? long : ''), miniapp_install_id: IDS[k], miniapp_app_id: MANIFESTS[k].id, ...(PHONES ? { miniapp_platforms: MANIFESTS[k].platforms } : {}) }}
                         hereCount={k === 'board' ? 3 : 0}
                         className={`group flex items-center gap-2 px-2 py-1.5 rounded-[9px] cursor-pointer text-sm select-none relative ${activeKey === k && scene !== 'right' ? 'bg-cl-lume/10 text-cl-lume-text font-semibold cl-row-active' : 'text-cl-muted font-medium hover:text-cl-text'}`}
                     />
@@ -192,6 +219,7 @@ const Shell: React.FC = () => {
             <MiniappFrameLayer token={TOKEN} />
             {scene === 'install' && <InstallConsentSheet open manifest={MANIFESTS.sound} busy={false} error={null} onCancel={() => undefined} onInstall={() => undefined} />}
             {scene === 'link' && <AddFromLinkDialog open serverId={SERVER} serverName={'Raid Night' + long} token={TOKEN} onClose={() => undefined} onAdded={() => undefined} initialLink="https://cipherline.chat/app/AbCdEfGhIjKlMnOpQrStUvWx" />}
+            {scene === 'phone-install' && <InstallConsentSheet open manifest={MANIFESTS.watch} busy={false} error={null} onCancel={() => undefined} onInstall={() => undefined} />}
             {scene === 'member' && <MemberConsentSheet open appId="cl.watchparty" app="Watch Party" title="Watch Party plays videos from YouTube" body="Videos load from YouTube, which then sees your IP address and that you are watching. Nothing else about you or this server goes to YouTube." yes="Load videos" onAnswer={() => undefined} />}
         </div>
     );

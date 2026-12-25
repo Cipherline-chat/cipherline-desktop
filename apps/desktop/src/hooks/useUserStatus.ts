@@ -1,6 +1,6 @@
 import secureLocalStore from '../utils/secureLocalStore';
 import { noteOwnGame } from '../utils/integrations/ownGameEnd';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../constants';
 // Single source of truth lives in utils/idleThreshold.ts — the continuity
@@ -18,6 +18,7 @@ import { OwnStatusSync, selfPresenceBus, type OwnChoice, type PendingLocalChange
 import { GameActivityReporter } from '../utils/gameActivityReporter';
 import { forgetOwnGameArt, loadOwnGameArt } from '../utils/gameArt';
 import { parseBridgeDetail, sameDetail, toWireGameDetail, type GameDetail, type WireGameDetail } from '../utils/richPresence';
+import { activityToShow, appStatus, detailToShare, setStatusAllowed } from '../miniapps/abilities/status/store';
 export { IDLE_THRESHOLD_SECONDS, IDLE_POLL_INTERVAL_MS } from '../utils/idleThreshold';
 
 // The status model (types, colours, restore rule) lives in a dependency-free
@@ -126,12 +127,27 @@ export function useUserStatus({ token, userId, acceptedFriends, showGameActivity
     useEffect(() => { sendDetailRef.current = sendPresenceGameDetail; }, [sendPresenceGameDetail]);
     const gameReporterRef = useRef<GameActivityReporter | null>(null);
     if (!gameReporterRef.current) gameReporterRef.current = new GameActivityReporter(g => sendGameRef.current?.(g), undefined, d => sendDetailRef.current?.(d));
+    // What is under my name as far as others are concerned: an app's status (apps contract §38) before the
+    // game this computer found, both under "Share what you're playing" and "Share game details".
+    const showActivityRef = useRef(showGameActivity);
+    const reportActivity = useCallback(() => {
+        const a = activityToShow(
+            { game: myCurrentGameRef.current, detail: myDetailRef.current },
+            showActivityRef.current ? appStatus.current() : null,
+        );
+        const d = detailToShare(a.detail, shareDetailsRef.current);
+        gameReporterRef.current?.setGame(a.game);
+        gameReporterRef.current?.setDetail(d ? toWireGameDetail(d) : null);
+    }, []);
     // "Share game details" toggled: send the lines now, or withdraw them.
     useEffect(() => {
         shareDetailsRef.current = shareGameDetails;
-        const d = myDetailRef.current;
-        gameReporterRef.current?.setDetail(shareGameDetails && d ? toWireGameDetail(d) : null);
-    }, [shareGameDetails]);
+        reportActivity();
+    }, [shareGameDetails, reportActivity]);
+    useEffect(() => { showActivityRef.current = showGameActivity; reportActivity(); }, [showGameActivity, reportActivity]);
+    useEffect(() => { setStatusAllowed(showGameActivity && myStatus !== 'offline'); }, [showGameActivity, myStatus]);
+    const myAppStatus = useSyncExternalStore(appStatus.subscribe, appStatus.current);
+    useEffect(() => appStatus.subscribe(reportActivity), [reportActivity]);
     useEffect(() => () => gameReporterRef.current?.dispose(), []);
     const myStatusRef = useRef(myStatus);
     const myCurrentGameRef = useRef(myCurrentGame);
@@ -408,7 +424,6 @@ export function useUserStatus({ token, userId, acceptedFriends, showGameActivity
                 noteOwnGame(name, myCurrentGameRef.current);
                 myCurrentGameRef.current = name;
                 setMyCurrentGame(name);
-                gameReporterRef.current?.setGame(name);
             }
             setMyCurrentGameProcess(processName);
             setMyCurrentGameSource(name ? source : null);
@@ -419,7 +434,7 @@ export function useUserStatus({ token, userId, acceptedFriends, showGameActivity
                 myDetailRef.current = d;
                 setMyCurrentGameDetail(d);
             }
-            gameReporterRef.current?.setDetail(shareDetailsRef.current && d ? toWireGameDetail(d) : null);
+            reportActivity();
             if (nameChanged) pushAmbient();
         };
 
@@ -450,7 +465,7 @@ export function useUserStatus({ token, userId, acceptedFriends, showGameActivity
             unsubDetected?.();
             unsubStopped?.();
         };
-    }, [pushAmbient, showGameActivity]);
+    }, [pushAmbient, showGameActivity, reportActivity]);
 
     // Custom statuses clear on their own: one timer for the nearest expiry,
     // for the user's own status and everyone else's. The server publishes the
@@ -523,12 +538,16 @@ export function useUserStatus({ token, userId, acceptedFriends, showGameActivity
         setMyCurrentGameProcess(null);
         setMyCurrentGameDetail(null);
         setMyCurrentGameSource(null);
-        gameReporterRef.current?.setGame(null);
+        reportActivity();
         pushAmbient();
-    }, [pushAmbient]);
+    }, [pushAmbient, reportActivity]);
+
+    // For the places that draw MY line the way others see it (the detected game alone still drives everything else).
+    const myActivity = activityToShow({ game: myCurrentGame, detail: myCurrentGameDetail }, showGameActivity ? myAppStatus : null);
 
     return {
         myStatus,
+        myActivity,
         myCustomText,
         myCustomEmoji,
         myCustomExpiresAt,

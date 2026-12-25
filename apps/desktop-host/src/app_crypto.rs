@@ -260,7 +260,7 @@ impl AppCrypto {
         }
         let plain = Value::Object(plain);
 
-        let sk = identity::identity_signing_key(vault).map_err(|_| err(Code::Malformed, "device identity key not initialised"))?;
+        let sk = identity::identity_signing_key(vault).map_err(|_| err(Code::Malformed, "device identity key not initialized"))?;
         let seed = Zeroizing::new(sk.to_bytes());
         let device_id = str_of(r.get("device_id"));
         let sender = SenderIdentity { user_id: str_of(r.get("user_id")), device_id, identity_seed: seed.as_ref() };
@@ -304,7 +304,7 @@ impl AppCrypto {
         self.note_app_devices(bot_devices.iter().map(|d| d.get("device_id")));
         let k = channel_key(vault, &channel_id, epoch).ok_or_else(|| err(Code::ContextMismatch, "no channel key held for that epoch"))?;
         let g = Zeroizing::new(bot::derive_calls_room_key(&k, &channel_id, epoch as u64)?);
-        let sk = identity::identity_signing_key(vault).map_err(|_| err(Code::Malformed, "device identity key not initialised"))?;
+        let sk = identity::identity_signing_key(vault).map_err(|_| err(Code::Malformed, "device identity key not initialized"))?;
         let seed = Zeroizing::new(sk.to_bytes());
         let sender = SenderIdentity { user_id: str_of(r.get("user_id")), device_id: str_of(r.get("device_id")), identity_seed: seed.as_ref() };
         let ctx = json!({ "application_id": app_id, "guild_id": bot::norm_id(r.get("guild_id"), "guild_id")?, "channel_id": channel_id });
@@ -544,10 +544,11 @@ impl AppCrypto {
                 seed.zeroize();
                 json!({ "signing_pub_b64": signing_pub_b64, "fragment": fragment })
             }),
-            "appsStripKeyFragments" => self.gate().map(|_| {
+            // Not gated (as in Electron): it only takes keys out, and every answer to a mini-app goes through it.
+            "appsStripKeyFragments" => {
                 let (value, removed) = bot::strip_key_fragments(a(0));
-                json!({ "value": value, "removed": removed })
-            }),
+                Ok(json!({ "value": value, "removed": removed }))
+            }
             _ => unreachable!("METHODS lists every arm"),
         };
         Some(r.map_err(|e| e.to_string()))
@@ -607,6 +608,14 @@ mod tests {
         v
     }
 
+    #[test]
+    fn keys_are_stripped_with_bots_off() {
+        let mut off = AppCrypto::default();
+        let out = off.call(&mut vault_with_identity(), now(), "appsStripKeyFragments", &[json!({ "a": "https://cipherline.chat/invite/x#k=SECRET" })]);
+        let out = out.unwrap().expect("works with bots off");
+        assert!(!off.is_enabled() && !out.to_string().contains("SECRET"), "{out}");
+    }
+
     fn enabled() -> AppCrypto {
         let mut a = AppCrypto::default();
         a.set_enabled(true);
@@ -626,7 +635,7 @@ mod tests {
     fn everything_is_off_until_enabled_and_errors_keep_the_botp_prefix() {
         let mut a = AppCrypto::default();
         let mut v = Vault::in_memory([1; 32]);
-        for m in METHODS.iter().filter(|m| !matches!(**m, "appsSetEnabled" | "appsIsEnabled" | "appsNoteAppDevices" | "appsDiscardPending")) {
+        for m in METHODS.iter().filter(|m| !matches!(**m, "appsSetEnabled" | "appsIsEnabled" | "appsNoteAppDevices" | "appsDiscardPending" | "appsStripKeyFragments")) {
             let e = a.call(&mut v, 0, m, &[]).unwrap().unwrap_err();
             assert!(e.starts_with("[BOTP:UNSUPPORTED]"), "{m}: {e}");
         }

@@ -10,13 +10,14 @@
  *
  * Keyboard: focus starts in search; ArrowDown/Enter moves into / picks from
  * the grid; arrows move between tiles (4 per row), Enter/Space sends, Escape
- * closes. Data: My stickers is local (personalStickers()); server stickers come
+ * closes. A sticker of your own also has a right-click menu (Rename, Delete;
+ * F2 and Delete on the keyboard). Data: My stickers is local (personalStickers()); server stickers come
  * from one GET /v1/stickers (utils/stickers/serverStickers.ts), refreshed when
  * opened if older than a minute and live on server:stickers_updated.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Clock, Search, Plus, Sticker as StickerIcon, RefreshCw, User, X } from 'lucide-react';
+import { Clock, Search, Plus, Sticker as StickerIcon, RefreshCw, User, X, Pencil, Trash2 } from 'lucide-react';
 import { stickerMatches, PERSONAL_STICKER_LIBRARY_MAX } from '@cipherline/shared';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useEscape } from '../../hooks/useEscape';
@@ -27,6 +28,10 @@ import {
 import { loadRecentStickers, type RecentSticker } from '../../utils/stickers/recent';
 import type { EmojiEntry } from '../../utils/personalEmoji/library';
 import { StickerImage } from './StickerImage';
+import { RenameStickerDialog } from './RenameStickerDialog';
+import { ContextMenu } from '../primitives/ContextMenu';
+import { ClConfirm } from '../cl/ClConfirm';
+import { personalStickers } from '../../utils/personalEmoji/service';
 import { AddStickerDialog } from './AddStickerDialog';
 import { emojiFileProblem } from '../../utils/personalEmoji/pickFile';
 import { ServerIcon } from '../server/ServerIcon';
@@ -105,6 +110,10 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const mine = usePersonalStickerLibrary();
     const cacheVersion = useStickerCacheVersion();
+    // One of my own stickers being managed: the right-click menu, then its dialog.
+    const [menu, setMenu] = useState<{ id: string; name: string; key: string; x: number; y: number } | null>(null);
+    const [renaming, setRenaming] = useState<{ id: string; name: string; key: string } | null>(null);
+    const [deleting, setDeleting] = useState<{ id: string; key: string } | null>(null);
     const [recent] = useState<RecentSticker[]>(() => loadRecentStickers());
 
     useLayoutEffect(() => {
@@ -123,9 +132,10 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
         });
     }, [anchorRect]);
 
-    // An open Add dialog owns Escape and outside clicks.
-    useDismissOnOutsideClick(containerRef, !addFile, onClose);
-    useEscape(onClose, !addFile);
+    // An open menu or dialog owns Escape and outside clicks.
+    const covered = !!(addFile || menu || renaming || deleting);
+    useDismissOnOutsideClick(containerRef, !covered, onClose);
+    useEscape(onClose, !covered);
 
     const loadIndex = useCallback(async () => {
         if (!token) return;
@@ -219,6 +229,28 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
 
     const pick = (t: Tile) => onPick(t.pick);
 
+    /** Back to the tile (or the search box, if it is gone) after a menu or dialog. */
+    const refocus = (key: string) => requestAnimationFrame(() => (tileRefs.current.get(key) ?? searchRef.current)?.focus());
+
+    const openMenu = (e: React.MouseEvent<HTMLElement>, t: Tile) => {
+        if (t.pick.kind !== 'personal') return;
+        e.preventDefault();
+        e.stopPropagation();
+        // The keyboard's menu key reports no pointer position: open at the tile.
+        const box = e.currentTarget.getBoundingClientRect();
+        const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        setMenu({ id: t.pick.entry.id, name: t.pick.entry.name, key: t.key, ...at });
+    };
+
+    const doDelete = () => {
+        if (!deleting) return;
+        const i = flat.findIndex(t => t.key === deleting.key);
+        const next = flat[i + 1] ?? flat[i - 1];
+        personalStickers().remove(deleting.id);
+        setDeleting(null);
+        refocus(next?.key ?? '');
+    };
+
     const onGridKey = (e: React.KeyboardEvent, t: Tile) => {
         // Arrow movement within the tile's own section grid (rows of COLS).
         const sec = sections.find(s => s.tiles.includes(t));
@@ -249,6 +281,8 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
         } else if (e.key === 'Home') next = flat[0];
         else if (e.key === 'End') next = flat[flat.length - 1];
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(t); return; }
+        else if (e.key === 'F2' && t.pick.kind === 'personal') { e.preventDefault(); setRenaming({ id: t.pick.entry.id, name: t.pick.entry.name, key: t.key }); return; }
+        else if (e.key === 'Delete' && t.pick.kind === 'personal') { e.preventDefault(); setDeleting({ id: t.pick.entry.id, key: t.key }); return; }
         else return;
         e.preventDefault();
         if (next) focusTile(next.key);
@@ -376,6 +410,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                                                     title={t.hint}
                                                     aria-label={i18n.t('Send sticker {hint}', { hint: t.hint })}
                                                     onClick={() => pick(t)}
+                                                    onContextMenu={e => openMenu(e, t)}
                                                     onFocus={() => setFocusKey(t.key)}
                                                     onKeyDown={e => onGridKey(e, t)}
                                                     className="stk-hover flex items-center justify-center rounded-lg p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
@@ -415,6 +450,38 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                     </div>
                 </div>
             </div>
+            {menu && (
+                <ContextMenu
+                    // A right-click on another sticker starts a fresh menu, not the closing one.
+                    key={`${menu.key}:${menu.x}:${menu.y}`}
+                    anchor={{ x: menu.x, y: menu.y }}
+                    title={menu.name}
+                    onClose={() => setMenu(null)}
+                    items={[
+                        { icon: <Pencil size={14} />, label: i18n.t('Rename'), onSelect: () => setRenaming(menu) },
+                        { icon: <Trash2 size={14} />, label: i18n.t('Delete'), danger: true, onSelect: () => setDeleting(menu) },
+                    ]}
+                />
+            )}
+            {renaming && (
+                <RenameStickerDialog
+                    id={renaming.id}
+                    name={renaming.name}
+                    onClose={() => { refocus(renaming.key); setRenaming(null); }}
+                    overlayStyle={{ zIndex: 10000 }}
+                />
+            )}
+            <ClConfirm
+                open={!!deleting}
+                onClose={() => { if (deleting) refocus(deleting.key); setDeleting(null); }}
+                onConfirm={doDelete}
+                danger
+                title={i18n.t('Delete this sticker?')}
+                message={i18n.t('It disappears from your picker and your other devices. Messages that already used it keep showing it for the people who got them.')}
+                confirmLabel={i18n.t('Delete')}
+                cancelLabel={i18n.t('Cancel')}
+                overlayStyle={{ zIndex: 10000 }}
+            />
             {addFile && (
                 <AddStickerDialog
                     file={addFile}

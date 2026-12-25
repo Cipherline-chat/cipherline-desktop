@@ -74,8 +74,20 @@ export function shouldToastSlowDown(now: number, lastAt: number | null, windowMs
  */
 const BACKGROUND_ROUTES: readonly RegExp[] = [
     /\/servers\/[^/]+\/key-requests$/,
+    /\/servers\/[^/]+\/channels\/[^/]+\/key-request$/,
     /\/servers\/[^/]+\/channel-keys\/ack$/,
     /\/channels\/[^/]+\/epoch$/,
+    // Sent by itself while the app sits there, a game runs or music plays (owner report 2026-12-23).
+    /\/(channels|conversations)\/[^/]+\/read$/,
+    /\/achievements\/me$/,
+    /\/most-played\/me$/,
+    /\/me\/listening(\/cover)?$/,
+    /\/auth\/status$/,
+    /\/automod\/claim$/,
+    /\/miniapps\/notices\/seen$/,
+    // App traffic: the app shows its own message and paces its own retries.
+    /\/miniapps\/sessions\/[^/]+\/(events|snapshots)$/,
+    /\/miniapps\/installs\/[^/]+\/topics\/[^/]+\/events$/,
 ];
 
 export function isBackgroundRequest(method: string | undefined, url: string | undefined): boolean {
@@ -93,6 +105,13 @@ export function isBackgroundRequest(method: string | undefined, url: string | un
  */
 const SELF_PACED_ROUTES: readonly RegExp[] = [
     /\/channels\/[^/]+\/epoch$/,
+    // KeyRequestLimiter pauses the whole account on a 429 and asks again itself.
+    /\/servers\/[^/]+\/channels\/[^/]+\/key-request$/,
+    // A status or now-playing write sent again late would put back an old value; the next change sends a fresh one.
+    /\/auth\/status$/,
+    /\/me\/listening(\/cover)?$/,
+    /\/miniapps\/sessions\/[^/]+\/(events|snapshots)$/,
+    /\/miniapps\/installs\/[^/]+\/topics\/[^/]+\/events$/,
 ];
 
 export function isSelfPacedRequest(url: string | undefined): boolean {
@@ -114,4 +133,15 @@ export function backgroundRetryDelayMs(attempt: number, headers: Record<string, 
     if (attempt >= BACKGROUND_MAX_RETRIES) return null;
     const wait = retryAfterMs(headers, body);
     return wait <= BACKGROUND_MAX_WAIT_MS ? wait + 250 : null; // a little slack: the window is fixed, retry just after it ends
+}
+
+/**
+ * A write is not proof the person did anything: the app sends plenty by itself, and an app in a frame sends its own. So the toast also
+ * needs a click or key press in THIS window just before the request left. A route missing from BACKGROUND_ROUTES then still stays quiet
+ * while the person is idle, gaming in another window, or playing inside an app's frame (its input never reaches this window).
+ */
+export const PERSON_ACTED_WINDOW_MS = 2_000;
+
+export function personJustActed(sentAt: number, lastInputAt: number | null): boolean {
+    return lastInputAt !== null && sentAt >= lastInputAt && sentAt - lastInputAt <= PERSON_ACTED_WINDOW_MS;
 }

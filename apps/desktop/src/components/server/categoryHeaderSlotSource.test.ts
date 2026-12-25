@@ -27,18 +27,9 @@ describe('category header action slot and divider rules', () => {
         expect(cls).not.toMatch(/focus-within/);
     });
 
-    it('both panels use the shared slot class (the Calls panel used to keep the space, with transition-all)', () => {
-        for (const f of ['ServerChannelList.tsx', 'ServerContextPanel.tsx']) {
-            const src = read(f);
-            expect(src, f).toContain('CATEGORY_HEADER_ACTIONS_CLASS');
-            expect(src, f).not.toMatch(/opacity-0 group-hover:opacity-100 flex items-center gap-0\.5 transition-all/);
-        }
-    });
-    it('the Calls panel header reserves the 22 px button height, so revealing the slot cannot grow the row (owner, 2026-11-18)', () => {
-        // Without a min height the header is the 15 px icon / 12 px label tall and the 22 px "+" / "..." buttons
-        // made it 22 px on hover: every call row below moved 6 px. Measured by harness/call-hover-shift-check.mjs.
-        const src = read('ServerContextPanel.tsx');
-        const header = src.split("'{catName}, category')}")[1]?.split('onClick=')[0] ?? '';
-        expect(header).toContain("canManage ? 'min-h-[22px]'");
+    it('the list uses the shared slot class (an older copy kept the space, with transition-all)', () => {
+        const src = read('ServerChannelList.tsx');
+        expect(src).toContain('CATEGORY_HEADER_ACTIONS_CLASS');
+        expect(src).not.toMatch(/opacity-0 group-hover:opacity-100 flex items-center gap-0\.5 transition-all/);
     });
 });

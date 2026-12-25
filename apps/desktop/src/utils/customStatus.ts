@@ -151,7 +151,9 @@ export function statusLineModel(
     const custom = activeCustom(entry.custom_status_text, entry.custom_status_emoji, entry.custom_status_expires_at, now);
     // "Playing X — Ranked • Round 3 · Score 2 – 1" on hover, when the game shares Rich Presence lines.
     const rich = game ? detailSummary(entry.current_game_detail ?? null) : null;
-    const tip = game ? (rich ? i18n.t('Playing {game} — {rich}', { game, rich }) : i18n.t('Playing {game}', { game })) : null;
+    const tip = !game ? null : entry.current_game_detail?.app
+        ? (rich ? i18n.t('In {app} — {rich}', { app: game, rich }) : i18n.t('In {app}', { app: game }))
+        : (rich ? i18n.t('Playing {game} — {rich}', { game, rich }) : i18n.t('Playing {game}', { game }));
     if (custom && game) return { kind: 'custom+game', emoji: custom.emoji, text: custom.text, game, gameTooltip: tip };
     if (custom) return { kind: 'custom', emoji: custom.emoji, text: custom.text, game: null, gameTooltip: null };
     if (game) return { kind: 'game', emoji: null, text: null, game, gameTooltip: tip };

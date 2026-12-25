@@ -150,6 +150,59 @@ pub fn latest_rotates_at(v: &Vault, channel_id: &str) -> Option<String> {
 pub fn list_epochs(v: &Vault, channel_id: &str) -> Vec<i64> {
     load(v, channel_id).keys().copied().collect()
 }
+/// Own-device transfer, holder side: every channel key this device holds, in the stored form (`keys:v1`'s `channels`).
+pub fn export_all(v: &Vault) -> serde_json::Value {
+    let ids: Vec<String> = v.keys_with_prefix("channel_keys:").filter_map(|k| k.strip_prefix("channel_keys:")).filter(|c| is_valid_channel_id(c)).map(str::to_owned).collect();
+    let mut out = serde_json::Map::new();
+    for id in ids {
+        let m = load(v, &id);
+        if m.is_empty() {
+            continue;
+        }
+        let by_epoch: serde_json::Map<String, serde_json::Value> = m.iter().map(|(e, x)| (e.to_string(), serde_json::json!({ "keyHex": x.key_hex, "rotatesAt": x.rotates_at }))).collect();
+        out.insert(id, serde_json::Value::Object(by_epoch));
+    }
+    serde_json::Value::Object(out)
+}
+
+/// Own-device transfer, receiver side: install the epochs of a received `keys:v1` record this device lacks, in ONE vault write.
+/// An epoch already held (same or different key) is left alone: the registry's arbitration decides a conflict, not a transfer.
+/// Returns `{ installed, channels }` (the channels that gained at least one epoch).
+pub fn install_transferred(v: &mut Vault, channels: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let Some(obj) = channels.as_object() else { return Ok(serde_json::json!({ "installed": 0, "channels": [] })) };
+    let mut installed = 0u32;
+    let mut gained: Vec<String> = Vec::new();
+    v.batch(|v| {
+        for (cid, epochs) in obj.iter().take(20_000) {
+            if !is_valid_channel_id(cid) {
+                continue;
+            }
+            let Some(epochs) = epochs.as_object() else { continue };
+            let mut m = load(v, cid);
+            let mut n = 0u32;
+            for (e, entry) in epochs.iter().take(1_000) {
+                let Ok(epoch) = e.parse::<i64>() else { continue };
+                if !is_valid_epoch(epoch) || m.contains_key(&epoch) {
+                    continue;
+                }
+                let (Some(hex_s), Some(rot)) = (entry.get("keyHex").and_then(|x| x.as_str()), entry.get("rotatesAt").and_then(|x| x.as_str())) else { continue };
+                let hex_l = hex_s.to_ascii_lowercase();
+                if unhex(&hex_l).is_none() {
+                    continue;
+                }
+                let Some(rot_ms) = identity::parse_iso_ms(rot).or_else(|| parse_loose_date(rot)) else { continue };
+                m.insert(epoch, Entry { key_hex: hex_l, rotates_at: identity::chrono_iso(rot_ms) });
+                n += 1;
+            }
+            if n > 0 && save(v, cid, &m).is_ok() {
+                installed += n;
+                gained.push(cid.clone());
+            }
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "installed": installed, "channels": gained }))
+}
 pub fn discard(v: &mut Vault, channel_id: &str, epoch: i64) -> Result<(), String> {
     let mut m = load(v, channel_id);
     if m.remove(&epoch).is_some() {
@@ -602,6 +655,27 @@ mod tests {
         assert_eq!(r.epoch, 2);
         assert_eq!(list_epochs(&v, CH), vec![1, 2]);
         assert_eq!(latest_rotates_at(&v, CH).unwrap(), "1970-01-08T00:00:00.000Z");
+    }
+
+    #[test]
+    fn a_transfer_carries_every_key_and_installs_only_what_is_missing() {
+        let mut a = member(1);
+        let mut b = member(2);
+        let (k1, k2, k3) = (B64.encode([1u8; 32]), B64.encode([2u8; 32]), B64.encode([3u8; 32]));
+        set_key(&mut a, CH, 1, &k1, "2026-11-25T00:00:00.000Z", None).unwrap();
+        set_key(&mut a, CH, 2, &k2, "2026-12-02T00:00:00.000Z", None).unwrap();
+        let rec = export_all(&a);
+        // b already holds epoch 1 with a DIFFERENT key: a transfer never replaces it.
+        set_key(&mut b, CH, 1, &k3, "2026-11-25T00:00:00.000Z", None).unwrap();
+        let r = install_transferred(&mut b, &rec).unwrap();
+        assert_eq!(r["installed"], 1);
+        assert_eq!(r["channels"], serde_json::json!([CH]));
+        assert_eq!(get_key_b64(&b, CH, 1).unwrap(), k3, "the held key stays");
+        assert_eq!(get_key_b64(&b, CH, 2).unwrap(), k2, "the missing epoch arrives");
+        // A second delivery changes nothing; junk is ignored.
+        assert_eq!(install_transferred(&mut b, &rec).unwrap()["installed"], 0);
+        let junk = serde_json::json!({ "not-a-uuid": { "1": { "keyHex": "00", "rotatesAt": "x" } }, CH: { "0": {}, "9": { "keyHex": "zz", "rotatesAt": "2026-11-25T00:00:00.000Z" } } });
+        assert_eq!(install_transferred(&mut b, &junk).unwrap()["installed"], 0);
     }
 
     #[test]

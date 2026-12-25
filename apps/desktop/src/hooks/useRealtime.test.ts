@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 // The realtime hook pulls in the apps bus -> apps REST client -> axios, which needs a browser-like `document.location` this node-environment file does not have. None of these tests call it.
 vi.mock('../miniapps/api', () => ({ MiniappsApiError: class extends Error {} }));
+vi.mock('axios', () => ({ default: {} }));
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import {

@@ -453,9 +453,8 @@ async function collectAppPrefs(): Promise<Record<string, string>> {
 
 /**
  * Build the full encrypted-backup payload for a given user. Pulls every
- * client-side state slice that should follow the user across reinstalls — see
- * `/home/antigravity/.claude/plans/glistening-churning-valiant.md` for the
- * in-scope / out-of-scope matrix.
+ * client-side state slice that should follow the user across reinstalls. What is in
+ * and out of scope is what this function collects.
  *
  * V3 selective transfer: when `opts.rangeDays` is provided, only messages
  * (DM/group + channel) within the window are included. Pinned messages

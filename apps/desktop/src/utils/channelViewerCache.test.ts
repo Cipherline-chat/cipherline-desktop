@@ -410,7 +410,8 @@ describe('wiring (source)', () => {
         const panel = read('components/server/ServerContextPanel.tsx');
         expect(panel).toMatch(/useChannelMemberFilter\(server\.server_id, liveChannel, token\)/);
         expect(panel).toMatch(/allChannels\.find\(c => c\.channel_id === channel\.channel_id\) \?\? channel/);
-        expect(panel).toMatch(/const listMembers = useMemo\(\(\) => filterMembers\(members, memberFilter\)/);
+        // (The host around the channel list draws no member list and filters nothing.)
+        expect(panel).toMatch(/const listMembers = useMemo\(\(\) => \(isCallsHost \? EMPTY_MEMBERS : filterMembers\(members, memberFilter\)\)/);
         expect(panel).toMatch(/const listLoading = loading \|\| memberFilter\.kind === 'loading';/);
         expect(panel).toMatch(/\{listLoading \? \(/);
         expect(panel).toMatch(/for \(const m of listMembers\) \{/);
@@ -418,7 +419,7 @@ describe('wiring (source)', () => {
         expect(panel).toMatch(/useIncrementalRows\(server\.server_id, expandedRowTotal\(sectionCounts, sectionCollapsed\)\)/);
         // Name colours / nicknames / avatars still come from the FULL roster.
         expect(panel).toMatch(/for \(const m of members\) \{\n\s*map\[m\.user_id\] = getHighestRoleColor/);
-        expect(panel).toMatch(/const memberMap = new Map\(members\.map/);
+        expect(panel).toMatch(/const memberMap = useMemo\(\(\) => new Map\(members\.map/);
     });
 
     it('Dashboard invalidates on every event that can change who sees a channel', () => {

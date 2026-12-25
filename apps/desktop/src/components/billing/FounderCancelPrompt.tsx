@@ -91,7 +91,7 @@ export const FounderCancelPrompt: React.FC<{
                     label={copy.slideLabel}
                     ariaLabel={copy.slideAriaLabel}
                     busy={busy}
-                    busyLabel={t('Cancelling…')}
+                    busyLabel={t('Canceling…')}
                     onConfirm={onCancel}
                 />
             </div>

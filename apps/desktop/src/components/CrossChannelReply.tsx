@@ -62,7 +62,7 @@ export const CrossReplyQuote: React.FC<{
                 )}
                 <span className="text-cl-faint shrink-0">{(view.author ? t('in') : t('In'))}</span>
                 <span data-testid="reply-quote-channel" className="inline-flex items-center font-semibold text-cl-muted min-w-0 truncate">
-                    <Hash aria-hidden className="w-3 h-3 shrink-0 self-center -ml-px mr-px" />
+                    {view.channelName?.startsWith('#') && <Hash aria-hidden className="w-3 h-3 shrink-0 self-center -ml-px mr-px" />}
                     <span className="truncate">{view.channelName?.replace(/^#/, '')}</span>
                 </span>
             </span>
@@ -109,7 +109,7 @@ export const CrossReplyChip: React.FC<{
                                 title={t('Go to the original message')}
                                 className="inline-flex items-center gap-0.5 min-w-[3rem] max-w-[16rem] font-semibold text-cl-lume-text hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cl-lume)]"
                             >
-                                <Hash aria-hidden className="w-3.5 h-3.5 shrink-0" />
+                                {channelName.startsWith('#') && <Hash aria-hidden className="w-3.5 h-3.5 shrink-0" />}
                                 <span className="truncate">{channelName.replace(/^#/, '')}</span>
                             </button>
                         </>

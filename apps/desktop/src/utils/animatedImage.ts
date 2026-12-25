@@ -12,7 +12,7 @@
  * window, whatever the reason it would have played (owner 2026-10-31).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { isKlipyMediaUrl } from '@cipherline/shared';
+import { isKlipyMediaUrl, KLIPY_MEDIA_HOSTS } from '@cipherline/shared';
 import { safeImageSrc, TRUSTED_IMAGE_HTTPS_HOSTS } from './safeMediaUrl';
 import { useImageMode } from './a11y/motionPrefs';
 import type { StillFrameRequest, StillFrameResponse } from './stillFrameProtocol';
@@ -180,14 +180,19 @@ async function extract(url: string, source?: Blob): Promise<string | null> {
             // image, or the trusted media hosts. Never an arbitrary address from a profile.
             const safe = safeImageSrc(url);
             if (!safe) { failed.add(url); return null; }
-            // Re-checked inline (the gate above already ran) so the request can only ever be a local object
-            // URL, an inline image, or an https URL whose parsed host is one of the trusted media hosts.
+            // Re-checked here (the gate above already ran). The request is then built from a constant:
+            // the scheme for a local object URL / inline image, or an https origin whose host is an ENTRY of
+            // the fixed allowlists (never the parsed string), so no profile value can pick the server.
             const target = new URL(safe);
-            const local = target.protocol === 'blob:' || (target.protocol === 'data:' && safe.startsWith('data:image/'));
-            const trustedHttps = target.protocol === 'https:' && target.port === '' && target.username === ''
-                && (TRUSTED_IMAGE_HTTPS_HOSTS.includes(target.hostname) || isKlipyMediaUrl(safe));
-            if (!local && !trustedHttps) { failed.add(url); return null; }
-            blob = await (await fetch(target.href)).blob();
+            let requestUrl: string | null = null;
+            if (target.protocol === 'blob:' && safe.startsWith('blob:')) requestUrl = safe;
+            else if (target.protocol === 'data:' && safe.startsWith('data:image/')) requestUrl = safe;
+            else if (target.protocol === 'https:' && target.port === '' && target.username === '' && target.password === '') {
+                const host = [...TRUSTED_IMAGE_HTTPS_HOSTS, ...KLIPY_MEDIA_HOSTS].find((h) => h === target.hostname);
+                if (host && (TRUSTED_IMAGE_HTTPS_HOSTS.includes(host) || isKlipyMediaUrl(safe))) requestUrl = `https://${host}${target.pathname}${target.search}`;
+            }
+            if (!requestUrl) { failed.add(url); return null; }
+            blob = await (await fetch(requestUrl)).blob();
         }
         // Off the UI thread when the runtime can (workers/stillFrame.worker.ts); the page path only as a fallback.
         const out = (await stillInWorker(blob)) ?? (await stillOnPage(blob));

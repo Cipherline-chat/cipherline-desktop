@@ -3,7 +3,7 @@ import { BadgeCheck, Loader2 } from 'lucide-react';
 import { ClButton } from '../../cl';
 import { ProfileLinkIcon } from '../../ProfileLinkIcon';
 import type { SteamCard } from '../../../hooks/useProfileRelations';
-import { useSteamConnect } from '../../../hooks/useSteamConnect';
+import { useSteamConnect, type SteamConnectState } from '../../../hooks/useSteamConnect';
 import { t } from '../../../i18n';
 
 export interface SteamLinkRowProps {
@@ -15,6 +15,8 @@ export interface SteamLinkRowProps {
     /** Re-read /auth/me (the caller's refreshProfile). */
     onChanged: () => void | Promise<void>;
     disabled?: boolean;
+    /** The pane's shared flow, so every Connect button shows the same wait. */
+    flow?: SteamConnectState;
 }
 
 /**
@@ -24,8 +26,9 @@ export interface SteamLinkRowProps {
  * Steam" button running the same flow as Settings > Steam (`useSteamConnect`).
  * Connected: the verified account with an Unlink (asks first).
  */
-export const SteamLinkRow: React.FC<SteamLinkRowProps> = ({ token, userId, linked, card, onChanged, disabled }) => {
-    const { waiting, busy, error, connect, cancel, unlink: doUnlink } = useSteamConnect({ token, userId, linked, onChanged });
+export const SteamLinkRow: React.FC<SteamLinkRowProps> = ({ token, userId, linked, card, onChanged, disabled, flow }) => {
+    const own = useSteamConnect({ token, userId, linked, onChanged });
+    const { waiting, busy, error, connect, cancel, unlink: doUnlink } = flow ?? own;
     const [confirmUnlink, setConfirmUnlink] = useState(false);
     const unlink = async () => { if (await doUnlink()) setConfirmUnlink(false); };
     const name = card?.persona_name ?? t('Steam account');

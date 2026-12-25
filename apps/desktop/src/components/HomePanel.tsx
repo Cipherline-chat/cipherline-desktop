@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { realGame } from '../utils/richPresence';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { KeysSignal } from './mascot/Keys';
 import { HomeKeys, type PlayVerdict } from './mascot/HomeKeys';
 import { HomeAmbient } from './HomeAmbient';
+import { HolidayLights } from './HolidayLights';
 import { FromYourServers } from './modstate/FromYourServers';
 import { useAmbientMotion } from '../hooks/useAmbientMotion';
 import { useEffectsEnabled } from '../utils/a11y/motionPrefs';
@@ -819,7 +821,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
         const all = friends?.accepted ?? [];
         const rank = (uid: string) => {
             if (inCallUserIds.has(uid)) return 0;
-            if (friendStatuses?.[uid]?.current_game) return 1;
+            if (realGame(friendStatuses?.[uid])) return 1;
             return 2;
         };
         const online = all
@@ -1114,6 +1116,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
         <div className="hd-frame">
         <div className="hd-host hd-host--spot custom-scrollbar" data-ambient={ambientOn ? 'on' : 'off'}>
             <HomeAmbient enabled={ambientOn} />
+            {effectsOn && <HolidayLights />}
             <div className="hd-inner">
 
                 {/* ── Greeting + mascot ─────────────────────────────────── */}

@@ -122,6 +122,7 @@ pub fn watch(w: &tauri::WebviewWindow) {
                             GPU.lock().unwrap().issued(seq, sig);
                             cl_host::hlog!("GPU process gone ({why}, code {exit}): restart #{seq}");
                             let _ = app.emit("cl:gpu-restarted", payload);
+                            crate::repaint_host::woke(&app);
                         }
                     }
                     COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => {

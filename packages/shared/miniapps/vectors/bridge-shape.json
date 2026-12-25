@@ -42,6 +42,89 @@
     }
    }
   },
+  "access.mine": {
+   "needs": "access.scoped",
+   "params": {
+    "ids": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    }
+   },
+   "result": {
+    "ids": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    }
+   }
+  },
+  "access.pick": {
+   "needs": "access.scoped",
+   "params": {
+    "id?": "match ^[A-Za-z0-9-]{8,64}$",
+    "title": "text(1..64)"
+   },
+   "result": {
+    "any": [
+     "null",
+     {
+      "rule_id": "match ^[A-Za-z0-9-]{8,64}$",
+      "summary": {
+       "people": "int(0..500)",
+       "roles": "int(0..100)"
+      }
+     }
+    ]
+   }
+  },
+  "access.remove": {
+   "needs": "access.scoped",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "access.rules": {
+   "needs": "access.scoped",
+   "params": {},
+   "result": {
+    "rules": {
+     "list(0..50)": {
+      "rule_id": "match ^[A-Za-z0-9-]{8,64}$",
+      "summary": {
+       "people": "int(0..500)",
+       "roles": "int(0..100)"
+      }
+     }
+    }
+   }
+  },
+  "account.request": {
+   "needs": "account.link",
+   "params": {
+    "provider": "one(minecraft|steam)"
+   },
+   "result": {
+    "hidden?": "bool",
+    "id?": "match ^7656119[0-9]{10}$",
+    "state": "one(allowed|not_allowed|not_linked|unavailable)"
+   }
+  },
+  "account.status": {
+   "needs": "account.link",
+   "params": {
+    "provider": "one(minecraft|steam)"
+   },
+   "result": {
+    "hidden?": "bool",
+    "id?": "match ^7656119[0-9]{10}$",
+    "state": "one(allowed|not_allowed|not_linked|unavailable)"
+   }
+  },
+  "account.unlink": {
+   "needs": "account.link",
+   "params": {
+    "provider": "one(minecraft|steam)"
+   },
+   "result": {}
+  },
   "app.ready": {
    "needs": null,
    "params": {},
@@ -70,6 +153,31 @@
      "id": "match ^[a-z2-7]{26}$"
     },
     "platform": "one(desktop|phone)",
+    "room?": {
+     "active_ms": "int(0..)",
+     "can_manage": "bool",
+     "card": {
+      "any": [
+       "null",
+       {
+        "data?": "json(..1024)",
+        "subtitle?": "text(0..120)",
+        "title": "text(1..80)"
+       }
+      ]
+     },
+     "created_ms": "int(0..)",
+     "faces": {
+      "list(0..6)": "match ^[a-z2-7]{26}$"
+     },
+     "here": "int(0..)",
+     "id": "match ^[A-Za-z0-9-]{8,64}$",
+     "join": "one(invite|open)",
+     "max": "int(2..1000)",
+     "members": "int(0..)",
+     "mine": "bool",
+     "owner": "match ^[a-z2-7]{26}$"
+    },
     "session": {
      "created_by": "match ^[a-z2-7]{26}$",
      "id": "match ^[A-Za-z0-9-]{8,64}$",
@@ -116,12 +224,55 @@
     }
    }
   },
+  "call.join": {
+   "needs": "call.sound",
+   "params": {},
+   "result": {}
+  },
+  "call.people": {
+   "needs": "call.proximity",
+   "params": {},
+   "result": {
+    "ids": {
+     "list(0..200)": "match ^[a-z2-7]{26}$"
+    },
+    "in_call": "bool",
+    "on": "bool",
+    "others": "int(0..100000)"
+   }
+  },
   "call.playSound": {
    "needs": "call.sound",
    "params": {
     "file_id": "match ^[A-Za-z0-9-]{8,64}$",
     "volume?": "num(0..1)"
    },
+   "result": {}
+  },
+  "call.proximity.set": {
+   "needs": "call.proximity",
+   "params": {
+    "pan?": {
+     "map(..200) ^[a-z2-7]{26}$": "num(-1..1)"
+    },
+    "v": {
+     "map(..200) ^[a-z2-7]{26}$": "num(0..1)"
+    }
+   },
+   "result": {
+    "applied": "bool"
+   }
+  },
+  "call.proximity.start": {
+   "needs": "call.proximity",
+   "params": {},
+   "result": {
+    "on": "bool"
+   }
+  },
+  "call.proximity.stop": {
+   "needs": "call.proximity",
+   "params": {},
    "result": {}
   },
   "call.state": {
@@ -135,6 +286,14 @@
   "call.stopSound": {
    "needs": "call.sound",
    "params": {},
+   "result": {}
+  },
+  "chat.cardDone": {
+   "needs": "chat.post_card",
+   "params": {
+    "day": "int(1..1000000)",
+    "lang": "one(de|en|es|fr|nl)"
+   },
    "result": {}
   },
   "chat.copyLink": {
@@ -155,8 +314,25 @@
      "label": "text(1..32)",
      "payload": "json(..1024)"
     },
+    "data?": "json(..24576)",
     "image_file_id?": "match ^[A-Za-z0-9-]{8,64}$",
-    "title": "text(1..80)"
+    "live?": {
+     "helper?": "match ^[A-Za-z0-9-]{8,64}$",
+     "name": "match ^[a-z][a-z0-9_.-]{0,47}$"
+    },
+    "title": "text(1..500)",
+    "web_page?": {
+     "dark?": "bool",
+     "url": "text(12..2048)",
+     "within?": "text(1..512)"
+    }
+   },
+   "result": {}
+  },
+  "chat.shareFile": {
+   "needs": "files.pick",
+   "params": {
+    "h": "match ^[A-Za-z0-9-]{8,64}$"
    },
    "result": {}
   },
@@ -179,6 +355,22 @@
     "available": "bool",
     "confirmed": "bool",
     "on": "bool"
+   }
+  },
+  "emoji.get": {
+   "needs": null,
+   "params": {
+    "ids": {
+     "list(1..50)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   },
+   "result": {
+    "list(0..50)": {
+     "bytes": "bytes(..262144)",
+     "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+     "mime": "one(image/png|image/webp)",
+     "name": "text(0..64)"
+    }
    }
   },
   "files.delete": {
@@ -216,7 +408,7 @@
    "result": {
     "list(0..1000)": {
      "bytes": "int(0..)",
-     "class": "one(audio|image)",
+     "class": "one(any|audio|image)",
      "created": "text(0..40)",
      "id": "match ^[A-Za-z0-9-]{8,64}$",
      "labels": {
@@ -226,6 +418,38 @@
      "seconds?": "num(0..600)",
      "uploader": "match ^[a-z2-7]{26}$"
     }
+   }
+  },
+  "files.pick": {
+   "needs": "files.pick",
+   "params": {
+    "accept?": {
+     "list(0..32)": "match ^(\\.[A-Za-z0-9]{1,12}|[a-z]+/[A-Za-z0-9.+*-]{1,80})$"
+    },
+    "max_bytes?": "int(1..21474836480)",
+    "multiple?": "bool"
+   },
+   "result": {
+    "files": {
+     "list(0..100)": {
+      "h": "match ^[A-Za-z0-9-]{8,64}$",
+      "mime": "text(0..127)",
+      "name": "text(1..255)",
+      "size": "int(0..)"
+     }
+    }
+   }
+  },
+  "files.read": {
+   "needs": "files.pick",
+   "params": {
+    "at": "int(0..)",
+    "h": "match ^[A-Za-z0-9-]{8,64}$",
+    "len": "int(1..4194304)"
+   },
+   "result": {
+    "bytes": "bytes(..4194304)",
+    "eof": "bool"
    }
   },
   "files.rename": {
@@ -243,6 +467,63 @@
    },
    "result": {}
   },
+  "files.save": {
+   "needs": null,
+   "params": {
+    "bytes": "bytes(..104857600)",
+    "mime?": "match ^[a-z]+/[A-Za-z0-9.+-]{1,100}$",
+    "name": "text(1..255)"
+   },
+   "result": {
+    "saved": "bool"
+   }
+  },
+  "files.saveMany": {
+   "needs": null,
+   "params": {
+    "files": {
+     "list(1..50)": {
+      "name": "text(1..255)",
+      "size": "int(0..104857600)"
+     }
+    }
+   },
+   "result": {
+    "job": {
+     "any": [
+      "match ^[A-Za-z0-9-]{8,64}$",
+      "null"
+     ]
+    }
+   }
+  },
+  "files.saveManyEnd": {
+   "needs": null,
+   "params": {
+    "job": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {
+    "files": {
+     "list(0..50)": {
+      "reason?": "one(disk_full|no_permission|write)",
+      "state": "one(canceled|failed|renamed|saved)"
+     }
+    }
+   }
+  },
+  "files.saveManyPiece": {
+   "needs": null,
+   "params": {
+    "at": "int(0..104857600)",
+    "bytes": "bytes(..4194304)",
+    "file": "int(0..49)",
+    "job": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {
+    "reason?": "one(disk_full|no_permission|write)",
+    "state": "one(canceled|failed|more|renamed|saved)"
+   }
+  },
   "files.upload": {
    "needs": "files",
    "params": {
@@ -254,7 +535,7 @@
    },
    "result": {
     "bytes": "int(0..)",
-    "class": "one(audio|image)",
+    "class": "one(any|audio|image)",
     "created": "text(0..40)",
     "id": "match ^[A-Za-z0-9-]{8,64}$",
     "labels": {
@@ -263,6 +544,157 @@
     "name": "text(1..128)",
     "seconds?": "num(0..600)",
     "uploader": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "gamepad.watch": {
+   "needs": null,
+   "params": {
+    "on": "bool"
+   },
+   "result": {
+    "on": "bool"
+   }
+  },
+  "helper.call": {
+   "needs": "helper",
+   "params": {
+    "args?": "json(..65536)",
+    "helper?": "match ^[A-Za-z0-9-]{8,64}$",
+    "idem?": "match ^[A-Za-z0-9_-]{8,64}$",
+    "name": "match ^[a-z][a-z0-9_.-]{0,47}$",
+    "rules?": {
+     "list(0..10)": "match ^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "result": {
+    "code?": "text(0..32)",
+    "error?": "text(0..200)",
+    "ok": "bool",
+    "result?": "json(..65536)"
+   }
+  },
+  "helper.list": {
+   "needs": "helper",
+   "params": {},
+   "result": {
+    "helpers": {
+     "list(0..3)": {
+      "id": "match ^[A-Za-z0-9-]{8,64}$",
+      "last_seen_ms": {
+       "any": [
+        "int(0..)",
+        "null"
+       ]
+      },
+      "name": "text(0..64)",
+      "online": "bool"
+     }
+    },
+    "may_manage": "bool"
+   }
+  },
+  "helper.log": {
+   "needs": "helper",
+   "params": {
+    "before?": "text(1..128)"
+   },
+   "result": {
+    "entries": {
+     "list(0..50)": {
+      "at_ms": "int(0..)",
+      "by": {
+       "any": [
+        "match ^[a-z2-7]{26}$",
+        "null"
+       ]
+      },
+      "helper": "match ^[A-Za-z0-9-]{8,64}$",
+      "id": "match ^[A-Za-z0-9-]{8,64}$",
+      "label": "text(0..48)",
+      "name": "match ^[a-z][a-z0-9_.-]{0,47}$",
+      "ok": "bool",
+      "unsigned?": "bool"
+     }
+    },
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    }
+   }
+  },
+  "helper.manage": {
+   "needs": "helper",
+   "params": {},
+   "result": {
+    "changed": "bool"
+   }
+  },
+  "helper.readFile": {
+   "needs": "helper",
+   "params": {
+    "file_id": "match ^[A-Za-z0-9-]{8,64}$",
+    "helper?": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {
+    "bytes": "bytes(..8388608)",
+    "mime": "text(0..127)",
+    "name": "text(0..255)"
+   }
+  },
+  "helper.saveFile": {
+   "needs": "helper",
+   "params": {
+    "file_id": "match ^[A-Za-z0-9-]{8,64}$",
+    "helper?": "match ^[A-Za-z0-9-]{8,64}$",
+    "name": "text(1..255)"
+   },
+   "result": {
+    "saved": "bool"
+   }
+  },
+  "helper.sendFile": {
+   "needs": "helper",
+   "params": {
+    "args?": "json(..65536)",
+    "h": "match ^[A-Za-z0-9-]{8,64}$",
+    "helper?": "match ^[A-Za-z0-9-]{8,64}$",
+    "name": "match ^[a-z][a-z0-9_.-]{0,47}$"
+   },
+   "result": {
+    "code?": "text(0..32)",
+    "error?": "text(0..200)",
+    "job?": "match ^[A-Za-z0-9-]{8,64}$",
+    "ok": "bool",
+    "result?": "json(..65536)",
+    "transfer?": "match ^[A-Za-z0-9-]{8,64}$"
+   }
+  },
+  "helper.states": {
+   "needs": "helper",
+   "params": {
+    "helper?": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {
+    "states": {
+     "list(0..192)": {
+      "at_ms": "int(0..)",
+      "helper": "match ^[A-Za-z0-9-]{8,64}$",
+      "name": "match ^[a-z][a-z0-9_.-]{0,47}$",
+      "value": "json(..65536)"
+     }
+    }
+   }
+  },
+  "identity.token": {
+   "needs": "identity",
+   "params": {
+    "for": "match ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+   },
+   "result": {
+    "expires_ms": "int(0..)",
+    "jwt": "text(16..4096)"
    }
   },
   "inbox.access": {
@@ -282,6 +714,39 @@
    },
    "result": {
     "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  },
+  "inbox.audience": {
+   "needs": "inbox",
+   "params": {
+    "also?": {
+     "list(0..4)": "match ^[A-Za-z0-9_-]{1,64}$"
+    },
+    "body": "json(..378880)",
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "files?": {
+     "list(0..220)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "rev": "int(0..)"
+   },
+   "result": {
+    "audience?": {
+     "people": "int(0..500)",
+     "roles": {
+      "list(0..100)": {
+       "color": {
+        "any": [
+         "null",
+         "text(0..16)"
+        ]
+       },
+       "name": "text(0..100)"
+      }
+     }
+    },
+    "changed": "bool",
+    "restricted": "bool",
+    "rev": "int(0..)"
    }
   },
   "inbox.clear": {
@@ -346,6 +811,83 @@
     }
    },
    "result": {}
+  },
+  "inbox.doc.delete": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$"
+   },
+   "result": {}
+  },
+  "inbox.doc.filter": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "ids": {
+     "list(1..100)": "match ^[a-z2-7]{26}$"
+    }
+   },
+   "result": {
+    "ids": {
+     "list(0..100)": "match ^[a-z2-7]{26}$"
+    }
+   }
+  },
+  "inbox.doc.put": {
+   "needs": "inbox",
+   "params": {
+    "also?": {
+     "list(0..4)": "match ^[A-Za-z0-9_-]{1,64}$"
+    },
+    "body": "json(..378880)",
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "files?": {
+     "list(0..220)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "like?": "match ^[A-Za-z0-9_-]{1,64}$",
+    "rev": "int(0..)"
+   },
+   "result": {
+    "rev": "int(1..)"
+   }
+  },
+  "inbox.docs": {
+   "needs": "inbox",
+   "params": {
+    "have?": {
+     "list(0..300)": {
+      "box": "match ^[A-Za-z0-9_-]{1,64}$",
+      "rev": "int(1..)"
+     }
+    }
+   },
+   "result": {
+    "docs": {
+     "list(0..1000)": {
+      "audience?": {
+       "people": "int(0..500)",
+       "roles": {
+        "list(0..100)": {
+         "color": {
+          "any": [
+           "null",
+           "text(0..16)"
+          ]
+         },
+         "name": "text(0..100)"
+        }
+       }
+      },
+      "body?": "json(..378880)",
+      "box": "match ^[A-Za-z0-9_-]{1,64}$",
+      "rev": "int(1..)"
+     }
+    },
+    "hidden": {
+     "list(0..5000)": "match ^[A-Za-z0-9_-]{1,64}$"
+    },
+    "more": "bool"
+   }
   },
   "inbox.file": {
    "needs": "inbox",
@@ -416,6 +958,7 @@
     "may_submit": "bool",
     "mine": "int(0..)",
     "needs_access": "bool",
+    "new_reader?": "bool",
     "open": "bool",
     "opens_at?": "int(0..)",
     "per_member": "int(0..)",
@@ -570,6 +1113,11 @@
    "params": {},
    "result": {}
   },
+  "media.youtube.hands": {
+   "needs": "media.youtube",
+   "params": {},
+   "result": {}
+  },
   "media.youtube.info": {
    "needs": "media.youtube",
    "params": {
@@ -590,6 +1138,14 @@
    "params": {
     "start?": "num(0..86400)",
     "video_id": "match ^[A-Za-z0-9_-]{11}$"
+   },
+   "result": {}
+  },
+  "media.youtube.makeRoom": {
+   "needs": "media.youtube",
+   "params": {
+    "height?": "int(0..4000)",
+    "on": "bool"
    },
    "result": {}
   },
@@ -617,6 +1173,21 @@
    },
    "result": {}
   },
+  "media.youtube.thumbs": {
+   "needs": "media.youtube",
+   "params": {
+    "ids": {
+     "list(1..20)": "match ^[A-Za-z0-9_-]{11}$"
+    }
+   },
+   "result": {
+    "list(0..20)": {
+     "bytes": "bytes(..40960)",
+     "id": "match ^[A-Za-z0-9_-]{11}$",
+     "mime": "one(image/jpeg)"
+    }
+   }
+  },
   "members.actions": {
    "needs": null,
    "params": {
@@ -638,7 +1209,8 @@
    "params": {
     "ids": {
      "list(1..100)": "match ^[a-z2-7]{26}$"
-    }
+    },
+    "look?": "bool"
    },
    "result": {
     "list(0..100)": {
@@ -646,6 +1218,7 @@
       "bytes": "bytes(..262144)",
       "mime": "one(image/jpeg|image/png|image/webp)"
      },
+     "color?": "match ^#[0-9a-fA-F]{6}$",
      "id": "match ^[a-z2-7]{26}$",
      "name": "text(0..64)"
     }
@@ -702,9 +1275,130 @@
     }
    }
   },
+  "message.done": {
+   "needs": "message.pick",
+   "params": {
+    "id?": "match ^[A-Za-z0-9-]{8,64}$",
+    "note?": "text(0..80)",
+    "ok": "bool"
+   },
+   "result": {}
+  },
+  "message.listen": {
+   "needs": "message.pick",
+   "params": {},
+   "result": {}
+  },
+  "message.read": {
+   "needs": "message.pick",
+   "params": {
+    "at": "int(0..)",
+    "h": "match ^[A-Za-z0-9-]{8,64}$",
+    "len": "int(1..4194304)"
+   },
+   "result": {
+    "bytes": "bytes(..4194304)",
+    "eof": "bool"
+   }
+  },
+  "message.show": {
+   "needs": "message.pick",
+   "params": {
+    "link": "text(1..512)"
+   },
+   "result": {}
+  },
+  "net.cancel": {
+   "needs": "net.transfer",
+   "params": {
+    "transfer": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "net.download": {
+   "needs": "net.transfer",
+   "params": {
+    "headers?": {
+     "map(..20) ^[A-Za-z0-9-]{1,64}$": "match ^[^\\r\\n\\0]*$"
+    },
+    "name": "text(1..255)",
+    "url": "match ^https://[^\\s]+$"
+   },
+   "result": {
+    "transfer": {
+     "any": [
+      "match ^[A-Za-z0-9-]{8,64}$",
+      "null"
+     ]
+    }
+   }
+  },
+  "net.resume": {
+   "needs": "net.transfer",
+   "params": {
+    "transfer": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "net.upload": {
+   "needs": "net.transfer",
+   "params": {
+    "form?": {
+     "fields?": {
+      "map(..20)": "text(0..2048)"
+     },
+     "file_field": "text(1..64)"
+    },
+    "h": "match ^[A-Za-z0-9-]{8,64}$",
+    "headers?": {
+     "map(..20) ^[A-Za-z0-9-]{1,64}$": "match ^[^\\r\\n\\0]*$"
+    },
+    "method": "one(POST|PUT)",
+    "url": "match ^https://[^\\s]+$"
+   },
+   "result": {
+    "transfer": "match ^[A-Za-z0-9-]{8,64}$"
+   }
+  },
+  "notify.looking": {
+   "needs": "notify",
+   "params": {
+    "about": {
+     "list(0..20)": "match ^[A-Za-z0-9_.:-]{1,64}$"
+    }
+   },
+   "result": {}
+  },
+  "notify.mine": {
+   "needs": "notify",
+   "params": {
+    "list": {
+     "list(0..50)": {
+      "at": "int(0..)",
+      "open?": "json(..1024)",
+      "tag": "match ^[A-Za-z0-9_.:-]{1,64}$",
+      "text": "match ^[^\\r\\n\\t]*$",
+      "until": "int(0..)"
+     }
+    }
+   },
+   "result": {}
+  },
+  "notify.news": {
+   "needs": "notify",
+   "params": {
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "to?": {
+     "list(1..50)": "match ^[a-z2-7]{26}$"
+    }
+   },
+   "result": {}
+  },
   "notify.send": {
    "needs": "notify",
    "params": {
+    "about?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$",
     "direct?": "bool",
     "open?": "json(..1024)",
     "tag?": "match ^[A-Za-z0-9_.:-]{1,64}$",
@@ -733,6 +1427,243 @@
     "value": "json(..16384)"
    },
    "result": {}
+  },
+  "rooms.create": {
+   "needs": null,
+   "params": {
+    "card": {
+     "data?": "json(..1024)",
+     "subtitle?": "text(0..120)",
+     "title": "text(1..80)"
+    },
+    "join": "one(invite|open)",
+    "keep?": "bool",
+    "max?": "int(2..1000)",
+    "open?": "json(..1024)"
+   },
+   "result": {
+    "active_ms": "int(0..)",
+    "can_manage": "bool",
+    "card": {
+     "any": [
+      "null",
+      {
+       "data?": "json(..1024)",
+       "subtitle?": "text(0..120)",
+       "title": "text(1..80)"
+      }
+     ]
+    },
+    "created_ms": "int(0..)",
+    "faces": {
+     "list(0..6)": "match ^[a-z2-7]{26}$"
+    },
+    "here": "int(0..)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "join": "one(invite|open)",
+    "max": "int(2..1000)",
+    "members": "int(0..)",
+    "mine": "bool",
+    "owner": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "rooms.end": {
+   "needs": null,
+   "params": {
+    "id?": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "rooms.get": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "active_ms": "int(0..)",
+    "can_manage": "bool",
+    "card": {
+     "any": [
+      "null",
+      {
+       "data?": "json(..1024)",
+       "subtitle?": "text(0..120)",
+       "title": "text(1..80)"
+      }
+     ]
+    },
+    "created_ms": "int(0..)",
+    "faces": {
+     "list(0..6)": "match ^[a-z2-7]{26}$"
+    },
+    "here": "int(0..)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "join": "one(invite|open)",
+    "max": "int(2..1000)",
+    "members": "int(0..)",
+    "mine": "bool",
+    "owner": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "rooms.invite": {
+   "needs": null,
+   "params": {},
+   "result": {}
+  },
+  "rooms.join": {
+   "needs": null,
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "open?": "json(..1024)"
+   },
+   "result": {
+    "active_ms": "int(0..)",
+    "can_manage": "bool",
+    "card": {
+     "any": [
+      "null",
+      {
+       "data?": "json(..1024)",
+       "subtitle?": "text(0..120)",
+       "title": "text(1..80)"
+      }
+     ]
+    },
+    "created_ms": "int(0..)",
+    "faces": {
+     "list(0..6)": "match ^[a-z2-7]{26}$"
+    },
+    "here": "int(0..)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "join": "one(invite|open)",
+    "max": "int(2..1000)",
+    "members": "int(0..)",
+    "mine": "bool",
+    "owner": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "rooms.kick": {
+   "needs": null,
+   "params": {
+    "id": "match ^[a-z2-7]{26}$"
+   },
+   "result": {}
+  },
+  "rooms.leave": {
+   "needs": null,
+   "params": {
+    "id?": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "rooms.list": {
+   "needs": null,
+   "params": {
+    "before?": "text(1..128)",
+    "limit?": "int(1..50)",
+    "mine?": "bool"
+   },
+   "result": {
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    },
+    "rooms": {
+     "list(0..50)": {
+      "active_ms": "int(0..)",
+      "can_manage": "bool",
+      "card": {
+       "any": [
+        "null",
+        {
+         "data?": "json(..1024)",
+         "subtitle?": "text(0..120)",
+         "title": "text(1..80)"
+        }
+       ]
+      },
+      "created_ms": "int(0..)",
+      "faces": {
+       "list(0..6)": "match ^[a-z2-7]{26}$"
+      },
+      "here": "int(0..)",
+      "id": "match ^[A-Za-z0-9-]{8,64}$",
+      "join": "one(invite|open)",
+      "max": "int(2..1000)",
+      "members": "int(0..)",
+      "mine": "bool",
+      "owner": "match ^[a-z2-7]{26}$"
+     }
+    }
+   }
+  },
+  "rooms.live": {
+   "needs": null,
+   "params": {
+    "on": "bool"
+   },
+   "result": {}
+  },
+  "rooms.lobby": {
+   "needs": null,
+   "params": {},
+   "result": {}
+  },
+  "rooms.members": {
+   "needs": null,
+   "params": {
+    "before?": "text(1..128)"
+   },
+   "result": {
+    "ids": {
+     "list(0..200)": "match ^[a-z2-7]{26}$"
+    },
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    }
+   }
+  },
+  "rooms.update": {
+   "needs": null,
+   "params": {
+    "card?": {
+     "data?": "json(..1024)",
+     "subtitle?": "text(0..120)",
+     "title": "text(1..80)"
+    },
+    "join?": "one(invite|open)",
+    "keep?": "bool",
+    "max?": "int(2..1000)",
+    "new_link?": "bool"
+   },
+   "result": {
+    "active_ms": "int(0..)",
+    "can_manage": "bool",
+    "card": {
+     "any": [
+      "null",
+      {
+       "data?": "json(..1024)",
+       "subtitle?": "text(0..120)",
+       "title": "text(1..80)"
+      }
+     ]
+    },
+    "created_ms": "int(0..)",
+    "faces": {
+     "list(0..6)": "match ^[a-z2-7]{26}$"
+    },
+    "here": "int(0..)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "join": "one(invite|open)",
+    "max": "int(2..1000)",
+    "members": "int(0..)",
+    "mine": "bool",
+    "owner": "match ^[a-z2-7]{26}$"
+   }
   },
   "session.create": {
    "needs": null,
@@ -840,6 +1771,9 @@
    "params": {
     "body": "json(..16384, sv)",
     "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "rules?": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    },
     "type": "match ^[a-z][a-z0-9_.]{0,63}$"
    },
    "result": {
@@ -855,6 +1789,9 @@
       "author": "match ^[a-z2-7]{26}$",
       "body": "json(..16384, sv)",
       "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+      "rules?": {
+       "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+      },
       "seq": "int(1..)",
       "type": "match ^[a-z][a-z0-9_.]{0,63}$"
      }
@@ -874,6 +1811,37 @@
    },
    "result": {}
   },
+  "status.clear": {
+   "needs": "status",
+   "params": {},
+   "result": {}
+  },
+  "status.set": {
+   "needs": "status",
+   "params": {
+    "detail?": "match ^[^\\r\\n\\t]*$",
+    "join?": {
+     "any": [
+      {
+       "link": "match ^(https|steam|minecraft|acmanager|fivem|roblox|com\\.epicgames\\.launcher)://[^\\s\"'<>\\\\^`{|}]+$"
+      },
+      {
+       "room": "match ^[A-Za-z0-9-]{8,64}$"
+      }
+     ]
+    },
+    "party?": {
+     "max": "int(1..1000)",
+     "size": "int(1..1000)"
+    },
+    "since_ms?": "int(0..)",
+    "text": "match ^[^\\r\\n\\t]*$"
+   },
+   "result": {
+    "shown": "bool",
+    "why?": "one(declined|hidden|needs_yes|other_app)"
+   }
+  },
   "time.now": {
    "needs": null,
    "params": {},
@@ -890,6 +1858,9 @@
     "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
     "replaces?": "int(1..)",
     "reply?": "bool",
+    "rules?": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    },
     "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
     "type": "match ^[a-z][a-z0-9_.]{0,63}$"
    },
@@ -958,6 +1929,9 @@
          "body": "json(..16384)",
          "replaces?": "int(1..)",
          "reply?": "bool",
+         "rules?": {
+          "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+         },
          "seq": "int(1..)",
          "type": "match ^[a-z][a-z0-9_.]{0,63}$"
         }
@@ -1002,6 +1976,9 @@
       "body": "json(..16384)",
       "replaces?": "int(1..)",
       "reply?": "bool",
+      "rules?": {
+       "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+      },
       "seq": "int(1..)",
       "type": "match ^[a-z][a-z0-9_.]{0,63}$"
      }
@@ -1049,10 +2026,37 @@
    },
    "result": {}
   },
+  "ui.copy": {
+   "needs": null,
+   "params": {
+    "text": "text(1..65536)"
+   },
+   "result": {
+    "copied": "bool"
+   }
+  },
   "ui.exitFullscreen": {
    "needs": null,
    "params": {},
    "result": {}
+  },
+  "ui.mini": {
+   "needs": null,
+   "params": {
+    "need?": "one(again|ready|turn)",
+    "on": "bool"
+   },
+   "result": {}
+  },
+  "ui.openLink": {
+   "needs": "links",
+   "params": {
+    "name?": "text(1..64)",
+    "url": "match ^(https|steam|minecraft|acmanager|fivem|roblox|com\\.epicgames\\.launcher)://[^\\s\"'<>\\\\^`{|}]+$"
+   },
+   "result": {
+    "opened": "bool"
+   }
   },
   "ui.openPermissions": {
    "needs": null,
@@ -1071,6 +2075,30 @@
    "params": {},
    "result": {}
   },
+  "ui.ownSettings": {
+   "needs": null,
+   "params": {},
+   "result": {}
+  },
+  "ui.pickEmoji": {
+   "needs": null,
+   "params": {
+    "at?": {
+     "h": "num(0..)",
+     "w": "num(0..)",
+     "x": "num(..)",
+     "y": "num(..)"
+    }
+   },
+   "result": {
+    "any": [
+     "null",
+     {
+      "emoji": "text(1..140)"
+     }
+    ]
+   }
+  },
   "ui.requestFullscreen": {
    "needs": "ui.fullscreen",
    "params": {},
@@ -1080,7 +2108,7 @@
    "needs": null,
    "params": {
     "bytes": "bytes(..20971520)",
-    "mime": "one(application/json|text/csv|text/plain)",
+    "mime": "one(application/json|text/calendar|text/csv|text/plain)",
     "name": "text(1..128)"
    },
    "result": {
@@ -1097,7 +2125,7 @@
   "ui.setTitle": {
    "needs": null,
    "params": {
-    "title": "text(0..64)"
+    "title": "text(0..500)"
    },
    "result": {}
   },
@@ -1105,7 +2133,14 @@
    "needs": null,
    "params": {
     "kind?": "one(error|info)",
-    "message": "text(1..140)"
+    "message": "text(1..500)"
+   },
+   "result": {}
+  },
+  "ui.unsaved": {
+   "needs": null,
+   "params": {
+    "unsaved": "bool"
    },
    "result": {}
   },
@@ -2395,6 +3430,18 @@
    },
    "result": {}
   },
+  "web.pickStart": {
+   "needs": "web.page",
+   "params": {},
+   "result": {
+    "any": [
+     "null",
+     {
+      "url": "text(12..2048)"
+     }
+    ]
+   }
+  },
   "web.removeSite": {
    "needs": "web.page",
    "params": {
@@ -2443,6 +3490,10 @@
   }
  },
  "events": {
+  "access.changed": {},
+  "account.changed": {
+   "provider": "one(minecraft|steam)"
+  },
   "actions.changed": {
    "at_seq": "int(0..)",
    "changes": {
@@ -2458,9 +3509,72 @@
    "can_speak": "bool",
    "in_call": "bool"
   },
+  "call.people": {
+   "ids": {
+    "list(0..200)": "match ^[a-z2-7]{26}$"
+   },
+   "in_call": "bool",
+   "on": "bool",
+   "others": "int(0..100000)"
+  },
+  "features.changed": {
+   "features": {
+    "list(0..64)": "text(0..64)"
+   }
+  },
   "files.changed": {},
+  "files.dropped": {
+   "files": {
+    "list(1..100)": {
+     "h": "match ^[A-Za-z0-9-]{8,64}$",
+     "mime": "text(0..127)",
+     "name": "text(1..255)",
+     "size": "int(0..)"
+    }
+   }
+  },
   "fullscreen.changed": {
    "on": "bool"
+  },
+  "gamepad.state": {
+   "pads": {
+    "list(0..4)": {
+     "axes": {
+      "list(0..4)": "int(-100..100)"
+     },
+     "buttons": {
+      "list(0..17)": "int(0..100)"
+     },
+     "i": "int(0..3)"
+    }
+   }
+  },
+  "helper.changed": {},
+  "helper.event": {
+   "data": "json(..16384)",
+   "helper": "match ^[A-Za-z0-9-]{8,64}$",
+   "name": "match ^[a-z][a-z0-9_.-]{0,47}$"
+  },
+  "helper.job": {
+   "code?": "text(0..32)",
+   "done": "bool",
+   "error?": "text(0..200)",
+   "helper": "match ^[A-Za-z0-9-]{8,64}$",
+   "job": "match ^[A-Za-z0-9-]{8,64}$",
+   "name": "match ^[a-z][a-z0-9_.-]{0,47}$",
+   "ok?": "bool",
+   "result?": "json(..65536)"
+  },
+  "helper.state": {
+   "at_ms": "int(0..)",
+   "helper": "match ^[A-Za-z0-9-]{8,64}$",
+   "name": "match ^[a-z][a-z0-9_.-]{0,47}$",
+   "value": {
+    "any": [
+     "json(..65536)",
+     "null"
+    ]
+   }
   },
   "host.closing": {
    "reason?": "text(0..80)"
@@ -2476,6 +3590,7 @@
    "consent?": "one(declined|granted|unknown)",
    "duration": "num(0..)",
    "error?": "one(failed|not_embeddable|not_found)",
+   "hands?": "bool",
    "rate": "num(0.25..2)",
    "seconds": "num(0..)",
    "state": "one(buffering|closed|cued|ended|error|paused|playing|unstarted)",
@@ -2491,8 +3606,62 @@
     "list(0..200)": "match ^[a-z2-7]{26}$"
    }
   },
+  "message.picked": {
+   "action": "match ^[a-z][a-z0-9_.]{1,31}$",
+   "id": "match ^[A-Za-z0-9-]{8,64}$",
+   "message": {
+    "at_ms": "int(0..)",
+    "attachments": {
+     "list(0..10)": {
+      "h?": "match ^[A-Za-z0-9-]{8,64}$",
+      "mime": "text(0..127)",
+      "name": "text(1..255)",
+      "size": "int(0..)"
+     }
+    },
+    "author": {
+     "any": [
+      "match ^[a-z2-7]{26}$",
+      "null"
+     ]
+    },
+    "author_name": "text(0..64)",
+    "link": "text(0..512)",
+    "text": "text(0..16000)"
+   }
+  },
   "open": {
    "payload": "json(..1024)"
+  },
+  "room.changed": {
+   "room": {
+    "active_ms": "int(0..)",
+    "can_manage": "bool",
+    "card": {
+     "any": [
+      "null",
+      {
+       "data?": "json(..1024)",
+       "subtitle?": "text(0..120)",
+       "title": "text(1..80)"
+      }
+     ]
+    },
+    "created_ms": "int(0..)",
+    "faces": {
+     "list(0..6)": "match ^[a-z2-7]{26}$"
+    },
+    "here": "int(0..)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "join": "one(invite|open)",
+    "max": "int(2..1000)",
+    "members": "int(0..)",
+    "mine": "bool",
+    "owner": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "rooms.changed": {
+   "mine?": "bool"
   },
   "session.changed": {
    "session": {
@@ -2504,6 +3673,18 @@
     },
     "spectators": "bool",
     "title?": "text(0..64)"
+   }
+  },
+  "session.here": {
+   "count": "int(0..)",
+   "empty_since_ms?": {
+    "any": [
+     "int(0..)",
+     "null"
+    ]
+   },
+   "users": {
+    "list(0..200)": "match ^[a-z2-7]{26}$"
    }
   },
   "settings.changed": {
@@ -2522,6 +3703,9 @@
     "author": "match ^[a-z2-7]{26}$",
     "body": "json(..16384, sv)",
     "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "rules?": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    },
     "seq": "int(1..)",
     "type": "match ^[a-z][a-z0-9_.]{0,63}$"
    }
@@ -2532,6 +3716,9 @@
      "author": "match ^[a-z2-7]{26}$",
      "body": "json(..16384, sv)",
      "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+     "rules?": {
+      "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+     },
      "seq": "int(1..)",
      "type": "match ^[a-z][a-z0-9_.]{0,63}$"
     }
@@ -2562,6 +3749,9 @@
        "body": "json(..16384)",
        "replaces?": "int(1..)",
        "reply?": "bool",
+       "rules?": {
+        "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+       },
        "seq": "int(1..)",
        "type": "match ^[a-z][a-z0-9_.]{0,63}$"
       }
@@ -2595,6 +3785,9 @@
     "body": "json(..16384)",
     "replaces?": "int(1..)",
     "reply?": "bool",
+    "rules?": {
+     "list(0..50)": "match ^[A-Za-z0-9-]{8,64}$"
+    },
     "seq": "int(1..)",
     "type": "match ^[a-z][a-z0-9_.]{0,63}$"
    },
@@ -2608,6 +3801,20 @@
   },
   "topic.removed": {
    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  },
+  "transfer.progress": {
+   "body?": "text(0..16384)",
+   "done": "int(0..)",
+   "resumable?": "bool",
+   "state": "one(canceled|done|failed|running)",
+   "status?": "int(100..599)",
+   "total": {
+    "any": [
+     "int(0..)",
+     "null"
+    ]
+   },
+   "transfer": "match ^[A-Za-z0-9-]{8,64}$"
   },
   "verify.changed": {},
   "visibility": {

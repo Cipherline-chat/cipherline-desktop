@@ -46,7 +46,7 @@ export interface PanelDragInput {
     minPx: number;
     /** Widest the full panel may be right now (window cap and chat-area floor). */
     maxPx: number;
-    /** False while something else needs the full panel (a ringing or live call): the
+    /** False while something else needs the full panel (a ringing call, a call's video): the
      *  drag then only resizes, as before this feature. */
     canSnap: boolean;
 }
@@ -84,10 +84,10 @@ export function resolvePanelDrag(input: PanelDragInput): PanelDragResult {
 
 /**
  * The mode the panel actually draws with. The chosen mode applies to the
- * server channel view only (DMs, groups and Friends keep today's panel), and a
- * ringing call or a live call shows the full panel for as long as it lasts:
- * the ring screen, the call video and the call's control bar (mute, share,
- * leave) live in this panel and must never be hidden away.
+ * server channel view only (DMs, groups and Friends keep today's panel), and
+ * what only this panel can show (utils/callPlacement `needsPanel`: a ringing
+ * call, a direct or group call, video, a server call while you are elsewhere)
+ * opens it for as long as that lasts and must never be hidden away.
  */
 export function effectiveRightPanelMode(opts: {
     chosen: RightPanelMode;
@@ -96,24 +96,6 @@ export function effectiveRightPanelMode(opts: {
 }): RightPanelMode {
     if (!opts.serverChannelView || opts.callNeedsPanel) return 'full';
     return opts.chosen;
-}
-
-/**
- * Where the open server's calls (huddle cards + voice rows) are drawn (owner
- * 2026-12-13): the EXPANDED right panel shows them, as it did before the
- * collapsible panel; a collapsed panel (strip / hidden), or a panel given to an
- * app, leaves them in the channel list's Calls block. Exactly one place draws
- * them. True only where pane4 draws ServerContextPanel: a server channel is
- * open and the tab is not Friends / Home / Discover (those draw their own panel).
- */
-export function serverCallsInRightPanel(opts: {
-    shown: RightPanelMode;
-    hasActiveChannel: boolean;
-    stageHoldsPanel: boolean;
-    activeTab: string;
-}): boolean {
-    return opts.shown === 'full' && opts.hasActiveChannel && !opts.stageHoldsPanel
-        && opts.activeTab !== 'friends' && opts.activeTab !== 'home' && opts.activeTab !== 'discover';
 }
 
 /**

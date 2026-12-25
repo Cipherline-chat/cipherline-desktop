@@ -543,7 +543,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                             ) : (
                                 <>
                                     <p className="cl-sn-caveat">
-                                        {tx('A matching code proves these two views agree — it cannot prove the code reached you untampered, because it travelled over Cipherline. Only confirm below if you also have it from {senderName} <strong>somewhere else</strong>: in person, or a call you recognise their voice on.', { senderName }, { strong: (chunks) => <strong>{chunks}</strong> })}</p>
+                                        {tx('A matching code proves these two views agree — it cannot prove the code reached you untampered, because it traveled over Cipherline. Only confirm below if you also have it from {senderName} <strong>somewhere else</strong>: in person, or a call you recognize their voice on.', { senderName }, { strong: (chunks) => <strong>{chunks}</strong> })}</p>
                                     {/* No name in this label, and a smaller cap than
                                         the kit's `sm` default. `.cap` is white-space:nowrap,
                                         so interpolating a username here truncated the

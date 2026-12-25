@@ -192,21 +192,9 @@
 /* The reply quote above a message is dimmed to 80%: on white that takes the
    author's teal under 4.5:1. Full strength (its wash already marks it). */
 :root[data-scheme="light"] .opacity-80:has([data-testid="reply-quote-author"]) { opacity: 1; }
-/* The call control bar (.cl-console, a D4 dark island) is a 5% white glass
-   wash: over video or a navy panel that reads, over a cream / white panel it
-   is white-on-white and the controls vanish. Docked in the right panel it
-   gets a solid navy capsule (the island's own tokens, so it is Dark's navy);
-   over the fullscreen stage (video behind it) it stays glass. */
-:root[data-scheme="light"] .cl-console-inner {
-  /* 2026-12-12: the docked console is the dark dock (index.css "Call dock"), same colour as in Dark;
-     it sits on a white ground, so a softer shadow. */
-  background: var(--cl-dock-bg);
-  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .09), 0 10px 26px -10px rgb(var(--cl-shade-rgb) / .55);
-}
 /* A disabled control (Fullscreen with no video up, a moderator-locked mic)
-   keeps its icon at 28% (inline style, ControlBar.tsx): ~2.5:1 on that
-   capsule. The docked pill is the only call UI a light theme shows, so its
-   disabled icons stay findable at ~4:1 (still well below the live ones). */
+   keeps its icon at 28% (inline style, ControlBar.tsx): under 2:1 on a light
+   strip. Disabled icons stay findable, still well below the live ones. */
 :root[data-scheme="light"] .cl-console-inner .cl-ctrlbtn:disabled {
   color: rgb(var(--cl-bright-rgb) / .5) !important;
 }

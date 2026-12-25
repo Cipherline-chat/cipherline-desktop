@@ -125,6 +125,8 @@ export interface ChannelInfo {
     miniapp_install_id?: string | null;
     miniapp_app_id?: string | null;
     miniapp_platforms?: string[] | null;
+    /** The app may notify: its row's menu offers "Notifications" (contract §25.3). */
+    miniapp_notify?: boolean;
     /** Description / topic, plaintext metadata. */
     topic: string | null;
     /** Optional emoji rendered before the channel name (legacy). */

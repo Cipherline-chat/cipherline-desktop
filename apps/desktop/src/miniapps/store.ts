@@ -10,7 +10,12 @@
 import { useSyncExternalStore } from 'react';
 import secureLocalStore from '../utils/secureLocalStore';
 import { LIMITS, type Layout } from './contract';
-import type { AppShape } from './stage';
+import { hasRunningTransfer } from './abilities/files/transfers';
+import { chatCovered, type AppShape } from './stage';
+import { appStatus } from './abilities/status/store';
+import { proximity } from './abilities/proximity/controller';
+import { parsePlace, DEFAULT_PLACE, type MiniPlace } from './mini/geometry';
+import type { MiniNeed } from './mini/rules';
 
 export type HostLayout = Exclude<Layout, 'call_stage'>;
 
@@ -28,13 +33,34 @@ export interface OpenView {
     stopped: null | 'memory' | 'cpu' | 'navigated' | 'disabled' | 'older' | 'failed' | 'unavailable' | 'keyboard';
     /** Payload delivered from a card button, handed to the app once as an `open` event (contract §9.5). */
     openPayload?: string | null;
+    /** One of our own apps with rooms (contract §23): while the member is in one, closing or leaving shows it small. */
+    roomy?: boolean;
+    name?: string;
 }
+
+/** A yes and what Connections calls it: `words` is the version of Cipherline's sentences the member agreed to. */
+export interface LocalYes { words: number; app: string; server: string }
 
 interface Persisted {
     v: 1;
     layouts: Record<string, HostLayout>;
     /** `${installId}:${consent}` → true when this member agreed. */
     consents: Record<string, true>;
+    /** Apps whose own chat this member left open, per installation (contract §2.1). */
+    chats?: Record<string, true>;
+    /** §31: what this member allowed, per app and server, for what stays on this device (abilities/grants.ts). */
+    yes?: Record<string, LocalYes>;
+    /** Where the member put the small window (mini/geometry.ts). */
+    mini?: MiniPlace;
+}
+
+/** What an app said with `ui.mini` (contract §23), for the page that said it. In memory only. */
+export interface MiniInfo {
+    sessionId: string;
+    on: boolean;
+    need: MiniNeed | null;
+    /** Goes up each time something new waits for the member: one announcement, one round of pulses. */
+    seq: number;
 }
 
 /** The app open in the server view (owner 2026-12-12, see stage.ts). One at a time; opening another closes it. */
@@ -45,6 +71,9 @@ export interface StageApp {
     appId: string;
     /** From the manifest once the install is loaded; null until then (drawn as `text`). */
     shape: AppShape | null;
+    /** The session (lobby, room, game) its view was last in: coming back opens that one, also once the frame was
+     *  unloaded. Gone when the app is closed. */
+    sessionId?: string;
 }
 
 interface State {
@@ -57,17 +86,89 @@ interface State {
     rightPanel: string | null;
     fullscreen: string | null;
     persisted: Persisted;
+    /** The server whose view is in front; null = a DM, Home or another tab; undefined = nobody said. */
+    front: string | null | undefined;
+    /** `stage`'s app is shown in the small window now. */
+    floating: boolean;
+    mini: Record<string, MiniInfo>;
+    /** The app in the small window that is not the open one: closed with its X, or another app was opened. */
+    float: StageApp | null;
+    /** A second app that would have to float too; the member is asked which one to keep. */
+    contest: StageApp | null;
+    /** Shown small a moment longer, so one can still see how it ended. */
+    linger: Record<string, true>;
+    /** The title of the room each app's page is in, as the host read it from the room's card. */
+    roomTitles: Record<string, string>;
+    /** The title an open app gave itself (`ui.setTitle`). */
+    titles: Record<string, string>;
     /** Bumped on any change; React subscribes to this number. */
     version: number;
 }
 
 const empty = (): Persisted => ({ v: 1, layouts: {}, consents: {} });
-let state: State = { uid: null, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted: empty(), version: 0 };
+const fresh = (): State => ({ uid: null, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted: empty(), front: undefined, floating: false, mini: {}, float: null, contest: null, linger: {}, roomTitles: {}, titles: {}, version: 0 });
+let state: State = fresh();
+let miniSeq = 0;
+const leavingRooms = new Set<string>();
 const listeners = new Set<() => void>();
 const queued = new Map<string, { sessionId: string | null; payload: string | null }>();
 
+// ── the rules of the small window, as pure reads of a state (contract §23) ─────
+
+const usable = (s: State, id: string): OpenView | null => { const v = s.views[id]; return v && !v.stopped ? v : null; };
+/** In a room of one of our own apps: anything that is not its lobby. */
+const inRoom = (s: State, id: string): boolean => { const v = usable(s, id); return !!v?.roomy && v.sessionId !== id; };
+/** Worth keeping: in a room, or an app that said its game is on. */
+const floats = (s: State, id: string): boolean => !!usable(s, id) && (inRoom(s, id) || s.mini[id]?.on === true);
+const shows = (s: State, id: string): boolean => floats(s, id) || (!!usable(s, id) && s.linger[id] === true);
+const isAway = (s: State): boolean => !!s.stage && s.front !== undefined && s.front !== s.stage.serverId;
+/** The one app drawn in the small window. */
+function smallId(s: State): string | null {
+    for (const a of [s.float, s.contest, isAway(s) ? s.stage : null]) if (a && shows(s, a.installId)) return a.installId;
+    return null;
+}
+
+/** What follows from a change, in one place: the stage remembers its session, a floating app that is over goes. */
+function follow(prev: State, next: State): State {
+    let { stage, mini, float, contest, linger, views, roomTitles } = next;
+    const view = stage ? views[stage.installId] : undefined;
+    if (stage && view && stage.sessionId !== view.sessionId) stage = { ...stage, sessionId: view.sessionId };
+    for (const [id, info] of Object.entries(mini)) {
+        const v = views[id];
+        if (v && !v.stopped && v.sessionId === info.sessionId) continue;
+        mini = { ...mini };
+        delete mini[id];
+    }
+    for (const id of Object.keys(roomTitles)) {
+        if (views[id] && prev.views[id]?.sessionId === views[id].sessionId) continue;
+        roomTitles = { ...roomTitles };
+        delete roomTitles[id];
+    }
+    // It was in the small window and has nothing more to float for (its room closed, its game ended): a moment more.
+    const now = { ...next, stage, mini, float, contest, linger, views, roomTitles };
+    const was = smallId(prev);
+    if (was && floats(prev, was) && usable(now, was) && !floats(now, was)) linger = { ...linger, [was]: true };
+    for (const id of Object.keys(linger)) {
+        if (usable(now, id) && !floats(now, id)) continue;
+        linger = { ...linger };
+        delete linger[id];
+    }
+    const settled = { ...now, linger };
+    for (const a of [float, contest]) {
+        if (!a || shows(settled, a.installId) || !views[a.installId]) continue;
+        views = { ...views };
+        delete views[a.installId];
+    }
+    if (float && !views[float.installId]) float = null;
+    if (contest && !views[contest.installId]) contest = null;
+    if (!float && contest) { float = contest; contest = null; }
+    const done = { ...next, stage, mini, float, contest, linger, views, roomTitles };
+    // The open app is in the small window: it covers no chat (stage.ts `chatCovered`).
+    return { ...done, floating: !!stage && smallId(done) === stage.installId };
+}
+
 function emit(next: Partial<State>): void {
-    state = { ...state, ...next, version: state.version + 1 };
+    state = follow(state, { ...state, ...next, version: state.version + 1 });
     for (const l of listeners) l();
 }
 
@@ -89,6 +190,17 @@ function parsePersisted(raw: string | null): Persisted {
         if (p && typeof p.consents === 'object' && p.consents) {
             for (const [k, v] of Object.entries(p.consents)) if (v === true && k.length < 200) out.consents[k] = true;
         }
+        if (p && typeof p.yes === 'object' && p.yes) {
+            for (const [k, v] of Object.entries(p.yes)) {
+                if (k.length >= 400 || !v || typeof v.words !== 'number' || typeof v.app !== 'string' || typeof v.server !== 'string') continue;
+                (out.yes ??= {})[k] = { words: v.words, app: v.app.slice(0, 100), server: v.server.slice(0, 100) };
+            }
+        }
+        if (p && typeof p.chats === 'object' && p.chats) {
+            for (const [k, v] of Object.entries(p.chats)) if (v === true && k.length < 200) (out.chats ??= {})[k] = true;
+        }
+        const mini = parsePlace(p?.mini);
+        if (mini) out.mini = mini;
         return out;
     } catch { return empty(); }
 }
@@ -102,12 +214,15 @@ export const miniappsStore = {
         if (uid === state.uid) return;
         let persisted = empty();
         if (uid) { try { persisted = parsePersisted(secureLocalStore.getItem(key(uid))); } catch { /* fresh */ } }
-        emit({ uid, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted });
+        emit({ uid, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted, mini: {}, float: null, contest: null, linger: {}, roomTitles: {}, titles: {} });
     },
 
     // ── the open app (stage.ts) ────────────────────────────────────────────
 
-    /** Open an app (a click on its row, a card's button). Another open app closes: one app at a time. */
+    /**
+     * Open an app (a click on its row, a card's button). One app is open at a time: the one before closes, except that
+     * a room (or a game shown small right now) goes on in the small window.
+     */
     openStage(a: Omit<StageApp, 'shape'> & { shape?: AppShape | null }): void {
         const cur = state.stage;
         if (cur?.installId === a.installId) {
@@ -115,32 +230,129 @@ export const miniappsStore = {
             return;
         }
         const views = { ...state.views };
-        let { rightPanel, fullscreen } = state;
+        let { rightPanel, fullscreen, float, contest } = state;
+        const back = float?.installId === a.installId ? float : contest?.installId === a.installId ? contest : null;
+        if (back && float === back) float = null;
+        if (back && contest === back) contest = null;
         if (cur) {
-            delete views[cur.installId];
+            if (inRoom(state, cur.installId) || smallId(state) === cur.installId) {
+                if (float) contest = cur; else float = cur;
+            } else delete views[cur.installId];
             if (rightPanel === cur.installId) rightPanel = null;
             if (fullscreen === cur.installId) fullscreen = null;
         }
-        emit({ stage: { ...a, shape: a.shape ?? null }, companion: false, views, rightPanel, fullscreen });
+        const stage = back ? { ...back, ...a, shape: back.shape } : { ...a, shape: a.shape ?? null };
+        emit({ stage, companion: false, views, rightPanel, fullscreen, float, contest });
     },
 
-    /** Close the open app: its X, or a click on its row while it is open. */
-    closeStage(): void {
+    /** The member closes the open app (its X, its row). In a room it goes to the small window instead (§23). */
+    dismissStage(): void {
         const cur = state.stage;
         if (!cur) return;
-        const views = { ...state.views };
-        delete views[cur.installId];
+        if (!inRoom(state, cur.installId)) { this.closeStage(); return; }
         emit({
-            stage: null, companion: false, views,
+            stage: null, companion: false, ...(state.float ? { contest: cur } : { float: cur }),
             rightPanel: state.rightPanel === cur.installId ? null : state.rightPanel,
             fullscreen: state.fullscreen === cur.installId ? null : state.fullscreen,
         });
     },
 
+    /** Close the open app for good (it failed, its channel is gone). */
+    closeStage(): void {
+        if (state.stage) this.close(state.stage.installId);
+    },
+
     /** A click on an app's row: open it, or close it when it is the one open. */
     toggleStage(a: Omit<StageApp, 'shape'>): void {
-        if (state.stage?.installId === a.installId) this.closeStage();
+        if (state.stage?.installId === a.installId) this.dismissStage();
         else this.openStage(a);
+    },
+
+    // ── the small window (mini/, contract §23) ─────────────────────────────
+
+    /** Dashboard says which server is in front (null: none, or settings cover it). */
+    setFrontServer(serverId: string | null): void {
+        if (state.front !== serverId) emit({ front: serverId });
+    },
+
+    /** The host is taking the member out of this app's room: what the server pushes about it now is not news. */
+    setLeavingRoom(installId: string, leaving: boolean): void {
+        if (leaving) leavingRooms.add(installId); else leavingRooms.delete(installId);
+    },
+    leavingRoom(installId: string): boolean {
+        return leavingRooms.has(installId);
+    },
+
+    /** The app drawn in the small window now. It counts as not in front for everything the member did not see. */
+    smallApp(): string | null {
+        return smallId(state);
+    },
+
+    isSmall(installId: string): boolean {
+        return smallId(state) === installId;
+    },
+
+    /** The app's frame goes on behind the member's back: no 60 s unload. */
+    keptRunning(installId: string): boolean {
+        // §38, §39: a status or proximity is only there while the app runs.
+        if (appStatus.holds(installId) || proximity.holds(installId)) return true;
+        const waits = state.float?.installId === installId || state.contest?.installId === installId || (state.stage?.installId === installId && isAway(state));
+        return waits && shows(state, installId);
+    },
+
+    /** Two apps would have to float: which of them stays is the member's to say. */
+    conflict(): { first: StageApp; second: StageApp } | null {
+        const first = state.float;
+        const second = state.contest ?? (isAway(state) ? state.stage : null);
+        return first && second && floats(state, first.installId) && floats(state, second.installId) ? { first, second } : null;
+    },
+
+    /** `ui.mini` from the page that shows `sessionId`. The caller has checked that the app may float (mini/rules). */
+    setMini(installId: string, sessionId: string, m: { on: boolean; need?: MiniNeed }): void {
+        const view = state.views[installId];
+        if (!view || view.sessionId !== sessionId) return;
+        const prev = state.mini[installId];
+        const need = m.on ? m.need ?? null : null;
+        if (!prev && !m.on) return;
+        const news = need !== null && need !== prev?.need;
+        emit({ mini: { ...state.mini, [installId]: { sessionId, on: m.on, need, seq: news ? ++miniSeq : prev?.seq ?? 0 } } });
+    },
+
+    /** The moment after it ended is over. */
+    endMini(installId: string): void {
+        if (!state.linger[installId]) return;
+        const linger = { ...state.linger };
+        delete linger[installId];
+        emit({ linger });
+    },
+
+    miniPlace(): MiniPlace {
+        return state.persisted.mini ?? DEFAULT_PLACE;
+    },
+
+    setMiniPlace(place: MiniPlace): void {
+        state.persisted = { ...state.persisted, mini: place };
+        save();
+        emit({});
+    },
+
+    setViewTitle(installId: string, title: string | null): void {
+        if ((state.titles[installId] ?? null) === title) return;
+        const titles = { ...state.titles };
+        if (title) titles[installId] = title; else delete titles[installId];
+        emit({ titles });
+    },
+
+    setRoomTitle(installId: string, sessionId: string, title: string | null): void {
+        if (!title || state.views[installId]?.sessionId !== sessionId || state.roomTitles[installId] === title) return;
+        emit({ roomTitles: { ...state.roomTitles, [installId]: title } });
+    },
+
+    /** The member was removed from a server (or it was deleted): its apps close at once. */
+    closeServer(serverId: string): void {
+        appStatus.clearServer(serverId);
+        proximity.releaseServer(serverId);
+        for (const a of [state.stage, state.float, state.contest]) if (a?.serverId === serverId) this.close(a.installId);
     },
 
     setStageShape(installId: string, shape: AppShape): void {
@@ -155,6 +367,18 @@ export const miniappsStore = {
         if (!cur || cur.serverId !== serverId || cur.shape === 'panel' || state.companion) return;
         emit({ companion: true });
     },
+
+    chatLeftOpen(installId: string): boolean { return state.persisted.chats?.[installId] === true; },
+    setChatLeftOpen(installId: string, open: boolean): void {
+        if (this.chatLeftOpen(installId) === open) return;
+        const chats = { ...state.persisted.chats };
+        if (open) chats[installId] = true; else delete chats[installId];
+        emit({ persisted: { ...state.persisted, chats } });
+        save();
+    },
+
+    /** An app hides the chat of this server's open channel (stage.ts). */
+    coversChat(serverId: string): boolean { return chatCovered(state, serverId); },
 
     /** The companion chat's close button: the panel goes back to what the app's shape gives it. */
     hideCompanion(): void {
@@ -217,20 +441,32 @@ export const miniappsStore = {
         emit({ views: { ...state.views, [installId]: { ...view, stopped: reason } }, fullscreen: state.fullscreen === installId ? null : state.fullscreen });
     },
 
-    /** Kill switch (contract §11.5, M11): close every frame of an app at once. */
-    disableApp(appId: string): void {
+    /**
+     * Kill switch (contract §11.5, M11): close every frame of an app, or of one revoked build of it, at once. Says whether
+     * the small window was showing it: that window just goes, so somebody has to say why.
+     */
+    disableApp(appId: string, releaseId: string | null = null): { inSmallWindow: boolean } {
+        const small = smallId(state);
+        let inSmallWindow = false;
         const views = { ...state.views };
-        for (const [k, v] of Object.entries(views)) if (v.appId === appId) views[k] = { ...v, stopped: 'disabled' };
+        for (const [k, v] of Object.entries(views)) {
+            if (v.appId !== appId || (releaseId !== null && v.releaseId !== releaseId)) continue;
+            views[k] = { ...v, stopped: 'disabled' };
+            if (k === small) inSmallWindow = true;
+        }
         emit({ views, fullscreen: state.fullscreen && views[state.fullscreen]?.stopped ? null : state.fullscreen });
+        return { inSmallWindow };
     },
 
     close(installId: string): void {
-        if (!state.views[installId]) { if (state.stage?.installId === installId) this.closeStage(); return; }
+        const closesStage = state.stage?.installId === installId;
+        const floating = state.float?.installId === installId ? { float: null } : state.contest?.installId === installId ? { contest: null } : null;
+        if (!state.views[installId] && !closesStage && !floating) return;
         const views = { ...state.views };
         delete views[installId];
-        const closesStage = state.stage?.installId === installId;
         emit({
             views,
+            ...floating,
             ...(closesStage ? { stage: null, companion: false } : {}),
             rightPanel: state.rightPanel === installId ? null : state.rightPanel,
             fullscreen: state.fullscreen === installId ? null : state.fullscreen,
@@ -238,6 +474,13 @@ export const miniappsStore = {
     },
 
     /** Drop an app's frame but keep it open (a stopped app's "Open again": the stage opens a fresh view). */
+    /** An open app moves to another release (an admin approved an update): its frame is prepared afresh, the place it was in stays. */
+    moveToRelease(installId: string, releaseId: string): void {
+        const v = state.views[installId];
+        if (!v || v.releaseId === releaseId) return;
+        emit({ views: { ...state.views, [installId]: { ...v, releaseId, stopped: v.stopped === 'disabled' ? 'disabled' : null } } });
+    },
+
     dropView(installId: string): void {
         if (!state.views[installId]) return;
         const views = { ...state.views };
@@ -247,7 +490,7 @@ export const miniappsStore = {
 
     /** Unload frames hidden for 60 s (contract §4.4); they come back from the log when shown again. */
     sweepHidden(now = Date.now()): void {
-        const stale = Object.values(state.views).filter(v => v.hiddenSince !== null && now - v.hiddenSince >= LIMITS.hiddenUnloadMs);
+        const stale = Object.values(state.views).filter(v => v.hiddenSince !== null && now - v.hiddenSince >= LIMITS.hiddenUnloadMs && !this.keptRunning(v.installId) && !hasRunningTransfer(v.installId));
         if (!stale.length) return;
         const views = { ...state.views };
         for (const v of stale) delete views[v.installId];
@@ -305,8 +548,18 @@ export const miniappsStore = {
         emit({});
     },
 
+    /** §31 yeses of this device, keyed `${installId}:${what}`. `null` takes one back. */
+    localYes(): Readonly<Record<string, LocalYes>> { return state.persisted.yes ?? {}; },
+    setLocalYes(key: string, yes: LocalYes | null): void {
+        const next = { ...(state.persisted.yes ?? {}) };
+        if (yes) next[key] = yes; else delete next[key];
+        state.persisted = { ...state.persisted, yes: next };
+        save();
+        emit({});
+    },
+
     /** Tests only. */
-    reset(): void { queued.clear(); state = { uid: null, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted: empty(), version: 0 }; for (const l of listeners) l(); },
+    reset(): void { queued.clear(); leavingRooms.clear(); state = fresh(); for (const l of listeners) l(); },
 };
 
 /** Re-render on any store change; read with `miniappsStore.get()`. */

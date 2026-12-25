@@ -25,7 +25,7 @@ export interface OwnDevicePresenceEntry {
 }
 
 /**
- * Seeded at boot and on every WS reconnect — NEVER polled. The endpoint's
+ * Seeded at boot and on every WS reconnect — NEVER polled by default (`pollMs` is for a screen that is waiting on a device). The endpoint's
  * own throttle bucket (devicePresence, 10/10s) exists for exactly this
  * pattern and would be trivially exceeded by a timer; a reconnect is the
  * only moment this state can have gone stale (the WS is what would
@@ -39,15 +39,15 @@ export interface OwnDevicePresenceEntry {
  * would mean widening that component's prop surface for a value it doesn't
  * otherwise need.
  */
-export function useOwnDevicePresence(token: string | null) {
+export function useOwnDevicePresence(token: string | null, opts: { pollMs?: number } = {}) {
+    const pollMs = opts.pollMs ?? 0;
     const [devices, setDevices] = useState<OwnDevicePresenceEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async (quiet = false) => {
         if (!token) return;
-        setLoading(true);
-        setError('');
+        if (!quiet) { setLoading(true); setError(''); }
         try {
             const res = await axios.get<{ devices: OwnDevicePresenceEntry[] }>(
                 `${API_BASE}/devices/presence`,
@@ -55,13 +55,21 @@ export function useOwnDevicePresence(token: string | null) {
             );
             setDevices(res.data?.devices ?? []);
         } catch {
-            setError(t('Failed to load device presence.'));
+            if (!quiet) setError(t('Failed to load device presence.'));
         } finally {
-            setLoading(false);
+            if (!quiet) setLoading(false);
         }
     }, [token]);
 
     useEffect(() => { refresh(); }, [refresh]);
+
+    // Opt-in polling for a screen that is waiting for a device to come online (the "Move history" picker): the list is read again every
+    // `pollMs` while the window is visible. Quiet (no spinner, no error flash), and well inside the endpoint's 10-per-10-s bucket at 4 s+.
+    useEffect(() => {
+        if (!pollMs || !token) return;
+        const id = window.setInterval(() => { if (!document.hidden) void refresh(true); }, Math.max(3_000, pollMs));
+        return () => window.clearInterval(id);
+    }, [pollMs, token, refresh]);
 
     useEffect(() => {
         const onReconnect = () => { refresh(); };

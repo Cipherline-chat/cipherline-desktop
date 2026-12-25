@@ -3,7 +3,8 @@
 //!
 //! The flow:
 //! 1. Check 20 s after start, every 4 h, and on "Check for updates".
-//! 2. Fetch `<feed>/staging.yml` and its `.sig` and verify the signature (`cl_host::update`).
+//! 2. Fetch the chosen channel's `staging.yml` / `latest.yml` and its `.sig` and verify the signature
+//!    (`cl_host::update`). The channel is the one picked in Settings, else the build's own.
 //!    A manifest that does not verify is `failed{stage:'verify'}`, never used.
 //! 3. When the version is newer, download the installer to
 //!    `%LOCALAPPDATA%\Cipherline-Next-Updates\`.
@@ -17,14 +18,16 @@
 //! was not checked against the signed manifest just before the launch.
 
 use cl_host::authenticode;
-use cl_host::update::{self, Manifest, FEED};
+use cl_host::update::{self, Feed, Manifest, CHANNEL_STORE_KEY};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+
+type Shared = Arc<Mutex<cl_host::bridge::Engine>>;
 
 /// When to check: Electron's update-check-scheduler.ts (src/update_schedule.rs).
 static SCHEDULE: Mutex<Option<cl_host::update_schedule::Schedule>> = Mutex::new(None);
@@ -47,6 +50,35 @@ static STATE: Mutex<Option<Value>> = Mutex::new(None);
 /// The verified installer, ready to run: what the manifest said, and where it is.
 static READY: Mutex<Option<(Manifest, PathBuf)>> = Mutex::new(None);
 static BUSY: AtomicBool = AtomicBool::new(false);
+/// The saved channel choice (None = the build's own), and a count of changes to it, so a check
+/// that was already running for the old channel throws its result away.
+static CHOICE: Mutex<Option<String>> = Mutex::new(None);
+static SWITCHES: AtomicU64 = AtomicU64::new(0);
+
+fn feed() -> &'static Feed {
+    update::feed_for(CHOICE.lock().unwrap().as_deref())
+}
+
+fn load_choice(app: &AppHandle) {
+    let stored = app.try_state::<Shared>().and_then(|e| e.lock().ok().and_then(|e| e.vault.get(CHANNEL_STORE_KEY).map(str::to_owned)));
+    *CHOICE.lock().unwrap() = stored;
+}
+
+/// Saves the channel. A change drops anything found or downloaded on the old one and checks again.
+pub fn set_channel(app: &AppHandle, engine: &Shared, channel: &str) {
+    let before = feed().channel;
+    *CHOICE.lock().unwrap() = Some(channel.to_owned());
+    if let Err(e) = engine.lock().map_err(|_| "engine poisoned".to_string()).and_then(|mut e| e.vault.set(CHANNEL_STORE_KEY, channel).map_err(|e| e.to_string())) {
+        cl_host::hlog!("update: channel saved for this launch only ({e})");
+    }
+    if feed().channel != before {
+        cl_host::hlog!("update: channel is now {}", feed().channel);
+        SWITCHES.fetch_add(1, Ordering::SeqCst);
+        *READY.lock().unwrap() = None;
+        push(app, json!({ "phase": "idle" }));
+        spawn_check(app);
+    }
+}
 
 fn state() -> Value {
     STATE.lock().unwrap().clone().unwrap_or_else(|| json!({ "phase": "idle" }))
@@ -71,8 +103,8 @@ fn agent() -> ureq::Agent {
 }
 
 /// `<feed base><name>`, refusing anything that would leave the feed's folder.
-fn feed_url(name: &str) -> Result<String, String> {
-    let base = url::Url::parse(FEED.base_url).map_err(|e| e.to_string())?;
+fn feed_url(feed: &Feed, name: &str) -> Result<String, String> {
+    let base = url::Url::parse(feed.base_url).map_err(|e| e.to_string())?;
     let u = base.join(name).map_err(|e| e.to_string())?;
     if u.scheme() != "https" || u.host_str() != base.host_str() || !u.path().starts_with(base.path()) {
         return Err("update file outside the feed".into());
@@ -91,16 +123,17 @@ fn get_text(url: &str, max: u64) -> Result<Vec<u8>, String> {
 }
 
 /// The signed manifest, or why not (`verify` = the signature failed).
-fn fetch_manifest() -> Result<Manifest, (&'static str, String)> {
-    let body = get_text(&feed_url(FEED.manifest).map_err(|e| ("download", e))?, 64 * 1024).map_err(|e| ("download", e))?;
-    let sig = get_text(&feed_url(&format!("{}.sig", FEED.manifest)).map_err(|e| ("download", e))?, 1024).map_err(|e| ("download", e))?;
-    if !update::verify_manifest(&FEED, &body, &String::from_utf8_lossy(&sig)) {
+fn fetch_manifest(feed: &Feed) -> Result<Manifest, (&'static str, String)> {
+    let url = |name: &str| feed_url(feed, name).map_err(|e| ("download", e));
+    let body = get_text(&url(feed.manifest)?, 64 * 1024).map_err(|e| ("download", e))?;
+    let sig = get_text(&url(&format!("{}.sig", feed.manifest))?, 1024).map_err(|e| ("download", e))?;
+    if !update::verify_manifest(feed, &body, &String::from_utf8_lossy(&sig)) {
         return Err(("verify", "manifest signature did not verify".into()));
     }
     update::parse_manifest(&String::from_utf8_lossy(&body)).ok_or(("verify", "manifest unreadable".into()))
 }
 
-fn download(app: &AppHandle, m: &Manifest) -> Result<PathBuf, (&'static str, String)> {
+fn download(app: &AppHandle, feed: &Feed, m: &Manifest) -> Result<PathBuf, (&'static str, String)> {
     if m.size > MAX_INSTALLER {
         return Err(("verify", "installer larger than allowed".into()));
     }
@@ -108,7 +141,7 @@ fn download(app: &AppHandle, m: &Manifest) -> Result<PathBuf, (&'static str, Str
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| ("download", e.to_string()))?;
     let dest = dir.join(&m.url);
-    let res = agent().get(&feed_url(&m.url).map_err(|e| ("download", e))?).call().map_err(|e| ("download", e.to_string()))?;
+    let res = agent().get(&feed_url(feed, &m.url).map_err(|e| ("download", e))?).call().map_err(|e| ("download", e.to_string()))?;
     let mut reader = res.into_reader().take(m.size + 1);
     // `create_new`: never writes through something already sitting at that name.
     let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(&dest).map_err(|e| ("download", e.to_string()))?;
@@ -156,9 +189,14 @@ fn check(app: &AppHandle) -> Option<bool> {
         return None;
     }
     let current = crate::APP_VERSION;
+    let (feed, switches) = (feed(), SWITCHES.load(Ordering::SeqCst));
+    let stale = || SWITCHES.load(Ordering::SeqCst) != switches;
     type Fail = (&'static str, String, Option<String>);
     let r = (|| -> Result<(), Fail> {
-        let m = fetch_manifest().map_err(|(s, e)| (s, e, None))?;
+        let m = fetch_manifest(feed).map_err(|(s, e)| (s, e, None))?;
+        if stale() {
+            return Ok(());
+        }
         if !update::is_newer(&m.version, current) {
             cl_host::hlog!("update: up to date ({current}; feed has {})", m.version);
             if state()["phase"].as_str() != Some("ready") {
@@ -173,7 +211,10 @@ fn check(app: &AppHandle) -> Option<bool> {
         push(app, json!({ "phase": "available", "version": m.version }));
         // The download replaces the folder an older "ready" installer sits in.
         *READY.lock().unwrap() = None;
-        let path = download(app, &m).map_err(|(s, e)| (s, e, Some(m.version.clone())))?;
+        let path = download(app, feed, &m).map_err(|(s, e)| (s, e, Some(m.version.clone())))?;
+        if stale() {
+            return Ok(());
+        }
         let version = m.version.clone();
         *READY.lock().unwrap() = Some((m, path));
         push(app, json!({ "phase": "ready", "version": version }));
@@ -184,11 +225,16 @@ fn check(app: &AppHandle) -> Option<bool> {
         cl_host::hlog!("update: check failed at {stage}: {why}");
         // A feed that cannot be read stays quiet (logged); a failed download or a
         // bad installer for a known version is shown in the app, with Retry.
-        if let Some(v) = version {
+        if let Some(v) = version.filter(|_| !stale()) {
             push(app, json!({ "phase": "failed", "version": v, "stage": stage }));
         }
     }
     BUSY.store(false, Ordering::SeqCst);
+    // The channel changed while this ran (the new check found us busy): run it now.
+    if stale() {
+        push(app, json!({ "phase": "idle" }));
+        return check(app);
+    }
     Some(ok)
 }
 
@@ -210,6 +256,7 @@ fn spawn_check(app: &AppHandle) {
 
 pub fn spawn(app: AppHandle) {
     use cl_host::update_schedule::{Schedule, STARTUP_DELAY_MS, TICK_MS};
+    load_choice(&app);
     *SCHEDULE.lock().unwrap() = Some(Schedule::new(wall_ms()));
     std::thread::Builder::new()
         .name("cl-update-timer".into())
@@ -281,7 +328,7 @@ fn start_installer(_installer: &std::path::Path) -> Result<(), String> {
     Err("installing updates is Windows-only in this build".into())
 }
 
-pub fn action(app: &AppHandle, action: &str, _args: &[Value]) -> Option<Result<Value, String>> {
+pub fn action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -> Option<Result<Value, String>> {
     Some(match action {
         "updaterGetState" => Ok(state()),
         "updaterCheckNow" | "updaterRetry" => {
@@ -291,7 +338,24 @@ pub fn action(app: &AppHandle, action: &str, _args: &[Value]) -> Option<Result<V
             spawn_check(app);
             Ok(json!(true))
         }
-        "updaterGetChannel" | "updaterSetChannel" => Ok(json!(FEED.channel)),
+        "updaterGetChannel" => Ok(json!(feed().channel)),
+        // Electron's `updater:set-channel`: Stable is never gated; Staging needs the password and a native yes.
+        "updaterSetChannel" => {
+            let channel = if args.first().and_then(Value::as_str) == Some("staging") { "staging" } else { "latest" };
+            if channel == "staging" {
+                if !crate::staging_host::unlocked(engine) {
+                    return Some(Err("STAGING_LOCKED".into()));
+                }
+                if feed().channel != "staging" && !cfg!(debug_assertions) {
+                    let detail = cl_host::host_i18n::tr("Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.");
+                    if !matches!(crate::confirm(app, &cl_host::host_i18n::tr("Switch Cipherline to Staging builds?"), &detail, &cl_host::host_i18n::tr("Switch to Staging")), Ok(true)) {
+                        return Some(Ok(json!(feed().channel)));
+                    }
+                }
+            }
+            set_channel(app, engine, channel);
+            Ok(json!(channel))
+        }
         "updaterQuitAndInstall" => {
             let Some((m, path)) = READY.lock().unwrap().clone() else { return Some(Err("no update is ready".into())) };
             cl_host::hlog!("update: installing {}", m.version);

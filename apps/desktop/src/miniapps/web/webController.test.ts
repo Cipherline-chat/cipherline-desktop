@@ -1,3 +1,4 @@
+import { cutAround } from './placement';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Miniapps } from '@cipherline/shared';
 import { WebController, WEB_METHODS, type WebListAnswer } from './webController';
@@ -185,7 +186,18 @@ describe('the web slot in our own window', () => {
     it('comes back when it is on screen again after being closed for being hidden', async () => {
         const { c, w, open, state } = setup({ yes: ['club.org'] });
         await open(); state('ready'); c.place(null); state('closed'); expect(c.snapshot().state).toBe('closed');
-        c.place({ x: 0, y: 0, width: 10, height: 10 }); await vi.advanceTimersByTimeAsync(0); expect(w.opens).toHaveLength(2); c.dispose();
+        expect(c.snapshot().away).toBe(true); // its place stays on screen: nothing else says that it is seen again (Kiosk stayed empty after a minute in App Settings)
+        c.place({ x: 0, y: 0, width: 10, height: 10 }); await vi.advanceTimersByTimeAsync(0); expect(w.opens).toHaveLength(2);
+        expect(c.snapshot()).toMatchObject({ state: 'loading', away: false }); c.dispose();
+    });
+    it('comes back after another app took the slot while it was out of sight, and leaves it alone while both are on screen', async () => {
+        const rect = { x: 0, y: 0, width: 10, height: 10 };
+        const a = setup({ yes: ['club.org'] }); const b = setup({ yes: ['club.org'] });
+        await a.open(); a.state('ready'); a.c.place(null); await b.open(); expect(a.c.snapshot()).toMatchObject({ state: 'closed', away: true });
+        b.c.place(null); a.c.place(rect); await vi.advanceTimersByTimeAsync(0); expect(a.w.opens).toHaveLength(2); expect(b.c.snapshot()).toMatchObject({ state: 'closed', away: true });
+        a.c.place(rect); b.c.place(rect); await vi.advanceTimersByTimeAsync(0); // both on screen now: b took it, and a does not take it back
+        expect(a.c.snapshot()).toMatchObject({ state: 'closed', away: false }); a.c.place(rect); await vi.advanceTimersByTimeAsync(0); expect(a.w.opens).toHaveLength(2);
+        a.c.dispose(); b.c.dispose();
     });
     it('ignores events of an older page, and closes when the app does', async () => {
         const { c, w, open, state } = setup({ yes: ['club.org'] });
@@ -219,5 +231,56 @@ describe('where the page goes', () => {
         expect(covered(r, 90, corners, ours(page))).toBe(false); expect(covered(r, 28, corners, ours(page))).toBe(false);
         expect(covered(r, 90, (x, y) => (x > 500 ? dialog : corners(x, y)), ours(page))).toBe(true);
         expect(ours(page)(html)).toBe(true); expect(ours({ closest: () => null, contains: (e: Element) => e === area, ownerDocument: { documentElement: html } } as unknown as Element)(area)).toBe(true);
+    });
+});
+
+describe('a new starting page and a card\'s picture (contract §27)', () => {
+    const ready = async () => {
+        const x = setup({ yes: ['club.org'] });
+        await x.open({ input: 'full' }); x.state('ready');
+        return x;
+    };
+    it('hands over only what was shown, and only after a yes', async () => {
+        const { c, w } = await ready();
+        const no = c.handle('web.pickStart', {}); await vi.advanceTimersByTimeAsync(0);
+        expect(c.snapshot().start).toMatchObject({ url: 'https://club.org/a', link: false }); // this host cannot tell how it got there
+        c.endStart(null); expect(await no).toBeNull();
+        const yes = c.handle('web.pickStart', {}); await vi.advanceTimersByTimeAsync(0);
+        w.address = 'https://club.org/changed'; c.endStart('https://club.org/a');
+        expect(await yes).toEqual({ url: 'https://club.org/a' });
+        expect(c.snapshot().start).toBeNull();
+        c.dispose();
+    });
+    it('asks nothing without a loaded page, and closes the question with the page', async () => {
+        const { c, w, open, state } = setup({ yes: ['club.org'] });
+        await open(); expect(await c.handle('web.pickStart', {})).toBeNull();
+        state('ready'); const p = c.handle('web.pickStart', {}); await vi.advanceTimersByTimeAsync(0);
+        await c.handle('web.close', {}); expect(await p).toBeNull();
+        w.address = null; c.dispose();
+    });
+    it('says where a card\'s page is, and takes no picture without a host that can', async () => {
+        const { c } = setup({ yes: ['club.org'] });
+        const card = await c.cardPage('https://www.harbor.net/x', undefined, false);
+        expect(card?.site).toBe('harbor.net'); expect(await card?.picture).toBeNull();
+        expect(await c.cardPage('https://elsewhere.org/', undefined, false)).toBeNull();
+        c.dispose();
+    });
+});
+
+describe('the small window over a page', () => {
+    const page = { x: 316, y: 145, width: 952, height: 564, radius: 10 };
+    const meets = (r: { x: number; y: number; width: number; height: number }, w: { left: number; top: number; right: number; bottom: number }) =>
+        r.x < w.right && w.left < r.x + r.width && r.y < w.bottom && w.top < r.y + r.height;
+
+    it('cuts the page beside it, keeping the most of the page', () => {
+        const video = { left: 910, top: 431, right: 1268, bottom: 708 };
+        const got = cutAround(page, video);
+        expect(meets(got, video)).toBe(false);
+        expect(got).toEqual({ ...page, width: 910 - 8 - 316 });
+    });
+    it('leaves the page alone when they do not meet, or when nothing usable would be left', () => {
+        expect(cutAround(page, { left: 0, top: 0, right: 300, bottom: 300 })).toBe(page);
+        const small = { ...page, width: 400, height: 240 };
+        expect(cutAround(small, { left: 360, top: 180, right: 660, bottom: 420 })).toBe(small);
     });
 });

@@ -39,7 +39,7 @@ export const CUSTOM_THEME_PRESETS: readonly CustomThemePreset[] = [
             accent: '#c93a62', onAccent: '#ffffff', danger: '#c0263a', border: '#f0d3da',
         },
     }),
-    preset('mono', t('Graphite, no colour but white'), {
+    preset('mono', t('Graphite, no color but white'), {
         get name() { return t('Mono'); }, base: 'dark', glow: false,
         colors: {
             bg: '#0e0e10', panel: '#161618', surface: '#202023', text: '#f2f2f3', muted: '#a8a8ad',

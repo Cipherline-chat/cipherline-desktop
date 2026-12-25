@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>test game</title>
+<style>
+  html,body{margin:0;height:100%;font:15px/1.4 system-ui,sans-serif;overflow:hidden}
+  body{background:var(--bg,#14121c);color:var(--fg,#ece9f5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  h1{margin:0;font-size:24px}
+  .n{font-variant-numeric:tabular-nums;font-size:14px;opacity:.8}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);width:min(72vw,60vh);aspect-ratio:1;border:3px solid var(--bd,#3a3550);border-radius:8px;overflow:hidden}
+  .board div.d{background:#4b4470}.board div.l{background:#cfc8e8}.board div.p::after{content:'';display:block;margin:18%;height:64%;border-radius:50%;background:#e0553f}
+  .wait{font-size:22px;font-weight:800;padding:18px 26px;border:3px dashed var(--bd,#3a3550);border-radius:14px}
+  button{font:inherit;padding:8px 16px;border-radius:8px;border:0;background:#2bb8a6;color:#04121a;font-weight:700}
+</style></head><body>
+<h1 id="h">Test game</h1><div id="main"></div><div class="n" id="n">…</div><button id="b">A move</button>
+<script>
+  // A stand-in game for harness/mini-game-main.tsx: the real handshake, a number made once per page load and a counter
+  // (a reload would change the first and restart the second), and it counts every click and key that reaches it.
+  const T = window.__t = { boot: Math.random().toString(36).slice(2, 8), ticks: 0, clicks: 0, keys: 0, ready: null, visible: true, features: [] };
+  let port = null, id = 0; const wait = new Map();
+  const call = window.call = (m, p) => new Promise((res, rej) => { const i = ++id; wait.set(i, { res, rej }); port.postMessage({ v: 1, id: i, m, ...(p ? { p } : {}) }); });
+  addEventListener('pointerdown', () => T.clicks++, true); addEventListener('keydown', () => T.keys++, true);
+  setInterval(() => { T.ticks++; document.getElementById('n').textContent = 'page ' + T.boot + ' · ' + T.ticks; }, 100);
+  const main = document.getElementById('main');
+  const draw = (ctx) => {
+    if (ctx.room) { main.innerHTML = '<div class="wait">Waiting for a friend…</div>'; document.getElementById('h').textContent = 'Your table'; return; }
+    main.innerHTML = '<div class="board"></div>';
+    for (let i = 0; i < 64; i++) { const d = document.createElement('div'); d.className = (((i + (i >> 3)) % 2) ? 'd' : 'l') + ([1,3,10,12,51,53,60,62].includes(i) ? ' p' : ''); main.firstChild.appendChild(d); }
+  };
+  const theme = (th) => { const k = th.tokens || {}; const r = document.body.style; r.setProperty('--bg', k['--cl-abyss'] || ''); r.setProperty('--fg', k['--cl-text'] || ''); r.setProperty('--bd', k['--cl-border'] || ''); };
+  addEventListener('message', (e) => {
+    if (!e.data || e.data.cl !== 'hello' || port) return;
+    port = e.ports[0];
+    port.onmessage = (ev) => {
+      const d = ev.data;
+      if (d && d.ev) { if (d.ev === 'theme.changed') theme(d.p.theme); if (d.ev === 'visibility') T.visible = d.p.visible; return; }
+      const w = wait.get(d.id); if (!w) return; wait.delete(d.id); d.ok ? w.res(d.r) : w.rej(d.e);
+    };
+    port.postMessage({ cl: 'hello_ack', v: 1, sdk: 'test-1' });
+    call('app.ready').then((ctx) => { T.ready = ctx.session.id; T.features = ctx.features; theme(ctx.theme); draw(ctx); if (ctx.room) call('media.youtube.load', { video_id: 'dQw4w9WgXcQ' }).catch((e) => { T.media = e.code; }); }).catch((err) => { T.error = err.code; });
+  });
+</script></body></html>

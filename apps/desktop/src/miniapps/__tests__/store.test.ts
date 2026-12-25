@@ -15,6 +15,18 @@ describe('miniapps store', () => {
         expect(miniappsStore.open(view(9))).toBe('ok');
     });
 
+    it('an update moves an open app where it stands, starts a crashed one again, and never revives a switched-off one', () => {
+        miniappsStore.open({ ...view(1), sessionId: 'room' });
+        miniappsStore.stop('i1', 'failed');
+        miniappsStore.moveToRelease('i1', 'r2');
+        expect(miniappsStore.get().views.i1).toMatchObject({ releaseId: 'r2', sessionId: 'room', stopped: null });
+        miniappsStore.disableApp('cl.boardnight');
+        miniappsStore.moveToRelease('i1', 'r3');
+        expect(miniappsStore.get().views.i1.stopped).toBe('disabled');
+        miniappsStore.moveToRelease('gone', 'r3');
+        expect(miniappsStore.get().views.gone).toBeUndefined();
+    });
+
     it('one app holds the right-hand panel at a time', () => {
         miniappsStore.open(view(1, 'right_panel'));
         expect(miniappsStore.get().rightPanel).toBe('i1');

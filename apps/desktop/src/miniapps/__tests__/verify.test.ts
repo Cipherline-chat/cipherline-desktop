@@ -6,7 +6,7 @@ import { createVerifyHandlers } from '../verify/host';
 import { confirmSetup, currentConfirm, dropConfirm } from '../verify/confirmState';
 import { checkChannelOf, openCheckIfNeeded, resetGateForTests } from '../verify/gate';
 import { createBridgeRouter, type Handler } from '../bridge/router';
-import { dispatchMiniappWs, onVerifyChanged } from '../runtime/wsBus';
+import { dispatchMiniappWs, onVerifyChanged, watchVerify } from '../runtime/wsBus';
 import { describeAuditEntry } from '../../components/server/auditLog';
 import { miniappsStore } from '../store';
 import { createAutomationHandlers } from '../automations/host';
@@ -148,4 +148,33 @@ it('"after a pass" and "after a fail" keep which check and why, through the auto
     expect(words({ kind: 'app_verification_failed', why: 'lost' })).toBe("someone's check in Verification runs out");
     expect(words({ kind: 'app_verification_failed', why: 'timeout' })).toContain('in time');
     expect(words({ kind: 'app_verification_passed', door: 'artist' })).toContain('one of the checks');
+});
+
+describe('the open app is told to look again (contract §28.1)', () => {
+    it('spreads the question over the time the server names, once', () => {
+        vi.useFakeTimers();
+        try {
+            vi.spyOn(Math, 'random').mockReturnValue(0.5);
+            const got: string[] = [], off = onVerifyChanged(id => got.push(id));
+            dispatchMiniappWs('miniapp:verify', { install_id: I, spread_ms: 10_000 }); dispatchMiniappWs('miniapp:verify', { install_id: I, spread_ms: 10_000 });
+            expect(got).toEqual([]);
+            vi.advanceTimersByTime(5_000);
+            expect(got).toEqual([I]);
+            // One about this member alone is not held back.
+            dispatchMiniappWs('miniapp:verify', { install_id: I });
+            expect(got).toEqual([I, I]);
+            off();
+        } finally { vi.useRealTimers(); vi.restoreAllMocks(); }
+    });
+    it('asks again after a reconnect, and for its own app only', () => {
+        let n = 0;
+        const off = watchVerify(I, () => n++);
+        window.dispatchEvent(new Event('cipherline:ws-connected'));
+        dispatchMiniappWs('miniapp:verify', { install_id: '22222222-2222-4222-8222-222222222222' });
+        dispatchMiniappWs('miniapp:verify', { install_id: I });
+        expect(n).toBe(2);
+        off();
+        window.dispatchEvent(new Event('cipherline:ws-connected'));
+        expect(n).toBe(2);
+    });
 });

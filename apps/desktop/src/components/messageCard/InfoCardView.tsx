@@ -98,7 +98,7 @@ export const InfoCardView: React.FC<{
  * the picture itself behind the explicit-image guard (blurred until checked; the guard decides), or a quiet note when it could not be loaded
  * (a deleted attachment, a bad key, a file that is not the image it declared). A failed picture never hides the card's words or buttons.
  */
-const CardImage: React.FC<{ image: EmbedImage; serverId?: string }> = ({ image, serverId }) => {
+export const CardImage: React.FC<{ image: EmbedImage; serverId?: string }> = ({ image, serverId }) => {
     const { url, failed } = useEmbedThumb(image);
     const ratio = `${image.width} / ${image.height}`;
     if (failed) {

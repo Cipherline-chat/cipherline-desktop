@@ -908,6 +908,13 @@ export function handleAppRowEvent(event: string, data: unknown): void {
     if (row.deleted) { removeRow(row.channel_id, row.message_id, true); return; }
     if (row.interaction_id && pending.has(row.interaction_id)) markPending(row.interaction_id, { status: 'done' });
     if (event === 'channel:app_message_update') {
+        // A button or modal answered by editing its post sends no reply of its own, and the edited row still names
+        // the interaction that first made it: the edit is this press's answer.
+        for (const p of pending.values()) {
+            if (p.messageId !== row.message_id || p.messageEphemeral) continue;
+            if (p.type !== Bots.InteractionType.MessageComponent && p.type !== Bots.InteractionType.ModalSubmit) continue;
+            if (p.status === 'waiting' || p.status === 'thinking' || p.status === 'no_response') markPending(p.id, { status: 'done' });
+        }
         // An edit of a post this client has not loaded (another channel or server, or scrolled out of the loaded window)
         // is not decrypted: a bot that edits every 30 s would cost every member a decrypt per edit. The newest copy is
         // held as ciphertext, and a later history read of that post picks it up.

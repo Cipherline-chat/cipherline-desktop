@@ -20,6 +20,8 @@ export interface SettingsIndexEntry {
     label: string;
     /** Extra words that should find it — synonyms, jargon, old names. */
     keywords?: string[];
+    /** Not there for somebody apps are not open to. */
+    appsOnly?: boolean;
 }
 
 export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
@@ -146,6 +148,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Show embeds'); }, keywords: ['embeds', 'link previews', 'images from links', 'ip address', 'links only'] },
         { get label() { return t('Screen capture warning'); }, keywords: ['recording detection', 'screenshot'] },
         { get label() { return t('Safety numbers'); }, keywords: ['verify', 'identity verification', 'fingerprint'] },
+        { appsOnly: true, get label() { return t('Connections'); }, keywords: ['apps', 'allowed', 'take back', 'linked account', 'permissions'] },
         { get label() { return t('Privacy Policy'); }, keywords: ['policy', 'legal', 'gdpr', 'google drive data'] },
         { get label() { return t('Terms of Service'); }, keywords: ['terms', 'legal', 'agreement', 'tos'] },
     ],
@@ -182,12 +185,13 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
 /** Panes whose indexed settings match `q`, with the matched labels (for the
  *  hint line under the nav item). A pane whose own tab label matches is the
  *  caller's business — this only searches the settings themselves. */
-export function searchSettingsIndex(q: string): Partial<Record<PaneId, string[]>> {
+export function searchSettingsIndex(q: string, appsClosed = false): Partial<Record<PaneId, string[]>> {
     const needle = q.trim().toLowerCase();
     if (!needle) return {};
     const out: Partial<Record<PaneId, string[]>> = {};
     for (const pane of Object.keys(SETTINGS_INDEX) as PaneId[]) {
         const hits = SETTINGS_INDEX[pane]
+            .filter(e => !(e.appsOnly && appsClosed))
             .filter(e =>
                 e.label.toLowerCase().includes(needle) ||
                 (e.keywords ?? []).some(k => k.includes(needle)))

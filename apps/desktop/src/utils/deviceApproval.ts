@@ -90,7 +90,7 @@ async function signDecision(ctx: DecisionCtx, req: PendingDeviceRequest, decisio
     const signed = decision === 'approve'
         ? await sign(ctx.userId, ctx.deviceId, req.device_id, req.identity_key_pub_b64, decision, ts, { deviceName: req.device_name, platform: req.platform })
         : await sign(ctx.userId, ctx.deviceId, req.device_id, req.identity_key_pub_b64, decision, ts);
-    if (!signed) throw new NoSignerError('This device did not sign the decision (it was cancelled, or the keystore is locked).');
+    if (!signed) throw new NoSignerError('This device did not sign the decision (it was canceled, or the keystore is locked).');
     return { approver_sig_b64: signed.sig, approver_ts: ts };
 }
 

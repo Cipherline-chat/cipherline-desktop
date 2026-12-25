@@ -105,7 +105,7 @@ export const SETTINGS_INDEX: readonly SettingsSearchEntry[] = [
     e('welcome', t('Welcome & roles'), 'Onboarding questions', ['join questions', 'questions', 'onboarding', 'survey', 'ask new members', 'questionnaire', 'roles from answers'], { key: 'onboarding' }),
     e('welcome', t('Welcome & roles'), t('Where new members land'), ['landing channel', 'first channel', 'default channel', 'channel after joining'], { key: 'landing' }),
     e('welcome', t('Welcome & roles'), 'Sticky roles', ['keep roles', 'rejoin', 'come back'], { key: 'sticky' }),
-    e('welcome', t('Welcome & roles'), 'Role menus', ['reaction roles', 'self assign', 'pick a role', 'colour roles', 'pronouns'], { key: 'role_menus' }),
+    e('welcome', t('Welcome & roles'), 'Role menus', ['reaction roles', 'self assign', 'pick a role', 'colour roles', 'color roles', 'pronouns'], { key: 'role_menus' }),
     e('insights', t('Insights & activity'), 'Count activity', ['activity counters', 'message count', 'active days', 'voice hours', 'time zone', 'channels that do not count'], { insightsView: 'leaderboard' }),
     e('insights', t('Insights & activity'), t('Show the leaderboard'), ['leaderboard', 'top members', 'ranking', 'most active'], { insightsView: 'leaderboard' }),
     e('insights', t('Insights & activity'), 'Level roles', ['levels', 'xp', 'milestones', 'role at a number', 'rank roles'], { key: 'level_roles', insightsView: 'leaderboard' }),

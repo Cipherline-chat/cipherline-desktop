@@ -141,7 +141,7 @@ export function describeError(e: unknown, token?: string | null): IpcFailure {
             case 'not_found': return failure('not_found', 'Discord could not find that. Is the bot still in the server? Open the invite link again to add it back.', token);
             case 'members_intent': return failure('members_intent', 'Turn on "Server Members Intent" for your bot, then try again: Discord Developer Portal, your application, Bot, Privileged Gateway Intents. Cipherline needs the member list to give everyone their roles when they join.', token);
             case 'rate_limited': return failure('rate_limited', 'Discord is asking us to slow down. Wait a moment and try again.', token, e.retryAfterMs);
-            case 'aborted': return failure('aborted', 'Cancelled.', token);
+            case 'aborted': return failure('aborted', 'Canceled.', token);
             case 'timeout': return failure('timeout', 'Discord did not answer in time. Check your connection and try again.', token);
             case 'network': return failure('network', 'Could not reach Discord. Check your connection and try again.', token);
             case 'server': return failure('discord_down', 'Discord is having trouble right now. Try again in a minute.', token);

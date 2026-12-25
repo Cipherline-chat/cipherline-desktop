@@ -77,7 +77,7 @@ export const CONSENT_TEXT =
 
 /** The two extra consents when messages come over too (plan A5 item 8 b and c). */
 export const HISTORY_CONSENT_MEMBERS =
-    msg('I have told the members, or will, that their recent messages are being copied, and I will honour requests to remove them.');
+    msg('I have told the members, or will, that their recent messages are being copied, and I will honor requests to remove them.');
 export const HISTORY_CONSENT_CONTENT =
     msg('The messages follow Cipherline’s rules, I have the right to re-post them, and I will not change them.');
 

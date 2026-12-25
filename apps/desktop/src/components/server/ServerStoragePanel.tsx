@@ -20,6 +20,7 @@ import { Archive, Hash, ChevronDown, ChevronRight, AlertTriangle, Check, Info } 
 import { formatBytes, STORAGE_TIERS } from '@cipherline/shared';
 import { apiUrl } from '../../utils/apiPath';
 import { ClButton } from '../cl';
+import { AppStorageList } from './AppStorageList';
 import { isFlatStoragePlan, nearLimitMessage, overLimitMessage } from '../../utils/serverStorageCopy';
 import { t, tx } from '../../i18n';
 
@@ -46,6 +47,8 @@ interface QuotaInfo {
     saves_bytes?: number;
     emoji_bytes?: number;
     emoji_count?: number;
+    /** What in-chat apps hold; part of used_bytes (absent on an API without apps). */
+    apps_bytes?: number;
 }
 
 interface ChannelStorageRow {
@@ -313,6 +316,11 @@ export const ServerStoragePanel: React.FC<Props> = ({
                             {tx('Custom emojis <span>{emoji_bytes}</span>', { emoji_bytes: formatBytes(quota.emoji_bytes) }, { span: (chunks) => <span className="text-cl-muted font-mono tabular-nums">{chunks}</span> })}
                             {typeof quota.emoji_count === 'number' && <> ({quota.emoji_count})</>}
                         </span>
+                        {(quota.apps_bytes ?? 0) > 0 && (
+                            <span>
+                                {tx('Apps <span>{bytes}</span>', { bytes: formatBytes(quota.apps_bytes ?? 0) }, { span: (chunks) => <span className="text-cl-muted font-mono tabular-nums">{chunks}</span> })}
+                            </span>
+                        )}
                     </div>
                 )}
 
@@ -323,6 +331,11 @@ export const ServerStoragePanel: React.FC<Props> = ({
                     </div>
                 )}
             </div>
+
+            {/* ── Per-app breakdown ─────────────────────────────────────────── */}
+            {token && (quota.apps_bytes ?? 0) > 0 && (
+                <AppStorageList serverId={serverId} token={token} refreshKey={refreshKey} />
+            )}
 
             {/* ── Per-channel breakdown ─────────────────────────────────────── */}
             {channels.length > 0 && (

@@ -17,16 +17,21 @@ import { miniappsStore } from '../store';
 import type { ActionDecl, Capability, MiniappManifest } from '../contract';
 import { t } from '../../i18n';
 import { MEMBER_CONSENT_CAPABILITIES } from './consentRules';
+import { Miniapps } from '@cipherline/shared';
+import { abilityWords } from '../abilities/words';
 import '../../components/apps/bot-directory.css';
+import { appRunsOnDesktop } from '../platforms';
+import { PlatformPill } from './PlatformPill';
 import './miniapps.css';
 
 export interface ConsentRowData { id: string; label: string; hint: string; danger?: boolean; tail?: string }
 
 export function capabilityRows(caps: readonly Capability[], app: string): ConsentRowData[] {
-    const rows: Record<Capability, () => ConsentRowData> = {
+    // The abilities (§31) keep their words in one place; a risky one is marked like a risky action.
+    const rows: Record<Exclude<Capability, Miniapps.AbilityCapability>, () => ConsentRowData> = {
         'members.names': () => ({ id: 'members.names', label: t('Show the names and pictures of people using it'), hint: t('{app} gets a stand-in id for each person, different in every server, and their display name. Never their account.', { app }) }),
         'chat.post_card': () => ({ id: 'chat.post_card', label: t('Post cards in its channel when someone clicks in it'), hint: t('A card is an ordinary encrypted message from the person who clicked, marked "via {app}".', { app }) }),
-        'call.sound': () => ({ id: 'call.sound', label: t('Play sounds into a call you are in'), hint: t('Only after you press a sound. It goes out on its own track that others can mute.') }),
+        'call.sound': () => ({ id: 'call.sound', label: t('Play sounds into a call you are in'), hint: t('Only after you press in the app, and only in calls of this server unless Cipherline made the app. It plays on its own track that others can mute.') }),
         'media.youtube': () => ({ id: 'media.youtube', label: t('Play YouTube videos'), hint: t('Each person is asked once before a video loads, because YouTube sees their IP address.') }),
         'web.page': () => ({ id: 'web.page', label: t('Show websites an admin picks'), hint: t('Each person is asked once for each website, because it sees their IP address. No signing in and no downloads; adult and harmful websites are refused.') }),
         'ui.fullscreen': () => ({ id: 'ui.fullscreen', label: t('Fill the window when someone asks it to'), hint: t('Only right after a click inside it. Esc always leaves, and the APP badge stays in the corner.') }),
@@ -39,7 +44,13 @@ export function capabilityRows(caps: readonly Capability[], app: string): Consen
         'automations': () => ({ id: 'automations', label: t('Let server managers choose what happens after something is sent or checked'), hint: t('Such as giving a role. A manager picks it in a Cipherline window; {app} cannot do it or change it.', { app }) }),
         'verify': () => ({ id: 'verify', label: t('Check newcomers and show who is waiting'), hint: t('Cipherline\'s server asks the questions and decides. Your team sees who passed and which steps, never an IP address, a device or other servers.') }),
     };
-    return caps.filter((c): c is Capability => c in rows).map(c => rows[c]());
+    return caps.flatMap((c): ConsentRowData[] => {
+        if (Miniapps.isAbilityCapability(c)) {
+            const w = abilityWords(c, app);
+            return [{ id: c, label: w.label, hint: w.hint, danger: w.risky }];
+        }
+        return c in rows ? [rows[c]()] : [];
+    });
 }
 
 export function actionRows(actions: readonly ActionDecl[]): ConsentRowData[] {
@@ -125,7 +136,8 @@ export const InstallConsentSheet: React.FC<{
     onInstall: () => void;
 }> = ({ open, manifest, busy, error, onCancel, onInstall }) => {
     if (!manifest) return null;
-    const phoneToo = manifest.platforms.includes('phone');
+    const desktop = appRunsOnDesktop(manifest.platforms);
+    const phone = manifest.platforms.includes('phone');
     return (
         <ClModal open={open} onClose={onCancel} width={520} label={t('Add {app}', { app: manifest.name })} cardClassName="dlg-card">
             <DialogHeader
@@ -135,10 +147,15 @@ export const InstallConsentSheet: React.FC<{
             />
             <DialogBody>
                 <div className="mapp-consent">
-                    <DialogText>{t('It gets its own channel in the Apps section, and runs on each person\'s computer, sealed off from the chat.')}</DialogText>
+                    <DialogText>{desktop && phone ? t('It gets its own channel in the Apps section, and runs on each person\'s computer or phone, sealed off from the chat.')
+                        : phone ? t('It gets its own channel in the Apps section, and runs on each person\'s phone, sealed off from the chat.')
+                            : t('It gets its own channel in the Apps section, and runs on each person\'s computer, sealed off from the chat.')}</DialogText>
+                    <div><PlatformPill platforms={manifest.platforms} /></div>
                     <MiniappConsentList manifest={manifest} />
-                    {!phoneToo && (
-                        <DialogCallout icon={<Lock size={14} aria-hidden="true" />} tone="ok">{t('Computers only for now. On phones it won\'t show in the channel list.')}</DialogCallout>
+                    {!(desktop && phone) && (
+                        <DialogCallout icon={<Lock size={14} aria-hidden="true" />} tone="ok">{phone
+                            ? t('People on a computer see it in the channel list, and are told to open it on their phone.')
+                            : t('People on a phone see it in the channel list, and are told to open it on their computer.')}</DialogCallout>
                     )}
                 </div>
             </DialogBody>

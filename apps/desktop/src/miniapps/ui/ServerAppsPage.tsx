@@ -11,15 +11,19 @@
  * Discover gets its Apps tab, package S2). S5 adds "Add from a link" (shown while the owner's switch is on) and the
  * owner's switch card "Apps Cipherline hasn't reviewed" at the bottom (render 03).
  */
+import { PlatformPill } from './PlatformPill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Compass, Link2, Loader2, Plus, SlidersHorizontal, Smartphone, Sparkles } from 'lucide-react';
+import { Compass, Link2, Loader2, Plus, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { ClButton } from '../../components/cl';
 import { apiUrl } from '../../utils/apiPath';
 import { errText } from './appErrText';
 import { formatBytes } from '../../utils/formatBytes';
 import { requestOpenDiscover } from '../../utils/openDiscover';
 import { loadServerApps, miniappsApi, MiniappsApiError, type CatalogApp, type InstallInfo } from '../api';
+import type { AppUpdateRow } from '../api';
+import { UpdatedLine, UpdatesSwitchCard } from './autoUpdate';
+import { useAppUpdates } from './useAppUpdates';
 import { AppTile, MiniAppTag } from './AppIdentity';
 import { InstallConsentSheet } from './consent';
 import { useMiniappsUsable } from '../usable';
@@ -82,6 +86,8 @@ export const ServerAppsPage: React.FC<{
         }
     }, [token, serverId, usable.enabled]);
     useEffect(() => { void load(); }, [load]);
+    // Automatic updates (§29): also reads the list again when an app updated or another admin changed something.
+    const updates = useAppUpdates(usable.enabled ? token : null, serverId, () => { void load(); });
 
     const available = useMemo(() => catalog.filter(c => !installs.some(i => i.app_id === c.app_id)), [catalog, installs]);
     const stored = useMemo(() => installs.reduce((n, i) => n + (i.stored_bytes || 0), 0), [installs]);
@@ -134,6 +140,8 @@ export const ServerAppsPage: React.FC<{
                     {t('Apps could not be loaded.')} <ClButton size="sm" variant="ghost" onClick={() => { setState('loading'); void load(); }}>{t('Try again')}</ClButton>
                 </div>
             )}
+            {state === 'ready' && <UpdatesSwitchCard updates={updates} />}
+
             {state === 'ready' && installs.length === 0 && (
                 <div className="app-settings-empty">{t('No apps in this server yet.')}{canAdd ? ` ${t('Pick one below.')}` : ''}</div>
             )}
@@ -141,6 +149,7 @@ export const ServerAppsPage: React.FC<{
                 <ul className="mapp-rows" aria-label={t('Installed apps')}>
                     {installs.map(i => (
                         <InstalledRow key={i.install_id} inst={i} channelName={channels.get(i.channel_id)?.name ?? null}
+                            update={updates.view?.apps.find(a => a.install_id === i.install_id) ?? null} serverAuto={updates.view?.auto_update === true}
                             onOpen={(tab) => setSettingsFor({ installId: i.install_id, tab })} />
                     ))}
                 </ul>
@@ -154,10 +163,10 @@ export const ServerAppsPage: React.FC<{
                             <div key={a.app_id} className="mapp-admin-avail" role="listitem">
                                 <AppTile appId={a.app_id} name={a.manifest.name} size={36} />
                                 <div className="mapp-admin-avail-text">
-                                    <div className="app-card-title"><span className="app-card-name">{a.manifest.name}</span><AppTrustBadge tier={trustTierOf(a as { trust_tier?: unknown })} />{!a.manifest.platforms.includes('phone') && <PhonePill />}</div>
+                                    <div className="app-card-title"><span className="app-card-name">{a.manifest.name}</span><AppTrustBadge tier={trustTierOf(a as { trust_tier?: unknown })} /><PlatformPill platforms={a.manifest.platforms} /></div>
                                     <div className="app-card-sub">{a.manifest.description}</div>
                                 </div>
-                                <ClButton size="sm" variant="ghost" onClick={() => { setAddErr(null); setAdding(a); }} aria-label={t('Add {app}', { app: a.manifest.name })}>
+                                <ClButton size="sm" variant="ghost" onClick={() => { setAddErr(null); setAdding(a); }} ariaLabel={t('Add {app}', { app: a.manifest.name })}>
                                     <Plus size={14} aria-hidden="true" /> {t('Add')}
                                 </ClButton>
                             </div>
@@ -192,11 +201,11 @@ export const ServerAppsPage: React.FC<{
     );
 };
 
-const PhonePill: React.FC = () => (
-    <span className="mapp-phone-pill"><Smartphone size={11} aria-hidden="true" /> {t('Not available on phone')}</span>
-);
 
-const InstalledRow: React.FC<{ inst: InstallInfo; channelName: string | null; onOpen: (tab: AppSettingsTab) => void }> = ({ inst, channelName, onOpen }) => {
+const InstalledRow: React.FC<{
+    inst: InstallInfo; channelName: string | null; onOpen: (tab: AppSettingsTab) => void;
+    update: AppUpdateRow | null; serverAuto: boolean;
+}> = ({ inst, channelName, onOpen, update, serverAuto }) => {
     const m = inst.manifest;
     const tr = inst.trust;
     // Not reviewed: who made it and the pinned key take the place of size (render 03).
@@ -205,17 +214,21 @@ const InstalledRow: React.FC<{ inst: InstallInfo; channelName: string | null; on
         tr.developer_name ? t('from {dev}', { dev: tr.developer_name }) : null,
         tr.key_fingerprint ? t('key {fp}', { fp: tr.key_fingerprint }) : null,
     ] : [
-        channelName ? `#${channelName}` : null,
-        t('version {v}', { v: inst.version }),
-        formatBytes(inst.stored_bytes),
+        // The channel only when it was renamed: "#Event Calendar" under "Event Calendar" says nothing.
+        channelName && channelName !== m.name ? `#${channelName}` : null,
+        t('Version {v}', { v: inst.version }),
+        inst.stored_bytes > 0 ? t('{size} stored', { size: formatBytes(inst.stored_bytes) }) : null,
+        update?.mode === 'always' ? t('Always updates') : update?.mode === 'never' ? t('Never updates by itself') : null,
     ]).filter(Boolean).join(' · ');
+    const soon = !!update?.waiting?.covered && (update.mode === 'always' || (update.mode === 'follow' && serverAuto));
+    const asksMore = !!inst.pending && (inst.pending.added_capabilities.length > 0 || inst.pending.added_risky_actions.length > 0);
     return (
         <li className="mapp-row" data-disabled={inst.disabled || undefined}>
             <AppTile appId={inst.app_id} name={m.name} size={40} />
             <div className="mapp-row-main">
                 <div className="mapp-row-name">
                     <span className="app-card-name">{m.name}</span><MiniAppTag /><AppTrustBadge tier={trustTierOf(inst)} />
-                    {!m.platforms.includes('phone') && <PhonePill />}
+                    <PlatformPill platforms={m.platforms} />
                 </div>
                 <div className="app-card-sub mapp-row-sub">{sub}</div>
                 {inst.blocked?.code === 'MINIAPP_UNREVIEWED_OFF' && <div className="app-card-quarantine" role="status">{t('Paused: apps Cipherline hasn\'t reviewed are turned off in this server.')}</div>}
@@ -224,13 +237,16 @@ const InstalledRow: React.FC<{ inst: InstallInfo; channelName: string | null; on
                 {inst.pending && (
                     <div className="mapp-row-pending" role="status">
                         <Sparkles size={14} aria-hidden="true" />
-                        <span className="mapp-row-pending-text">{t('Version {v} asks for more. It stays on version {cur} until you approve.', { v: inst.pending.version, cur: inst.version })}</span>
+                        <span className="mapp-row-pending-text">{soon ? t('Version {v} installs by itself shortly.', { v: inst.pending.version })
+                            : asksMore ? t('Version {v} asks for more. It stays on version {cur} until you approve.', { v: inst.pending.version, cur: inst.version })
+                                : t('Version {v} is ready. It stays on version {cur} until you approve.', { v: inst.pending.version, cur: inst.version })}</span>
                         <ClButton size="sm" variant="ghost" onClick={() => onOpen('overview')}>{t('Review')}</ClButton>
                     </div>
                 )}
+                {update?.last && update.last.version === inst.version && <UpdatedLine last={update.last} appName={m.name} onReview={() => onOpen('permissions')} />}
             </div>
             <div className="mapp-row-open">
-                <ClButton size="sm" variant="ghost" onClick={() => onOpen('overview')} aria-label={t('App settings for {app}', { app: m.name })}>
+                <ClButton size="sm" variant="ghost" onClick={() => onOpen('overview')} ariaLabel={t('App settings for {app}', { app: m.name })}>
                     <SlidersHorizontal size={14} aria-hidden="true" /> {t('App settings')}
                 </ClButton>
             </div>

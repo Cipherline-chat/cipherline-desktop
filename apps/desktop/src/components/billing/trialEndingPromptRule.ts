@@ -218,7 +218,7 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
     return {
         ...common,
         variant: 'regular',
-        priceNote: 'Renews monthly until you cancel. Cancelling takes two clicks.',
+        priceNote: 'Renews monthly until you cancel. Canceling takes two clicks.',
         riseNote: null,
         headline: null,
         qualifier: null,

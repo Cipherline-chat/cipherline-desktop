@@ -69,7 +69,7 @@ const chain_cases = [
     { name: 'reset without a new key', chain: [c1, signed(cert({ ...base2, kind: 'reset' }), 0)], expect: 'link' },
     { name: 'does not start at a genesis', chain: [c2], expect: 'link' },
     { name: 'another install', chain: [signed(cert({ kind: 'genesis', i: ID(999), readers: [{ u: user(0), d: [device(0)] }] }), 0)], expect: 'link' },
-    { name: 'not canonical', chain: [{ cert: c1.cert.replace('{', '{ '), sig: c1.sig }], expect: 'shape' },
+    { name: 'not canonical', chain: [{ cert: `{ ${c1.cert.slice(1)}`, sig: c1.sig }], expect: 'shape' },
     { name: 'unsorted readers', chain: [c1, signed(cert({ ...base2, readers: [two[1], two[0]] }), 0)], expect: 'shape' },
     { name: 'extra field', chain: [signed({ ...cert({ kind: 'genesis', readers: [{ u: user(0), d: [device(0)] }] }), note: 'x' }, 0)], expect: 'shape' },
 ];

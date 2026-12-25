@@ -53,6 +53,7 @@ import { MicOff, Headphones, HeadphoneOff, Video, VideoOff, Monitor, MonitorOff 
 import { HuddleButton } from '../server/HuddleButton';
 import { HuddleCallCard } from '../server/HuddleCallCard';
 import { EncryptedAvatar } from '../EncryptedAvatar';
+import { TooFarRowMark } from '../../miniapps/abilities/proximity/ui';
 import { AnnotationGrantBadge } from './AnnotationGrantBadge';
 import { useCallTelemetrySafe, useCallContextSafe } from '../../contexts/CallContext';
 import { useIsCallParticipantSpeaking } from '../../utils/callSpeakingStore';
@@ -67,6 +68,7 @@ import { usePersistentVolume, usePersistentNsEnabled } from './VideoTile';
 import { PopoverMenu, calcPopoverPos } from './PopoverMenu';
 import { PingReadout } from './PingReadout';
 import { t } from '../../i18n';
+import { portalEventWall } from './portalEventWall';
 
 /** Server-moderation action forwarded up to Dashboard, which owns the token +
  *  server id needed to PATCH /servers/:sid/members/:uid/call-mute. Same shape
@@ -214,6 +216,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
                 a Room of its own. */}
             <AnnotationGrantBadge identity={uid} size={12} />
 
+            <TooFarRowMark identity={uid} />
             {isMe && <LocalPing />}
 
             {/* Status badges — same set, order and colour vocabulary as
@@ -286,7 +289,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
 
             {/* Self row's menu — ContextMenu (unlike PopoverMenu above) already
                 self-portals to document.body, so no createPortal wrapper needed. */}
-            {selfMenu.menu}
+            <div {...portalEventWall}>{selfMenu.menu}</div>
         </div>
     );
 };

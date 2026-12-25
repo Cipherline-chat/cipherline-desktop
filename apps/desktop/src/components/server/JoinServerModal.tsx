@@ -7,6 +7,8 @@ import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
 import { ServerIcon } from './ServerIcon';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useImageMode } from '../../utils/a11y/motionPrefs';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useInvitePreview } from '../../hooks/useInvitePreview';
 import { useEncryptedAvatar, avatarUrlMime } from '../../hooks/useEncryptedAvatar';
 import { useWaitingFor } from '../../hooks/useWaiting';
@@ -69,7 +71,7 @@ const BANNER_KIND = { kind: 'banner' } as const;
  */
 const InviteBanner: React.FC<{ attachmentId: string; keyB64: string; nonceB64: string; token: string | null }> = ({ attachmentId, keyB64, nonceB64, token }) => {
     const full = safeImageSrc(useEncryptedAvatar(attachmentId, token, { keyB64, nonceB64 }, BANNER_KIND)) ?? null;
-    const url = useStillGate(full, avatarUrlMime(full), true);
+    const url = useStillGate(full, avatarUrlMime(full), !usePrefersReducedMotion());
     const [broken, setBroken] = useState<string | null>(null);
     return (
         <div className="dlg-srv-banner" style={{ aspectRatio: BANNER_ASPECT }} data-testid="invite-banner">
@@ -119,6 +121,9 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     const code = givenCode || enteredCode;
 
     const { preview, state, reload } = useInvitePreview(code ?? '', token, servers, { enabled: !!code });
+    const reducedMotion = usePrefersReducedMotion();
+    const imageMode = useImageMode('avatar');
+    const iconMoves = { animate: !reducedMotion && imageMode === 'always', still: reducedMotion };
     const [joining, setJoining]     = useState(false);
     const [joinError, setJoinError] = useState<string | null>(null);
     /** A refusal the API explained with a code: shown as a calm state (SPEC 9.3), never a bare error. */
@@ -500,6 +505,9 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                                             keyB64={preview.server_icon_key_b64}
                                             nonceB64={preview.server_icon_nonce_b64}
                                             token={token}
+                                            // The icon moves here as it does on the invite in chat; the dialog is the thing on screen.
+                                            animate={iconMoves.animate}
+                                            still={iconMoves.still}
                                             className="w-16 h-16 rounded-2xl text-[22px] shrink-0"
                                         />
                                         <div className="dlg-srv-text">

@@ -42,6 +42,13 @@ export interface NotifDecisionInput {
      * caller's job — it happens here so every surface applies it identically.
      */
     directMention: boolean;
+    /**
+     * The direct ping is only a group one (@everyone, @here or a role), not
+     * the viewer's own @name. At 'none' ("Muted"), or at 'mentions' when
+     * keywords are set, such a ping still counts on the badge but makes no
+     * sound or toast.
+     */
+    groupPingOnly?: boolean;
     /** The user's configured trigger keywords (NotificationPrefs.keywords). */
     keywords: string[];
     /** Effective per-conversation / per-channel notification mode. */
@@ -89,7 +96,8 @@ export interface NotifDecision {
  *   countsUnread   = !seen && mode !== 'none'. An @mentions-only conversation
  *                    still accumulates unread — it is shown quietly rather
  *                    than not at all. Only Muted suppresses the count itself.
- *   playsSound     = the mode allows it, DND isn't swallowing it, and the user
+ *   playsSound     = the mode allows it (see quietGroupPing), DND
+ *                    isn't swallowing it, and the user
  *                    hasn't asked for silence on the conversation they're
  *                    actively reading.
  *
@@ -99,18 +107,24 @@ export interface NotifDecision {
  */
 export function resolveNotification(input: NotifDecisionInput): NotifDecision {
     const {
-        text, directMention, keywords, mode,
+        text, directMention, groupPingOnly, keywords, mode,
         windowFocused, isActiveConversation, suppressWhenActiveConv,
         dndActive, dndLetMentionsThrough,
     } = input;
 
-    const isMention = directMention || matchesKeyword(text ?? '', keywords ?? []) !== null;
+    const keywordHit = matchesKeyword(text ?? '', keywords ?? []) !== null;
+    const isMention = directMention || keywordHit;
 
     // "The user can already see this land." Computed once, shared by the badge
     // rules and the alert rules so they can never drift apart again.
     const seen = windowFocused && isActiveConversation;
 
-    const modeAllows = mode === 'all' || isMention;
+    // Same rule as the phones. A group ping (@everyone, @here, a role) does not
+    // ring at "Muted", nor at "@Mentions Only" once the user has keywords: that
+    // is how people ask to hear only their words (and their own name).
+    const quietGroupPing = !!groupPingOnly && !keywordHit
+        && (mode === 'none' || (mode === 'mentions' && (keywords ?? []).some(k => k.trim())));
+    const modeAllows = mode === 'all' || (isMention && !quietGroupPing);
 
     const countsMention = !seen && isMention;
     // Tracked for every mode except a full mute. This used to be
@@ -208,14 +222,17 @@ export function decideChannelMessage(input: ChannelMessageDecisionInput): NotifD
     if (!content?.type || CHANNEL_ACTION_TYPES.has(content.type)) return null;
     if (!senderUserId || senderUserId === userId) return null;
     const text = content.type === 'text' ? (content.text ?? '') : '';
+    const namesViewer = !!userId && text.includes(`<@u:${userId}:`);
+    const directMention = muted
+        ? namesViewer
+        : channelTextMentionsViewer({ text, userId, mentionsEveryone, myRoleIds });
     return resolveNotification({
         ...rest,
         text,
         // Muted: only a token that names the viewer counts. The plain-text
         // "@everyone"/"@here" test inside messageTextMentionsUser, the sender's
         // everyone flag and role pings are all suppressed.
-        directMention: muted
-            ? !!userId && text.includes(`<@u:${userId}:`)
-            : channelTextMentionsViewer({ text, userId, mentionsEveryone, myRoleIds }),
+        directMention,
+        groupPingOnly: directMention && !namesViewer,
     });
 }

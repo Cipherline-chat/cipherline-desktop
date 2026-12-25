@@ -76,7 +76,7 @@ export function processEmojiImage(
         cancel() {
             if (!worker) return;
             worker.terminate(); worker = null;
-            rejectFn(new EmojiProcessError('CANCELLED', 'Cancelled'));
+            rejectFn(new EmojiProcessError('CANCELLED', 'Canceled'));
         },
     };
 }

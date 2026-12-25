@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "Це видалить ключі ідентифікації, налаштування та локальну історію повідомлень цього пристрою. Це неможливо скасувати; те, що є в зашифрованій резервній копії, можна буде відновити пізніше.\n\nПродовжуй, лише якщо «Почати заново» щойно вибрав ти сам.",
  "You were mentioned": "Тебе згадали",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "Твій ключ відновлення розшифровує все, що Cipherline зберігає на цьому пристрої, — історію повідомлень, налаштування та ідентичність пристрою, — а також усі створені резервні копії. Він ніколи не змінюється, тож кожен, хто отримає його копію, зберігає цей доступ.\n\nПродовжуй, лише якщо ти щойно сам попросив його показати. Cipherline ніколи не попросить тебе ділитися ним ні з ким.",
- "{count} unread": "{count} непрочитаних"
+ "{count} unread": "{count} непрочитаних",
+ "Switch Cipherline to Staging builds?": "Перевести Cipherline на збірки Staging?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Збірки Staging публікуються автоматично й не проходять перевірку перед випуском. Відтепер Cipherline завантажуватиме та встановлюватиме їх на цьому комп’ютері, доки ви не повернетеся на стабільну версію.\n\nРобіть це, лише якщо вас попросили перевірити попередню версію.",
+ "Switch to Staging": "Перейти на Staging"
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import type { GameDetail } from '../utils/richPresence';
+import { useAppStatusDetail } from '../miniapps/abilities/status/view';
 import { useArt } from './useIntegrations';
 import { useSteamCardEntry } from './useProfileRelations';
 import { steamNowPlayingTrusted } from '../utils/integrations/ownGameEnd';
@@ -52,6 +53,7 @@ export interface IntegrationActivity {
     report?: (() => void) | null;
     /** Rich Presence detail lines of a game (round, score, party, time). */
     rich?: GameDetail | null;
+    join?: { userId: string; token: string | null; appId: string; app: string; blob: string } | null;
 }
 
 export interface IntegrationActivityInput {
@@ -82,7 +84,9 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
         if (steamNow && steamArt) gameArtCache.put(steamNow.name, { cover: steamArt, ...(steamNow.appId !== null ? { appId: steamNow.appId } : {}) });
     }, [steamNow, steamArt]);
     // The detected game: its icon / store picture / source label / link (hooks/useGameArt.ts).
-    const game = useGameArt(!offline ? liveGame : null, { isSelf, token });
+    const app = liveGameDetail?.app;
+    const appDetail = useAppStatusDetail(userId, liveGameDetail);
+    const game = useGameArt(!offline && !app ? liveGame : null, { isSelf, token });
     const heard = useListening(offline ? null : userId);
     const friendArt = useListeningArt(heard && !heard.art && heard.kind === 'listening' ? userId : null, heard?.artRef);
     // A friend's own Spotify / SoundCloud cover, end-to-end encrypted (never your own record: you have `art`).
@@ -91,7 +95,13 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
 
     return useMemo(() => {
         const out: IntegrationActivity[] = [];
-        if (!offline && liveGame) {
+        if (!offline && liveGame && app) {
+            // An app's status (apps contract §38): no store art, no link; the app's own icon and "In".
+            out.push({
+                kind: 'playing', title: liveGame, source: 'game', rich: appDetail,
+                join: liveGameDetail?.join && !isSelf ? { userId, token, appId: app, app: liveGame, blob: liveGameDetail.join } : null,
+            });
+        } else if (!offline && liveGame) {
             out.push({
                 kind: 'playing', title: liveGame, source: 'game', art: game.art, artShape: game.artShape,
                 detail: game.detail, url: game.url, linkLabel: game.linkLabel, glyph: game.glyph,
@@ -125,5 +135,5 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
             });
         }
         return out;
-    }, [offline, liveGame, liveGameDetail, game, steamNow, steamArt, steamRec, heard, friendArt, sealed, openReport, username, userId]);
+    }, [offline, liveGame, liveGameDetail, appDetail, game, steamNow, steamArt, steamRec, heard, friendArt, sealed, openReport, username, userId]);
 }

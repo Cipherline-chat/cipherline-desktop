@@ -43,7 +43,7 @@ const FAILED_LABEL: Record<'download' | 'verify' | 'install', string> = {
 /** The signature checker (win-helper.exe) is missing or blocked: the update was not verified, so it was not applied. */
 export const HELPER_BLOCKED_LABEL = msg("Update couldn't be verified: part of Cipherline (win-helper.exe) is blocked or missing, often by security software — click to try again");
 
-const CANCELLED_LABEL = msg('Update not installed — the password prompt was cancelled. Click to try again');
+const CANCELLED_LABEL = msg('Update not installed — the password prompt was canceled. Click to try again');
 
 /** What the Linux download link says. A .deb is named as one, and says WHY it is offered. */
 export function manualLabel(state: Extract<UpdateStateShape, { phase: 'manual' }>): string {

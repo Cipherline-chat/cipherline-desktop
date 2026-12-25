@@ -220,9 +220,10 @@ describe('decision table: notification level × mention type × channel active/i
                             expect(c.mentions[CHANNEL] ?? 0).toBe(0);
                         } else if (b.mention) {
                             // A mention is RED whatever the level — "@mentions only"
-                            // and "Nothing" silence non-mentions, never mentions.
+                            // and "Nothing" silence non-mentions, never the badge.
                             expect(badge).toEqual({ count: 1, tone: 'alert' });
-                            expect(c.alerts).toEqual([{ isMention: true }]);
+                            // At "Nothing" only your own name rings, not a group ping.
+                            expect(c.alerts).toEqual(mode === 'none' && kind !== 'user-me' ? [] : [{ isMention: true }]);
                         } else if (mode === 'all') {
                             expect(badge).toEqual({ count: 1, tone: 'alert' });
                             expect(c.alerts).toEqual([{ isMention: false }]);

@@ -40,7 +40,7 @@ export function musicServiceOf(href: string): MusicService | null {
 export const WAVE_HOST = 'wave.sndcdn.com';
 export const WAVE_BARS = 96;
 
-const metaRe = (name: string) => new RegExp(`<meta\\s+[^>]*?(?:name|property)\\s*=\\s*["']${name.replace(/:/g, '\\:')}["'][^>]*>`, 'i');
+const metaRe = (name: string) => new RegExp(`<meta\\s+[^>]*?(?:name|property)\\s*=\\s*["']${name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}["'][^>]*>`, 'i');
 function metaContent(html: string, name: string): string | undefined {
     const tag = metaRe(name).exec(html)?.[0];
     const c = tag && /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);

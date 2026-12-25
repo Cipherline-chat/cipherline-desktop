@@ -1,7 +1,0 @@
-win|window:ShareRigGame|40000|
-pre-ingame|window:ShareRigGame|40000|--wgc-pool 2 --enc-above-normal 0
-pool8|window:ShareRigGame|40000|--wgc-pool 8
-screen-wgc|screen:0:0|40000|--method wgc
-screen-dxgi|screen:0:0|40000|--method dxgi
-gpuclass4|window:ShareRigGame|40000|--gpu-class 4
-gputhread7|window:ShareRigGame|40000|--gpu-thread 7

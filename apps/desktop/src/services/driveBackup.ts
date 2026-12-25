@@ -201,6 +201,7 @@ export interface BackupResult {
 
 export async function setCachedPassword(password: string): Promise<void> {
     await window.electronAPI?.secureReplaceMany?.({ [PASSWORD_KEY]: password });
+    notifyBackupStateChanged();
 }
 export async function getCachedPassword(): Promise<string | null> {
     const res = await window.electronAPI?.secureGetMany?.([PASSWORD_KEY]);
@@ -209,6 +210,7 @@ export async function getCachedPassword(): Promise<string | null> {
 }
 export async function clearCachedPassword(): Promise<void> {
     await window.electronAPI?.secureDeleteMany?.([PASSWORD_KEY]);
+    notifyBackupStateChanged();
 }
 
 // ── Filenames ───────────────────────────────────────────────────────────────

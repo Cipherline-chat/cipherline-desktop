@@ -87,6 +87,18 @@ try {
 // work for files obtained without going through the bridge, e.g. in some
 // Electron versions).
 const _filePathCache = new Map<string, string>();
+/**
+ * §32: what was last dropped on an app's drop zone (the host's own overlay, `data-cl-app-drop`). Read here from the real
+ * event, so the renderer cannot name a path: a made-up event is not trusted and a made-up File has none.
+ */
+const _appDrop: string[] = [];
+window.addEventListener('drop', (e: DragEvent) => {
+    if (!e.isTrusted || !(e.target instanceof Element) || !e.target.closest('[data-cl-app-drop]')) return;
+    _appDrop.length = 0;
+    for (const f of Array.from(e.dataTransfer?.files ?? [])) {
+        try { const p = webUtils.getPathForFile(f); if (p) _appDrop.push(p); } catch { /* not a file on disk */ }
+    }
+}, true);
 
 // Tell main a path is trustworthy for fs:encrypt-to-temp. Only called below
 // with paths webUtils.getPathForFile() actually resolved from a native File
@@ -251,6 +263,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Nothing here returns key material; sealing and opening happen in the main process.
     miniapps: {
         ensureRelease: (a: { release_id: string; api_origin: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[] }) => ipcRenderer.invoke('miniapps:ensure-release', a),
+        openLink: (url: string) => ipcRenderer.invoke('miniapps:open-link', url),
         frameOpen: (a: { bundle_hash: string }) => ipcRenderer.invoke('miniapps:frame-open', a),
         frameClose: (a: { frame_id: string }) => ipcRenderer.invoke('miniapps:frame-close', a),
         frameVisible: (a: { frame_id: string; visible: boolean }) => ipcRenderer.invoke('miniapps:frame-visible', a),
@@ -259,12 +272,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
         open: (a: { ctx: unknown; sealed: unknown; author_identity_pub_b64: string }) => ipcRenderer.invoke('miniapps:open', a),
         // The private inbox (contract §16): keys and seals stay in main.
         inbox: (a: { op: string; args: unknown }) => ipcRenderer.invoke('miniapps:inbox', a),
+        // Helpers (contract §37.1): keys and seals stay in main.
+        helper: (a: { op: string; args: unknown }) => ipcRenderer.invoke('miniapps:helper', a),
         cacheStatus: () => ipcRenderer.invoke('miniapps:cache-status'),
         cacheSetBudget: (a: { budget_bytes: number }) => ipcRenderer.invoke('miniapps:cache-set-budget', a),
         cacheClear: () => ipcRenderer.invoke('miniapps:cache-clear'),
         shelfPut: (a: { install_id: string; name: string; sealed: Uint8Array }) => ipcRenderer.invoke('miniapps:shelf-put', a),
         shelfGet: (a: { install_id: string; name: string }) => ipcRenderer.invoke('miniapps:shelf-get', a),
         shelfRemoveInstall: (a: { install_id: string }) => ipcRenderer.invoke('miniapps:shelf-remove-install', a),
+        // Files and transfers (contract §32, electron/miniapps/files/ipc.ts). Handles only; a path never reaches the renderer.
+        files: (op: string, args?: unknown) => ipcRenderer.invoke('miniapps:files', { op, args }),
+        /** Several files into one folder (contract §32.7, electron/miniapps/files/saveMany.ts). */
+        filesMany: (op: string, args?: unknown) => ipcRenderer.invoke('miniapps:files-many', { op, args }),
+        /** The files of the last real drop on an app's drop zone, registered for that frame. */
+        filesTakeDrop: (frame: unknown) => ipcRenderer.invoke('miniapps:files-drop', { frame, paths: _appDrop.splice(0) }),
+        onTransfer: (cb: (t: unknown) => void): (() => void) => {
+            const h = (_e: unknown, t: unknown) => cb(t);
+            ipcRenderer.on('miniapps:transfer', h);
+            return () => { ipcRenderer.removeListener('miniapps:transfer', h); };
+        },
         onFrameStopped: (cb: (x: { frame_id: string; reason: string }) => void): (() => void) => {
             const h = (_e: unknown, x: { frame_id: string; reason: string }) => cb({ frame_id: String(x?.frame_id), reason: String(x?.reason) });
             ipcRenderer.on('miniapps:frame-stopped', h);
@@ -282,6 +308,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
             ipcRenderer.on('miniapps:frame-key', h);
             return () => { ipcRenderer.removeListener('miniapps:frame-key', h); };
         },
+        /** Esc while a frame inside the window (an app, the video player) had the keyboard: full screen is left. */
+        onFrameEscape: (cb: () => void): (() => void) => {
+            const h = () => cb();
+            ipcRenderer.on('miniapps:frame-escape', h);
+            return () => { ipcRenderer.removeListener('miniapps:frame-escape', h); };
+        },
         // Enter or Space was the member's press on an app (which of them, and where, is not said).
         onPressKey: (cb: () => void): (() => void) => {
             const h = () => cb();
@@ -298,6 +330,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
             close: (a: unknown) => ipcRenderer.invoke('miniapps:web-close', a),
             still: (a: unknown) => ipcRenderer.invoke('miniapps:web-still', a),
             address: (a: unknown) => ipcRenderer.invoke('miniapps:web-address', a),
+            picked: (a: unknown) => ipcRenderer.invoke('miniapps:web-picked', a),
+            snapshot: (a: unknown) => ipcRenderer.invoke('miniapps:web-snapshot', a),
             focus: (a: unknown) => ipcRenderer.invoke('miniapps:web-focus', a),
             onEvent: (cb: (e: unknown) => void): (() => void) => {
                 const h = (_e: unknown, x: unknown) => cb(x);
@@ -932,6 +966,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         choose: (): Promise<unknown> => ipcRenderer.invoke('storage-location:choose'),
         preflightDefault: (): Promise<unknown> => ipcRenderer.invoke('storage-location:preflight-default'),
         startMove: (token: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:start-move', String(token)),
+        attachChoose: (): Promise<unknown> => ipcRenderer.invoke('storage-location:attach-choose'),
+        attachConfirm: (token: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:attach-confirm', String(token)),
+        // No second argument here: this app never converts a folder, so it never takes a recovery key (the Rust app does).
+        detach: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:detach'),
         recheck: (): Promise<unknown> => ipcRenderer.invoke('storage-location:recheck'),
         restart: (): Promise<void> => ipcRenderer.invoke('storage-location:restart'),
         onStatus: (cb: (e: unknown) => void): (() => void) => {
@@ -1190,6 +1228,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     /** Returns the highest epoch we have a key for, or null if no key yet. */
     getLatestChannelEpoch: (channelId: string): Promise<number | null> =>
         ipcRenderer.invoke('channel:get-latest-epoch', channelId),
+
+    /** Own-device transfer: every channel key this device holds (stored form), and install a received set (only epochs we lack). */
+    exportAllChannelKeys: (): Promise<Record<string, Record<string, { keyHex: string; rotatesAt: string }>>> =>
+        ipcRenderer.invoke('channel:export-all-keys'),
+    installTransferredChannelKeys: (channels: Record<string, Record<string, { keyHex: string; rotatesAt: string }>>): Promise<{ installed: number; channels: string[] }> =>
+        ipcRenderer.invoke('channel:install-transferred-keys', channels),
 
     /** ISO `rotatesAt` of the highest epoch held, or null — periodic rotation. */
     getLatestChannelEpochRotatesAt: (channelId: string): Promise<string | null> =>

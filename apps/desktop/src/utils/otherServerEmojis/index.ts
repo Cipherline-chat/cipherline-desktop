@@ -12,12 +12,15 @@
  * a few at a time, once per session - the same reads a person opening each
  * server makes anyway.
  *
- * The picker loads this on open when it is stale: never at boot, never on a
- * timer. `server:emojis_updated` marks it stale (useRealtime).
+ * Loaded once shortly after launch, when the app is idle
+ * (usePrefetchOtherServerEmojis), and again on picker open when stale: never
+ * on a timer. `server:emojis_updated` marks it stale (useRealtime).
  */
 import axios from 'axios';
 import { apiUrl } from '../apiPath';
 import { emojiListCache } from '../emojiListCache';
+import { prefetchServerEmojis } from '../serverEmojiLoader';
+import { hiddenEmojiServers } from './hidden';
 import { refreshServerEmojis, type ServerEmoji } from '../../hooks/useServerEmojis';
 
 /** Refetch on open once older than this, even with no update event. */
@@ -61,7 +64,13 @@ async function loadAll(token: string, serverIds: readonly string[]): Promise<voi
             const byServer = parseEmojiIndex(res.data);
             // A server we are in that came back without emojis has none (or none left).
             for (const id of serverIds) if (!byServer.has(id)) byServer.set(id, []);
-            for (const [id, list] of byServer) emojiListCache.set(id, list);
+            const hidden = new Set(hiddenEmojiServers());
+            for (const [id, list] of byServer) {
+                emojiListCache.set(id, list);
+                // Images too, in the background, so the picker has them when it
+                // opens (disk-cached ones cost no request; hidden servers none).
+                if (!hidden.has(id)) prefetchServerEmojis(id, list, token);
+            }
             return;
         } catch (err) {
             if (!(axios.isAxiosError(err) && err.response?.status === 404)) throw err;

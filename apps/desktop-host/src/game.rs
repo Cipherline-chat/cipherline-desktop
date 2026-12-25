@@ -157,12 +157,13 @@ impl Detector {
     pub fn detect(&self, procs: &[String]) -> Option<DetectedGame> {
         let running: HashSet<String> = procs.iter().cloned().collect();
         let hit = |name: &str, proc: &str| Some(DetectedGame { name: name.to_owned(), process_name: proc.to_owned() });
+        // Games the user added by hand win over every automatic match, wherever they sit in the process list.
+        if let Some((n, proc)) = procs.iter().filter(|p| !self.ignored.contains(*p)).find_map(|p| self.custom.get(p).map(|n| (n, p))) {
+            return hit(n, proc);
+        }
         for proc in procs {
             if self.ignored.contains(proc) {
                 continue;
-            }
-            if let Some(n) = self.custom.get(proc) {
-                return hit(n, proc);
             }
             if self.excluded.contains(proc) || matches!(self.db.get(proc), Some(None)) {
                 continue;
@@ -398,7 +399,7 @@ mod tests {
         assert!(d.detect(&p(&["fivem_chromebrowser", "riotclientservices"])).is_none(), "helpers / null entries never match");
         assert!(d.detect(&p(&["wallpaper64"])).is_none(), "default exclusions");
         d.set_custom(&[CustomGame { process_name: "MyGame.exe".into(), display_name: "My Game".into() }]);
-        assert_eq!(d.detect(&p(&["cs2", "mygame"])).unwrap().name, "Counter-Strike 2", "list order wins");
+        assert_eq!(d.detect(&p(&["cs2", "mygame"])).unwrap().name, "My Game", "a hand-added game beats list order");
         assert_eq!(d.detect(&p(&["mygame", "cs2"])).unwrap().name, "My Game");
         d.set_ignored(&["CS2".into()]);
         assert!(d.detect(&p(&["cs2"])).is_none(), "ignored");

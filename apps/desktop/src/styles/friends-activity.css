@@ -264,3 +264,6 @@
 :root[data-scheme="light"] .fa-card[data-kind="game"] .fa-card-kind { color: var(--cl-lume-text); }
 :root[data-scheme="light"] .fa-card[data-kind="listening"] .fa-card-kind { color: var(--cl-glow-text); }
 :root[data-scheme="light"] .fa-card[data-kind="watching"] .fa-card-kind { color: color-mix(in oklab, var(--fa-watch) 45%, var(--cl-text)); }
+
+/* §38: Join under an app's status, inside its card. */
+.fa-app-join { display: block; padding: 0 12px 10px 14px; }

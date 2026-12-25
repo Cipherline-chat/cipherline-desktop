@@ -9,8 +9,10 @@ import { ClButton, ClModal } from '../../components/cl';
 import { ClCheckbox } from '../../components/cl/ClCheckbox';
 import { DialogBody, DialogCallout, DialogFooter, DialogHeader, DialogText } from '../../components/dialog/DialogFrame';
 import { t } from '../../i18n';
+import { AudienceSheet } from './AudienceSheet';
 import { currentSheet, finishSheet, subscribeSheet, type OpenSheet, type SheetPerson } from './sheetState';
 import '../ui/miniapps.css';
+import { useBorrowedKeyboard } from '../bridge/keyboardHandover';
 
 export const InboxSheetHost: React.FC = () => {
     const open = useSyncExternalStore(subscribeSheet, currentSheet, currentSheet);
@@ -32,6 +34,7 @@ const People: React.FC<{ people: SheetPerson[] }> = ({ people }) => (
 );
 
 const Sheet: React.FC<{ open: OpenSheet }> = ({ open }) => {
+    useBorrowedKeyboard();
     const { sheet } = open;
     const [history, setHistory] = useState(true);
     const cancel = () => finishSheet(open, { ok: false });
@@ -43,6 +46,8 @@ const Sheet: React.FC<{ open: OpenSheet }> = ({ open }) => {
         </ClModal>
     );
     const cancelButton = <ClButton variant="ghost" size="sm" onClick={cancel}>{t('Cancel')}</ClButton>;
+
+    if (sheet.kind === 'audience') return <AudienceSheet open={open} sheet={sheet} />;
 
     if (sheet.kind === 'broken') {
         return frame(

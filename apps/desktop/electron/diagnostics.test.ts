@@ -9,8 +9,8 @@ import {
 } from './diagnostics';
 
 const T0 = Date.UTC(2026, 9, 7, 18, 0, 0);
-const HOME = '/home/Dawson Kraai';
-const OS_USER = 'dawsonk';
+const HOME = '/home/Alex Rivera';
+const OS_USER = 'alexk';
 const scrubber = mainScrubber(HOME, OS_USER);
 
 const crash = (over: Partial<CrashInfoLike> = {}): CrashInfoLike => ({
@@ -24,12 +24,12 @@ describe('child / renderer process filter', () => {
     });
 
     it('child-process-gone keeps type, reason, exit code, service name — and nothing else', () => {
-        const c = crashFromChildGone({ type: 'GPU', reason: 'crashed', exitCode: -1073741819, name: "Dawson's GPU", serviceName: 'viz.mojom.GpuService' }, T0, '1.0.17');
+        const c = crashFromChildGone({ type: 'GPU', reason: 'crashed', exitCode: -1073741819, name: "Alex's GPU", serviceName: 'viz.mojom.GpuService' }, T0, '1.0.17');
         expect(c).toEqual({
             kind: 'child_process_gone', process_type: 'GPU', reason: 'crashed', exit_code: -1073741819,
             service_name: 'viz.mojom.GpuService', occurred_at: '2026-10-07T18:00:00.000Z', app_version_at_crash: '1.0.17',
         });
-        expect(JSON.stringify(c)).not.toContain('Dawson');
+        expect(JSON.stringify(c)).not.toContain('Alex');
     });
 
     it('child-process-gone with a normal exit is ignored', () => {
@@ -51,11 +51,11 @@ describe('child / renderer process filter', () => {
 
 describe('main / renderer exceptions are scrubbed', () => {
     it('uncaughtException: home dir, OS user, emails, paths and tokens are gone', () => {
-        const err = new TypeError(`Cannot read 'x' of undefined while opening ${HOME}/Documents/secret plan.docx for dawson@example.com token=abcdef123456`);
+        const err = new TypeError(`Cannot read 'x' of undefined while opening ${HOME}/Documents/secret plan.docx for alex@example.com token=abcdef123456`);
         err.stack = `TypeError: boom\n    at load (${HOME}/AppData/Local/Programs/cipherline/resources/app.asar/dist-electron/main.js:10:5)\n    at /home/${OS_USER}/x.js:1:1`;
         const c = crashFromMainError(err, 'uncaughtException', T0, '1.0.17', scrubber);
         const s = JSON.stringify(c);
-        for (const bad of ['Dawson Kraai', 'secret plan', 'dawson@example.com', 'abcdef123456', OS_USER, 'Documents']) expect(s).not.toContain(bad);
+        for (const bad of ['Alex Rivera', 'secret plan', 'alex@example.com', 'abcdef123456', OS_USER, 'Documents']) expect(s).not.toContain(bad);
         expect(c.error_name).toBe('TypeError');
         expect(c.stack).toContain('app.asar/dist-electron/main.js:10:5');
         expect(c.reason).toBe('uncaught-exception');
@@ -64,7 +64,7 @@ describe('main / renderer exceptions are scrubbed', () => {
     it('unhandledRejection with a non-Error value', () => {
         const c = crashFromMainError(`failed for ${HOME}/notes.txt`, 'unhandledRejection', T0, '1.0.17', scrubber);
         expect(c.reason).toBe('unhandled-rejection');
-        expect(c.message).not.toContain('Dawson');
+        expect(c.message).not.toContain('Alex');
         expect(c.error_name).toBeUndefined();
     });
 

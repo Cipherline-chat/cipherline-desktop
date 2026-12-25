@@ -383,3 +383,19 @@ describe('miniapp_card (in-chat app card) boundary', () => {
         expect(contentProblem({ ...ok, button: { label: 'Open', payload: '"' + 'x'.repeat(1100) + '"' } })).not.toBeNull();
     });
 });
+
+describe('a bot post row in stored history', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const row = { id, content: { type: 'system', kind: 'app_row', raw: { message_id: id } }, sender_user_id: null, sender_device_id: '', conversation_id: 'c', timestamp: 't' };
+    it('survives a restart', () => {
+        const map = { c: [row] };
+        expect(sanitizeStoredThreads(map)).toBe(map);
+    });
+    it('that an earlier load had turned into "couldn\u2019t be shown" is removed so history can bring it back', () => {
+        const broken = { ...row, content: { type: 'system', kind: 'undecryptable', data: { reason: 'malformed' } } };
+        expect(sanitizeStoredThreads({ c: [broken] }).c).toEqual([]);
+    });
+    it('is not accepted with a member as its sender', () => {
+        expect(storedSystemRowProblem({ ...row, sender_user_id: 'u' })).not.toBeNull();
+    });
+});

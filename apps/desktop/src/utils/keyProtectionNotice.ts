@@ -19,7 +19,7 @@ export interface KeyProtectionNoticeCopy {
 
 const KEYRING_HOWTO =
     'Install and unlock a system keyring (GNOME Keyring / libsecret, or KWallet), then restart Cipherline. ' +
-    'On a desktop Chromium does not recognise, launching with --password-store=gnome-libsecret (or kwallet6) selects one.';
+    'On a desktop Chromium does not recognize, launching with --password-store=gnome-libsecret (or kwallet6) selects one.';
 
 export function keyProtectionNoticeCopy(level: KeyProtectionLevel, reason: KeyProtectionReason): KeyProtectionNoticeCopy | null {
     if (level === 'plaintext') {

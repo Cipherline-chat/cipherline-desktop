@@ -1007,3 +1007,30 @@
 
 :root[data-scheme="light"] .hd-hero { box-shadow: 0 6px 22px -14px rgb(var(--cl-lume-rgb) / .6); }
 @media (prefers-reduced-motion: reduce) { .hd-progress i { transition: none; } }
+
+/* ── Christmas (utils/christmas.ts, 24 to 26 December) ─────────────────────
+   Lights along the top of Home, and the motes turn into falling snow. */
+.hd-lights { position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 28px; pointer-events: none; }
+.hd-lights svg { display: block; overflow: hidden; }
+.hd-bulb { animation: hd-bulb 2.7s ease-in-out infinite alternate; }
+.hd-host[data-ambient="off"] .hd-bulb { animation: none; }
+@keyframes hd-bulb { from { opacity: .45; } to { opacity: 1; } }
+
+.hd-ambient--snow .hd-mote,
+:root[data-scheme="light"] .hd-ambient--snow .hd-mote {
+  top: -8px; bottom: auto; scale: 1.4;
+  background: radial-gradient(circle, rgb(240 248 255 / .95) 0%, rgb(220 236 255 / .5) 55%, transparent 75%);
+  animation-name: hd-snow;
+}
+:root[data-scheme="light"] .hd-ambient--snow .hd-mote {
+  background: radial-gradient(circle, rgb(108 142 190 / .7) 0%, rgb(108 142 190 / .35) 55%, transparent 75%);
+}
+@keyframes hd-snow {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0); }
+  12%  { opacity: .7; }
+  88%  { opacity: .7; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0px), 104cqh, 0); }
+}
+:root[data-cl-motion="idle"] .hd-bulb { animation: none; }
+:root[data-cl-occluded="on"] .hd-bulb:not(.sd-root *) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hd-bulb { animation: none; } }

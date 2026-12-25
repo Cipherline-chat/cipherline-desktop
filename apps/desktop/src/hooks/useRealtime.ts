@@ -1,5 +1,6 @@
 import { emitGiftUpdated } from '../components/billing/gifts/giftEvents';
 import { dispatchMiniappWs } from '../miniapps/runtime/wsBus';
+import { registerMiniappWsSender } from '../miniapps/runtime/presence';
 import { OWN_SLOT_CHANGED_EVENT } from '../utils/muteSync';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { liveTyping, liveReceipts, voiceStateBus, resetLiveEvents } from '../utils/liveEventStore';
@@ -1768,6 +1769,17 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         // back. ChatPane's per-chat effect ignores the result (it re-sends on
         // the next message/attention change, as before).
         return false;
+    }, []);
+
+    // In-chat apps say which app sessions are open (`miniapp:watch`, miniapps/runtime/presence.ts). An older server ignores it.
+    useEffect(() => {
+        registerMiniappWsSender((event, data) => {
+            const ws = wsRef.current;
+            if (ws?.readyState !== WebSocket.OPEN) return false;
+            ws.send(JSON.stringify({ event, data }));
+            return true;
+        });
+        return () => registerMiniappWsSender(null);
     }, []);
 
     /** `call:media_report` — MY camera / screen-share state in the call I'm

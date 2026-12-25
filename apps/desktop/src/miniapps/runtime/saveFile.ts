@@ -1,10 +1,15 @@
 /**
  * `ui.saveFile` (contract §9.8): an app offers plain data, the member picks the place in the system's own dialog. The router
  * asks for a click first and checks kind and size; the name is made safe here, and the app learns "saved" or not, never where.
+ *
+ * It writes the way every app file is written (`abilities/files/save.ts`, marked as from the internet). Only a host without
+ * the file bridge uses its plain save dialog, and only ever for these data kinds, with their own endings.
  */
 import { Miniapps } from '@cipherline/shared';
 import { MiniappError } from '../contract';
 import type { Handler } from '../bridge/router';
+import { nativeFiles } from '../abilities/files/native';
+import type { SaveFrom } from '../abilities/files/save';
 
 type SaveAs = NonNullable<Window['electronAPI']>['saveFileAs'];
 const saveAs = (): SaveAs | undefined => (typeof window === 'undefined' ? undefined : window.electronAPI?.saveFileAs);
@@ -13,7 +18,8 @@ const saveAs = (): SaveAs | undefined => (typeof window === 'undefined' ? undefi
 export const saveFileFeature = (): string[] => (saveAs() ? ['ui.saveFile'] : []);
 
 let open = false;
-export const saveFileHandlers: Record<string, Handler> = {
+/** `from`: the open frame the file comes from. */
+export const saveFileHandlers = (from: SaveFrom): Record<string, Handler> => ({
     'ui.saveFile': async p => {
         const save = saveAs();
         if (!save) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving files is not possible here');
@@ -24,10 +30,12 @@ export const saveFileHandlers: Record<string, Handler> = {
         open = true;
         try {
             const ext = Miniapps.SAVE_FILE_KINDS[mime];
-            const r = await save({ defaultPath: Miniapps.saveFileName(p.name as string, mime), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }, data);
+            const name = Miniapps.saveFileName(p.name as string, mime);
+            if (nativeFiles()) return { saved: await (await import('../abilities/files/save')).saveFromApp(from, name, data) };
+            const r = await save({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }, data);
             return { saved: !r.canceled };
         } catch {
             throw new MiniappError('MINIAPP_INTERNAL', 'the file could not be saved');
         } finally { open = false; }
     },
-};
+});

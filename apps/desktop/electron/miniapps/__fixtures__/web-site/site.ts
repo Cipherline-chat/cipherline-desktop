@@ -74,6 +74,14 @@ export async function startSite(dir: string, tmp: string, tell?: string[]): Prom
         if (p === '/slow') { setTimeout(() => send(html('slow', 'slow')), 1800); return; }
         // Good once, then it sends everybody to its sign-in page.
         if (p === '/turns') return turns++ === 0 ? send(html('turns', 'first time')) : go('https://club.org/login');
+        // For the picture on a card (contract §27).
+        if (p === '/blank') return send('<!doctype html><title>blank</title><body>');
+        if (p === '/banner') return send(html('banner', `<div style="height:300px;background:#287"></div><div style="position:fixed;inset:120px 80px;background:#fff;border:4px solid #000;font-size:32px">We use cookies. Accept all to continue.</div>`));
+        // Red where anything from an earlier view is there to be seen, green where the view is new.
+        if (p === '/mine') return send(html('mine', `<div id=d style="position:fixed;inset:0"></div><div style="position:fixed;left:40px;top:40px;width:200px;height:200px;background:#000"></div><script>const t=localStorage.getItem('t')||document.cookie.includes('t=');d.style.background=t?'#e00':'#0a0';addEventListener('input',e=>{localStorage.setItem('t','1');document.cookie='t=1';d.style.background='#e00'},true)</script><input style="position:fixed;left:40px;top:300px;width:300px;height:40px;z-index:2">`));
+        // Draws, then never finishes loading.
+        if (p === '/forever') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.write('<!doctype html><title>f</title><body><div style="height:300px;background:#46c"></div><div style="height:300px;background:#c64"></div>' + ' '.repeat(4096)); return; }
+        if (p === '/hopok') { const n = Number(u.searchParams.get('n') ?? 0); return n > 0 ? go(`/hopok?n=${n - 1}`) : go('/rich'); }
         if (p === '/hang') return send('<script>setTimeout(()=>{for(;;);},300)</script>hang');
         return send(html(p, `<h1>${host}${p}</h1><p>Opening hours</p>`));
     });

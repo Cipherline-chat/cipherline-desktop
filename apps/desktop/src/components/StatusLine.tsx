@@ -1,4 +1,6 @@
 import React from 'react';
+import { useAppStatusDetail } from '../miniapps/abilities/status/view';
+import { AppTile } from '../miniapps/ui/AppIdentity';
 import { customStatusLabel, parseStatusEmoji, statusLineModel } from '../utils/customStatus';
 import type { FriendStatusEntry } from '../utils/userStatusModel';
 import { personalStatusEmoji } from './personalStatusEmoji';
@@ -49,7 +51,9 @@ interface StatusLineProps {
  * it, truncated, with the full text as the tooltip.
  */
 export const StatusLine: React.FC<StatusLineProps> = ({ entry, className, style, userId, animate = false, iconSize = 12, renderGame, fallback = null }) => {
-    const m = statusLineModel(entry);
+    // An app's status: its lines open here for members who can use the app.
+    const detail = useAppStatusDetail(userId, entry?.current_game_detail);
+    const m = statusLineModel(entry && detail !== entry.current_game_detail ? { ...entry, current_game_detail: detail } : entry);
     // "Listening to ..." (friends only, utils/integrations/listening.ts) ranks like a
     // game but below one: a game wins the line; with a custom status, a small note
     // sits beside it as the controller does. Surfaces that keep the game OFF this
@@ -77,6 +81,16 @@ export const StatusLine: React.FC<StatusLineProps> = ({ entry, className, style,
         return <>{fallback}</>;
     }
     if (m.kind === 'game') {
+        // An app's status (apps contract §38): its icon and "In <app>", wherever a game would show.
+        const appId = entry?.current_game_detail?.app;
+        if (appId && (!renderGame || renderGame('') !== null)) {
+            return (
+                <span className={['flex items-center gap-1 min-w-0 max-w-full', className ?? ''].filter(Boolean).join(' ')} style={style} title={m.gameTooltip ?? undefined}>
+                    <AppTile appId={appId} name={m.game!} size={iconSize} className="shrink-0" />
+                    <span className="truncate min-w-0">{t('In {app}', { app: m.game })}</span>
+                </span>
+            );
+        }
         // The tooltip carries the Rich Presence lines (round, score) when shared.
         // One line, ellipsis when it does not fit (owner, 2026-11-20: a long title wrapped in the
         // member list). `block` because overflow/text-overflow do nothing on an inline box;

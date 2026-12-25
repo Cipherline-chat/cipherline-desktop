@@ -2,7 +2,8 @@
 //! Rules and crypto are `cl_host::staging_lock`.
 //!
 //! Enforced in packaged (release) builds, as in Electron; a dev build is never locked.
-//! A packaged staging build (not a production one, `update::PROD_BUILD`):
+//! Every release build refuses the staging channel while locked. A packaged staging build
+//! (not a production one, `update::PROD_BUILD`) also locks the whole app:
 //! the page shows its full-screen unlock until this device has passed the check once.
 //! The remembered unlock is a vault entry bound to the shipped verifier (the page
 //! cannot read or write it).
@@ -14,9 +15,11 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 type Shared = Arc<Mutex<cl_host::bridge::Engine>>;
 
-/// Packaged staging builds only: a production build (`CL_NEXT_CHANNEL=latest`,
-/// `cl_host::update::PROD_BUILD`) is for everyone and is never locked.
-const ENFORCED: bool = !cfg!(debug_assertions) && !cl_host::update::PROD_BUILD;
+/// Release builds: the staging channel needs the password.
+const ENFORCED: bool = !cfg!(debug_assertions);
+/// Only a staging build locks the app itself: a production build (`CL_NEXT_CHANNEL=latest`,
+/// `cl_host::update::PROD_BUILD`) is for everyone.
+const STAGING_BUILD: bool = ENFORCED && !cl_host::update::PROD_BUILD;
 static UNLOCKED: AtomicBool = AtomicBool::new(false);
 static LOADED: AtomicBool = AtomicBool::new(false);
 static ATTEMPTS: LazyLock<Mutex<AttemptLimiter>> = LazyLock::new(Default::default);
@@ -27,7 +30,7 @@ fn now_ms() -> u64 {
 
 /// `isStagingUnlocked`, loading the remembered marker on first use. Any problem
 /// reading it means "locked"; it never blocks.
-fn unlocked(engine: &Shared) -> bool {
+pub fn unlocked(engine: &Shared) -> bool {
     if !ENFORCED {
         return true;
     }
@@ -43,13 +46,13 @@ fn unlocked(engine: &Shared) -> bool {
 fn status(engine: &Shared) -> Value {
     json!({
         "enforced": ENFORCED,
-        "isStagingBuild": ENFORCED,
+        "isStagingBuild": STAGING_BUILD,
         "unlocked": unlocked(engine),
         "retryAfterMs": ATTEMPTS.lock().unwrap().retry_after_ms(now_ms()),
     })
 }
 
-pub fn action(engine: &Shared, action: &str, args: &[Value]) -> Option<Result<Value, String>> {
+pub fn action(app: &tauri::AppHandle, engine: &Shared, action: &str, args: &[Value]) -> Option<Result<Value, String>> {
     Some(match action {
         "stagingLockStatus" => Ok(status(engine)),
         "stagingUnlock" => {
@@ -86,6 +89,8 @@ pub fn action(engine: &Shared, action: &str, args: &[Value]) -> Option<Result<Va
                     let _ = e.vault.delete(STAGING_UNLOCK_STORE_KEY);
                 }
                 cl_host::hlog!("staging lock: staging access locked again");
+                // Electron: forgetting the password also goes back to the Stable channel.
+                crate::update_host::set_channel(app, engine, "latest");
             }
             Ok(status(engine))
         }

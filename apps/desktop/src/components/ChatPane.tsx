@@ -1,4 +1,8 @@
 import { rememberInviteSecretFromUrl } from '../utils/inviteKeySecret';
+import type { Miniapps } from '@cipherline/shared';
+import { appChatFiles, appChatOffText, appChatOfChannel, channelLabel } from '../utils/appChatRules';
+import { AppChatHeaderContext } from '../miniapps/appChat';
+import { AppTile } from '../miniapps/ui/AppIdentity';
 import { groupPredecessor } from '../utils/messageGrouping';
 import { useReadReceipts, useTypingUsers } from '../utils/liveEventStore';
 import secureLocalStore from '../utils/secureLocalStore';
@@ -15,7 +19,7 @@ import { draftKey } from '../utils/composerDrafts';
 import { freeTierTooLargeDetail } from '../utils/uploadLimitCopy';
 import { uploadQuotaRefusal } from '../utils/uploadQuotaRefusal';
 import { backlogPartialNotice } from '../utils/backlogFull';
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
+import React, { useContext, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { playIco } from '../utils/clPhysics';
 // Voice notes (docs/plans/voice-notes.md): the composer's mic, the recording bar, and the labels.
 import VoiceRecorderBar from './voice/VoiceRecorderBar';
@@ -223,6 +227,8 @@ import { ChannelRoleMenus } from './server/community/ChannelRoleMenus';
 import { GiftCardEmbed } from './billing/gifts/GiftCardEmbed';
 import { MiniappCardView } from '../miniapps/cards/MiniappCardView';
 import { AppLinkChip, AppLinkText } from '../miniapps/cards/AppLinkChip';
+import { takeSharedFiles } from '../miniapps/abilities/files/share';
+import { useAppsForMessage } from '../miniapps/abilities/message/useAppsForMessage';
 import { SafetyNumberEmbed } from './SafetyNumberEmbed';
 import { settledSafetyCardIds } from '../utils/safetyNumberEmbed';
 import { shareOwnContactCode, type ShareOwnCodeOutcome } from '../utils/ownContactCode';
@@ -257,7 +263,7 @@ import {
     Settings, Bell, BellDot, BellOff, LogOut, Hash,
     AlertTriangle, RotateCcw, Image as ImageIcon,
     Play, FileText, Flag, HelpCircle, Copy, Download, Volume2,
-    ArrowBigUp, Square, Palette, Mic,
+    ArrowBigUp, Square, Palette, Mic, Info,
 } from "lucide-react";
 import { PanelToggleButton, ChatHeaderSearch } from './server/ChatHeaderPanelControls';
 import '../styles/member-groups.css';
@@ -337,6 +343,7 @@ import { cardStylePostingGate } from '../utils/cardStyle/cardStyleGate';
 import { CardStyleDialog } from './messageCard/CardStyleDialog';
 import { ComposerCardSurface } from './messageCard/ComposerCardSurface';
 import { useMessageColumnWidth } from './messageCard/messageColumn';
+import { useNarrowerThan } from '../hooks/useNarrowerThan';
 import { useMessageStylesMode, useCardStyleLibrary, isShownPlain, setShownPlain, useShownPlainVersion } from '../hooks/useCardStylePrefs';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { buildAttachmentInitiateBody } from '../utils/attachmentInitiate';
@@ -1539,6 +1546,9 @@ interface ChatPaneProps {
         slowmode_seconds?: number;
         /** Age-restricted (NSFW) channel. */
         age_restricted?: boolean;
+        kind?: string;
+        /** An app channel's chat: what its maker gave it (contract §2.1). */
+        miniapp_chat?: Miniapps.AppChat;
     } | null;
     /** Fires (via useRealtime → Dashboard) when a moderator adds, renames, or
      *  deletes one of this channel's server's custom emojis. Refetches
@@ -1702,6 +1712,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         ? { roleIds: [] as string[], roles: [] as Array<{ role_id: string; name: string; color: number }>, serverId: activeChannel.server_id }
         : undefined;
     const toast = useToast();
+    // Apps that take a message (contract §40): the "Apps" row of a server channel message's menu.
+    const [appsForMessage, keepForApps] = useAppsForMessage(token, activeChannel);
     // One playing link embed (YouTube / inline video) per chat view (components/embeds/embedPlayback).
     const embedPlaybackScope = useMemo(() => new PlaybackScope(), []);
     // "Message yourself": a one-member DM. Derived from the chat's own shape
@@ -2043,7 +2055,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // pool (rule 3 doesn't apply) and it stays factual. Naming the other person
     // is local data the client already holds; nothing is revealed or
     // transmitted by rendering it (rule 8).
-    const emptyChatCopy = activeChannel
+    const emptyChatCopy = activeChannel?.kind === 'app'
+        ? { title: i18n.t('No messages yet'), sub: i18n.t('Talk to the people in {app}.', { app: activeChannel.name }) }
+        : activeChannel
         ? {
             title: i18n.t('#{activeChannelName} is empty', { activeChannelName: activeChannel.name }),
             sub: i18n.t('First message sets the tone. It’s encrypted either way.'),
@@ -2169,6 +2183,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
         return seed;
     });
+    useEffect(() => { keepForApps(messages, objectUrls); }, [keepForApps, messages, objectUrls]);
     /** msgId → attachment id for every URL this pane holds in the media cache. */
     const heldMediaRef = useRef<Map<string, string>>(new Map());
     const paneMountedRef = useRef(true);
@@ -2765,8 +2780,25 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     /** User can attach files / GIFs in this channel. */
     const canAttach      = (!isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.ATTACH_FILES)) && !postBlockReason;
+    // An app's own chat holds what its maker gave it (contract §2.1): what is left out is not offered, and a file that
+    // arrives another way (paste, drop, an app's share) is turned down with the reason.
+    const appChat = appChatOfChannel(activeChannel);
+    const appChatHeader = useContext(AppChatHeaderContext);
+    // What this app's chat leaves out, said on the line above the message box: it goes on the next typing, or by itself.
+    const [offLine, setOffLine] = useState<{ text: string } | null>(null);
+    useEffect(() => {
+        if (!offLine) return;
+        const timer = window.setTimeout(() => setOffLine(null), 6000);
+        return () => window.clearTimeout(timer);
+    }, [offLine]);
+    useEffect(() => { setOffLine(null); }, [activeChannel?.channel_id]);
+    const allowedFiles = (files: File[]): File[] => {
+        const { ok, why } = appChatFiles(filterUploadableFiles(files), appChat);
+        if (why) setOffLine({ text: i18n.t('Not sent. {why}', { why }) });
+        return ok;
+    };
     /** User can add emoji reactions in this channel. */
-    const canReactServer = (!isServerChannel || channelPermissions === undefined
+    const canReactServer = (appChat?.reactions ?? true) && (!isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.ADD_REACTIONS))
                            // Rules not accepted / rules held: no reactions. A timeout or hold keeps its own aria-disabled buttons (modPause).
                            && !(isServerChannel && (rulesAccept.needsAccept || !!rulesHold.text));
@@ -2827,6 +2859,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const composerCard = cardGate.allowed && canSend && cardOverride ? resolveCard(cardOverride.style, composerCardMode(cardCtx)) : null;
     /** The widest a posted card gets: the feed's message column (the preview wraps where the message will). */
     const composerCardColumnW = useMessageColumnWidth(feedRef, !!composerCard);
+    /** A chat beside an app: the buttons move together so there is room for words. */
+    const composerTight = useNarrowerThan(feedRef, 400);
     /** Whether the current input text contains a URL. Uses a non-global clone of
      *  URL_REGEX to avoid the stateful-lastIndex pitfall when using .test(). */
     const hasUrlInInput = useMemo(
@@ -2919,9 +2953,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      *  scroll-to-top "load earlier" must not prepend rows under it. */
     const jumpScrollUntilRef = useRef(0);
 
+    const gifsOffRef = useRef(false);
+    useEffect(() => { gifsOffRef.current = appChatOfChannel(activeChannel)?.gifs === false; }, [activeChannel]);
     // Listen for global keybind events dispatched by Dashboard
     useEffect(() => {
         const onToggleGif = () => {
+            // Asked for by its key in an app's chat without GIFs: say why nothing opens.
+            if (gifsOffRef.current) { setOffLine({ text: i18n.t('Not sent. {why}', { why: appChatOffText(['gifs']) }) }); return; }
             setShowGifPicker(prev => {
                 if (!prev) setGifAnchorRect(gifButtonRef.current?.getBoundingClientRect() ?? null);
                 setShowInputEmojiPicker(false);
@@ -3063,7 +3101,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const blockedByLinkRule = composerRules.note?.linkBlocked === true;
     const linkPreviews = useComposerEmbeds(
         inputText,
-        hasUrlInInput && !blockedByEmbed && !blockedByLinkRule && linkPreviewsEnabled() && typeof window !== 'undefined' && !!window.electronAPI?.unfurlLink,
+        hasUrlInInput && !blockedByEmbed && !blockedByLinkRule && linkPreviewsEnabled() && (appChat?.link_previews ?? true) && typeof window !== 'undefined' && !!window.electronAPI?.unfurlLink,
     );
     // The SENDER's roles for receiver-side exemptions come from the member store, never the viewer's own roles.
     const senderRoleIds = useCallback((uid: string) => {
@@ -4559,6 +4597,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      */
     const handleComposerChange = (val: string, { plain, caret }: { plain: string; caret: number }) => {
         setInputText(val);
+        setOffLine(null);
         if (suppressTriggersRef.current) return;
 
         // Write-then-erase egg: remember the longest this draft ever got, and
@@ -4813,8 +4852,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         return ok;
     };
 
+    // A file a member shared here from an app (§32) is attached like a dropped one; they press Send.
+    useEffect(() => takeSharedFiles(activeChannel?.channel_id, (files) => {
+        if (!canAttach) { toast.push({ kind: 'warning', title: i18n.t('No permission'), message: i18n.t('You don\'t have permission to attach files in this channel.') }); return; }
+        const ok = allowedFiles(files);
+        if (ok.length) setStagedFiles(prev => [...prev, ...ok]);
+    }), [activeChannel?.channel_id, canAttach, appChat?.files, appChat?.pictures]); // eslint-disable-line react-hooks/exhaustive-deps
+
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = filterUploadableFiles(Array.from(e.target.files || []));
+        const files = allowedFiles(Array.from(e.target.files || []));
         if (files.length === 0) {
             if (fileInputRef.current) fileInputRef.current.value = '';
             return;
@@ -4858,7 +4904,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             });
             return;
         }
-        const files = filterUploadableFiles(Array.from(e.dataTransfer.files));
+        const files = allowedFiles(Array.from(e.dataTransfer.files));
         if (files.length === 0) return;
         setStagedFiles(prev => [...prev, ...files]);
         setTimeout(() => inputRef.current?.focus(), 0);
@@ -4915,7 +4961,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 });
                 return true;
             }
-            const files = filterUploadableFiles(raw);
+            const files = allowedFiles(raw);
             if (files.length > 0) setStagedFiles(prev => [...prev, ...files]);
             return true;
         }
@@ -7299,6 +7345,29 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * goes through the shared `canPinInThisChat` computed once above.
      */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
+    /** The "Apps" row of a message's menu (contract §40). */
+    const appsRow = (msg: any) => appsForMessage(msg, {
+            messages,
+            objectUrls,
+            myUserId: user?.user_id ?? myUserId,
+            authorOf: (m) => {
+                const imported = importedAuthorView(m as never);
+                if (imported?.kind === 'unclaimed') return { userId: null, name: imported.name };
+                const userId = imported?.kind === 'claimed' ? imported.userId : m.sender_user_id ?? null;
+                return { userId, name: senderDisplayName({ ...m, sender_user_id: userId } as never, {
+                    inServerChannel: true, nicknames: serverMemberNicknames, userIdToUsername, deviceToUsername,
+                    myUserId: user?.user_id, myUsername: user?.username, myDeviceIds,
+                }) };
+            },
+            expiresAt: (m) => {
+                if (serverSavedIds.includes(m.id!) || pinnedMsgIds.includes(m.id!)) return null;
+                const sent = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(m.timestamp || '');
+                const att = m.content?.type === 'attachment' ? m.content.attachment_id as string : undefined;
+                return att ? getEffectiveAttachExpiryAt(att, sent) : getEffectiveMsgExpiryAt(m.id!, sent, m.content?.type === 'klipy_gif');
+            },
+            notice: (words) => toast.push({ kind: 'info', message: words }),
+        });
+
     const handleContextMenu = (e: React.MouseEvent, msg: any) => {
         e.preventDefault();
         // Right-click does not reliably move focus on every platform; focus
@@ -7537,6 +7606,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 onSelect: () => downloadAttachment(msg),
             });
         }
+        const appsItem = appsRow(msg);
+        if (appsItem) utilGroup.push(appsItem);
         groups.push(utilGroup);
 
         // ── Author ────────────────────────────────────────────────────────────
@@ -7856,7 +7927,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // composer's full width like a message in the feed. DOM order = visual order = tab order.
     const composerLeftControls = (
         <>
-            {canAttach && canSend && (
+            {canAttach && canSend && (!appChat || appChat.files || appChat.pictures) && (
                 <button ref={clipRef} type="button" className="cmp-ico" onClick={() => fileInputRef.current?.click()} disabled={sending || cooldownSecs > 0} title={i18n.t('Attach File')}>
                     <Paperclip className="w-[18px] h-[18px]" />
                 </button>
@@ -7935,7 +8006,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             <div className="h-[54px] border-b border-cl-border bg-cl-deep flex flex-row items-center justify-between px-4 shrink-0 z-20 w-full">
                 {activeChannel ? (
                     /* ── Server channel header ─────────────────────────── */
-                    <div className="flex items-center gap-3 max-w-[60%] min-w-0">
+                    <div className={`flex items-center gap-3 min-w-0 ${appChatHeader ? 'flex-1' : 'max-w-[60%]'}`}>
+                        {appChatHeader ? <AppTile appId={appChatHeader.appId} name={appChatHeader.name} size={32} /> : (
                         <div className="w-10 h-10 rounded-xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center shrink-0">
                             {activeChannel.icon_name ? (
                                 <ChannelIconRenderer name={activeChannel.icon_name} size={20} className="text-cl-lume-text" />
@@ -7945,9 +8017,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 <Hash className="w-5 h-5 text-cl-lume-text" />
                             )}
                         </div>
+                        )}
                         <div className="flex flex-col gap-0 min-w-0">
                             <h3 className="text-[var(--cl-text)] text-[15px] truncate leading-tight m-0 font-display flex items-center gap-1.5">
-                                <span className="truncate cl-chan-headname">{activeChannel.name}</span>
+                                <span className="truncate cl-chan-headname">{activeChannel.kind === 'app' ? channelLabel(activeChannel) : activeChannel.name}</span>
                                 {activeChannel.age_restricted && (
                                     <span className="cl-chan-chip shrink-0" title={i18n.t('Age-restricted channel (18+)')} data-testid="age-chip">18+</span>
                                 )}
@@ -8015,7 +8088,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 if (dmGame) {
                                     return (
                                         <p className="text-[12px] text-cl-muted truncate leading-tight m-0 mt-0.5">
-                                            {i18n.t('Playing {dmGame}', { dmGame })}
+                                            {friendStatuses?.[activeChat.other_user_id!]?.current_game_detail?.app ? i18n.t('In {app}', { app: dmGame }) : i18n.t('Playing {dmGame}', { dmGame })}
                                         </p>
                                     );
                                 }
@@ -8163,6 +8236,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         >
                             <Pin className="w-5 h-5" />
                         </ClButton>
+                        {appChatHeader ? (
+                            <ClButton icon variant="ghost" onClick={appChatHeader.close} tooltip={i18n.t('Close this chat')} ariaLabel={i18n.t('Close this chat')}>
+                                <X className="w-5 h-5" />
+                            </ClButton>
+                        ) : (<>
                         {headerSearch && (
                             <ChatHeaderSearch
                                 channelId={activeChannel.channel_id}
@@ -8186,6 +8264,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         {rightPanelToggle && (
                             <PanelToggleButton open={rightPanelToggle.open} onToggle={rightPanelToggle.onToggle} />
                         )}
+                        </>)}
                     </>) : (
                     /* 3-dot More menu — items built fresh on each open so all
                         the context-aware state (friendStatus, isMuted, pin counts,
@@ -8490,7 +8569,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     some, is the gap row rendered above the first message.) */}
                 {isServerChannel && historyStart && !pagination.hasMore && !chatSearch.trim() && messages.length > 0 && !keyWait.holdList && (
                     <div className="text-center text-[11px] select-none" style={{ color: 'var(--cl-faint)', margin: '4px 0 14px' }}>
-                        {(activeChannel?.name ? i18n.t('This is the beginning of #{activeChannelName}.', { activeChannelName: activeChannel.name }) : i18n.t('This is the beginning of this channel.'))}</div>
+                        {(activeChannel?.kind === 'app' ? i18n.t('This is the beginning of the {app} chat.', { app: activeChannel.name }) : activeChannel?.name ? i18n.t('This is the beginning of #{activeChannelName}.', { activeChannelName: activeChannel.name }) : i18n.t('This is the beginning of this channel.'))}</div>
                 )}
 
                 {/* Search runs over the messages loaded on this device (they are
@@ -8558,7 +8637,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <MascotEmpty size={56} {...(isServerChannel && activeChannel && !composerReplaced && channelPermissions !== undefined && !(channelPermissions & Permissions.SEND_MESSAGES)
                                 // A read-only channel (#rules, #announcements, a role picker): "First message sets the tone" invited a newcomer to
                                 // post where they cannot, right above "You can't send messages here".
-                                ? { title: i18n.t('Nothing posted in #{activeChannelName} yet', { activeChannelName: activeChannel.name }), sub: i18n.t('Only staff can post in this channel.') }
+                                ? { title: activeChannel.kind === 'app' ? i18n.t('No messages yet') : i18n.t('Nothing posted in #{activeChannelName} yet', { activeChannelName: activeChannel.name }), sub: i18n.t('Only staff can post in this channel.') }
                                 : emptyChatCopy)} />
                         </div>
                     )
@@ -9791,7 +9870,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                                 return (
                                                                     <ServerInviteEmbed
                                                                         key={i}
-                                                                        code={code}
+                                                                        code={code} mine={isMe}
                                                                         token={token}
                                                                         servers={servers}
                                                                         onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)}
@@ -9945,13 +10024,23 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         <ServerInviteEmbed
                                             code={msg.content.code}
                                             token={token}
+                                            mine={isMe}
                                             servers={servers}
                                             onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)}
                                             onOpenInvite={onInviteCodeClick}
                                         />
                                     ) : (msg.content as { type?: string } | undefined)?.type === 'miniapp_card' ? (
                                         // In-chat app card (miniapps/cards): re-validated by the view; the button opens the app channel.
-                                        <MiniappCardView content={msg.content} serverId={activeChannel?.server_id ?? null} />
+                                        <MiniappCardView
+                                            content={msg.content} serverId={activeChannel?.server_id ?? null}
+                                            player={{
+                                                mine: isMe,
+                                                name: (isMe ? user?.username : (msg.sender_user_id ? userIdToUsername[msg.sender_user_id] : deviceToUsername[msg.sender_device_id])) || i18n.t('Someone'),
+                                                avatar: msg.sender_user_id ? <EncryptedAvatar attachmentId={userIdToAvatar[msg.sender_user_id] ?? null} userId={msg.sender_user_id} token={token} className="w-5 h-5" fallbackSize={11} bypassFriendGate disableClickProfile /> : undefined,
+                                            }}
+                                            // In a DM or group chat, someone outside the game's server gets its invite (owner 2026-12-20).
+                                            renderInvite={(code, app) => <ServerInviteEmbed code={code} app={app} mine={isMe} token={token} servers={servers} onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)} onOpenInvite={onInviteCodeClick} />}
+                                        />
                                     ) : msg.content?.type === 'pro_gift' ? (
                                         // Gift id only; the card fetches the gift's real state from
                                         // the buyer/recipient-only API read (contentValidation.ts
@@ -10366,7 +10455,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             return (
                                 <CrossReplyChip
                                     reply={r}
-                                    channelName={src ? `#${src.name}` : null}
+                                    channelName={src ? channelLabel(src) : null}
                                     canSendHere={!!crossReply && canReplyHere}
                                     onCancel={() => { setReplyingId(null); if (canReplyHere) setTimeout(() => inputRef.current?.focus(), 0); }}
                                     onJumpToSource={() => (crossReply ? openCrossReply(r.channelId, r.messageId) : jumpToMessage(r.messageId))}
@@ -10405,7 +10494,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <RulesGateLine changed={earlyComposerState.changed} onOpen={() => { openServerPage({ serverId: rulesServerId, page: 'guide', focus: 'rules' }); }} />
                         )}
                         {(earlyComposerState.kind === 'timeout' || earlyComposerState.kind === 'hold' || earlyComposerState.kind === 'lockdown' || earlyComposerState.kind === 'paused' || earlyComposerState.kind === 'update') && (
-                            <ComposerStateBar state={earlyComposerState} channelName={activeChannel?.name ?? ''} totalMs={timeoutTotalMs} serverId={rulesServerId} serverName={rulesServerName}
+                            <ComposerStateBar state={earlyComposerState} channelName={activeChannel?.name ?? ''} appChat={activeChannel?.kind === 'app'} totalMs={timeoutTotalMs} serverId={rulesServerId} serverName={rulesServerName}
                                 actions={{
                                     onRules: rulesAccept.card ? () => setRulesDialogOpen(true) : undefined,
                                     onUpdate: () => { void window.electronAPI?.checkForUpdatesNow?.(); toast.push({ kind: 'info', title: i18n.tDynamic(UPDATE_TITLE), message: i18n.t('Checking for an update…') }); },
@@ -10477,7 +10566,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             )}
 
                             {/* Slowmode: a calm hint above the live composer; the draft stays editable, Send's ring counts down. */}
-                            {activeChannel && slowLeftMs > 0 && <SlowmodeHint channelName={activeChannel.name} leftMs={slowLeftMs} />}
+                            {activeChannel && slowLeftMs > 0 && <SlowmodeHint channelName={activeChannel.name} appChat={activeChannel.kind === 'app'} leftMs={slowLeftMs} />}
 
                             {/* Rate-limit warning strip */}
                             {cooldownSecs > 0 && (
@@ -10528,10 +10617,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 />
                             )}
 
+                            {offLine && (
+                                <div className="ms ms-hint" role="status" data-testid="app-chat-off">
+                                    <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <div><span className="ms-hint__tail">{offLine.text}</span></div>
+                                </div>
+                            )}
+
                             <form
                                 ref={composerFormRef}
                                 onSubmit={handleSendAll}
                                 className="cl-composer"
+                                data-tight={composerTight || undefined}
+                                data-words={(composerTight && inputText.trim() !== '') || undefined}
                                 data-card-preview={composerCard ? '' : undefined}
                                 style={{
                                     position: 'relative',
@@ -10600,7 +10698,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         mode="claim"
                                         author={claimDialog}
                                         token={token}
-                                        channelName={(cid) => { const c = serverChannels?.find(x => x.channel_id === cid); return c ? `#${c.name}` : null; }}
+                                        channelName={(cid) => { const c = serverChannels?.find(x => x.channel_id === cid); return c ? channelLabel(c) : null; }}
                                         onOpenMessage={requestOpenImportedMessage}
                                         onClose={() => { setClaimDialog(null); unclaimedReturnFocus.current?.focus?.(); }}
                                     />
@@ -10922,12 +11020,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         })(),
                                         document.body
                                     )}
-                                    {canAttach && canSend && (
+                                    {canAttach && canSend && (appChat?.gifs ?? true) && (
                                         <button
                                             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
                                             ref={gifButtonRef as any}
                                             type="button"
-                                            className="cmp-ico"
+                                            className="cmp-ico cmp-extra"
                                             onClick={() => {
                                                 if (!showGifPicker) {
                                                     setGifAnchorRect(gifButtonRef.current?.getBoundingClientRect() ?? null);
@@ -10941,7 +11039,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '-0.02em' }}
                                         >GIF</button>
                                     )}
-                                    {showGifPicker && (
+                                    {showGifPicker && (appChat?.gifs ?? true) && (
                                         <GifPicker
                                             anchorRect={gifAnchorRect}
                                             onGifSelect={async (file) => {
@@ -10982,11 +11080,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onClose={() => { pickerJustClosedRef.current = true; setShowGifPicker(false); }}
                                         />
                                     )}
-                                    {canSend && !postBlockReason && (
+                                    {canSend && !postBlockReason && (appChat?.stickers ?? true) && (
                                         <button
                                             ref={stickerButtonRef}
                                             type="button"
-                                            className="cmp-ico"
+                                            className="cmp-ico cmp-extra"
                                             onClick={() => {
                                                 // Opening it: load the label model now, while the user browses, so
                                                 // the first sticker's label does not start with a cold model load.
@@ -11068,7 +11166,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onClose={() => { pickerJustClosedRef.current = true; setShowInputEmojiPicker(false); }}
                                         />
                                     )}
-                                    {canSend && canAttach && !editingId && (() => {
+                                    {canSend && canAttach && !editingId && (appChat?.voice ?? true) && (() => {
                                         // Voice note: just left of Send. Same gates as the attach button
                                         // (ATTACH_FILES, can send, not mid-send / cooldown), plus: not in a
                                         // call on this device, not while slowmode is counting down. The
@@ -11081,7 +11179,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         return (
                                             <button
                                                 type="button"
-                                                className="cmp-ico cmp-mic"
+                                                className="cmp-ico cmp-mic cmp-extra"
                                                 onClick={() => { if (!why && !sending) { setShowGifPicker(false); setShowInputEmojiPicker(false); setStickerAnchorRect(null); setVoiceOpen(true); } }}
                                                 aria-disabled={why || sending ? true : undefined}
                                                 disabled={voiceOpen}

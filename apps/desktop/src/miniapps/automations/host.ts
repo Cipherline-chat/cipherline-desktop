@@ -35,7 +35,7 @@ async function readList(d: AutomationHostDeps): Promise<AutomationListView | nul
         const status = (e as { response?: { status?: number } }).response?.status;
         if (status === 403 || status === 404) return null;
         if (status === 429) throw new MiniappError('MINIAPP_RATE_LIMITED', 'asked too often');
-        throw new MiniappError('MINIAPP_OFFLINE', 'could not reach the server');
+        throw new MiniappError(status === undefined ? 'MINIAPP_OFFLINE' : 'MINIAPP_INTERNAL', 'could not read the automations');
     }
 }
 

@@ -40,6 +40,8 @@ export interface WebSlotDeps {
     /** Tests only: resolver and ports of the proxy, and a session hook (local certificates). */
     proxy?: { resolve?: (h: string) => Promise<{ ip: string; port?: number }>; ports?: number[]; connectTimeoutMs?: number };
     prepareSession?: (s: Session) => void | Promise<void>;
+    /** A view nobody sees, to take a picture of (snapshot.ts): it lies under the app's own view at this size. */
+    behind?: { width: number; height: number };
 }
 
 const GUARD_WORLD = 'cl-web-guard';
@@ -98,6 +100,8 @@ export class WebSlot {
     private pressAge: number | null = null;
     private typed = false;
     private usedSent = 0;
+    /** For each address this view came to by itself: was it a link somebody pressed, or something the page did? */
+    private clicked = new Map<string, boolean>();
     private sessions = new Set<string>(['']);
     private scriptIds = new Map<string, string>();
     private timers: NodeJS.Timeout[] = [];
@@ -143,7 +147,7 @@ export class WebSlot {
         const view = new this.d.WebContentsView({
             webPreferences: {
                 session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false, nodeIntegrationInWorker: false, webviewTag: false, webSecurity: true, allowRunningInsecureContent: false,
-                plugins: false, experimentalFeatures: false, spellcheck: false, disableDialogs: true, safeDialogs: true, autoplayPolicy: this.opt.sound ? 'no-user-gesture-required' : 'document-user-activation-required', navigateOnDragDrop: false, devTools: false, backgroundThrottling: true,
+                plugins: false, experimentalFeatures: false, spellcheck: false, disableDialogs: true, safeDialogs: true, ...(this.d.behind ? { focusOnNavigation: false } : {}), autoplayPolicy: this.opt.sound ? 'no-user-gesture-required' : 'document-user-activation-required', navigateOnDragDrop: false, devTools: false, backgroundThrottling: true,
                 disableBlinkFeatures: BLINK_OFF,
             },
         });
@@ -157,7 +161,11 @@ export class WebSlot {
         this.guardContents(wc);
         await this.attach(wc);
         if (this.gone || !this.view) return;
-        this.window.contentView.addChildView(view);
+        if (this.d.behind) {
+            this.window.contentView.addChildView(view, 0); // lowest: Cipherline's own view is drawn over all of it
+            view.setBounds({ x: 0, y: 0, ...this.d.behind });
+            view.setVisible(true); this.hiddenSince = null;
+        } else this.window.contentView.addChildView(view);
         this.timers.push(setInterval(() => this.watch(), 5000));
         this.load(this.opt.url);
     }
@@ -291,6 +299,9 @@ export class WebSlot {
         wc.on('before-input-event', (e, k) => {
             const key = { key: k.key, control: k.control, meta: k.meta, alt: k.alt, shift: k.shift };
             if (k.key === 'Escape' && k.type === 'keyDown') { if (!this.owner.isDestroyed()) this.owner.focus(); this.emit({ slot: this.id, type: 'escape' }); if (this.opt.input !== 'full') e.preventDefault(); return; }
+            // Alt+Left / Alt+Right / Alt+Home, as in a browser, where this page may be moved around in.
+            const move = k.alt && !k.control && !k.meta && !k.shift ? ({ ArrowLeft: 'back', ArrowRight: 'forward', Home: 'start' } as const)[k.key as 'Home'] : undefined;
+            if (move && this.opt.input === 'full' && this.opt.links !== 'page') { e.preventDefault(); if (k.type === 'keyDown') this.go(move); return; }
             if (!keyAllowed(this.opt.input, key)) { e.preventDefault(); return; }
             if (k.type !== 'keyDown') return;
             this.used();
@@ -331,6 +342,9 @@ export class WebSlot {
 
     private leaves(): void { this.pressAge = this.press === null ? null : Date.now() - this.press; }
     private follow(url: string): void {
+        const u = webUrl(url);
+        if (u) this.clicked.set(u.href, this.reason !== 'form' && this.pressAge !== null && this.pressAge >= 0 && this.pressAge <= WebLimits.PRESS_MS);
+        if (this.clicked.size > 200) this.clicked.delete(this.clicked.keys().next().value as string);
         const out = presentedUrl(url, { link: this.reason !== 'form', press_ms: this.pressAge, typed: this.typed }, this.opt.sites);
         this.reason = 'other';
         if (out) this.emit({ slot: this.id, type: 'followed', url: out });
@@ -471,6 +485,26 @@ export class WebSlot {
         const u = webUrl(url);
         return u && this.decide(url, 'open').ok && !accountKind(u) ? u.href : null;
     }
+
+    /**
+     * `web.pickStart`: the address on screen and what is known about how it came to be, for the warnings Cipherline shows
+     * before an app may have it. `link`: somebody pressed a link (or it is the address the page was opened with).
+     * `typed`: something was typed in this view, so any later address may carry it.
+     */
+    picked(): { url: string; link: boolean; typed: boolean } | null {
+        const url = this.address();
+        return url ? { url, link: this.clicked.get(url) ?? this.atStart(url), typed: this.typed } : null;
+    }
+
+    /** The view has a document of the site in it (perhaps still loading). */
+    get committedPage(): boolean { return this.everReady; }
+    phase(): 'loading' | 'ready' | 'stopped' | 'closed' { return this.stateNow; }
+
+    /** Runs a script of ours beside the page's own, where the page cannot see or change it. */
+    async look<T>(code: string): Promise<T | null> {
+        return (await this.contents?.executeJavaScriptInIsolatedWorld(FACTS_WORLD_ID, [{ code }]).catch(() => null) ?? null) as T | null;
+    }
+    async adult(): Promise<boolean> { return (await this.look<{ adult?: unknown }>(FACTS_SCRIPT))?.adult === true; }
 
     private watch(): void {
         const wc = this.contents;

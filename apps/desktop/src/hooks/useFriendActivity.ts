@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { realGame } from '../utils/richPresence';
 import { friendActivityRecorder } from '../utils/friendActivityStore';
 import { observation, type FriendActivityEntry, type ListeningObservation, type PresenceSnapshot } from '../utils/friendActivity';
 import { resolveActiveStatus } from '../utils/activeNow';
@@ -40,7 +41,7 @@ export function buildPresenceSnapshot(
         const e = statuses[id];
         const present = resolveActiveStatus(id, statuses, presence) !== 'offline';
         const custom = e ? activeCustom(e.custom_status_text, e.custom_status_emoji, e.custom_status_expires_at, now) : null;
-        out[id] = observation(present, e?.on_mobile ? null : e?.current_game, custom?.text, custom?.emoji);
+        out[id] = observation(present, e?.on_mobile ? null : realGame(e), custom?.text, custom?.emoji);
     }
     return out;
 }

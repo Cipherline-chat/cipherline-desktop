@@ -29,10 +29,10 @@ const me = (id: string) => ({ app_user_id: id, actions: [] } as unknown as Insta
 
 describe('files.rename / files.label', () => {
     it('only the uploader can change a file; the sealed meta is replaced', async () => {
-        const h = createShelfHandlers({ scope, manifest, me: me(OTHER) });
+        const h = createShelfHandlers({ scope, serverId: 's1', manifest, me: me(OTHER) });
         await expect(Promise.resolve(h['files.rename']({ id: 'f1', name: 'x' }))).rejects.toMatchObject({ code: 'MINIAPP_NOT_ALLOWED' });
         expect(fileMeta).not.toHaveBeenCalled();
-        const mine = createShelfHandlers({ scope, manifest, me: me(UP) });
+        const mine = createShelfHandlers({ scope, serverId: 's1', manifest, me: me(UP) });
         await mine['files.rename']({ id: 'f1', name: 'boop' });
         expect(fileMeta).toHaveBeenCalledOnce();
         await mine['files.label']({ id: 'f1', labels: ['drums'] });

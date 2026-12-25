@@ -78,6 +78,6 @@ export function importPillModel(j: PillJob, issues?: PillIssues): ImportPillMode
         case 'structure-failed':
             return make({ tone: 'warn', lead: null, name, detail: 'import stopped', tail: 'Try again', tailKind: 'action', percent: null });
         case 'cancelled':
-            return make({ tone: 'warn', lead: null, name, detail: 'import cancelled', tail: 'Details', tailKind: 'action', percent: null });
+            return make({ tone: 'warn', lead: null, name, detail: 'import canceled', tail: 'Details', tailKind: 'action', percent: null });
     }
 }

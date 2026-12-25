@@ -89,7 +89,9 @@ describe('main.ts and the preload bridge', () => {
     it('the preload never sends a path: startMove sends a token string only', () => {
         expect(PRELOAD).toContain("startMove: (token: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:start-move', String(token))");
         const block = PRELOAD.slice(PRELOAD.indexOf('storageLocation: {'), PRELOAD.indexOf('storageLocation: {') + 1400);
-        expect(block.match(/ipcRenderer\.invoke\('storage-location:[a-z-]+'\)/g)).toHaveLength(5);
+        // get, choose, preflight-default, attach-choose, detach, recheck, restart: none takes an argument.
+        expect(block.match(/ipcRenderer\.invoke\('storage-location:[a-z-]+'\)/g)).toHaveLength(7);
+        expect(PRELOAD).toContain("attachConfirm: (token: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:attach-confirm', String(token))");
     });
 });
 

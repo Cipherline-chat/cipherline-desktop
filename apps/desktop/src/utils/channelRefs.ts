@@ -50,6 +50,7 @@ export interface LinkableChannel {
     position: number;
     parent_category_id: string | null;
     my_permissions?: string;
+    slowmode_seconds?: number;
 }
 
 export interface LinkableCategory {

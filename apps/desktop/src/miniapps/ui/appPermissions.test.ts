@@ -1,9 +1,10 @@
+import { Miniapps } from '@cipherline/shared';
 import { describe, expect, it } from 'vitest';
 import { Permissions } from '@cipherline/shared';
 import type { ActionDecl } from '../contract';
 import {
     APP_MANAGE_BIT, APP_USE_BIT, REAL_MASK, actionBit, appGuard, appPermissionSections, changedAppRows, channelPart,
-    combinedDraft, heldPseudo, rowFromPseudo, sectionsMask, withAppBase,
+    combinedDraft, heldPseudo, namedActions, rowFromPseudo, sectionsMask, withAppBase,
 } from './appPermissions';
 import { memberKey, roleKey } from '../../components/server/channelPerms/overrideDraft';
 import { resolveEffective } from '../../components/server/channelPerms/effectivePermissions';
@@ -15,6 +16,14 @@ const ACTIONS: ActionDecl[] = [
 ];
 const EV = 'ev'; const MOD = 'mod'; const U = 'u1';
 
+describe('namedActions', () => {
+    it('an API that answers ids only still gives every row its name', () => {
+        const wire = [{ id: 'play', default: 'everyone' }, { id: 'upload', default: 'managers', risky: true }, { id: 'later', default: 'nobody' }] as unknown as ActionDecl[];
+        expect(namedActions(wire, ACTIONS).map(a => a.label)).toEqual(['Play sounds', 'Upload sounds', 'later']);
+        expect(namedActions(wire, ACTIONS)[1].risky).toBe(true);
+    });
+});
+
 describe('app permissions: one draft over two stores', () => {
     it('pseudo bits sit above every real permission bit', () => {
         expect(APP_USE_BIT & REAL_MASK).toBe(0n);
@@ -24,12 +33,20 @@ describe('app permissions: one draft over two stores', () => {
     });
 
     it('sections: Access, In the app, App chat, Manage; risky actions say so', () => {
-        const s = appPermissionSections('Soundboard', ACTIONS);
+        const s = appPermissionSections('Soundboard', ACTIONS, Miniapps.appChatOf({ chat: true }));
         expect(s.map(x => x.section)).toEqual(['access', 'actions', 'chat', 'manage']);
         expect(s[1].permissions.map(p => p.bit)).toEqual([actionBit(0), actionBit(1)]);
         expect(s[1].permissions[1].label).toMatch(/high risk/);
         expect(sectionsMask(s) & APP_USE_BIT).toBe(APP_USE_BIT);
-        expect(appPermissionSections('X', []).map(x => x.section)).toEqual(['access', 'chat', 'manage']);
+        expect(appPermissionSections('X', [], Miniapps.appChatOf({ chat: true })).map(x => x.section)).toEqual(['access', 'chat', 'manage']);
+    });
+
+    it('shows no chat rows without a chat, and what the maker switched off as switched off', () => {
+        const none = appPermissionSections('X', [], null);
+        expect(none.map(x => x.section)).toEqual(['access', 'manage']);
+        expect(none.flatMap(x => x.permissions.map(p => p.key))).not.toContain('MANAGE_MESSAGES');
+        const rows = appPermissionSections('X', [], Miniapps.appChatOf({ chat: { files: false, pictures: false, voice: false, reactions: false } })).find(x => x.section === 'chat')!.permissions;
+        expect(rows.filter(p => p.off).map(p => p.key)).toEqual(['ADD_REACTIONS', 'ATTACH_FILES']);
     });
 
     it('combines channel overrides and app rows, and splits them back unchanged', () => {

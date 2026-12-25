@@ -25,7 +25,7 @@ import '../../../styles/card-style-editor.css';
 import { t } from '../../../i18n';
 
 const MODE_HINT: Record<UserCardStyleMode, string> = {
-    get all() { return t('Cards show with their colours and animation.'); },
+    get all() { return t('Cards show with their colors and animation.'); },
     get static() { return t('Cards keep their look but never move.'); },
     get plain() { return t('Every message shows as plain text, without its card.'); },
 };

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { stripBidiControls, safeDisplayFilename, isExecutableFilename, effectiveExtension } from './fileSafety';
+import { stripBidiControls, safeDisplayFilename, isExecutableFilename, effectiveExtension, PROGRAM_EXTENSIONS } from './fileSafety';
+import { RISKY_FILE_EXTS } from './rules/rulePresets';
 import { parseMentionToken, mentionsToDisplayText } from './mentionTokens';
 import { labelSelfConversations } from './selfConversation';
 
@@ -29,6 +30,7 @@ describe('stripBidiControls', () => {
 
 describe('isExecutableFilename', () => {
     it.each(['setup.exe', 'a.SCR', 'run.bat', 'x.cmd', 'i.msi', 'l.lnk', 'p.js', 'p.jar', 'p.ps1', 'Mac.app', 'img.dmg', 'go.sh', 'v.vbs', 'c.com',
+        'help.chm', 'disc.iso', 'addin.xll', 'x.vhdx', 'a.msixbundle', 'm.docm', 's.settingcontent-ms', 'r.rdp', 'i.inf',
         'invoice\u202Etxt.exe', 'trailing.exe.', 'trailing.exe  ', 'double.pdf.exe'])('%s is executable', name => {
         expect(isExecutableFilename(name)).toBe(true);
     });
@@ -38,6 +40,13 @@ describe('isExecutableFilename', () => {
     it('reads the extension the OS would act on', () => {
         expect(effectiveExtension('a\u202Egpj.exe')).toBe('exe');
         expect(effectiveExtension('noext')).toBe('');
+    });
+});
+
+describe('one list of program files', () => {
+    it('the server filter refuses what the download warning warns about', () => {
+        expect([...RISKY_FILE_EXTS]).toEqual([...PROGRAM_EXTENSIONS]);
+        for (const e of PROGRAM_EXTENSIONS) expect(e).toMatch(/^[a-z0-9-]+$/);
     });
 });
 

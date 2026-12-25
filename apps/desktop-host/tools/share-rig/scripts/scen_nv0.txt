@@ -1,2 +1,0 @@
-mf|window:ShareRigGame|40000|--enc mf
-nv|window:ShareRigGame|40000|--enc nv

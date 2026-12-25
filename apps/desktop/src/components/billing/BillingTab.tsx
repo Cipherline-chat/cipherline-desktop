@@ -159,7 +159,7 @@ export const BillingTab: React.FC = () => {
                 pushToast({
                     kind: 'success',
                     message: cancel
-                        ? t('Cancelled. You keep Pro until the end of the period you already paid for.')
+                        ? t('Canceled. You keep Pro until the end of the period you already paid for.')
                         : t('Welcome back — your subscription will renew as normal.'),
                 });
                 setConfirmCancel(false);
@@ -355,7 +355,7 @@ export const BillingTab: React.FC = () => {
         : giftLive ? 'Cipherline Pro — gift'
         : status.subscription_status === 'active' ? planNameWithInterval('Cipherline Pro', interval, true)
         : trialLive ? 'Free trial'
-        : status.subscription_status === 'canceled_pending' && !isExpired ? 'Pro — cancelled'
+        : status.subscription_status === 'canceled_pending' && !isExpired ? 'Pro — canceled'
         : isPastDue ? 'Cipherline Pro'
         : 'Free';
 
@@ -574,8 +574,8 @@ export const BillingTab: React.FC = () => {
                         {(() => {
                             const yearly = yearlyUpsellLabel(status);
                             return yearly
-                                ? <>{t('Pick monthly or yearly ({yearly}) at checkout. Renews until cancelled. Cancelling takes two clicks, not a phone call.', { yearly })}</>
-                                : <>{t('Renews monthly until cancelled. Cancelling takes two clicks, not a phone call.')}</>;
+                                ? <>{t('Pick monthly or yearly ({yearly}) at checkout. Renews until canceled. Canceling takes two clicks, not a phone call.', { yearly })}</>
+                                : <>{t('Renews monthly until canceled. Canceling takes two clicks, not a phone call.')}</>;
                         })()}
                     </p>
                 )}

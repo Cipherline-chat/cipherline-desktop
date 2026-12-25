@@ -16,6 +16,7 @@
   background: #000;
   border-bottom: 0;
 }
+.cl-media-slot--placed { position: absolute; min-width: 0; z-index: 1; }
 .cl-media-slot__stage {
   position: relative;
   width: min(100%, calc(var(--cl-media-stage-h, 56vh) * 16 / 9));
@@ -43,6 +44,40 @@
   color: var(--text-body, #F4F7FF);
   background: rgba(5, 8, 20, .86);
 }
+
+/* The video's still picture with one line over it, while the player has nothing to show. */
+.cl-media-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  /* Dark in every theme, like the player under it; the words are white on it. */
+  background: rgb(var(--cl-shade-rgb)) center / cover no-repeat;
+  color: white;
+  isolation: isolate;
+}
+.cl-media-cover::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(var(--cl-shade-rgb) / .68); }
+/* Loading and paused let a press through to the player underneath. */
+.cl-media-cover:not([data-cover='stopped']) { pointer-events: none; }
+.cl-media-cover__in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  font: 700 15px/1.4 var(--cl-font-body, sans-serif);
+}
+.cl-media-cover__spin {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  animation: cl-media-spin .9s linear infinite;
+}
+@keyframes cl-media-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cl-media-cover__spin { animation-duration: 3s; } }
 
 /* Consent card. */
 .cl-media-slot--consent {

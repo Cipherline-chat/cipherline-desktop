@@ -114,7 +114,7 @@ const ThemeLinkCard: React.FC<{ def: CustomThemeDef }> = ({ def }) => {
                 <div className="tle-shot">
                     <ThemePreviewThumb theme={theme} maxWidth={THUMB_WIDTH} label={i18n.t('Preview of the theme {defName}', { defName: def.name })} />
                 </div>
-                <div className="tle-swatches" aria-label={i18n.t('Theme colours')}>
+                <div className="tle-swatches" aria-label={i18n.t('Theme colors')}>
                     {THEME_CARD_SWATCHES.map((k) => (
                         <i key={k} className="tle-sw" style={{ background: def.colors[k] }} title={`${KNOB_LABELS[k].label} ${def.colors[k]}`} />
                     ))}

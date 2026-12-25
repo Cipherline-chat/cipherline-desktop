@@ -194,6 +194,18 @@ pub fn parse_signatures(v: &Value) -> Option<Vec<String>> {
     Some(v.as_array().map_or_else(Vec::new, |a| a.iter().filter_map(Value::as_str).filter(|s| s.chars().count() <= 600).take(MAX_PENDING_CRASHES * 2).map(str::to_owned).collect()))
 }
 
+/// `crash-dumps/last-native-crash.txt` ("<ms> <line>"): when it was written during the session that
+/// ended uncleanly, its line says where Cipherline faulted, so it replaces the generic message.
+pub fn with_native_trace(mut crash: Value, trace_file: Option<&str>, started_ms: Option<u64>) -> Value {
+    let line = trace_file.and_then(|t| t.trim_end().split_once(' ')).and_then(|(ms, line)| Some((ms.parse::<u64>().ok()?, line)));
+    if let (Some((at, line)), Some(started)) = (line, started_ms) {
+        if at >= started {
+            crash["message"] = json!(line.chars().take(2000).collect::<String>());
+        }
+    }
+    crash
+}
+
 pub fn serialize_marker(version: &str, now_ms: u64) -> String {
     json!({ "v": 1, "version": if is_version(version) { version } else { "0.0.0" }, "started_at": iso(now_ms) }).to_string()
 }
@@ -234,6 +246,16 @@ mod tests {
         let c = with_note(from_child_gone("Browser", "abnormal-exit", Some(1), 1, "0.1.1"), &n).unwrap();
         assert_eq!(c["message"], json!(n));
         assert!(with_note(None, &n).is_none());
+    }
+
+    #[test]
+    fn native_trace_only_from_the_dead_session() {
+        let c = || json!({ "message": "generic" });
+        let file = Some("500 native access violation: a.dll+0x1\n");
+        assert_eq!(with_native_trace(c(), file, Some(400))["message"], json!("native access violation: a.dll+0x1"));
+        assert_eq!(with_native_trace(c(), file, Some(600))["message"], json!("generic"));
+        assert_eq!(with_native_trace(c(), None, Some(400))["message"], json!("generic"));
+        assert_eq!(with_native_trace(c(), Some("junk"), Some(400))["message"], json!("generic"));
     }
 
     #[test]

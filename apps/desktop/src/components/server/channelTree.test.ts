@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildChannelTree, dividerVisibility, channelsIn, itemKey, parseItemKey } from './channelTree';
+import { buildChannelTree, categoriesInOrder, dividerVisibility, channelsIn, insertPending, itemKey, parseItemKey } from './channelTree';
 import { planLayoutDrop, decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, layoutCollisionDetection, TOP, LIST_END_ID } from './layoutDrop';
 import { closestCenter } from '@dnd-kit/core';
 import { UNCATEGORIZED_END_ID } from './channelDrop';
@@ -473,5 +473,25 @@ describe('top level: uncategorized channels and dividers anywhere among the cate
         const into = planLayoutDrop(start(), 'sub:WOOD', 'cat:EVENTS', 'before', tops)!;
         expect(into.order.EVENTS).toContain('sub:WOOD');
         expect(into.order[TOP]).not.toContain('sub:WOOD');
+    });
+});
+
+describe('rows the server has not answered for yet stand where they were asked for', () => {
+    const at = (container: string | null, after: string | null) => ({ pendingAt: { container, after } });
+    const tree = () => buildChannelTree([ch('a', 'c1', 1000), ch('b', 'c1', 2000), ch('top', null, 100)], [cat('c1', 1000), cat('s1', 1500, 'c1')], []);
+    const keys = (t: ReturnType<typeof tree>, id: string) => t.categories.find(c => c.category.category_id === id)!;
+    const pend = (id: string, kind: 'text' | 'huddle', p: ReturnType<typeof at>) => ({ ...ch(id, p.pendingAt.container, 0), kind, ...p });
+    it('below the row the menu was opened on, or last in the category', () => {
+        expect(keys(insertPending(tree(), [pend('new', 'huddle', at('c1', 'ch:a'))], []), 'c1').items.map(i => i.key)).toEqual(['ch:a', 'ch:new', 'sub:s1', 'ch:b']);
+        expect(keys(insertPending(tree(), [pend('new', 'text', at('c1', null))], []), 'c1').items.map(i => i.key).at(-1)).toBe('ch:new');
+    });
+    it('inside a sub-category, and at the top level right below a category', () => {
+        const sub = keys(insertPending(tree(), [pend('new', 'huddle', at('s1', null))], []), 'c1').items.find(i => i.key === 'sub:s1')!;
+        expect(sub.kind === 'subcategory' && sub.items.map(i => i.key)).toEqual(['ch:new']);
+        expect(keys(insertPending(tree(), [pend('new', 'huddle', at(null, 'cat:c1'))], []), 'c1').after.map(i => i.key)).toEqual(['ch:new']);
+        expect(insertPending(tree(), [pend('new', 'huddle', at(null, 'ch:top'))], []).top.map(i => i.key)).toEqual(['ch:top', 'ch:new']);
+    });
+    it('the category picker lists each category with its sub-categories after it', () => {
+        expect(categoriesInOrder([cat('s1', 10, 'c1'), cat('c2', 3000), cat('c1', 1000)]).map(c => c.category_id)).toEqual(['c1', 's1', 'c2']);
     });
 });

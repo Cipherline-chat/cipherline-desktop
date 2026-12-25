@@ -1607,15 +1607,16 @@ async function detectCurrentGameOnce(): Promise<DetectedGame | null> {
         return { name, processName: proc };
     };
 
+    // Layer 1: User custom games. One added by hand wins over every automatic match, wherever it sits in the process list.
     for (const proc of procs) {
-        if (ignoredProcesses.has(proc)) continue;
+        const name = customGames.get(proc);
+        if (name === undefined || ignoredProcesses.has(proc)) continue;
+        const m = await liveMatch(name, proc);
+        if (m) return m;
+    }
 
-        // Layer 1: User custom games (highest priority)
-        if (customGames.has(proc)) {
-            const m = await liveMatch(customGames.get(proc)!, proc);
-            if (m) return m;
-            continue;
-        }
+    for (const proc of procs) {
+        if (ignoredProcesses.has(proc) || customGames.has(proc)) continue;
 
         // Built-in default exclusions (after Layer 1 so a custom game can opt
         // back in; independent of the user's ignored list).

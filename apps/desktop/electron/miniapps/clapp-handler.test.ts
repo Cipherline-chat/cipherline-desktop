@@ -24,6 +24,13 @@ describe('CSP (contract §4.2)', () => {
         expect(csp.replace(/; frame-ancestors .*$/, '')).not.toMatch(/https?:|wss?:|\*/);
         expect(csp).toContain('frame-ancestors http://127.0.0.1:42917');
     });
+    it('§34: a connected app gets https and wss to its sites, and nothing else on the network', () => {
+        const net = clappCsp(host, [], ['live.clfixture.org', '*.edge.clfixture.org']);
+        expect(net).toContain(`connect-src clapp://${host} https://live.clfixture.org https://*.edge.clfixture.org wss://live.clfixture.org wss://*.edge.clfixture.org;`);
+        expect(net).not.toMatch(/(^|\s)(ws:|http:|wss:(?!\/\/))/);
+        // Only connect-src takes wss.
+        expect(net.split('; ').filter((d) => d.includes('wss://'))).toHaveLength(1);
+    });
     it('no ancestors configured: nobody may frame it', () => { expect(clappCsp(host, [])).toContain("frame-ancestors 'none'"); });
 });
 
@@ -91,5 +98,12 @@ describe('prelude (WebRTC and WebTransport removed from the frame)', () => {
         expect(injectPrelude('\uFEFF<!doctype html>x')).toBe(`\uFEFF<!doctype html>${tag}x`);
         expect(injectPrelude('<p>hi')).toBe(`${tag}<p>hi`);
         expect(injectPrelude('<!-- unterminated <script>')).toBe(`${tag}<!-- unterminated <script>`);
+    });
+});
+
+describe('§32: the prelude tells the host about a file drag, and nothing about the files', () => {
+    it('posts only the word', () => {
+        expect(PRELUDE_JS).toContain("{cl:'filedrag'}");
+        expect(PRELUDE_JS).not.toMatch(/dataTransfer\.(files|items)/);
     });
 });

@@ -15,7 +15,7 @@ export type StoreAppCategory = (typeof STORE_APP_CATEGORIES)[number];
 export const CATEGORY_LABELS: Record<StoreAppCategory, () => string> = {
     games: () => t('Games'),
     watch: () => t('Watch together'),
-    plan: () => t('Plan and organise'),
+    plan: () => t('Plan and organize'),
     voice: () => t('Voice and calls'),
     other: () => t('More apps'),
 };
@@ -85,11 +85,14 @@ export function visibleApps(apps: StoreApp[], ageStatus: string | null | undefin
     return apps.filter((a) => adult || a.age_rating !== '18+');
 }
 
+/** Words that find an app although its name and description need not hold them (its former name, what it plays). */
+const SEARCH_TERMS: Record<string, string> = { 'cl.boardnight': 'table flip, board night, board games, card games, chess, checkers', 'cl.partynight': 'party box, party night, party games, draw and guess, quiz, odd one out', 'cl.wordnight': 'word noodle, word night, word games, word of the day, daily word, sudoku, letter rush' };
+
 /** Search (name and description, any case), then category; featured first, then by name. */
 export function filterStoreApps(apps: StoreApp[], q: string, category: StoreAppCategory | 'featured' | 'cipherline' | null): StoreApp[] {
     const needle = q.trim().toLocaleLowerCase();
     return apps
-        .filter((a) => !needle || a.name.toLocaleLowerCase().includes(needle) || a.description.toLocaleLowerCase().includes(needle))
+        .filter((a) => !needle || a.name.toLocaleLowerCase().includes(needle) || a.description.toLocaleLowerCase().includes(needle) || (SEARCH_TERMS[a.app_id] ?? '').includes(needle))
         .filter((a) => category === null || category === 'featured' ? true
             : category === 'cipherline' ? a.trust === 'by_cipherline'
             : a.category === category)

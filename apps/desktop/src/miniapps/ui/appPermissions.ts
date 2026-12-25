@@ -13,7 +13,7 @@
  *
  * Pseudo bits never leave this module: the channel save masks them off, and the app save turns them into ids.
  */
-import { Permissions, canManageApplications, canUseApplications } from '@cipherline/shared';
+import { Permissions, canManageApplications, canUseApplications, type Miniapps } from '@cipherline/shared';
 import type { ActionDecl } from '../contract';
 import type { AppAccessRow } from '../api';
 import type { PermRole } from '../../components/server/channelPerms/effectivePermissions';
@@ -29,11 +29,13 @@ export const REAL_MASK = (1n << 56n) - 1n;
 export const appPseudoMask = (actions: readonly ActionDecl[]): bigint =>
     actions.reduce((m, _a, i) => m | actionBit(i), APP_USE_BIT | APP_MANAGE_BIT);
 
-export interface AppPermRow { key: string; bit: bigint; label: string; description?: string }
+export interface AppPermRow { key: string; bit: bigint; label: string; description?: string; off?: string }
 export interface AppPermSection { section: string; title: string; permissions: AppPermRow[] }
 
 /** The editor's sections for an app: Access, In the app (its actions), Chat, Manage. */
-export function appPermissionSections(appName: string, actions: readonly ActionDecl[]): AppPermSection[] {
+export function appPermissionSections(appName: string, actions: readonly ActionDecl[], chat: Miniapps.AppChat | null): AppPermSection[] {
+    // The app's maker decides what its chat has (contract §2.1): permissions can only take more away.
+    const off = t('Switched off by the app.');
     const out: AppPermSection[] = [
         {
             section: 'access', title: t('Access'), permissions: [
@@ -52,20 +54,22 @@ export function appPermissionSections(appName: string, actions: readonly ActionD
             })),
         });
     }
-    out.push(
-        {
+    if (chat) {
+        out.push({
             section: 'chat', title: t('App chat'), permissions: [
                 { key: 'SEND_MESSAGES', bit: Permissions.SEND_MESSAGES, label: t('Send messages'), description: t('Post in the app\'s chat and share its cards.') },
                 { key: 'READ_MESSAGE_HISTORY', bit: Permissions.READ_MESSAGE_HISTORY, label: t('Read message history'), description: t('Read what was posted before they opened it.') },
-                { key: 'ADD_REACTIONS', bit: Permissions.ADD_REACTIONS, label: t('Add reactions') },
-                { key: 'ATTACH_FILES', bit: Permissions.ATTACH_FILES, label: t('Attach files') },
-                { key: 'EMBED_LINKS', bit: Permissions.EMBED_LINKS, label: t('Embed links') },
+                { key: 'ADD_REACTIONS', bit: Permissions.ADD_REACTIONS, label: t('Add reactions'), ...(chat.reactions ? {} : { off }) },
+                { key: 'ATTACH_FILES', bit: Permissions.ATTACH_FILES, label: t('Attach files'), ...(chat.pictures || chat.files || chat.voice ? {} : { off }) },
+                { key: 'EMBED_LINKS', bit: Permissions.EMBED_LINKS, label: t('Embed links'), ...(chat.link_previews ? {} : { off }) },
             ],
-        },
+        });
+    }
+    out.push(
         {
             section: 'manage', title: t('Manage'), permissions: [
                 { key: 'APP_MANAGE', bit: APP_MANAGE_BIT, label: t('Manage the app'), description: t('Open these settings: permissions, the app\'s own settings, storage and clearing its data. Adding and removing apps stays with Manage Apps.') },
-                { key: 'MANAGE_MESSAGES', bit: Permissions.MANAGE_MESSAGES, label: t('Manage messages'), description: t('Delete or pin others\' messages in the app\'s chat.') },
+                ...(chat ? [{ key: 'MANAGE_MESSAGES', bit: Permissions.MANAGE_MESSAGES, label: t('Manage messages'), description: t('Delete or pin others\' messages in the app\'s chat.') }] : []),
             ],
         },
     );
@@ -184,4 +188,16 @@ export function appGuard<G extends { privileged: boolean; canManageHere: boolean
     if (base.privileged) return base;
     const channelBits = base.canManageHere ? base.editable & REAL_MASK : 0n;
     return { ...base, editable: channelBits | (me ? heldPseudo(me, actions) : 0n) };
+}
+
+/**
+ * An app's actions with the words the manifest gives them. `GET installs/:id/access` answered ids only until 2026-12-23, so every app
+ * permission was a row without a name and the app's own "Who can do what" failed: take the words from the verified manifest, always.
+ */
+export function namedActions(actions: readonly ActionDecl[], declared: readonly ActionDecl[]): ActionDecl[] {
+    const by = new Map(declared.map(a => [a.id, a]));
+    return actions.map(a => {
+        const d = by.get(a.id);
+        return { ...a, label: d?.label || a.label || a.id, ...(d?.description || a.description ? { description: d?.description || a.description } : {}) };
+    });
 }

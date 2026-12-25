@@ -18,7 +18,7 @@ export interface ModeCard { mode: RoleMenuMode; title: string; body: string; exa
 /** Plain names first; the technical word never shows. Order = how often people want it. */
 export const MODE_CARDS: readonly ModeCard[] = [
     { mode: 'multi', get title() { return t('Pick any'); }, get body() { return t('Members turn roles on and off, as many as they like.'); }, example: 'Game and ping roles' },
-    { mode: 'unique', get title() { return t('Pick one'); }, get body() { return t('Choosing a role swaps out their other pick from this menu.'); }, example: 'Colours, regions' },
+    { mode: 'unique', get title() { return t('Pick one'); }, get body() { return t('Choosing a role swaps out their other pick from this menu.'); }, example: 'Colors, regions' },
     { mode: 'add_only', get title() { return t('Add only (verify)'); }, get body() { return t('A button that gives a role. It never takes one away.'); }, example: 'A "I agree" button' },
     { mode: 'remove_only', get title() { return t('Remove only'); }, get body() { return t('Lets members give up a role. It never adds one.'); }, example: 'Leave a spoiler role' },
     { mode: 'permanent', get title() { return t('Pick one, forever'); }, get body() { return t('One choice that cannot be changed through the menu afterwards.'); }, example: 'Choose a team for a season' },
@@ -58,7 +58,7 @@ export function blankDraft(channelId: string | null = null): MenuDraft {
 export interface Starter { id: 'colour' | 'region' | 'verify'; title: string; blurb: string; draft: (channelId: string | null) => MenuDraft }
 const opts = (labels: string[], emoji: string[] = []): DraftOption[] => labels.reduce<DraftOption[]>((acc, label, i) => [...acc, blankOption(acc, { label, emoji: emoji[i] ?? '' })], []);
 export const STARTERS: readonly Starter[] = [
-    { id: 'colour', get title() { return t('Colour roles'); }, get blurb() { return t('Pick one colour. Create a role for each, then choose it here.'); }, draft: c => ({ ...blankDraft(c), name: t('Pick a colour'), mode: 'unique', options: opts(['Red', 'Blue', 'Green']) }) },
+    { id: 'colour', get title() { return t('Color roles'); }, get blurb() { return t('Pick one color. Create a role for each, then choose it here.'); }, draft: c => ({ ...blankDraft(c), name: t('Pick a color'), mode: 'unique', options: opts(['Red', 'Blue', 'Green']) }) },
     { id: 'region', get title() { return t('Region'); }, get blurb() { return t('Members say roughly where they are, so people can find others online at the same time.'); }, draft: c => ({ ...blankDraft(c), name: t('Region'), mode: 'unique', options: opts(['Americas', 'Europe & Africa', 'Asia & Oceania'], ['🌎', '🌍', '🌏']) }) },
     { id: 'verify', get title() { return t('Verify'); }, get blurb() { return t('One button that gives a role, like "Member".'); }, draft: c => ({ ...blankDraft(c), name: t('Verify'), mode: 'add_only', options: opts(['I agree to the rules']) }) },
 ];

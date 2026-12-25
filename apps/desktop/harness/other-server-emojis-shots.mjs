@@ -48,12 +48,15 @@ try {
             check(inside(box), `[${ctx} ${label}] picker fully inside the window, no page scroll ${JSON.stringify(box)}`);
             check(tabs.filter(t => t === 'Other servers').length === 1 && !tabs.some(t => /Pixel|Book|Speedrun|Cipherline HQ/.test(t)), `[${ctx} ${label}] one "Other servers" tab, no per-server tabs: ${tabs.join(' | ')}`);
             const expected = ctx === 'dm'
-                ? ['Other servers', 'Book Nook', 'Cipherline HQ', 'Pixel Art Club', 'Speedrunning Every Game Ever Made Including The Obscure Ones']
-                : ['Other servers', 'Book Nook', 'Pixel Art Club', 'Speedrunning Every Game Ever Made Including The Obscure Ones'];
+                ? ['Other servers', 'Book Nook', 'Cipherline HQ', 'Pixel Art Club', 'Speedrunning Every Game...']
+                : ['Other servers', 'Book Nook', 'Pixel Art Club', 'Speedrunning Every Game...'];
             check(JSON.stringify(heads) === JSON.stringify(expected), `[${ctx} ${label}] sections (open server and empty server left out): ${heads.join(' | ')}`);
             // Long server names must not push the Hide button out of the header.
             const clip = await inPicker(page, `const pr = root.host.getBoundingClientRect(); return [...root.querySelectorAll('button.cl-os-hide')].every(b => { const r = b.getBoundingClientRect(); return r.right <= pr.right + 0.5 && r.width > 20; });`);
             check(clip, `[${ctx} ${label}] every Hide button inside the picker`);
+            const blank = await inPicker(page, `return [...root.querySelectorAll('.category[data-id="other_servers"] button:not([title="cl-empty-other"]) img[src*="cl-emoji="]')].length;`);
+            const drawn = await inPicker(page, `return root.querySelectorAll('.category[data-id="other_servers"] img').length;`);
+            check(blank === 0 && drawn > 1, `[${ctx} ${label}] other servers' images filled in (${drawn} drawn, ${blank} blank)`);
             await page.screenshot({ path: `${OUT}/${ctx}-${label}-other-servers.png` });
             await page.close();
         }

@@ -45,5 +45,8 @@
  "This deletes this device's identity keys, settings and local message history. It cannot be undone; anything in an encrypted backup can be restored afterwards.\n\nOnly continue if you just chose \"Start fresh\".": "Bu işlem, bu cihazın kimlik anahtarlarını, ayarlarını ve yerel mesaj geçmişini siler. Geri alınamaz; şifrelenmiş bir yedekteki her şey sonradan geri yüklenebilir.\n\n“Baştan başla” seçeneğini az önce seçtiysen devam et.",
  "You were mentioned": "Senden bahsedildi",
  "Your recovery key decrypts everything Cipherline keeps on this device — your message history, settings and this device's identity — and every backup it has written. It never changes, so anyone who gets a copy keeps that access.\n\nOnly continue if you just asked to see it. Cipherline will never ask you to share it with anyone.": "Kurtarma anahtarın, Cipherline’in bu cihazda tuttuğu her şeyin şifresini çözer — mesaj geçmişin, ayarların ve bu cihazın kimliği — ve yazdığı tüm yedekler. Asla değişmez, bu yüzden bir kopyasını ele geçiren herkes bu erişimi korur.\n\nYalnızca az önce görmek istediysen devam et. Cipherline senden bunu asla kimseyle paylaşmanı istemeyecek.",
- "{count} unread": "{count} okunmamış"
+ "{count} unread": "{count} okunmamış",
+ "Switch Cipherline to Staging builds?": "Cipherline Staging sürümlerine geçirilsin mi?",
+ "Staging builds are published automatically and are not release-tested. Cipherline will download and install them on this computer from now on, until you switch back to Stable.\n\nOnly do this if you were asked to test a pre-release build.": "Staging sürümleri otomatik olarak yayımlanır ve yayın testinden geçmez. Kararlı sürüme geri dönene kadar Cipherline bundan böyle bunları bu bilgisayara indirip kuracak.\n\nBunu yalnızca bir ön sürümü denemeniz istendiyse yapın.",
+ "Switch to Staging": "Staging’e geç"
 }

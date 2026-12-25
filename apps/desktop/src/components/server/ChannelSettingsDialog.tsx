@@ -60,6 +60,8 @@ import * as i18n from '../../i18n';
 import { canManageWebhooks } from '@cipherline/shared';
 import { useAppsUsable } from '../apps/useApps';
 import { WebhooksPanel } from './webhooks/WebhooksPanel';
+import { categoriesInOrder } from './channelTree';
+import { callMoveQuestion } from './callMoveCheck';
 
 type Tab = 'overview' | 'permissions' | 'webhooks';
 
@@ -237,18 +239,8 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     const unsaved = useUnsavedChangesGuard(i18n.t('Your channel changes'));
 
     const mask = useMemo(() => channelPermissionMask(kind), [kind]);
-    // Tree order: each top-level category followed by its sub-categories.
-    const orderedCategories = useMemo(() => {
-        const same = categories.filter(c => !c.kind || c.kind === kind);
-        const ids = new Set(same.map(c => c.category_id));
-        const isSub = (c: CategoryInfo) => !!c.parent_category_id && ids.has(c.parent_category_id);
-        const tops = same.filter(c => !isSub(c)).sort((a, b) => a.position - b.position);
-        return tops.flatMap(t => [
-            t,
-            ...same.filter(c => isSub(c) && c.parent_category_id === t.category_id).sort((a, b) => a.position - b.position),
-        ]);
-    }, [categories, kind]);
-    // A category of the other kind (after switching type) simply doesn't apply.
+    // As the list draws them. Text channels and calls can sit in any of them.
+    const orderedCategories = useMemo(() => categoriesInOrder(categories), [categories]);
     const parentCategory = orderedCategories.find(c => c.category_id === pickedParentId) ?? null;
     const parentId = parentCategory?.category_id ?? '';
     // A sub-category's channels inherit TWO tiers: its parent's, then its own.
@@ -527,7 +519,8 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
             const body: Record<string, unknown> = {
                 name: name.trim(),
                 icon_name: iconName ?? '',
-                parent_category_id: parentId, // '' = move out of its category
+                // null = out of its category. Only a move is sent (the server reads '' from older versions as "unchanged" here).
+                ...(parentId !== (ch.parent_category_id ?? '') ? { parent_category_id: parentId || null } : {}),
                 ...(kind === 'huddle'
                     ? { member_limit: memberLimit === 0 ? null : memberLimit, max_calls: maxCalls === 0 ? null : maxCalls }
                     : { topic }),
@@ -615,6 +608,18 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     const onDialogKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
     };
+
+    // A call that changes category: who gains or loses it (the same check a drag asks about, callMoveCheck).
+    const [moveNote, setMoveNote] = useState<{ to: string; lines: string[] } | null>(null);
+    const movesTo = editing && kind === 'huddle' && token && parentId !== (editing.parent_category_id ?? '') ? parentId : null;
+    useEffect(() => {
+        if (movesTo === null || !editing || !token) return;
+        let stale = false;
+        void callMoveQuestion({ serverId, token, ch: editing, to: movesTo || null, categories }).then(q => { if (!stale) setMoveNote(q && { to: movesTo, lines: q.lines }); });
+        return () => { stale = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once per picked category, not on every refetch of the lists
+    }, [movesTo, editing?.channel_id]);
+    const moveLines = movesTo !== null && moveNote?.to === movesTo ? moveNote.lines : null;
 
     const categoryOptions = [
         { value: '', label: i18n.t('No category') },
@@ -810,6 +815,11 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                         />
                                     </div>
                                 </div>
+                                {moveLines && (
+                                    <div role="status" data-testid="call-move-note" className="rounded-[10px] border border-solid border-cl-glow/40 bg-cl-glow/10 px-3 py-2 text-[12.5px] text-cl-text space-y-1">
+                                        {moveLines.map(l => <p key={l} className="m-0">{l}</p>)}
+                                    </div>
+                                )}
 
                                 {showPermissions && (
                                     <div>

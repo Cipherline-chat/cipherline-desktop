@@ -212,9 +212,9 @@ export const rulesLineTitle = (changed: boolean) => (changed ? t('The rules chan
 export const RULES_LINE_OPEN = msg('Read the rules');
 export const RULES_AGREED = msg('You agreed to these rules.');
 export const UPDATE_TITLE = msg('Update Cipherline to chat here');
-export const updateLead = (channel: string) => `#${channel} uses a newer server rule than this version understands. Reading, and every other channel, work as usual.`;
-export const slowmodeHint = (channel: string, left: string) => ({ lead: t('Slowmode is on in #{channel}.', { channel }), rest: `You can send again in ${left}. Your message stays here.` });
-export const pausedTitle = (channel: string) => t('#{channel} is paused for now', { channel });
+export const updateLead = (channel: string, appChat?: boolean) => `${appChat ? `The ${channel} chat` : `#${channel}`} uses a newer server rule than this version understands. Reading, and every other channel, work as usual.`;
+export const slowmodeHint = (channel: string, left: string, appChat?: boolean) => ({ lead: appChat ? t('Slowmode is on in the {app} chat.', { app: channel }) : t('Slowmode is on in #{channel}.', { channel }), rest: `You can send again in ${left}. Your message stays here.` });
+export const pausedTitle = (channel: string, appChat?: boolean) => (appChat ? t('The {app} chat is paused for now', { app: channel }) : t('#{channel} is paused for now', { channel }));
 /** Names what paused the channel: a moderator, an automation (a schedule is one too), or, when the server did not say, nobody in particular. */
 export const pausedLead = (until: Ts | null, now: number, note: string | null, by?: 'moderator' | 'automation') => {
     const head = by === 'automation' ? 'An automation paused posting here' : by === 'moderator' ? 'Moderators paused posting here' : 'Posting is paused here';
@@ -245,8 +245,8 @@ export const friendPauseLockdown = (server: string | null, until: Ts | null, now
 // ── Private notes in the timeline ───────────────────────────────────────────────────────────────
 
 export const REMOVED_ONE = msg('Your message was removed by this server’s moderators');
-export const removedMany = (n: number, channel: string | null, at: Ts, now: number) =>
-    `${n} of your messages${channel ? ` in #${channel}` : ''} were removed by this server’s moderators · ${formatWhen(at, now)}`;
+export const removedMany = (n: number, channel: string | null, at: Ts, now: number, appChat?: boolean) =>
+    `${n} of your messages${channel ? (appChat ? ` in the ${channel} chat` : ` in #${channel}`) : ''} were removed by this server’s moderators · ${formatWhen(at, now)}`;
 export const REPLY_TO_REMOVED = msg('Original message was removed');
 export const HIDDEN_BY_RULES = msg('Hidden by this server’s rules');
 export const ONLY_YOU = msg('Only you can see this');

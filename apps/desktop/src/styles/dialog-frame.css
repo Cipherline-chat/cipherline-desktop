@@ -37,8 +37,8 @@
 .dlg-subtitle{margin-top:3px;font-size:13px;line-height:1.45;font-weight:600;color:var(--cl-muted, var(--cl-muted))}
 .dlg-head-trailing{flex:none;margin:-4px -6px 0 0}
 
-/* ── body ── */
-.dlg-body{padding:16px 24px 0;min-height:0;display:flex;flex-direction:column;flex:1;overflow-y:auto;overscroll-behavior:contain}
+/* ── body ── The 6px at the end belong to the footer's gap: without them the body's overflow cuts the raised edge off a button (or a focus ring) that comes last. */
+.dlg-body{padding:16px 24px 6px;min-height:0;display:flex;flex-direction:column;flex:1;overflow-y:auto;overscroll-behavior:contain}
 .dlg-body--flush{padding-left:0;padding-right:0}
 /* A body that ends in a form control: room for its focus ring, which the body's overflow would otherwise clip along the bottom edge. */
 .dlg-body--fields{padding-bottom:6px}
@@ -65,6 +65,8 @@
   border-top:1px solid var(--cl-border, var(--cl-border));
   background:rgb(var(--cl-sink-rgb) / .45);
 }
+.dlg-body + .dlg-foot{margin-top:8px}
+.dlg-body--fields + .dlg-foot,.dlg-body--scroll + .dlg-foot{margin-top:14px}
 .dlg-foot-hint{
   flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;
   font-size:12.5px;font-weight:700;line-height:1.4;color:var(--cl-faint, var(--cl-faint));

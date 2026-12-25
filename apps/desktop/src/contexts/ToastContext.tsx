@@ -10,7 +10,7 @@ export type ToastKind = 'error' | 'warning' | 'info' | 'success';
 export interface ToastInput {
     kind?: ToastKind;
     title?: string;
-    message: string;
+    message: React.ReactNode;
     /** Override the 4.5s default. Set to 0 to disable auto-dismiss. */
     durationMs?: number;
     /** One optional button. Clicking it dismisses the toast, then runs `onClick`. */
@@ -92,10 +92,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const push = useCallback((input: ToastInput) => {
         const existing = input.key ? keyed.current.get(input.key) : undefined;
-        const id = existing ?? (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+        const id = existing ?? ((typeof crypto !== 'undefined' && 'randomUUID' in crypto)
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
             ? (crypto as any).randomUUID()
-            : `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            : `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
         const toast: Toast = {
             id,
             kind: input.kind ?? 'info',
@@ -153,7 +153,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 surfaces (screen-share picker 99999, update prompt, lock).
                 Individual toasts own their pointer events so nothing steals clicks
                 from the rest of the UI. */}
-            <div className="fixed bottom-4 right-4 z-[60000] flex flex-col gap-2 pointer-events-none max-w-sm">
+            <div className="fixed bottom-4 right-4 z-[60000] flex flex-col gap-2 pointer-events-none max-w-sm" data-mini-avoid="">
                 {toasts.map(t => {
                     const style = KIND_STYLES[t.kind];
                     const isClosing = closing.has(t.id);

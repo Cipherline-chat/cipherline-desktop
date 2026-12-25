@@ -102,11 +102,8 @@ const SID = uid(1);
 const R = (id: string, met: boolean, label: string, detail: string | null, target: string | null, extra: any = {}) => ({ id, met, label, detail: met ? null : detail, target: met ? null : target, unlock_at: null, ...extra });
 const readiness = (allMet: boolean) => [
     R('owner_two_step', allMet, 'Two-step sign-in is on for your account', 'Turn it on in Settings, Devices & security.', 'account_security'),
-    R('owner_account', true, 'Your account is at least 30 days old', null, null),
+    R('owner_email', true, 'Your email address is verified', null, null),
     R('owner_standing', true, 'Your account is in good standing', null, null),
-    R('server_age', allMet, 'The server is at least 14 days old', 'Your server is 9 days old.', null, allMet ? {} : { unlock_at: '2026-12-16T00:00:00Z', detail: 'You can apply on Dec 16.' }),
-    R('members', true, 'At least 25 members whose accounts are 7+ days old', null, null),
-    R('moderators', allMet, 'At least 2 moderators besides you, each with two-step sign-in', 'You have 1 moderator besides you. Give a role that can kick, ban or manage messages to at least 2 people.', 'roles'),
     R('rules_screen', allMet, 'Members accept the rules before chatting', 'Turn on “Members accept the rules before chatting”.', 'rules_gate'),
     R('server_guide', allMet, 'The server guide is on', 'New members get a short tour of your server.', 'server_guide'),
     R('protection_level', true, 'Protection level is Balanced or Strict', null, null),

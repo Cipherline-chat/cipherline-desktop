@@ -1,11 +1,6 @@
 /**
- * Source scan: every way the Calls-channel panel can START a call is gated on
- * START_CALLS (`canStartCalls` / `hCanStart`), and joining a running call is
- * NOT. Source-scanned for the same reason as ServerContextPanel.callCooldown
- * .test.ts — there is no mount harness for this 2k-line panel, and each check
- * is a "which boolean gates this" question. The gate's own semantics are
- * unit-tested in utils/startCallsGate.test.ts and the button's rendering in
- * HuddleButton.startCalls.test.ts.
+ * Source scan: the parts of "who may START a call" that have no mount harness (the move submenu, Dashboard). What the rows
+ * of the channel list do is rendered in calls/callRows.render.test.ts; the rule itself is utils/startCallsGate.test.ts.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,50 +17,15 @@ const between = (text: string, from: string, to: string) => {
     return { a, b, block: a >= 0 && b > a ? text.slice(a, b) : '' };
 };
 
-describe('ServerContextPanel — START_CALLS gates', () => {
+describe('who may start a call: one rule for the row, the "+", the menu and a drop', () => {
     it('canStartCalls reads the live channel row (can_start_call), not a stale copy', () => {
         expect(src).toMatch(/const canStartCalls = useCallback\(\s*\(channelId: string\): boolean => canStartCallsIn\(allChannels\.find\(c => c\.channel_id === channelId\)\)/);
     });
 
-    const huddle = between(src, 'const renderHuddle = (h: ChannelInfo) => {', "icon: <LinkIcon />, label: 'Copy Channel ID',");
-
-    it('meta: found renderHuddle', () => {
-        expect(huddle.a).toBeGreaterThan(0);
-        expect(huddle.b).toBeGreaterThan(huddle.a);
-    });
-
-    it('the "+", the row and the "Start a new call" menu item all need hCanStart', () => {
-        expect(huddle.block).toContain('const hCanStart = canStartCalls(h.channel_id);');
-        expect(huddle.block).toMatch(/const canStartNewCall = callCooldownSecs === 0 && hCanJoin && hCanStart && !hAtCallLimit;/);
-        expect(huddle.block).toContain('canStart={hCanStart}');
-        expect(huddle.block).toContain('onSpawn={() => { if (canStartNewCall) onSpawnHuddleCall?.(h); }}');
-    });
-
-    it('join-only members see the menu item DISABLED rather than missing', () => {
-        expect(huddle.block).toMatch(/\.\.\.\(!canStartNewCall && hJoinOnly \? \[\{[\s\S]*?disabled: true/);
-    });
-
-    it('joining stays on CONNECT alone: canConnect is not narrowed by START_CALLS', () => {
-        expect(huddle.block).toContain('canConnect={callCooldownSecs === 0 && hCanJoin}');
-        expect(huddle.block).not.toMatch(/canConnect=\{[^}]*hCanStart/);
-    });
-
-    it('drop target for "move onto an empty Calls channel" (which spawns) needs hCanStart', () => {
-        expect(huddle.block).toContain('eligible={!!movingParticipant && calls.length === 0 && hCanStart}');
-    });
-
-    it('drag-end: self-drag onto an empty channel and a moderator move onto one both check canStartCalls', () => {
-        const drag = between(src, 'function onHuddleDragEnd(', 'setHuddleActiveId(null);').block;
-        expect(drag).toContain('if (hd && canStartCalls(hd.channel_id)) onSpawnHuddleCall?.(hd);');
-        expect(drag).toContain("if (dest.kind === 'huddle' && !canStartCalls(dest.huddleId)) return;");
-    });
-
     it('the "Move to ▸ New call in …" submenu entries need canStartCalls; existing-call entries do not', () => {
-        // The destination rule lives in utils/callMoveDestinations.ts (behaviour
-        // covered by its own test); the menu must hand it BOTH viewer gates.
-        const menu = between(src, 'const buildMoveToSubmenu = React.useCallback(', 'const buildCallParticipantMenu').block;
-        expect(menu).toContain('listMoveDestinations({');
-        expect(menu).toMatch(/canConnect,\s*canStartCalls,/);
+        // The destination rule lives in utils/callMoveDestinations.ts (behaviour covered by its own test); the menu must
+        // hand it BOTH viewer gates.
+        expect(src).toMatch(/listMoveDestinations\(\{[\s\S]{0,400}?canConnect,\s*canStartCalls,/);
         const dests = readEn(join(here, '..', '..', 'utils', 'callMoveDestinations.ts'));
         expect(dests).toContain('if (!input.canConnect(h.channel_id) || !input.canStartCalls(h.channel_id)) continue;');
         // The existing-call loop: CONNECT only.

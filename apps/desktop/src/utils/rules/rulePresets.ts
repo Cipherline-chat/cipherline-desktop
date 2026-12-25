@@ -6,6 +6,7 @@
  * Standing design rule (owner, 2026-11-27): the everyday path stays simple. Each preset is ONE toggle with a plain sentence;
  * channel scope, role exemptions and the author's note live behind "Advanced" as optional per-preset fields.
  */
+import { PROGRAM_EXTENSIONS } from '../fileSafety';
 import type { RuleDef, RuleListDecl, RuleScope, RuleSetBody, RuleSetMedia } from '@cipherline/shared';
 import { KEYWORD_NORM, minEngineFor, RULES_LIMITS, RULES_SCHEMA } from '@cipherline/shared';
 import { SCAM_DOMAIN_SEED, SLUR_SEED } from './presetLists';
@@ -67,15 +68,8 @@ export const TUNE_LIMITS = {
 const clampInt = (v: number | undefined, lo: number, hi: number, def: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : def;
 
-/**
- * File endings that run a program or install something on a computer or phone. Deliberately CONSERVATIVE: documents, images, archives
- * (.zip) and media are never on it, so turning it on does not annoy people sharing normal files. Matching is on the file NAME the
- * sender's app sees (the server never sees names: they travel inside the encrypted message).
- */
-export const RISKY_FILE_EXTS = [
-    'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'pif', 'cpl', 'lnk', 'reg', 'hta',
-    'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'ps1', 'jar', 'apk', 'dmg', 'pkg', 'app',
-] as const;
+/** What "Block risky files" refuses: the app's one list of program files. Matching is on the file NAME the sender's app sees (the server never sees names: they travel inside the encrypted message). */
+export const RISKY_FILE_EXTS = PROGRAM_EXTENSIONS;
 
 /** What happens when a filter matches (the "What happens" menu). `test` = never acts, only counts what it would have caught. */
 export type FilterResponse = 'off' | 'block' | 'hide' | 'alert' | 'test';

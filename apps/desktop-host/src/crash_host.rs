@@ -93,7 +93,8 @@ pub fn init(engine: Shared) {
                     }
                 }
                 cl_host::hlog!("unclean exit of the previous session: kept{}", if seen { " (not prompting: one prompt a day)" } else { "" });
-                add(Some(crash), seen);
+                let trace = std::fs::read_to_string(cl_host::keystore::roaming_dir(crate::PROFILE_DIR).join("crash-dumps").join("last-native-crash.txt")).ok();
+                add(Some(cl_host::crash::with_native_trace(crash, trace.as_deref(), started_ms)), seen);
             }
         }
     }

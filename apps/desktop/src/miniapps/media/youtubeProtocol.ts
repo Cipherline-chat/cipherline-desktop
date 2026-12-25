@@ -49,7 +49,7 @@ export function controlledPlayerSrc(videoId: string, origin: string, startSecond
 
 export type PlayerFunc =
     | 'playVideo' | 'pauseVideo' | 'seekTo' | 'setPlaybackRate' | 'loadVideoById' | 'cueVideoById' | 'stopVideo'
-    | 'mute' | 'unMute' | 'setVolume';
+    | 'mute' | 'unMute' | 'setVolume' | 'setOption';
 
 export function listeningMessage(id: number): string {
     return JSON.stringify({ event: 'listening', id, channel: 'widget' });
@@ -87,7 +87,9 @@ export interface PlayerInfo {
 export type PlayerMessage =
     | { kind: 'ready' }
     | { kind: 'info'; info: PlayerInfo }
-    | { kind: 'error'; code: number };
+    | { kind: 'error'; code: number }
+    /** The captions module of the video now loaded: whether captions are showing, and whether the video has any. */
+    | { kind: 'captions'; on: boolean; has: boolean };
 
 const num = (v: unknown, max: number): number | undefined =>
     typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : undefined;
@@ -111,6 +113,14 @@ export function readPlayerMessage(e: { origin: string; source: unknown; data: un
     if (m.event === 'onReady') return { kind: 'ready' };
     if (m.event === 'onError') {
         return typeof m.info === 'number' ? { kind: 'error', code: m.info } : { kind: 'error', code: -1 };
+    }
+    // Not documented by YouTube (seen 2026-12-24): sent once the captions module of each new video has loaded.
+    if (m.event === 'apiInfoDelivery' && m.info && typeof m.info === 'object') {
+        const c = (m.info as { captions?: unknown }).captions;
+        if (!c || typeof c !== 'object') return null;
+        const { track, tracklist } = c as { track?: { languageCode?: unknown }; tracklist?: unknown };
+        const on = typeof track?.languageCode === 'string' && track.languageCode.length > 0;
+        return { kind: 'captions', on, has: on || (Array.isArray(tracklist) && tracklist.length > 0) };
     }
     if (m.event === 'onStateChange') {
         const state = stateName(m.info);

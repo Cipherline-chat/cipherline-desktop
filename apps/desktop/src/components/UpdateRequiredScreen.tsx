@@ -51,7 +51,7 @@ function describe(p: UpdateRequiredScreenProps): { line: string; error?: boolean
         }
         case 'failed':
             if (u.cause === 'cancelled') {
-                return { line: 'The update wasn’t installed because the password prompt was cancelled.', error: true, primary: { label: 'Try again' } };
+                return { line: 'The update wasn’t installed because the password prompt was canceled.', error: true, primary: { label: 'Try again' } };
             }
             if (u.cause === 'helper') {
                 return { line: tDynamic(HELPER_BLOCKED_LINE), error: true, primary: { label: 'Try again' } };

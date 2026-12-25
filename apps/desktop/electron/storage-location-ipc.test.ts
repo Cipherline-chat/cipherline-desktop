@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { registerStorageLocationIpc, decidePreflight, hasRoomFor, STORAGE_STATUS_CHANNEL, STORAGE_MOVE_ABORTED_CHANNEL, QUIT_GRACE_MS, MONITOR_INTERVAL_MS, type StorageIpcDeps, type StoragePreflight } from './storage-location-ipc';
-import { readJournal, STORE_SUBDIR } from './storage-location';
+import { readJournal, readPointer, readMarker, writePointer, STORE_SUBDIR } from './storage-location';
 
 let root: string;
 let boot: string;
@@ -19,6 +19,7 @@ function setup(over: Partial<StorageIpcDeps> = {}) {
         relocatedStoreId: null,
         platform: 'linux',
         pickFolder: async () => path.join(root, 'D'),
+        pickExistingFolder: async () => path.join(root, 'D'),
         keyProtection: () => 'os_keystore',
         relaunch,
         send: (channel, payload) => sent.push({ channel, payload }),
@@ -172,5 +173,65 @@ describe('a cancelled quit', () => {
         await vi.advanceTimersByTimeAsync(QUIT_GRACE_MS);
         expect(readJournal(fs, boot)).toBeNull();
         expect(sent).toContainEqual({ channel: STORAGE_MOVE_ABORTED_CHANNEL, payload: { reason: 'quit-cancelled' } });
+    });
+});
+
+describe('restore from an existing data folder', () => {
+    const store = () => path.join(root, 'D', STORE_SUBDIR);
+    const makeProfile = (dir: string) => {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'store.key'), 'wrapped');
+        fs.writeFileSync(path.join(dir, 'secure-store.json'), '{}');
+    };
+
+    it('an unmarked profile is marked, pointed at and opened; nothing in either folder is removed', async () => {
+        makeProfile(store());
+        fs.writeFileSync(path.join(boot, 'secure-store.json'), 'current');
+        const { call, relaunch } = setup();
+        const pf = await call<{ token: string; dir: string; problem: string | null }>('storage-location:attach-choose');
+        expect(pf).toMatchObject({ dir: store(), problem: null });
+        expect(await call('storage-location:attach-confirm', pf.token)).toEqual({ ok: true });
+        const pointer = readPointer(fs, boot)!;
+        expect(pointer.path).toBe(store());
+        expect(readMarker(fs, store())!.storeId).toBe(pointer.storeId);
+        expect(fs.readFileSync(path.join(boot, 'secure-store.json'), 'utf8')).toBe('current');
+        expect(relaunch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a folder with no Cipherline data gets no token, and a made-up token does nothing', async () => {
+        const { call, relaunch } = setup();
+        expect(await call('storage-location:attach-choose')).toMatchObject({ token: null, problem: 'no-data' });
+        expect(await call('storage-location:attach-confirm', 'nope')).toEqual({ ok: false });
+        expect(relaunch).not.toHaveBeenCalled();
+    });
+
+    it('refuses a folder written by the Rust app', async () => {
+        const next = path.join(root, 'D', 'Cipherline-Next');
+        makeProfile(next);
+        fs.mkdirSync(path.join(next, 'WebView2'));
+        const { call } = setup();
+        expect(await call('storage-location:attach-choose')).toMatchObject({ token: null, problem: 'newer-app' });
+    });
+
+    it('refuses the folder already open', async () => {
+        makeProfile(store());
+        const { call } = setup({ currentDir: store(), relocatedStoreId: 'x' });
+        expect(await call('storage-location:attach-choose')).toMatchObject({ token: null, problem: 'already-open' });
+    });
+
+    it('detach drops the pointer and leaves the folder alone', async () => {
+        makeProfile(store());
+        writePointer(fs, boot, { path: store(), storeId: 'x' });
+        const { call, relaunch } = setup({ currentDir: store(), relocatedStoreId: 'x' });
+        expect(await call('storage-location:detach')).toEqual({ ok: true });
+        expect(readPointer(fs, boot)).toBeNull();
+        expect(fs.existsSync(path.join(store(), 'store.key'))).toBe(true);
+        expect(relaunch).toHaveBeenCalledTimes(1);
+    });
+
+    it('detach does nothing in the default folder', async () => {
+        const { call, relaunch } = setup();
+        expect(await call('storage-location:detach')).toEqual({ ok: false });
+        expect(relaunch).not.toHaveBeenCalled();
     });
 });

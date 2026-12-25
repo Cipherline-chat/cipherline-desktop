@@ -4,13 +4,14 @@ import { join } from 'node:path';
 
 /**
  * Join / leave animations — source-level wiring pins for the surfaces that have
- * no render harness of their own (ServerContextPanel, SidebarConference,
+ * no render harness of their own (the channel list's call rows, SidebarConference,
  * FullscreenOverlay need a live server / LiveKit room). The behaviour is
  * unit-tested in utils/callPresenceLifecycle.test.ts and
  * call/presenceMotion.test.ts, and frame-tested in harness/call-anims.
  */
 const read = (...p: string[]) => readFileSync(join(__dirname, ...p), 'utf8');
-const ctxPanel = read('server', 'ServerContextPanel.tsx');
+const callPeople = read('server', 'calls', 'CallPeople.tsx');
+const callRow = read('server', 'calls', 'CallChannelRow.tsx');
 const floating = read('call', 'FloatingHuddleCard.tsx');
 const conf = read('SidebarConference.tsx');
 const strip = read('call', 'AudioOnlyStrip.tsx');
@@ -19,20 +20,17 @@ const joining = read('call', 'JoiningCallView.tsx');
 const motionSrc = read('call', 'presenceMotion.tsx') + read('call', 'presenceVariants.ts') + read('..', 'hooks', 'usePresenceRoster.ts');
 const lifecycle = read('..', 'utils', 'callPresenceLifecycle.ts');
 
-describe('server sidebar: every participant row joins / leaves through PresenceRoster', () => {
-    it('huddle call rows (the case the owner reported: a join into a call that already exists)', () => {
-        expect(ctxPanel).toContain('<PresenceRoster\n                                            ids={c.participants}');
-        expect(ctxPanel).not.toContain('{c.participants.map(uid => {');
+describe('channel list: every participant row joins / leaves through PresenceRoster', () => {
+    it('one roster for every call and voice channel (the case the owner reported: a join into a call that already exists)', () => {
+        expect(callPeople).toContain('<PresenceRoster\n');
+        expect(callPeople).toContain('renderRow={(uid) => {');
+        expect(callRow.match(/<CallPeople\b/g)).toHaveLength(2); // the one call of a room, and each of several
+        expect(callRow).not.toMatch(/participants\.map\(/);
     });
 
-    it('voice-channel rows, mounted even when empty so the FIRST join animates and the LAST leave ghosts out', () => {
-        expect(ctxPanel).toContain('{!isMine && (\n                                            <div>\n                                                <PresenceRoster\n                                                    ids={participants}');
-        expect(ctxPanel).not.toContain('{!isMine && participants.length > 0 && (');
-    });
-
-    it('the call card keeps owning first join / last leave, on the shared tokens', () => {
-        expect(ctxPanel).toContain('animate={{ opacity: 1, y: 0, transition: CALL_CARD_ENTER }}');
-        expect(ctxPanel).toContain('exit={{ opacity: 0, y: -6, transition: CALL_CARD_EXIT }}');
+    it('several calls in a room: each line owns its first join / last leave, on the shared tokens', () => {
+        expect(callRow).toContain('animate={{ opacity: 1, y: 0, transition: CALL_CARD_ENTER }}');
+        expect(callRow).toContain('exit={{ opacity: 0, y: -6, transition: CALL_CARD_EXIT }}');
     });
 
     it('the floating huddle card (away from the server) uses the same rows', () => {

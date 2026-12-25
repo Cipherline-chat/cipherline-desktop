@@ -1,0 +1,68 @@
+/* Call channels in the channel list (components/server/calls). Colours, radii and heights are the list's own tokens. */
+.cl-callrow { position: relative; container-type: inline-size; border-radius: 9px; }
+
+/* The row itself */
+.cl-callrow-line { cursor: default; outline: none; }
+.cl-callrow-line.can-act { cursor: pointer; }
+.cl-callrow-line:focus-visible, .cl-callrow-subline:focus-visible, .cl-callrow-personwrap:focus-visible > .cl-callrow-person, .cl-callrow-more:focus-visible {
+  outline: 2px solid rgb(var(--cl-lume-rgb) / .6); outline-offset: -2px;
+}
+.cl-callrow-ico { position: relative; width: 16px; height: 16px; flex-shrink: 0; display: grid; place-items: center; color: var(--cl-faint); }
+.cl-callrow-line.is-live { color: var(--cl-text); }
+.cl-callrow-line.is-live .cl-callrow-ico { color: var(--cl-ok-text); }
+.cl-callrow-line.is-mine { color: var(--cl-lume-text); font-weight: 600; }
+.cl-callrow-line.is-mine .cl-callrow-ico { color: var(--cl-lume-text); }
+.cl-callrow-line.is-locked { opacity: .62; }
+/* The icon is the fold arrow while the pointer is on the row. */
+.cl-callrow-chevron { position: absolute; inset: -5px; display: grid; place-items: center; color: inherit; border-radius: 6px; opacity: 0; }
+.cl-callrow-line:hover .cl-callrow-chevron { opacity: 1; }
+.cl-callrow-line:hover .cl-callrow-ico:has(.cl-callrow-chevron) > :not(.cl-callrow-chevron) { opacity: 0; }
+.cl-callrow-chevron:hover { background: rgb(var(--cl-bright-rgb) / .08); }
+
+/* Right end: a count at rest, Start / Join and "+" under the pointer or with keyboard focus */
+.cl-callrow-num { flex-shrink: 0; font-size: 11px; line-height: 1; font-weight: 500; color: var(--cl-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-callrow-wait { color: var(--cl-glow-text); }
+.cl-callrow-hover { display: none; align-items: center; gap: 4px; flex-shrink: 0; height: 20px; }
+.cl-callrow-line:hover > .cl-callrow-hover, .cl-callrow-line:focus-visible > .cl-callrow-hover,
+.cl-callrow-subline:hover > .cl-callrow-hover, .cl-callrow-subline:focus-visible > .cl-callrow-hover { display: inline-flex; }
+.cl-callrow-line:hover > .cl-callrow-rest:has(+ .cl-callrow-hover > *), .cl-callrow-line:focus-visible > .cl-callrow-rest:has(+ .cl-callrow-hover > *),
+.cl-callrow-subline.can-act:hover > .cl-callrow-rest, .cl-callrow-subline.can-act:focus-visible > .cl-callrow-rest { display: none; }
+.cl-callrow-pill { height: 20px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--cl-ok-text); background: rgb(var(--cl-ok-rgb) / .14); }
+.cl-callrow-pill.is-quiet { color: var(--cl-muted); background: var(--cl-raise); }
+
+/* Names under a call, on a guide line that hangs from the icon */
+.cl-callrow-names, .cl-callrow-subs { position: relative; padding: 1px 0 5px 32px; }
+.cl-callrow-names::before, .cl-callrow-subs::before { content: ''; position: absolute; left: 15.5px; top: 0; bottom: 8px; width: 1px; background: var(--cl-border); }
+.cl-callrow.is-mine .cl-callrow-names::before { background: rgb(var(--cl-lume-rgb) / .45); }
+.cl-callrow-title { padding: 0 8px 1px 4px; font-size: 11.5px; line-height: 16px; font-weight: 500; color: var(--cl-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-callrow-note { display: flex; align-items: center; gap: 5px; padding: 2px 8px 0 4px; font-size: 11px; line-height: 15px; color: var(--cl-faint); min-width: 0; }
+.cl-callrow-personwrap { outline: none; border-radius: 7px; }
+.cl-callrow-person { position: relative; isolation: isolate; display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 8px 0 4px; border-radius: 7px; text-align: left; font-size: 13px; font-weight: 500; color: var(--cl-muted); cursor: pointer; min-width: 0; }
+.cl-callrow-person:hover { background: rgb(var(--cl-lume-rgb) / .06); }
+.cl-callrow-face { width: 20px; height: 20px; flex-shrink: 0; border-radius: 9999px; overflow: hidden; background: var(--cl-surface); transition: box-shadow .15s; }
+.cl-callrow-pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-callrow-more { color: var(--cl-faint); }
+.cl-callrow-more:hover { color: var(--cl-muted); }
+.cl-callrow-pair { display: inline-flex; flex-shrink: 0; }
+.cl-callrow-pair > * + * { margin-left: -9px; }
+
+/* The call you are in */
+.cl-callrow.is-mine, .cl-callrow-sub.is-mine { border-radius: 9px; box-shadow: inset 0 0 0 1px rgb(var(--cl-lume-rgb) / .38); background: rgb(var(--cl-lume-rgb) / .05); }
+.cl-callrow.is-mine > * > .cl-callrow-line:hover { background: transparent; }
+
+/* Several calls in one room */
+.cl-callrow-subs { padding-bottom: 4px; }
+.cl-callrow-subs::before { bottom: 10px; }
+.cl-callrow-sub { border-radius: 9px; padding-bottom: 3px; }
+.cl-callrow-subline { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 4px; border-radius: 7px; outline: none; font-size: 13px; font-weight: 600; color: var(--cl-text); cursor: default; min-width: 0; }
+.cl-callrow-subline.can-act, .cl-callrow-sub.is-mine > .cl-callrow-subline { cursor: pointer; }
+.cl-callrow-subline.can-act:hover { background: rgb(var(--cl-lume-rgb) / .06); }
+.cl-callrow-sub.is-mine > .cl-callrow-subline { color: var(--cl-lume-text); }
+
+/* Calls inside a folded category */
+.cl-callrow-foldmark { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--cl-ok-text); font-variant-numeric: tabular-nums; }
+
+.cl-callrow-slim { display: none; }
+@container (max-width: 215px) { .cl-callrow-wide { display: none; } .cl-callrow-slim { display: inline; } }
+@media (hover: none) { .cl-callrow-line > .cl-callrow-hover, .cl-callrow-subline > .cl-callrow-hover { display: inline-flex; } }
+@media (prefers-reduced-motion: reduce) { .cl-callrow-face { transition: none; } }

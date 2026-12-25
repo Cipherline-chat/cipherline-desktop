@@ -303,11 +303,11 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                 title={pendingLevel === 'off' ? t('Turn protection off?') : t('Switch to {value}?', { value: pendingLevel ? LEVEL_COPY[pendingLevel].label : '' })}
                 message={pendingLevel === 'off'
                     ? t('Nothing will stop a raid or a rogue moderator. Mass deletions are only reported to you. You can switch it back on any time.')
-                    : t('This replaces the settings you customised with the new level’s settings.')}
+                    : t('This replaces the settings you customized with the new level’s settings.')}
                 confirmLabel={pendingLevel === 'off' ? t('Turn protection off') : t('Switch')}
             >
                 {v.custom && pendingLevel && (
-                    <label className="flex items-center gap-2 text-sm text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> {' '}{t('Keep my customised settings')}</label>
+                    <label className="flex items-center gap-2 text-sm text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> {' '}{t('Keep my customized settings')}</label>
                 )}
             </ClConfirm>
         </div>

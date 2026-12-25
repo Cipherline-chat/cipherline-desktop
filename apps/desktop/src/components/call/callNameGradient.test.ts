@@ -36,9 +36,8 @@ describe('call participant names use the gradient role rendering', () => {
         expect(s.match(/roleSecondary=\{memberRoleSecondary\[p\.identity\]\}/g)?.length).toBe(3);
     });
 
-    it('right-panel call rows and the move chip apply the gradient', () => {
-        const s = src('../server/ServerContextPanel.tsx');
-        expect(s).toContain('callNs?.className');
-        expect(s).toContain('moveNs?.className');
+    it('the people under a call and the chip of a moved person apply the gradient', () => {
+        const s = src('../server/calls/CallPeople.tsx');
+        expect(s.match(/ns\?\.className/g)).toHaveLength(2);
     });
 });

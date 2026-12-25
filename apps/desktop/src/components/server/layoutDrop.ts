@@ -22,7 +22,7 @@
 import { closestCenter, pointerWithin, type CollisionDetection } from '@dnd-kit/core';
 import { topLevelPositions } from '@cipherline/shared';
 import { UNCATEGORIZED_END_ID } from './channelDrop';
-import { itemKey, parseItemKey, type ChannelTree } from './channelTree';
+import { callsArePlaced, channelsIn, isCallsCategory, itemKey, parseItemKey, topLevelLeaves, type ChannelTree } from './channelTree';
 
 export type LayoutOrder = Record<string, string[]>;
 /**
@@ -60,6 +60,25 @@ export function layoutOrderFromTree(tree: ChannelTree): LayoutOrder {
     return order;
 }
 
+/**
+ * Which rows are on the calls side, and whether anybody has placed one among
+ * the text rows yet. Until then (and as long as a move keeps every calls row
+ * after every text row) a write names only the text rows, exactly as before
+ * calls joined the list: the server keeps the calls where they are drawn.
+ */
+export interface CallsSide { keys: ReadonlySet<string>; placed: boolean }
+export const NO_CALLS: CallsSide = { keys: new Set(), placed: false };
+
+export function callsSideOf(tree: ChannelTree): CallsSide {
+    const keys = new Set<string>();
+    const channels = [...topLevelLeaves(tree).flatMap(l => (l.kind === 'channel' ? [l.channel] : [])), ...tree.categories.flatMap(c => channelsIn(c.items))];
+    for (const ch of channels) if (ch.kind === 'huddle' || ch.kind === 'voice') keys.add(itemKey('channel', ch.channel_id));
+    // A divider has a side of its own only at the top level; inside a category it takes the category's.
+    for (const l of topLevelLeaves(tree)) if (l.calls) keys.add(l.key);
+    for (const c of tree.categories) if (isCallsCategory(c.category)) keys.add(`cat:${c.category.category_id}`);
+    return { keys, placed: callsArePlaced(tree) };
+}
+
 function containerOf(order: LayoutOrder, key: string): string | null {
     for (const [c, keys] of Object.entries(order)) if (keys.includes(key)) return c;
     return null;
@@ -76,6 +95,10 @@ export interface LayoutDropPlan {
      * PATCH .../categories/reorder (what every API version understands).
      */
     includeTopCategories: boolean;
+    /** The top container's write lists the calls rows too: one of them sits among the text rows, or was itself moved. */
+    includeCalls?: boolean;
+    /** The rows on the calls side once this plan is applied. */
+    calls?: ReadonlySet<string>;
 }
 
 /**
@@ -107,8 +130,9 @@ export function planLayoutDrop(
     overId: string,
     place: DropPlace,
     topLevelCategoryIds: ReadonlySet<string>,
+    calls: CallsSide = NO_CALLS,
 ): LayoutDropPlan | null {
-    const v = decideLayoutDrop(start, activeKey, overId, place, topLevelCategoryIds);
+    const v = decideLayoutDrop(start, activeKey, overId, place, topLevelCategoryIds, calls);
     return v.kind === 'move' ? v.plan : null;
 }
 
@@ -139,6 +163,7 @@ export function decideLayoutDrop(
     overId: string,
     place: DropPlace,
     topLevelCategoryIds: ReadonlySet<string>,
+    calls: CallsSide = NO_CALLS,
 ): LayoutDropVerdict {
     const NOOP: LayoutDropVerdict = { kind: 'noop' };
     const activeIsCat = isCatKey(activeKey);
@@ -231,7 +256,7 @@ export function decideLayoutDrop(
 
     const changed = [...new Set([source, target])].filter(c => next[c].join('|') !== start[c].join('|'));
     if (changed.length === 0) return NOOP;
-    return { kind: 'move', plan: { order: next, changed, includeTopCategories: topNeedsCategories(next[TOP] ?? [], start[TOP] ?? [], activeIsCat) } };
+    return { kind: 'move', plan: { order: next, changed, ...topWriteOf(next, start, activeKey, calls) } };
 }
 
 /**
@@ -250,7 +275,7 @@ export interface Placement { container: string | null; after: string | null }
  * to `placement`. `newKey` may be missing from `start` (the list has not
  * caught up yet): it is inserted. Null when it already sits there.
  */
-export function planPlaceNew(start: LayoutOrder, newKey: string, placement: Placement): LayoutDropPlan | null {
+export function planPlaceNew(start: LayoutOrder, newKey: string, placement: Placement, calls: CallsSide = NO_CALLS): LayoutDropPlan | null {
     const target = placement.container ?? TOP;
     if (!(target in start)) return null;
     const source = containerOf(start, newKey);
@@ -262,7 +287,7 @@ export function planPlaceNew(start: LayoutOrder, newKey: string, placement: Plac
     next[target] = list;
     const changed = [...new Set([source ?? target, target])].filter(c => next[c].join('|') !== (start[c] ?? []).join('|'));
     if (changed.length === 0) return null;
-    return { order: next, changed, includeTopCategories: topNeedsCategories(next[TOP] ?? [], start[TOP] ?? [], false) };
+    return { order: next, changed, ...topWriteOf(next, start, newKey, calls) };
 }
 
 /** The container a plan puts `key` in ('' = the top level), or null. */
@@ -274,6 +299,27 @@ export function destinationOf(plan: LayoutDropPlan, key: string): string | null 
 export function hasItemsAmongCategories(top: string[]): boolean {
     const first = top.findIndex(isCatKey);
     return first >= 0 && top.slice(first).some(k => !isCatKey(k));
+}
+
+/** What the top container's write must list, and the calls side after the move. */
+function topWriteOf(next: LayoutOrder, start: LayoutOrder, activeKey: string, side: CallsSide): Pick<LayoutDropPlan, 'includeTopCategories' | 'includeCalls' | 'calls'> {
+    const calls = new Set(side.keys);
+    const top = next[TOP] ?? [], before = start[TOP] ?? [];
+    // A divider that comes out of a category arrives on the text side; one already at the top keeps its side (channel-layout.ts, the server's rule).
+    if (activeKey.startsWith('div:') && !before.includes(activeKey)) calls.delete(activeKey);
+    const firstCalls = top.findIndex(k => calls.has(k));
+    const mixed = firstCalls >= 0 && top.slice(firstCalls).some(k => !calls.has(k));
+    const includeCalls = firstCalls >= 0 && (side.placed || mixed || (calls.has(activeKey) && top.includes(activeKey)));
+    const text = (keys: string[]) => keys.filter(k => !calls.has(k));
+    return {
+        includeCalls, calls,
+        includeTopCategories: includeCalls || topNeedsCategories(text(top), text(before), isCatKey(activeKey) && !calls.has(activeKey)),
+    };
+}
+
+/** The top level's rows this plan writes, in order. */
+function topKeysOf(plan: LayoutDropPlan): string[] {
+    return plan.order[TOP].filter(k => (plan.includeCalls || !plan.calls?.has(k)) && (plan.includeTopCategories || !isCatKey(k)));
 }
 
 /**
@@ -297,9 +343,7 @@ export function layoutPatchBody(plan: LayoutDropPlan): {
     return {
         containers: plan.changed.map(c => ({
             parent_category_id: c === TOP ? null : c,
-            items: plan.order[c]
-                .filter(k => !(c === TOP && isCatKey(k) && !plan.includeTopCategories))
-                .map(asItem),
+            items: (c === TOP ? topKeysOf(plan) : plan.order[c]).map(asItem),
         })),
     };
 }
@@ -307,7 +351,7 @@ export function layoutPatchBody(plan: LayoutDropPlan): {
 /** The new top-level category order, if the plan changed it (for PATCH .../categories/reorder). */
 export function topCategoryOrder(plan: LayoutDropPlan): string[] | null {
     if (!plan.changed.includes(TOP)) return null;
-    return plan.order[TOP].filter(isCatKey).map(k => k.slice(4));
+    return plan.order[TOP].filter(k => isCatKey(k) && (plan.includeCalls || !plan.calls?.has(k))).map(k => k.slice(4));
 }
 
 /**
@@ -321,16 +365,13 @@ export function applyPlanPositions(plan: LayoutDropPlan): Map<string, { parent: 
     const out = new Map<string, { parent: string | null; position: number }>();
     for (const c of plan.changed) {
         if (c === TOP) {
-            if (plan.includeTopCategories) {
-                const keys = plan.order[TOP];
-                const pos = topLevelPositions(keys.map(isCatKey));
-                keys.forEach((k, i) => out.set(k, { parent: null, position: pos[i] }));
-            } else {
-                const keys = plan.order[TOP];
-                // Plain top-of-list write: items only (a category-only move is
-                // numbered by the caller, as PATCH .../categories/reorder does).
-                keys.filter(k => !isCatKey(k)).forEach((k, i) => out.set(k, { parent: null, position: (i + 1) * 1000 }));
-            }
+            // Plain top-of-list write: items only (a category-only move is
+            // numbered by the caller, as PATCH .../categories/reorder does).
+            const keys = topKeysOf(plan);
+            const pos = plan.includeTopCategories
+                ? topLevelPositions(keys.map(k => ({ category: isCatKey(k), calls: !!plan.calls?.has(k) })))
+                : keys.map((_, i) => (i + 1) * 1000);
+            keys.forEach((k, i) => out.set(k, { parent: null, position: pos[i] }));
             continue;
         }
         plan.order[c].forEach((k, i) => out.set(k, { parent: c, position: (i + 1) * 1000 }));

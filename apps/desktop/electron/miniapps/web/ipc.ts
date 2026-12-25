@@ -6,6 +6,7 @@ import type { BaseWindow, WebContents } from 'electron';
 import { MiniappHostError } from '../errors';
 import { isWithin, webHostError, WebLimits, webUrl, type WebSiteRule } from './policy';
 import { WebSlot, type WebOpen, type WebRect, type WebSlotDeps } from './slot';
+import { takeSnapshot, type SnapshotAsk } from './snapshot';
 
 type Obj = Record<string, unknown>;
 const bad = (w: string): never => { throw new MiniappHostError('MINIAPP_BAD_INPUT', w); };
@@ -36,6 +37,13 @@ export function rectArg(v: unknown): WebRect | null {
     return { x: num(r.x, -20_000, 20_000, 'rect'), y: num(r.y, -20_000, 20_000, 'rect'), width: num(r.width, 0, 20_000, 'rect'), height: num(r.height, 0, 20_000, 'rect'), ...(r.radius !== undefined ? { radius: num(r.radius, 0, 64, 'rect') } : {}) };
 }
 
+export function snapshotArg(v: unknown): SnapshotAsk {
+    const a = rec(v);
+    if (typeof a.url !== 'string' || !webUrl(a.url)) bad('url');
+    if (a.within !== undefined && !isWithin(a.within)) bad('within');
+    return { url: a.url as string, sites: sitesArg(a.sites), ...(a.within !== undefined ? { within: a.within as string } : {}), dark: flag(a.dark, 'dark') };
+}
+
 export interface WebIpcDeps extends WebSlotDeps {
     contents: (id: number) => WebContents | undefined;
     windowOf: (wc: WebContents) => BaseWindow | null;
@@ -45,6 +53,7 @@ export interface IpcLike { handle(channel: string, listener: (event: { sender: {
 export class WebSlots {
     private slots = new Map<number, WebSlot>();
     private watched = new Set<number>();
+    private picturing = new Set<number>();
     constructor(private readonly d: WebIpcDeps) {}
 
     private find(owner: number, slot: unknown): WebSlot | null { const s = this.slots.get(owner); return s && s.id === id(slot) ? s : null; }
@@ -86,6 +95,16 @@ export class WebSlots {
     close(owner: number, arg: unknown): boolean { const s = this.find(owner, rec(arg).slot); if (s) { s.close(); this.slots.delete(owner); } return true; }
     async still(owner: number, arg: unknown): Promise<Uint8Array | null> { return (await this.find(owner, rec(arg).slot)?.still()) ?? null; }
     address(owner: number, arg: unknown): string | null { return this.find(owner, rec(arg).slot)?.address() ?? null; }
+    picked(owner: number, arg: unknown) { return this.find(owner, rec(arg).slot)?.picked() ?? null; }
+    /** A picture of a listed page for a card, from a view of its own: never the one somebody is using. One at a time per window. */
+    async snapshot(owner: number, arg: unknown) {
+        const o = snapshotArg(arg);
+        const wc = this.d.contents(owner);
+        const win = wc && this.d.windowOf(wc);
+        if (!wc || !win || this.picturing.has(owner)) return null;
+        this.picturing.add(owner);
+        try { return await takeSnapshot(wc, win, o, this.d); } finally { this.picturing.delete(owner); }
+    }
     focus(owner: number, arg: unknown): boolean { this.find(owner, rec(arg).slot)?.focus(); return true; }
     current(owner: number): WebSlot | undefined { return this.slots.get(owner); }
 }
@@ -97,6 +116,7 @@ export function registerWebSlotIpc(ipc: IpcLike, d: WebIpcDeps): WebSlots {
         catch (err) { return err instanceof MiniappHostError ? { ok: false, code: err.code, message: err.message } : { ok: false, code: 'MINIAPP_BAD_INPUT', message: 'request failed' }; }
     });
     on('open', (o, a) => s.open(o, a)); on('set', (o, a) => s.set(o, a)); on('place', (o, a) => s.place(o, a)); on('go', (o, a) => s.go(o, a));
-    on('close', (o, a) => s.close(o, a)); on('still', (o, a) => s.still(o, a)); on('address', (o, a) => s.address(o, a)); on('focus', (o, a) => s.focus(o, a));
+    on('close', (o, a) => s.close(o, a)); on('still', (o, a) => s.still(o, a)); on('address', (o, a) => s.address(o, a));
+    on('picked', (o, a) => s.picked(o, a)); on('snapshot', (o, a) => s.snapshot(o, a)); on('focus', (o, a) => s.focus(o, a));
     return s;
 }

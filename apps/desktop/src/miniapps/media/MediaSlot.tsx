@@ -7,10 +7,14 @@
  *    never smaller than 200 × 200 and never hidden while it plays (YouTube's terms: the player is
  *    visible, no audio-only playback);
  *  - a short bar when the member said "Not now", with "Turn on videos";
- *  - a plain message when a video cannot be embedded.
+ *  - a plain message when a video cannot be embedded;
+ *  - the video's still picture while the player has nothing to show (it is loading, or has gone silent), never over a
+ *    player that shows something.
  */
 import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { controlledPlayerSrc } from './youtubeProtocol';
+import { useRemoteThumb } from '../../components/embeds/useRemoteThumb';
+import { youTubeThumbUrls } from '../../utils/youtubeLink';
 import type { MediaSlotController } from './slotController';
 import { t } from '../../i18n';
 import './media-slot.css';
@@ -21,9 +25,18 @@ export interface MediaSlotProps {
     appName: string;
     /** The page origin YouTube's player may be driven from. Defaults to this page's. */
     origin?: string;
+    /**
+     * Where the playing video goes, in the positioned box that holds the slot. This is the ONE way to move or resize the player
+     * (beside the app, above it, out of the way of the app's windows, in a small floating window): only styles change, so YouTube's
+     * frame is never taken out of the page and never loads again. Without it the player sits in the flow. At least 200 x 200.
+     * The consent card and the "videos are off" bar are not placed: they stay in the flow.
+     */
+    place?: MediaPlace | null;
 }
 
-export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origin }) => {
+export interface MediaPlace { left: number; top: number; width: number; height: number }
+
+export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origin, place }) => {
     const snap = useSyncExternalStore(
         (fn) => controller.subscribe(fn),
         () => controller.snapshot(),
@@ -37,6 +50,12 @@ export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origi
         return () => window.removeEventListener('message', onMessage);
     }, [controller]);
 
+    // The player has the keyboard when its frame is the focused element of a window that is in front.
+    useEffect(() => {
+        controller.watchKeys(() => !!frameRef.current && document.activeElement === frameRef.current && document.hasFocus());
+        return () => controller.watchKeys(null);
+    }, [controller]);
+
     const pageOrigin = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
     const video = snap.video;
     // The src is fixed per mount (`key`): later videos go in with loadVideoById, not a new frame.
@@ -45,6 +64,10 @@ export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origi
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [video?.key, pageOrigin],
     );
+
+    // The member already said yes to YouTube here, and the picture comes through the main process like a chat link's.
+    const thumbUrls = useMemo(() => (video && snap.consent === 'granted' ? youTubeThumbUrls(video.id) : null), [video?.id, snap.consent]); // eslint-disable-line react-hooks/exhaustive-deps
+    const thumb = useRemoteThumb(thumbUrls, true);
 
     if (snap.asking) {
         return (
@@ -78,8 +101,12 @@ export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origi
     if (!video || !src) return null;
 
     return (
-        <section className="cl-media-slot cl-media-slot--video" aria-label={t('YouTube player')}>
-            <div className="cl-media-slot__stage">
+        <section
+            className={`cl-media-slot cl-media-slot--video${place ? ' cl-media-slot--placed' : ''}`}
+            style={place ? { left: place.left, top: place.top, width: place.width, height: place.height, '--cl-media-stage-h': `${place.height}px` } as React.CSSProperties : undefined}
+            aria-label={t('YouTube player')}
+        >
+            <div className="cl-media-slot__stage" onMouseEnter={() => controller.pointer(true)} onMouseLeave={() => controller.pointer(false)}>
                 <iframe
                     key={video.key}
                     ref={frameRef}
@@ -93,6 +120,17 @@ export const MediaSlot: React.FC<MediaSlotProps> = ({ controller, appName, origi
                     title={t('YouTube video player')}
                     onLoad={() => controller.attachFrame(frameRef.current?.contentWindow ?? null)}
                 />
+                {snap.cover && (
+                    <div className="cl-media-cover" data-cover={snap.cover} style={thumb ? { backgroundImage: `url(${thumb})` } : undefined}>
+                        <div className="cl-media-cover__in">
+                            <span role="status">{snap.cover === 'loading' ? t('Loading the video…') : snap.cover === 'paused' ? t('Paused') : snap.cover === 'waiting' ? t('Press here to play') : t('YouTube stopped sending the video.')}</span>
+                            {snap.cover === 'loading' && <span className="cl-media-cover__spin" aria-hidden="true" />}
+                            {snap.cover === 'stopped' && (
+                                <button type="button" className="cl-media-btn cl-media-btn--primary" onClick={() => controller.reload()}>{t('Load again')}</button>
+                            )}
+                        </div>
+                    </div>
+                )}
                 {snap.state === 'error' && (
                     <div className="cl-media-slot__error" role="status">
                         {snap.error === 'not_embeddable'

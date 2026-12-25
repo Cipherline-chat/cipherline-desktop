@@ -1,0 +1,124 @@
+{
+  "label": "cipherline/helper/v1",
+  "now_ms": 1800000000000,
+  "keys": {
+    "device_seed": "/FeeSec6g6a+EV5zk2O3e0VxvoV0xPsO0fUefn2q8eQ=",
+    "helper_sign_seed": "yfueCUvk3DR6TjULOkanH82xytQ72o9JNMl6e1zL3oU=",
+    "helper_box_secret": "ku0/zwpc49Ykm/1o5nUgXXAmXRuld8oHOwzpq+oAlL4=",
+    "channel_key": "QlapDq1Xyod87x6iAqBQFvoDmMeUSnQQWp247xx7cPc=",
+    "hk": "6uh2aZNrq59GSmUK5Yqh41UGgNG2JChe0IVGbs8AulU="
+  },
+  "pairing": {
+    "code": {
+      "pairing": "WMZDCFM1",
+      "pass": "J2YBRKNB",
+      "secret": "RCNJYS2DXXCWHPXT"
+    },
+    "text": "WMZDCFM1-J2YBRKNB-RCNJYS2D-XXCWHPXT",
+    "passHash": "chm+9bdNoMYBE4IP3RaofowZjyO+WScBXAHFicyosxk=",
+    "mac": "rzV6iAn7AWd6pooCLZW8yr22GFiE47fNbbltO0bBRr4=",
+    "words": [
+      "able",
+      "dolphin",
+      "bench",
+      "cotton",
+      "dancer"
+    ]
+  },
+  "welcome_plain": {
+    "helper_id": "22222222-2222-4222-8222-222222222222",
+    "install_id": "11111111-1111-4111-8111-111111111111",
+    "channel_id": "33333333-3333-4333-8333-333333333333",
+    "name": "Race box",
+    "tier": "first_party",
+    "hk": "6uh2aZNrq59GSmUK5Yqh41UGgNG2JChe0IVGbs8AulU=",
+    "inbox": {
+      "epoch": 3,
+      "pub": "A9/1GFf85aQKNm+v3o2VjKBsCfHsy7wF8nrBF1NU9Co="
+    }
+  },
+  "welcome": {
+    "v": 1,
+    "epk": "MP1qxbYSUV3QaoV1VATOXcDO7vnktF5Euxie6lggqX8=",
+    "nonce": "H/jlltmPgI87aeu2",
+    "ct": "FNJeYWotshQ7yEdtzi64pioYcXhsR568PXPBHVc4fS+HsWTjknPReVDRx7dQt/PRoS6G6lnwVf8n3ut75eyclwnYNZ5yetdlLDm5gLBUs1O9CB6JPdB8yuZpbcrZZQ3JiPppU8xtYzu03bblhXHq4k3UxlwhjkG+RSg17QvbimHK7YBmIrb9It9QlQ8L5nLxjamBj5yc3X6BvXF0BR12jinF4otLQqbOtbVP7wea2SheZNp0MPFon/rOiTFOsP7lBBV2FSfHcJg3eJui2J8r6H8JsTOagSI3uoej8qCw/CGy5Kw30sVpPTI8q3Wa2fXWYV743icV2LpTINNeYs+aAoITuKD4jfQEVu4Np37wcunZOT5lkowxeMIyZZcFr8eVdunjTFNzgPFDTwP79Yh5jm+RHnC+iXqS2LeWVZLclh9IwrW90CTTqoa9lfdFAAm2rbG3ymgX4ZZGy8BavrBERd27S4QrHvP1my9Priajd8nQkdzLuFsXFXljmqZZBWOTHycugD6PTqN4ASZuaCJBG8zxwXt5vAXiV08E+uiWYFBLLiQE/LQNGhDJIFgK1Ge6rKs91NpogucAgK+VZdCA29U=",
+    "sig": "raKS+qbeUDQnn9jP/48jgPe1G8TBL593G1snrD9aPk/HOrI/b3Wtyrt0tFS+vjTS+HKB7xGSLYH+2lJoI8KNDA==",
+    "mac": "MxifcPTQWZ1YdjOybA45qPWeC/zc5FdLG+SIhR6j1xQ="
+  },
+  "rekey": {
+    "v": 1,
+    "epk": "pstzIVvyiMAbe5aCEjUkgCldMN+BJnXRrAVPjmhvNyI=",
+    "nonce": "XvTTuP+bfO1li/dj",
+    "ct": "A0Z3VrfCiuIGwFb8LqsSoqBikmLm3oHWxiLkHrJVMcU2zjFkUPBMQqzlWjKf4nw8bFtgf0JXhvyqFLWXnmNVH1W+RJEoTg2bof09ksZcHUIwrVIcMK1EKkhJpl5RY/tNIa+n0BXhxBy6oGWaPoCO3Xs3Dp25Ldcr9kBI1S1OpniU3qJbPI45oIa7WYBxpNLQqzO7StpIq0xszNKELnea+EHZIQioqB0BfR+vGNORUaxXbb6gsurKaJ/Uly0vfhMWgnKMX5bO8cl/qgc=",
+    "sig": "LDE6ao7Hw9MTu8IZWyXaZ4Ssd40/h4G0SeMkfERRsF1qQrXlCOazElLBuVY7Ha09Hj+1BqkdCMVwV6k3nnf9BA==",
+    "mac": "ni9En77o3P9+ais8Wnh9iXGYQX4r/QIB8S4f/92yyaI=",
+    "epoch": 4
+  },
+  "call_route": {
+    "install_id": "11111111-1111-4111-8111-111111111111",
+    "helper_id": "22222222-2222-4222-8222-222222222222",
+    "member": "abcdefghijklmnopqrstuvwxyz",
+    "device_id": "55555555-5555-4555-8555-555555555555",
+    "name": "assetto-corsa.server.restart",
+    "idem": "idem-00000001"
+  },
+  "reply_key": "8H7SXABWwzFfr8+yKPPJPtKIahvPRSRHQv9jePskZhA=",
+  "call": {
+    "sealed": {
+      "v": 1,
+      "epk": "XrNBoQ3CVp7AWcL4VMcSCoSxWLo5jjsibbOqpQHsXFA=",
+      "nonce": "grvNhzwhETC12seh",
+      "ct": "Z9kZIk24ai2B7FQk3akkX+FdKRuPKAWDbbvuyjCM9ZcqTYQ7YHaSijUE4Zy9DnHbeVJHtsJPnbbpItpx3Bvw3WFx5LaIsgPWKtWgDA+ZqjKkOI6duTn4gFOwHUARyrQ1nNhnjm8F+eUzMi2n96tzNYSJCzK0sC/ChSjMx5L8RaRsR0qjfyqmIRxd7rCUV8/Sgc+3vzQ7XRLFGBvAjdRUoMjDQojoo6af2VQRGsArR8H0tVRwY1TQOrlkFJO3PIxQ9OeUk3ha7Pfoso1N",
+      "sig": "OovViymAJMGPkck2uDBRtbidJKwnm3QOa9o2MWi8T/Ms/PTGJ72FQKLbB7cBpG0Mq3rNLTBCBGPC2DclEVUFAQ==",
+      "mac": "PUpR92PZv8XTM6aiYpDitRvh5dngGwE6t+Cwq+7DCxc=",
+      "device_id": "55555555-5555-4555-8555-555555555555"
+    },
+    "jti": "sVUxXbnEhJKpcSBkKuU+ew=="
+  },
+  "reply": {
+    "v": 1,
+    "nonce": "rz+ETWgaSouBXz0w",
+    "ct": "fjaag+RSZJdD03VpATU0nUrO6xAiWN28UDVRAwDeI+ygei2Zwvo/ZtyXihJERS2xK4W1RPKxar1T+g/SL4WmVH96n+m1BXKtWJ+MUqrnyb98Sv7eyAkQNAEAjoL27WJle9oBZoIVPIB2ByDCLTDa",
+    "sig": "H+rXaFi/YEN2i9EgNcN0gXdn8u0sYYv/nM7dN6IF9sYwfFfJudBcBR9mVW7/M3AJAYZlFY3CqvmnccOiUTt6AQ=="
+  },
+  "job": {
+    "v": 1,
+    "nonce": "4CTbpjnMlfqLhxFP",
+    "ct": "ti2IemwSiKcnLMSCVy0IrsZIvlTtiBZsplcNTvRrdNSeXLO4BmHdq4LE9r3IZoO1+YpVGc0EjvGQFIXewMoeKPw8gtEn82ZzY5TQgSNUloPDm1ucnJvvgJ/59N0NMgDvKy2m0hk=",
+    "sig": "8ZBHzzD3GP6qLb8oDTYCK5QL41/HbqLZWSAB3H3sNQLWbCA+u9a6qR7+Jl8tf89ZdnZ+Sigkc+TkrRAzKT7zAA=="
+  },
+  "post_route": {
+    "install_id": "11111111-1111-4111-8111-111111111111",
+    "helper_id": "22222222-2222-4222-8222-222222222222",
+    "channel_id": "33333333-3333-4333-8333-333333333333",
+    "epoch": 3,
+    "kind": "state",
+    "name": "assetto-corsa.server"
+  },
+  "post": {
+    "v": 1,
+    "epk": "FRnQg1oxKKgJYav7Qe2TXFlnVoD4BZcCmt0OCNNcWSM=",
+    "nonce": "gaSNgf55MYhTOZfc",
+    "ct": "f6R8thgFus3lvVvi3Grw1cn4geKa+k9e0NeSF6Jxhxw8s9VufBqrTq4IGYAb/mbF1WUoerhrCasbRY8oi1wi0zkTot0Lzk5qu2eRT0bt3YBra7om+bi2OCYklJ/raYy6WBapJjDSSi25xEZhghHJUhxbfqZ1pQh9",
+    "sig": "2S5bWg2DJtWcrV5EEhwa77bSpoocGWp/4HoVHLva63N5QFG4tgnsn7aBng6sQIwYlXQngTCeICN5DaYo6wqSBQ=="
+  },
+  "channel_ctx": {
+    "channel_id": "33333333-3333-4333-8333-333333333333",
+    "install_id": "11111111-1111-4111-8111-111111111111",
+    "helper_id": "22222222-2222-4222-8222-222222222222",
+    "epoch": 3,
+    "user_id": "44444444-4444-4444-8444-444444444444",
+    "device_id": "55555555-5555-4555-8555-555555555555"
+  },
+  "record": {
+    "epoch": 3,
+    "nonce": "xAIj64+0unSPWAEg",
+    "ct": "QWGrJ1IBtK3g5AQh2nZsU0oYV6r+dvEF2VdkPHoI+xj7i00Uo87N62nxRFnObS0pnFxjmNY3aDmuW8QJ8ydur4bMQT6uAJElp7+3ppRP2nzS3mM0YYUhEz9V8ji+02kugAwkhWcB56xEzG0leEXgwrB5wEPIx8OS5WMBn5hJtKFHNOi+ZmN6XjK3plKNoz6Wg3KSPSLNubWMeFkgDZGbh+3N8K9EEFr0wZpmDAdz/M1tMbQpLhYGfa31rSjg2pt1AzWI89qGXC/DPCAghdjAIAodiZ/B6OmDdbk=",
+    "sig": "Om8Q0TcD04dpSkE5kff4k9RPvrbY3zRQZKL6gIgjf2GumNfT8/l8GCJIE9DuLJQqhcCOLiZuWMPBs4DGriYYDA=="
+  },
+  "file": {
+    "file_id": "66666666-6666-4666-8666-666666666666",
+    "key": "OkLrbcP4DG9PY0TEiXG2b1PvhgY4hlKXJ+nBdvcVgvo=",
+    "sealed": "0teYORIFMuYuaDTwt0ERIHrnA94P"
+  }
+}

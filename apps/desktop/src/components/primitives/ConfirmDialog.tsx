@@ -45,7 +45,7 @@ export interface ConfirmOptions {
      * Body text under the title. Omit it for a bare yes/no: the dialog is then
      * just the icon + title over the buttons.
      */
-    message?: string;
+    message?: React.ReactNode;
     /** Button label — defaults to "Delete" */
     confirmLabel?: string;
     /**
@@ -64,7 +64,9 @@ export interface ConfirmOptions {
      *  clickable). */
     confirmDisabled?: boolean;
     /** Header icon tile tone + glyph. Default: the danger triangle. A plain
-     *  notice (`confirmDisabled`) that is not a warning can pass a calmer one. */
+     *  notice (`confirmDisabled`) that is not a warning can pass a calmer one.
+     *  'default' also makes the confirm button the ordinary primary one: the
+     *  question is not about losing anything. */
     tone?: DialogTone;
     icon?: React.ReactNode;
 }
@@ -121,7 +123,7 @@ export const ConfirmDialog: React.FC<Props> = ({
                 ) : (
                     <>
                         <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>{t('Cancel')}</ClButton>
-                        <ClButton variant="danger" size="sm" onClick={() => startClose(onConfirm)}>{confirmLabel}</ClButton>
+                        <ClButton variant={tone === 'default' ? 'primary' : 'danger'} size="sm" onClick={() => startClose(onConfirm)}>{confirmLabel}</ClButton>
                     </>
                 )}
             </DialogFooter>

@@ -105,7 +105,7 @@ export function cropAnimatedImage(
         cancel() {
             if (!worker) return;
             worker.terminate(); worker = null;
-            rejectFn(new AnimatedCropFailure('CANCELLED', 'Cancelled'));
+            rejectFn(new AnimatedCropFailure('CANCELLED', 'Canceled'));
         },
     };
 }

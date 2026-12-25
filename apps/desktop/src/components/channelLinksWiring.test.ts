@@ -12,7 +12,7 @@ const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
 const chatPane = read('ChatPane.tsx');
 const dashboard = read('Dashboard.tsx');
 const channelList = read('server/ServerChannelList.tsx');
-const contextPanel = read('server/ServerContextPanel.tsx');
+const callRow = read('server/calls/CallChannelRow.tsx');
 const historyMerge = readFileSync(join(__dirname, '..', 'utils', 'channelHistoryMerge.ts'), 'utf8');
 
 describe('composer: # picker', () => {
@@ -79,8 +79,8 @@ describe('rendering + navigation', () => {
         expect(dashboard).toContain('channelNavigationFor(channelId, serverChannels[current.server_id], current.server_id)');
         expect(dashboard).toContain('revealChannelRow(channelId, document)');
     });
-    it('sidebar and call-panel rows are reveal targets', () => {
+    it('channel rows and call rows are reveal targets', () => {
         expect(channelList).toContain('data-channel-id={ch.channel_id}');
-        expect(contextPanel).toContain('data-channel-id={huddle.channel_id}');
+        expect(callRow).toContain('data-channel-id={ch.channel_id}');
     });
 });

@@ -6,7 +6,7 @@
  */
 
 const reduced = typeof window !== 'undefined'
-  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 /* ── spring: bake the real k=250 c=13 spring into linear() (guide springStr) ── */
 function springStr(k: number, c: number): { lin: string; dur: number } {

@@ -12,6 +12,7 @@ import { app, BrowserWindow, net as enet, session, webContents, WebContentsView,
 import { startSnapshotProxy } from '../../unfurl/snapshot-proxy';
 import { WebSlots } from '../web/ipc';
 import type { WebOpen, WebSlotEvent } from '../web/slot';
+import { WebLimits } from '../web/policy';
 import { navCases, STATES } from './web-site/cases';
 import { startSite } from './web-site/site';
 
@@ -139,6 +140,54 @@ void (async () => {
         const { clipboard } = await import('electron'); clipboard.writeText('SECRETCLIP'); clipboard.writeText('SECRETCLIP', 'selection');
         await page(`plain.value=''`); await click(...(boxes.plain)); xdo('key', 'ctrl+v'); await sleep(150); xdo('key', 'shift+Insert'); await sleep(150); await click(...boxes.plain, 2);
         out.pasted = await page(`plain.value`);
+    }
+
+    if (on('picture')) {
+        const { nativeImage } = await import('electron');
+        const shoot = async (p: string, extra: Record<string, unknown> = {}) => {
+            const t = Date.now();
+            const r = await slots.snapshot(me, { url: p.startsWith('https') ? p : `https://club.org${p}`, sites: SITES, dark: false, ...extra });
+            if (!r) return { got: false, ms: Date.now() - t };
+            const px = nativeImage.createFromBuffer(Buffer.from(r.bytes)).resize({ width: 1, height: 1, quality: 'best' }).toBitmap();
+            return { got: true, ms: Date.now() - t, size: r.bytes.length, width: r.width, height: r.height, rgb: [px[2], px[1], px[0]] };
+        };
+        const pic: Record<string, unknown> = {};
+        // Somebody is using the page: they type into it. The picture is of a new view, and their keys stay theirs.
+        await open({ url: 'https://club.org/mine', links: 'page' }); await sleep(600); await click(100, 320); await type('secret'); await sleep(200);
+        const used = slots.current(me)?.contents;
+        pic.memberSees = await page(`d.style.background`);
+        const focused = () => [win.webContents.isFocused(), !!used?.isFocused()];
+        const before = focused();
+        pic.mine = await shoot('/mine');
+        pic.memberFocus = [before, focused()]; pic.memberViewKept = slots.current(me)?.contents === used;
+        slots.close(me, { slot: `s${n}` });
+        await win.webContents.executeJavaScript(`own.value='';own.focus()`); win.webContents.focus(); await sleep(100);
+        const during = shoot('/rich'); await sleep(900); await type('abc'); pic.rich = await during;
+        pic.ownerTyped = await win.webContents.executeJavaScript('own.value');
+        for (const p of ['/blank', '/banner', '/adult-meta', '/adult-header', '/refuse', '/broken', '/to-login', '/to-evil', '/to-lan', '/hop?n=3', 'https://evil.example.org/x', '/login', '/hang', '/forever', '/hopok?n=3']) pic[p] = await shoot(p);
+        pic.outsideWithin = await shoot('/rich', { within: '/menu' });
+        const two = await Promise.all([shoot('/rich'), shoot('/rich')]); pic.twoAtOnce = two.map((x) => x.got).sort();
+        await sleep(800); pic.viewsLeft = webContents.getAllWebContents().map((w) => w.getURL().slice(0, 40));
+        pic.requestsToEvil = site.hits.filter((h) => h.host === 'evil.example.org').length;
+        out.picture = pic;
+    }
+
+    if (on('start')) {
+        const st: Record<string, unknown> = {};
+        const picked = () => slots.picked(me, { slot: `s${n}` });
+        /** The address once the page is there; what it is after five seconds when it never comes (a busy computer needs more than half a second). */
+        const arrives = async (want: string) => { for (let i = 0; i < 50 && picked()?.url !== want; i++) await sleep(100); return picked()?.url; };
+        const at = async (id: string) => await page<[number, number]>(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`) as [number, number];
+        await open({}); st.asOpened = picked();
+        await click(...await at('two')); await sleep(500); st.afterALink = picked();
+        await sleep(WebLimits.PRESS_MS + 500); await page(`history.pushState({},'','/changed?sid=abc123')`); await sleep(300); st.scriptJustBefore = picked();
+        await page(`history.replaceState({},'','/long/'+'a'.repeat(5000))`); await sleep(300); st.veryLong = picked()?.url.length ?? null;
+        await page(`history.replaceState({},'','/%00%0d%0a/%E2%80%AEfdp.exe?q=<script>#x')`); await sleep(300); st.strange = picked()?.url;
+        await open({}); await click(...await at('q')); await type('my secret'); xdo('key', 'Return'); await sleep(600); st.afterTyping = picked();
+        await open({}); await page(`location.href='/hopok?n=3'`); await sleep(900); st.redirects = picked();
+        await open({ links: 'site' }); await click(...await at('two')); await arrives('https://club.org/page2?x=1'); await sleep(200); xdo('key', 'alt+Left'); const back = await arrives('https://club.org/nav'); xdo('key', 'alt+Right'); const fwd = await arrives('https://club.org/page2?x=1'); xdo('key', 'alt+Home'); await arrives('https://club.org/nav'); st.altKeys = [back, fwd, picked()?.url];
+        await open({ url: 'https://club.org/nav', input: 'scroll' }); await page(`location.href='/page2'`); await sleep(600); slots.focus(me, { slot: `s${n}` }); await sleep(100); xdo('key', 'alt+Left'); await sleep(500); st.altScrollOnly = picked()?.url;
+        out.start = st;
     }
 
     const everything = async () => {

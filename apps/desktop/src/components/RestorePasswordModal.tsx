@@ -4,6 +4,8 @@ import { ClButton } from './ClButton';
 import { ClField, ClInput, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
 import { DialogForm, DialogStack } from './dialog/DialogExtras';
+import { RestoreProgressBar } from './RestoreProgressBar';
+import type { DriveBackupProgress } from '../services/driveBackup';
 import { t, tx } from '../i18n';
 
 /**
@@ -40,6 +42,8 @@ export interface RestorePasswordModalProps {
     busy: boolean;
     /** Progress text for the in-flight attempt. */
     progressLabel?: string;
+    /** The attempt's latest progress event, for the loading bar. */
+    progress?: DriveBackupProgress | null;
     /** Inline error from the last attempt (wrong password). */
     error: string | null;
     /** The user's current backup password, if one is saved on this device. */
@@ -51,7 +55,7 @@ export interface RestorePasswordModalProps {
 }
 
 export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
-    open, hidden, source, fileName, busy, progressLabel, error, currentPassword, onSubmit, onCancel, onEdit,
+    open, hidden, source, fileName, busy, progressLabel, progress, error, currentPassword, onSubmit, onCancel, onEdit,
 }) => {
     const id = useId();
     const inputRef = useRef<HTMLInputElement>(null);
@@ -172,6 +176,7 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                         <div id={`${id}-err`} className="dlg-field-error" role="alert" aria-live="assertive">
                             {error}
                         </div>
+                        {busy && <RestoreProgressBar progress={progress ?? null} source={source} />}
                     </DialogStack>
                 </DialogBody>
                 <DialogFooter hint={busy

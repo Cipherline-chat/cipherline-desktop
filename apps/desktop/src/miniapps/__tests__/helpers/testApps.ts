@@ -6,7 +6,7 @@ import type { Probe } from '../../../../../../packages/miniapps-test-apps/kit/pr
 
 const ROOT = join(__dirname, '../../../../../../packages/miniapps-test-apps');
 
-export const TEST_APP_NAMES = ['state', 'cards', 'files', 'call', 'members', 'media', 'ui', 'nocaps'] as const;
+export const TEST_APP_NAMES = ['state', 'cards', 'files', 'call', 'members', 'media', 'ui', 'nocaps', 'abilities'] as const;
 export type TestApp = typeof TEST_APP_NAMES[number];
 
 export function loadAppManifest(app: TestApp, patch: Partial<MiniappManifest> = {}): MiniappManifest {
@@ -25,4 +25,5 @@ export const probeModules: Record<TestApp, () => Promise<Probe[]>> = {
     media: async () => (await import('../../../../../../packages/miniapps-test-apps/media/src/probes') as Mod).probes,
     ui: async () => (await import('../../../../../../packages/miniapps-test-apps/ui/src/probes') as Mod).probes,
     nocaps: async () => (await import('../../../../../../packages/miniapps-test-apps/nocaps/src/probes') as Mod).probes,
+    abilities: async () => (await import('../../../../../../packages/miniapps-test-apps/abilities/src/probes') as Mod).probes,
 };

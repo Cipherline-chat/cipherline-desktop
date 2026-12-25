@@ -8,6 +8,7 @@ import { ensureRelease, type FetchLike } from './fetcher';
 import { MiniappHostError } from './errors';
 import { openRecord, sealRecord, type CryptoDeps, type RecordContext, type SealedRecord } from './crypto';
 import type { Inbox } from './inbox';
+import type { HelperCore } from './helper-core';
 import type { MiniappsHost } from './host';
 import { hostForBundle, type VerifyOptions } from './release';
 import { MAX_BUDGET_BYTES } from './cache';
@@ -24,6 +25,8 @@ export interface MiniappsIpcDeps {
     crypto: CryptoDeps;
     /** The private inbox's keys and seals (contract §16). */
     inbox?: Inbox;
+    /** The helper connection's keys and seals (contract §37.1). */
+    helper?: HelperCore;
     verify: (fresh?: boolean) => VerifyOptions;
     /** Fetches the signed key chain (signing-chain.md) before a release is verified; failures are ignored. */
     refreshChain?: (fetch: FetchLike, base: string) => Promise<void>;
@@ -143,6 +146,12 @@ export function registerMiniappsIpc(ipc: IpcLike, d: MiniappsIpcDeps): void {
         const a = rec(arg);
         if (!d.inbox) throw new MiniappHostError('MINIAPP_BAD_INPUT', 'no inbox on this host');
         return d.inbox.run(str(a.op, 'op', 32), a.args);
+    }));
+
+    ipc.handle('miniapps:helper', (_e, arg) => wrap(() => {
+        const a = rec(arg);
+        if (!d.helper) throw new MiniappHostError('MINIAPP_BAD_INPUT', 'no helpers on this host');
+        return d.helper.run(str(a.op, 'op', 32), a.args);
     }));
 
     ipc.handle('miniapps:cache-status', () => wrap(() => host.cache.status()));

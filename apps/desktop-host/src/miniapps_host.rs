@@ -13,10 +13,12 @@
 //! storage) was measured on the Windows test PC in the P4 spike (2026-12-12) and is re-checked live by the monitor.
 use cl_host::miniapps::host::HostEnv;
 use cl_host::miniapps::keys::{Held, KeyWatch, TYPING_KEYS};
-use cl_host::miniapps::service::{Service, METHODS};
+use cl_host::miniapps::links::{LinkSystem, Opener};
+use cl_host::miniapps::files::{transfer::Transfers, Pickers};
+use cl_host::miniapps::service::{Service, Shell, METHODS};
 use serde_json::{json, Value};
-use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
@@ -35,7 +37,7 @@ fn notify(frame_id: &str, reason: &str) {
 pub fn init(app: &AppHandle, profile: &Path, renderer_origins: Vec<String>) {
     let _ = APP.set(app.clone());
     let _ = ANCESTORS.set(renderer_origins);
-    let _ = SVC.set(Service::new(profile.join("miniapps")));
+    let _ = SVC.set(Service::with_shell(profile.join("miniapps"), Arc::new(SystemShell), Transfers::new(Default::default())));
     std::thread::Builder::new()
         .name("miniapps-monitor".into())
         .spawn(|| {
@@ -81,6 +83,9 @@ pub fn call(method: &str, args: &[Value]) -> Option<Result<Value, String>> {
     if let Some(name) = method.strip_prefix("miniappsWeb") {
         return Some(Ok(web::call(name, args.first().unwrap_or(&Value::Null))));
     }
+    if method == "miniappsOpenLink" {
+        return Some(Ok(open_link(args.first().unwrap_or(&Value::Null))));
+    }
     if !METHODS.contains(&method) {
         return None;
     }
@@ -96,6 +101,73 @@ pub fn call(method: &str, args: &[Value]) -> Option<Result<Value, String>> {
         cl_host::hlog!("miniapps: {method} failed: {code} {msg}");
     }
     Some(Ok(r))
+}
+
+/// Electron's `files/register.ts`: the system's file windows (each on a thread of its own, see
+/// `dialog_on_fresh_thread`) and events to the page.
+struct SystemShell;
+
+impl SystemShell {
+    fn dialog<T: Send + Default + 'static>(&self, opts: Value, f: impl FnOnce(rfd::FileDialog) -> T + Send + 'static) -> T {
+        APP.get().and_then(|a| crate::dialog_on_fresh_thread(a, opts, f).ok()).unwrap_or_default()
+    }
+}
+
+impl Pickers for SystemShell {
+    fn open(&self, multiple: bool, extensions: &[String]) -> Vec<PathBuf> {
+        let opts = if extensions.is_empty() { json!({}) } else { json!({ "filters": [{ "name": extensions.join(", "), "extensions": extensions }] }) };
+        self.dialog(opts, move |d| if multiple { d.pick_files().unwrap_or_default() } else { d.pick_file().into_iter().collect() })
+    }
+    fn save(&self, name: &str, extension: &str) -> Option<PathBuf> {
+        let mut opts = json!({ "defaultPath": name });
+        if !extension.is_empty() {
+            opts["filters"] = json!([{ "name": extension.to_uppercase(), "extensions": [extension] }]);
+        }
+        self.dialog(opts, |d| d.save_file())
+    }
+    fn folder(&self) -> Option<PathBuf> {
+        self.dialog(json!({}), |d| d.pick_folder())
+    }
+}
+
+impl Shell for SystemShell {
+    fn emit(&self, event: &str, payload: Value) {
+        if let Some(app) = APP.get() {
+            let _ = app.emit_to("main", event, payload);
+        }
+    }
+}
+
+/// `cl_put` for an app's file: `args` = `[{ op, args }, null]`, `bytes` the raw body.
+pub fn put(method: &str, args: &[Value], bytes: &[u8]) -> Value {
+    match SVC.get() {
+        Some(s) => s.ability(method, args, Some(bytes)),
+        None => json!({ "ok": false, "code": "MINIAPP_INTERNAL", "message": "apps host not started" }),
+    }
+}
+
+/// Quitting: stop every transfer and take the half files.
+pub fn shutdown() {
+    if let Some(s) = SVC.get() {
+        s.files.page_gone(true);
+    }
+}
+
+struct SystemLinks;
+
+impl LinkSystem for SystemLinks {
+    fn handler_name(&self, url: &str) -> Option<String> {
+        crate::link_handler_name(url)
+    }
+    fn open(&self, url: &str) -> Result<(), ()> {
+        crate::open_in_browser(url).map_err(|_| ())
+    }
+}
+
+fn open_link(url: &Value) -> Value {
+    static OPENER: LazyLock<Mutex<Opener>> = LazyLock::new(Default::default);
+    let now = cl_host::bridge::now_ms().max(0) as u64;
+    OPENER.lock().unwrap_or_else(|p| p.into_inner()).open(url, now, &SystemLinks)
 }
 
 /// The `clapp` scheme. Anything before `init` (or for a bundle no frame has open) is a 404.
@@ -475,7 +547,8 @@ pub mod web {
 ///
 /// Keys are read the same way (contract 4.6, `miniapps::keys`): that Enter or Space was a press
 /// (`cl:miniapps-press-key`), and that some key went down (`cl:miniapps-frame-key`). Never which key. Esc is read only
-/// while a website is open (the web slot's own "leave"; contract 9.7) and is never sent to the renderer.
+/// while a website is open (the web slot's own "leave"; contract 9.7), and while an app frame is open: the renderer is
+/// then told that Esc went down (`cl:miniapps-frame-escape`, the way out of full screen from inside a frame).
 #[cfg(windows)]
 fn spawn_pointer_watch() {
     use tauri::Manager;
@@ -502,7 +575,7 @@ fn spawn_pointer_watch() {
             let pressed = down && !was_down;
             was_down = down;
             let esc = held(VK_ESCAPE.0);
-            let esc_pressed = esc && !was_esc && web::active();
+            let esc_pressed = esc && !was_esc;
             was_esc = esc;
             let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) else { continue };
             let Ok(h) = w.hwnd() else { continue };
@@ -526,6 +599,9 @@ fn spawn_pointer_watch() {
                 let _ = w.emit_to("main", "cl:miniapps-press-key", json!(null));
             }
             if esc_pressed {
+                let _ = w.emit_to("main", "cl:miniapps-frame-escape", json!(null));
+            }
+            if esc_pressed && web::active() {
                 web::escape_pressed();
             }
             if !pressed {

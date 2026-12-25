@@ -342,7 +342,7 @@ export const DiscordImportProgressView: React.FC<DiscordImportProgressViewProps>
             <DialogBody>
                 <DialogStack>
                     <div role="status" aria-live="polite" className="text-[13.5px] text-cl-text font-semibold" data-testid="run-label">
-                        {job.phase === 'cancelled' ? i18n.t('Cancelled') : failed ? i18n.t('Something went wrong') : (progress?.label ?? i18n.t('Starting…'))}
+                        {job.phase === 'cancelled' ? i18n.t('Canceled') : failed ? i18n.t('Something went wrong') : (progress?.label ?? i18n.t('Starting…'))}
                     </div>
                     <div role="progressbar" aria-label={i18n.t('Import progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={failed ? undefined : pct}>
                         <ClProgress value={failed ? 0 : pct} style={{ width: '100%' }} />

@@ -43,9 +43,11 @@ export function Strong({ text }: { text: string }) {
 export interface BarActions { onRules?: () => void; onUpdate?: () => void }
 
 /** Timeout / hold / paused / update, in the composer's place. `total` drains the ring (the length of this pause, when known). */
-export function ComposerStateBar({ state, channelName, totalMs, actions, onTimerDone, serverId, serverName }: {
+export function ComposerStateBar({ state, channelName, appChat, totalMs, actions, onTimerDone, serverId, serverName }: {
     state: Extract<ComposerState, { kind: 'timeout' | 'hold' | 'lockdown' | 'paused' | 'update' }>;
     channelName: string;
+    /** The channel is an app's own chat: it is named "X chat", never "#X". */
+    appChat?: boolean;
     /** Which server this bar is for, so "Appeal…" on a timeout can name the case. */
     serverId?: string | null;
     serverName?: string;
@@ -61,7 +63,7 @@ export function ComposerStateBar({ state, channelName, totalMs, actions, onTimer
         return (
             <ModStateBar tone="info" icon={<Download size={ICON} />} title={copy.UPDATE_TITLE} testId="ms-bar-update"
                 actions={<ModStateButton primary onClick={actions.onUpdate}><Download size={14} aria-hidden="true" /> {' '}{i18n.t('Update now')}</ModStateButton>}>
-                {copy.updateLead(channelName)}
+                {copy.updateLead(channelName, appChat)}
             </ModStateBar>
         );
     }
@@ -89,7 +91,7 @@ export function ComposerStateBar({ state, channelName, totalMs, actions, onTimer
     }
     if (state.kind === 'paused') {
         return (
-            <ModStateBar icon={<Lock size={ICON} />} title={copy.pausedTitle(channelName)} testId="ms-bar-paused" actions={rules}>
+            <ModStateBar icon={<Lock size={ICON} />} title={copy.pausedTitle(channelName, appChat)} testId="ms-bar-paused" actions={rules}>
                 {copy.pausedLead(state.until, c.now, state.note, state.by)}
             </ModStateBar>
         );
@@ -137,8 +139,8 @@ export function AppealDecisionButton({ serverId, serverName, caseNumber }: { ser
 }
 
 /** The live composer's hint for slowmode: "Slowmode is on in #general. You can send again in 12 s. Your message stays here." */
-export function SlowmodeHint({ channelName, leftMs }: { channelName: string; leftMs: number }) {
-    const t = copy.slowmodeHint(channelName, formatLeft(leftMs)); // the lead sentence; the live figure below ticks silently
+export function SlowmodeHint({ channelName, appChat, leftMs }: { channelName: string; appChat?: boolean; leftMs: number }) {
+    const t = copy.slowmodeHint(channelName, formatLeft(leftMs), appChat); // the lead sentence; the live figure below ticks silently
     return (
         <ModStateHint icon={<Timer size={16} aria-hidden="true" />} testId="ms-hint-slowmode">
             <b>{t.lead}</b> <span className="ms-hint__tail">{i18n.t('You can send again in')}{' '}<ModStateLeft leftMs={leftMs} />{i18n.t('. Your message stays here.')}</span>
@@ -300,7 +302,7 @@ function TimelineCard({ n, onDismiss, onRules }: { n: TimelineNotice; onDismiss:
         return (
             <div className="ms ms-tomb" role="status" data-testid="ms-notice-removed" style={{ padding: '2px 4px' }}>
                 <Trash2 size={14} aria-hidden="true" />
-                {n.removed.count === 1 ? copy.REMOVED_ONE : copy.removedMany(n.removed.count, n.removed.channelName, n.at, n.at)}
+                {n.removed.count === 1 ? copy.REMOVED_ONE : copy.removedMany(n.removed.count, n.removed.channelName, n.at, n.at, n.removed.appChat)}
                 <span className="ms-tomb__only">{i18n.t('Only you see this')}</span>
                 <button type="button" onClick={onDismiss} aria-label={i18n.t('Dismiss')} style={{ background: 'none', border: 0, color: 'var(--cl-faint)', cursor: 'pointer' }}>×</button>
             </div>

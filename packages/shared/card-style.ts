@@ -368,7 +368,7 @@ function colourFromTok(t: Tok, allowNames = true): { color: CardColor } | { erro
         const w = t.text;
         if (w.startsWith('#')) {
             const h = w.slice(1);
-            if (!/^[0-9a-f]+$/.test(h) || ![3, 4, 6, 8].includes(h.length)) return { error: `"${w}" is not a hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa)` };
+            if (!/^[0-9a-f]+$/.test(h) || ![3, 4, 6, 8].includes(h.length)) return { error: `"${w}" is not a hex color (#rgb, #rgba, #rrggbb or #rrggbbaa)` };
             const full = h.length <= 4 ? h.split('').map(c => c + c).join('') : h;
             const r = parseInt(full.slice(0, 2), 16);
             const g = parseInt(full.slice(2, 4), 16);
@@ -381,9 +381,9 @@ function colourFromTok(t: Tok, allowNames = true): { color: CardColor } | { erro
         if (allowNames && w === 'transparent') return { color: '#00000000' };
         const named = allowNames ? NAMED_COLOURS.get(w) : undefined;
         if (named) return { color: `#${named}` };
-        return { error: `"${w}" is not an allowed colour: use a colour name (red, white, ...), hex, rgb()/rgba(), hsl()/hsla() or theme(${CARD_THEME_TOKENS.join('|')})` };
+        return { error: `"${w}" is not an allowed color: use a color name (red, white, ...), hex, rgb()/rgba(), hsl()/hsla() or theme(${CARD_THEME_TOKENS.join('|')})` };
     }
-    if (t.kind !== 'fn') return { error: 'expected a colour' };
+    if (t.kind !== 'fn') return { error: 'expected a color' };
     if (t.name === 'theme') return themeColour(t.args);
     const args = colourArgs(t.args);
     if (t.name === 'rgb' || t.name === 'rgba') {
@@ -404,7 +404,7 @@ function colourFromTok(t: Tok, allowNames = true): { color: CardColor } | { erro
         const [r, g, b] = hslToRgb(h, s, l);
         return { color: toHex(r, g, b, a) };
     }
-    return { error: `${t.name}() is not a colour function` };
+    return { error: `${t.name}() is not a color function` };
 }
 
 /** `theme(token)` / `theme(token / alpha)` / `theme(token, alpha)` → canonical. */
@@ -500,8 +500,8 @@ function tokenize(s: string, depth = 0): { tokens: Tok[] } | { error: string } {
             if (!GRADIENT_FNS.has(name) && !COLOUR_FNS.has(name)) {
                 return { error: functionRefusal(name) };
             }
-            if (depth >= 1 && !COLOUR_FNS.has(name)) return { error: 'nested functions are not allowed (only a colour inside a gradient)' };
-            if (depth >= 2) return { error: 'nested functions are not allowed (only a colour inside a gradient)' };
+            if (depth >= 1 && !COLOUR_FNS.has(name)) return { error: 'nested functions are not allowed (only a color inside a gradient)' };
+            if (depth >= 2) return { error: 'nested functions are not allowed (only a color inside a gradient)' };
             // Find the matching ")".
             let level = 0;
             let k = j;
@@ -514,7 +514,7 @@ function tokenize(s: string, depth = 0): { tokens: Tok[] } | { error: string } {
             const innerToks = tokenize(inner, depth + 1);
             if ('error' in innerToks) return innerToks;
             if (COLOUR_FNS.has(name) && innerToks.tokens.some(t => t.kind === 'fn')) {
-                return { error: 'nested functions are not allowed (only a colour inside a gradient)' };
+                return { error: 'nested functions are not allowed (only a color inside a gradient)' };
             }
             const args: Tok[][] = [[]];
             for (const t of innerToks.tokens) {
@@ -1101,20 +1101,20 @@ function gradientFromFn(fn: Extract<Tok, { kind: 'fn' }>): { background: Record<
             shape = words[0];
             rest = args.slice(1);
         } else if (words.includes('at') || words.some(w => /^(closest|farthest)-/.test(w)) || words.includes('circle') || words.includes('ellipse')) {
-            return { error: 'radial gradients support only "circle" or "ellipse", centred: no sizes or positions' };
+            return { error: 'radial gradients support only "circle" or "ellipse", centered: no sizes or positions' };
         }
     }
-    if (rest.length < CARD_LIMITS.stops.min) return { error: `a gradient needs at least ${CARD_LIMITS.stops.min} colour stops` };
-    if (rest.length > CARD_LIMITS.stops.max) return { error: `at most ${CARD_LIMITS.stops.max} colour stops (this has ${rest.length})` };
+    if (rest.length < CARD_LIMITS.stops.min) return { error: `a gradient needs at least ${CARD_LIMITS.stops.min} color stops` };
+    if (rest.length > CARD_LIMITS.stops.max) return { error: `at most ${CARD_LIMITS.stops.max} color stops (this has ${rest.length})` };
     const stops: { color: string; at?: number }[] = [];
     let adjusted: string | undefined;
     for (const seq of rest) {
-        if (seq.length < 1 || seq.length > 2) return { error: 'each colour stop is a colour and at most one percentage' };
+        if (seq.length < 1 || seq.length > 2) return { error: 'each color stop is a color and at most one percentage' };
         const c = colourFromTok(seq[0]);
         if ('error' in c) return c;
         if (seq.length === 2) {
             const p = seq[1];
-            if (p.kind !== 'word' || !/^-?\d{1,4}(?:\.\d{1,2})?%$/.test(p.text)) return { error: 'a colour stop position must be a percentage' };
+            if (p.kind !== 'word' || !/^-?\d{1,4}(?:\.\d{1,2})?%$/.test(p.text)) return { error: 'a color stop position must be a percentage' };
             const raw = Number(p.text.slice(0, -1));
             const v = clamp(raw, 0, 100);
             if (v !== raw) adjusted = 'stop positions are kept between 0% and 100%';
@@ -1149,15 +1149,15 @@ function parseShadow(seq: Tok[], allowOffsets: boolean): { shadow: { x: number; 
         }
         const c = colourFromTok(t);
         if ('error' in c) return c;
-        if (colour) return { error: 'a shadow has one colour' };
+        if (colour) return { error: 'a shadow has one color' };
         colour = c.color;
     }
-    if (!colour) return { error: 'a shadow needs a colour (for example: 0 0 12px #25e0c866)' };
-    if (lens.length < 2 || lens.length > 4) return { error: 'write a shadow as: <x> <y> [<blur> [<spread>]] <colour>' };
+    if (!colour) return { error: 'a shadow needs a color (for example: 0 0 12px #25e0c866)' };
+    if (lens.length < 2 || lens.length > 4) return { error: 'write a shadow as: <x> <y> [<blur> [<spread>]] <color>' };
     const [x, y, blur = 0, spread = 0] = lens;
     if (blur < 0) return { error: 'a negative blur is not allowed' };
     if (spread < 0) return { error: 'negative spread is not allowed (it would shrink the shadow under the card)' };
-    if (!allowOffsets && (x !== 0 || y !== 0)) return { error: 'a text glow is centred: both offsets must be 0' };
+    if (!allowOffsets && (x !== 0 || y !== 0)) return { error: 'a text glow is centered: both offsets must be 0' };
     const notes: string[] = [];
     const cl = (v: number, lo: number, hi: number, name: string) => {
         const c = clamp(Math.round(v), lo, hi);
@@ -1187,10 +1187,10 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
         case 'background-color':
         case 'background-image': {
             if (isNone) return { draft: { background: null }, field: 'background' };
-            if (toks.length !== 1) return { error: 'background takes exactly one colour or one gradient (no images, positions or sizes)' };
+            if (toks.length !== 1) return { error: 'background takes exactly one color or one gradient (no images, positions or sizes)' };
             const t = toks[0];
             if (t.kind === 'fn' && GRADIENT_FNS.has(t.name)) {
-                if (prop === 'background-color') return { error: 'background-color takes a colour; put gradients in background or background-image' };
+                if (prop === 'background-color') return { error: 'background-color takes a color; put gradients in background or background-image' };
                 const g = gradientFromFn(t);
                 if ('error' in g) return g;
                 return { draft: { background: g.background }, field: 'background', adjusted: g.adjusted };
@@ -1230,10 +1230,10 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
                 }
                 const c = colourFromTok(t);
                 if ('error' in c) return c;
-                if (color) return { error: 'border has two colours' };
+                if (color) return { error: 'border has two colors' };
                 color = c.color;
             }
-            if (!color) return { error: 'border needs a colour (for example: border: 1px solid #25e0c8)' };
+            if (!color) return { error: 'border needs a color (for example: border: 1px solid #25e0c8)' };
             if (width !== undefined && (width > CARD_LIMITS.borderWidth.max || width !== Math.round(width))) {
                 notes.push(`width ${width}px became ${clamp(Math.round(width), 0, CARD_LIMITS.borderWidth.max)}px (whole px, ${CARD_LIMITS.borderWidth.max}px at most)`);
             }
@@ -1269,7 +1269,7 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
             if (style && style !== shared && curB.style !== undefined) return { error: `one border style for all sides (the border is ${shared})` };
             const widths = four<number>(curB.width as number | number[] | undefined, curB.width === undefined ? 0 : CARD_DEFAULTS.borderWidth);
             const sideColour = color ?? (Array.isArray(curB.color) ? curB.color[i] : curB.color);
-            if (!sideColour && width !== 0) return { error: `${prop} needs a colour` };
+            if (!sideColour && width !== 0) return { error: `${prop} needs a color` };
             const colours = four<string>(curB.color as string | string[] | undefined, sideColour ?? '#000000');
             widths[i] = width ?? CARD_DEFAULTS.borderWidth;
             if (sideColour) colours[i] = sideColour;
@@ -1297,7 +1297,7 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
             return { draft: { border: { ...curB, style: w1[0] } }, field: 'border' };
         }
         case 'border-color': {
-            if (toks.length < 1 || toks.length > 4) return { error: 'border-color takes one to four colours' };
+            if (toks.length < 1 || toks.length > 4) return { error: 'border-color takes one to four colors' };
             const cs: string[] = [];
             for (const t of toks) {
                 const c = colourFromTok(t);
@@ -1393,11 +1393,11 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
             if (isNone) return { draft: { textGlow: null }, field: 'textGlow' };
             const s = parseShadow(toks, false);
             if ('error' in s) return s;
-            if (s.shadow.spread !== 0) return { error: 'a text glow has no spread: write 0 0 <blur> <colour>' };
+            if (s.shadow.spread !== 0) return { error: 'a text glow has no spread: write 0 0 <blur> <color>' };
             return { draft: { textGlow: { color: s.shadow.color, blur: s.shadow.blur } }, field: 'textGlow', adjusted: s.notes.length ? s.notes.join('; ') : undefined };
         }
         case 'color': {
-            if (toks.length !== 1) return { error: 'color takes one colour' };
+            if (toks.length !== 1) return { error: 'color takes one color' };
             const c = colourFromTok(toks[0]);
             if ('error' in c) return c;
             return { draft: { text: c.color }, field: 'text' };
@@ -1442,10 +1442,10 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
                 }
                 const c = colourFromTok(t);
                 if ('error' in c) return c;
-                if (color) return { error: 'the stripe has two colours' };
+                if (color) return { error: 'the stripe has two colors' };
                 color = c.color;
             }
-            if (!color) return { error: 'the accent stripe needs a colour (for example: stripe: 4px theme(danger))' };
+            if (!color) return { error: 'the accent stripe needs a color (for example: stripe: 4px theme(danger))' };
             const notes: string[] = [];
             if (width === undefined) notes.push(`no width given, so ${CARD_STRIPE_LIMITS.default}px`);
             else {
@@ -1488,7 +1488,7 @@ function stepDeclaration(prop: string, toks: Tok[], current: Draft): StepOut | {
 /** Why an accepted declaration's field didn't survive normalisation. */
 function droppedReason(field: CardStyleField, style: CardStyle | null): string {
     switch (field) {
-        case 'border': return 'no border is drawn: it needs a colour (or a gradient) and a width above 0';
+        case 'border': return 'no border is drawn: it needs a color (or a gradient) and a width above 0';
         case 'animation':
             return style?.background && style.background.type !== 'solid'
                 ? 'pulse needs a shadow (box-shadow)'

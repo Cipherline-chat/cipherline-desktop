@@ -19,7 +19,9 @@ export default defineConfig({
         // main process and its preloads share (e.g. the overlay's coordinate
         // maths). Anything that imports `electron` itself is not testable here
         // and does not get a suite — the split is deliberate.
-        include: ['src/**/*.test.ts', 'electron/**/*.test.ts'],
+        // `.tsx` too: a test file that is not collected never fails.
+        // `phone-automations/` is the computer's automations editor packaged for the phones.
+        include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.{ts,tsx}', 'phone-automations/**/*.test.{ts,tsx}'],
         setupFiles: ['./vitest.setup.ts'],
         env: {
             // SecureStore's Linux duplicate-key repair (electron/oscrypt-duplicate-repair.ts)

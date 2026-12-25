@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLOW));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-web-rig-'));
 fs.mkdirSync(outDir, { recursive: true });
 if (process.env.WEB_CERTS) for (const f of ['k.pem', 'c.pem']) fs.copyFileSync(path.join(process.env.WEB_CERTS, f), path.join(tmp, f));
-const programs = () => { try { return new Set(execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8' }).split('\n').map((l) => l.split('","')[0].replace('"', '')).filter(Boolean)); } catch { return new Set(); } };
+const programs = () => { try { return new Set(execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8' }).split('\n').map((l) => l.split('","')[0].replace(/"/g, '')).filter(Boolean)); } catch { return new Set(); } };
 
 const out = {}; const wrong = []; let checks = 0;
 const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);

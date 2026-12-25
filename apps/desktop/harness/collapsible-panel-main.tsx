@@ -13,7 +13,6 @@ import '../src/styles/layout-drift.css';
 import { ServerChannelList } from '../src/components/server/ServerChannelList';
 import { ServerContextPanel, type ServerContextPanelProps } from '../src/components/server/ServerContextPanel';
 import { ServerCallsSection } from '../src/components/server/ServerCallsSection';
-import { ServerHappeningNow } from '../src/components/server/ServerHappeningNow';
 import { ServerMemberStrip } from '../src/components/server/ServerMemberStrip';
 import { ClButton } from '../src/components/ClButton';
 import { ToastProvider } from '../src/contexts/ToastContext';
@@ -21,7 +20,7 @@ import secureLocalStore from '../src/utils/secureLocalStore';
 import { applyTheme } from '../src/theme/engine';
 import { THEMES } from '../src/theme/themes';
 import {
-    resolvePanelDrag, parseRightPanelMode, serverCallsInRightPanel, RIGHT_PANEL_STRIP_PX, type RightPanelMode,
+    resolvePanelDrag, parseRightPanelMode, RIGHT_PANEL_STRIP_PX, type RightPanelMode,
 } from '../src/utils/rightPanelMode';
 import { ALL_PERMISSIONS, DEFAULT_EVERYONE_PERMISSIONS } from '@cipherline/shared';
 import type { CategoryInfo, ChannelInfo, HuddleCallInfo, ServerInfo } from '../src/hooks/useServers';
@@ -153,33 +152,22 @@ function Frame() {
     const general = channels.find(c => c.channel_id === 'general')!;
     const panelProps: ServerContextPanelProps = {
         server, channel: general, token: 'harness', userId: ME, myPermissions: ALL_PERMISSIONS,
-        allChannels: channels, categories, dividers: NONE, voiceParticipants, friendStatuses: statuses, presenceAuthoritative: true,
+        allChannels: channels, voiceParticipants, friendStatuses: statuses, presenceAuthoritative: true,
         myStatus: 'online', myCurrentGame: null, globalFriends: null, conversations: NONE, sentFriendRequests: SET, setSentFriendRequests: noop,
         huddleCalls, activeHuddleCallId: session.huddleCallId, myCallEncryptionState: quiet ? null : 'connected',
         searchableMessages: NONE, channelPermissionsMap: EMPTY,
         onOpenProfile: noop, onStartChat: noop, onOpenDMWithUser: async () => {}, onStartCall: noop, onBlock: noop,
     };
-    // Dashboard's rule (owner 2026-12-13): the expanded panel draws this server's calls, a collapsed one leaves them in the list.
-    const callsInPanel = serverCallsInRightPanel({ shown: mode, hasActiveChannel: true, stageHoldsPanel: false, activeTab: 'servers' });
     return (
         <ToastProvider>
             <div id="app" style={{ display: 'flex', height: '100vh', padding: '8px 8px 8px 0', boxSizing: 'border-box', gap: 8 }}>
                 <div id="rail" style={{ width: RAIL - 8, flexShrink: 0 }} />
                 <aside id="list" style={{ width: LEFT, flexShrink: 0, background: 'var(--cl-deep)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                    <ServerChannelList
+                    <ServerCallsSection {...panelProps}><ServerChannelList
                         server={server} channels={channels} categories={categories} loading={false}
                         activeChannelId="general" onSelectChannel={noop} token="harness" userId={ME} myPermissions={ALL_PERMISSIONS}
                         unreadCounts={{ announcements: 2, memes: 14 }} mentionCounts={{ music: 1 }} serverNotifMode="all" onMarkChannelRead={noop}
-                        topSlot={
-                            <ServerHappeningNow
-                                voiceParticipants={voiceParticipants} huddleCalls={huddleCalls} channels={allChannels} servers={SERVERS}
-                                localCallSession={session} friendIds={FRIENDS} token="harness"
-                                onJoinVoice={noop} onJoinHuddleCall={noop} onOpenCall={noop}
-                                serverId={server.server_id}
-                            />
-                        }
-                        bottomSlot={callsInPanel ? null : <ServerCallsSection {...panelProps} />}
-                    />
+                    /></ServerCallsSection>
                 </aside>
                 <main id="chat" style={{ flex: 1, minWidth: 0, background: 'var(--cl-deep)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     {/* The server-channel header buttons, the same JSX ChatPane renders. */}
@@ -212,7 +200,7 @@ function Frame() {
                                 presenceAuthoritative onOpenProfile={noop} />
                         ) : (
                             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} className="custom-scrollbar">
-                                <ServerContextPanel {...panelProps} section={callsInPanel ? 'all' : 'members'} />
+                                <ServerContextPanel {...panelProps} section="members" />
                             </div>
                         )}
                     </aside>

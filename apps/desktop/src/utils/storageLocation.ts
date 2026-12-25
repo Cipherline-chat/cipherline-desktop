@@ -45,7 +45,20 @@ export interface StorageStatusEvent {
     check: 'ok' | 'missing-dir' | 'missing-marker' | 'other-store' | 'error' | 'timeout';
 }
 
+export interface StorageAttachPreflight {
+    token: string | null;
+    dir: string;
+    problem: 'no-data' | 'already-open' | 'inside-bootstrap' | 'newer-app' | 'not-empty' | null;
+    /** The folder has to be converted now and this computer can't unlock it: ask for the recovery key first. */
+    needsKey?: boolean;
+}
+
 export interface StorageLocationApi {
+    /** Restore from an existing data folder. Absent on hosts without it. */
+    attachChoose?: () => Promise<StorageAttachPreflight | null>;
+    attachConfirm?: (token: string, recoveryKey?: string) => Promise<{ ok: boolean; reason?: 'wrong-key' | 'failed' | 'expired' }>;
+    /** Stop using a chosen folder and go back to the default one (nothing is deleted). */
+    detach?: () => Promise<{ ok: boolean }>;
     get: () => Promise<StorageLocationInfo>;
     choose: () => Promise<StoragePreflight | null>;
     preflightDefault: () => Promise<StoragePreflight>;

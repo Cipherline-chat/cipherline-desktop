@@ -67,8 +67,23 @@ describe('outgoing own-device control messages', () => {
     it('does not post when the device could not be wrapped, and never throws on a failing step', async () => {
         const d = deps({ encryptAndAddress: async () => ({ ciphertext_b64: 'CT', recipient_device_ids: [] }) });
         expect(await createOwnControlSender(d)('dev-H', OFFER)).toBe(false);
-        expect(await createOwnControlSender(deps({ post: async () => { throw new Error('offline'); } }))('dev-H', OFFER)).toBe(false);
-        expect(await createOwnControlSender(deps({ selfConversationId: async () => { throw new Error('x'); } }))('dev-H', OFFER)).toBe(false);
+        expect(await createOwnControlSender(deps({ post: async () => { throw new Error('offline'); } }), { retryDelaysMs: [] })('dev-H', OFFER)).toBe(false);
+        expect(await createOwnControlSender(deps({ selfConversationId: async () => { throw new Error('x'); } }), { retryDelaysMs: [] })('dev-H', OFFER)).toBe(false);
+    });
+    it('tries a failed send again, twice at most, and a message that was never right is not retried', async () => {
+        let n = 0;
+        const slept: number[] = [];
+        const opts = { retryDelaysMs: [1_000, 2_500], sleep: async (ms: number) => { slept.push(ms); } };
+        const flaky = deps({ post: async () => { if (++n < 3) throw new Error('blip'); } });
+        expect(await createOwnControlSender(flaky, opts)('dev-H', OFFER)).toBe(true);
+        expect(n).toBe(3);
+        expect(slept).toEqual([1_000, 2_500]);
+        n = 0; slept.length = 0;
+        expect(await createOwnControlSender(deps({ post: async () => { n++; throw new Error('down'); } }), opts)('dev-H', OFFER)).toBe(false);
+        expect(n).toBe(3);
+        slept.length = 0;
+        expect(await createOwnControlSender(deps({ encryptAndAddress: async () => ({ ciphertext_b64: 'CT', recipient_device_ids: [] }) }), opts)('dev-H', OFFER)).toBe(false);
+        expect(slept).toEqual([]);
     });
     it('looks the self conversation up once', async () => {
         const find = vi.fn(async () => 'conv-self');

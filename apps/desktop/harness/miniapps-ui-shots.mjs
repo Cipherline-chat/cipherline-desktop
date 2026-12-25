@@ -35,7 +35,7 @@ try {
             const f = page.frameLocator('iframe.mapp-frame');
             await f.locator('#log li', { hasText: 'ready' }).first().waitFor({ timeout: 20000 });
         }
-        const waitFor = { gate: '.mapp-gate', 'gate-minor': '.mapp-gate', blocked: '.mapp-notice-ic', link: '.mapp-unrev-sheet', 'unrev-settings': '.mapp-unrev-card' }[scene];
+        const waitFor = { gate: '.mapp-gate', 'gate-minor': '.mapp-gate', 'phone-nochat': '.mapp-elsewhere', 'phone-chat': '.mapp-elsewhere', 'phone-cards': '.mapp-room[data-room-state="live"]', 'phone-install': '.dlg-card', 'phone-settings': '.mapp-phone-pill', blocked: '.mapp-notice-ic', link: '.mapp-unrev-sheet', 'unrev-settings': '.mapp-unrev-card' }[scene];
         if (waitFor) await page.waitForSelector(waitFor, { timeout: 20000 });
         await page.waitForTimeout(600);
         const r = await page.evaluate(({ framed }) => {

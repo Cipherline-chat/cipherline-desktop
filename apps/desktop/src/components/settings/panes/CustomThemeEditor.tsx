@@ -31,7 +31,7 @@ interface Props {
     initial: CustomThemeDef;
     mode: 'create' | 'edit';
     onCancel: () => void;
-    /** Save, then preview it on the whole app (Keep on the preview bar uses it). Return false when the library refused (not ready / full). */
+    /** Save and use it. Return false when the library refused (not ready / full). */
     onSave: (def: CustomThemeDef) => boolean;
     /** Edit mode: open the share dialog for the saved version. */
     onShare?: () => void;
@@ -72,7 +72,7 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
 
     const hint = saveError
         ? <span className="cte-hint cte-hint--err">{saveError}</span>
-        : !saved ? <span className="cte-hint cte-hint--err">{t('These colours cannot be used.')}</span>
+        : !saved ? <span className="cte-hint cte-hint--err">{t('These colors cannot be used.')}</span>
             : undefined;
 
     return (
@@ -87,7 +87,7 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
             <DialogHeader
                 icon={<Palette size={18} />}
                 title={mode === 'create' ? t('Create theme') : t('Edit theme')}
-                subtitle={t('Pick a few colours. Cipherline works out the rest and uses yours exactly as picked.')}
+                subtitle={t('Pick a few colors. Cipherline works out the rest and uses yours exactly as picked.')}
                 trailing={mode === 'edit' && onShare ? <ClButton variant="ghost" size="sm" onClick={onShare}><Share2 size={14} /> {' '}{t('Share')}</ClButton> : undefined}
             />
             <DialogBody className="cte-body">
@@ -129,7 +129,7 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
                                 ))}
                             </div>
                         </div>
-                        <div className="cte-colors" role="group" aria-label={t('Colours')}>
+                        <div className="cte-colors" role="group" aria-label={t('Colors')}>
                             {CUSTOM_THEME_KNOBS.map((k) => {
                                 const ratioOf = RATIO_ROWS[k];
                                 const used = saved?.colors[k] ?? draft.colors[k];
@@ -165,7 +165,7 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
                             </div>
                             <ClToggle checked={draft.glow} onChange={(v: boolean) => setDraft((d) => ({ ...d, glow: v }))} aria-label={t('Glow')} />
                         </div>
-                        <p className="cte-fine">{t('Verified, warning and status colours are not part of a theme: they keep their meaning and stay visible on your backgrounds.')}</p>
+                        <p className="cte-fine">{t('Verified, warning and status colors are not part of a theme: they keep their meaning and stay visible on your backgrounds.')}</p>
                     </div>
                     <div className="cte-preview-col">
                         <div className="cte-preview-label" aria-hidden="true">{t('Preview')}</div>

@@ -657,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "cipherline-next"
-version = "0.2.5-0"
+version = "0.2.6-0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -673,6 +673,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "jpeg-encoder",
+ "libc",
  "md-5",
  "native-tls",
  "objc2",

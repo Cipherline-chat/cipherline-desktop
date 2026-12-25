@@ -92,11 +92,9 @@ describe('inventory: every leave entry point and what it sends', () => {
         expect(between(conf, 'const handleUserLeave = () => {', '};').replace(/\s+/g, ' ')).toContain('handleLeave(true);');
     });
 
-    it('the panel / call-card / floating-card "Leave call" menu rows call one handler, deliberately', () => {
-        // ServerContextPanel renders the server panel card AND the floating card's menu.
+    it('the "Leave call" menu rows (one call, and a room with several) call one handler, deliberately', () => {
         const rows = [...panel.matchAll(/label: 'Leave call', onSelect: \(\) => (onLeaveHuddleCall\?\.\(\))/g)];
         expect(rows.length).toBe(2);
-        expect(panel.match(/onLeave=\{\(\) => onLeaveHuddleCall\?\.\(\)\}/g)).toHaveLength(2);
         expect(dash).toContain('onLeaveHuddleCall={handleLeaveHuddleFromPanel}');
         const fn = between(dash, 'const handleLeaveHuddleFromPanel = useCallback(() => {', '}, [handleLeaveHuddleCall]);');
         expect(fn).toContain('handleLeaveHuddleCall({ deliberate: true })');

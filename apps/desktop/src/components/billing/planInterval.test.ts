@@ -165,10 +165,10 @@ describe('pending switch', () => {
         expect(switchResultMessage('switch', 'month', scheduled)).toBe(`Done. Your plan switches to monthly on ${END_LABEL}.`);
         expect(switchResultMessage('switch', 'month', monthly)).toBe('You are now on monthly billing.');
     });
-    it('undo reads as cancelled only if the server cleared it; otherwise it says it is still scheduled', () => {
+    it('undo reads as canceled only if the server cleared it; otherwise it says it is still scheduled', () => {
         const cleared = { plan_interval: 'year' as const, pending_interval: null, pending_interval_at: null };
         const still = { plan_interval: 'year' as const, pending_interval: 'month' as const, pending_interval_at: END };
-        expect(switchResultMessage('undo', 'year', cleared)).toBe('Switch cancelled. You stay on yearly billing.');
+        expect(switchResultMessage('undo', 'year', cleared)).toBe('Switch canceled. You stay on yearly billing.');
         expect(switchResultMessage('undo', 'year', still)).toMatch(/still scheduled/);
     });
 });

@@ -111,7 +111,7 @@ export function useServerStorageStatus(
 
 /**
  * Billing cancel confirmation: how many servers the user OWNS are over the free
- * 25 MB. Runs only while `enabled` (the confirmation is open) — one
+ * 100 MB. Runs only while `enabled` (the confirmation is open) — one
  * `GET /servers`, then the storage status of owned servers only, paced by the
  * shared store and served from its cache where fresh (60 s).
  */

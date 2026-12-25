@@ -18,6 +18,7 @@ import { EncodeError } from '../encode/errors';
 import type { InboxSheet, SheetAnswer, SheetPerson } from '../inbox/sheetState';
 import { authorKeyOk, miniappsIdentity, rememberSelf, toAppUserIds, type RecordScope } from './records';
 import { mapped } from './dataErrors';
+import { storageFetch } from './apiErrors';
 
 const FILE_INPUT_BYTES = 10 * 1024 * 1024;
 const REMOVAL_CHECK_MS = 60_000;
@@ -42,6 +43,8 @@ export interface InboxDeps {
     memberName: (userId: string) => string | null;
     sheet: (s: InboxSheet) => Promise<SheetAnswer>;
     newId: () => string;
+    /** One of Cipherline's own apps, checked against the store keys: pressing Send in it sends (contract §16.5). Absent = no. */
+    firstParty?: () => boolean;
     /** The server's clock, for a form's opening and closing times. */
     serverNow: () => number;
     api?: DataApi;
@@ -61,21 +64,16 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
     const api = d.api ?? dataApi;
     const encode = d.encode ?? encodeImage;
     const decl = d.manifest.inbox;
-    const fetchBytes = d.fetchBytes ?? (async (url: string) => {
-        const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-        if (!r.ok) throw new MiniappError('MINIAPP_OFFLINE', 'download failed');
-        return r.arrayBuffer();
-    });
+    const fetchBytes = d.fetchBytes ?? (async (url: string) => (await storageFetch(url, 'download failed', { credentials: 'omit', referrerPolicy: 'no-referrer' })).arrayBuffer());
     const putBytes = d.putBytes ?? (async (url: string, body: Uint8Array) => {
-        const r = await fetch(url, { method: 'PUT', body: body as BodyInit, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/octet-stream' } });
-        if (!r.ok) throw new MiniappError('MINIAPP_OFFLINE', 'upload failed');
+        await storageFetch(url, 'upload failed', { method: 'PUT', body: body as BodyInit, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/octet-stream' } });
     });
 
     const canRead = () => !!decl && d.me.actions.includes(decl.read_action);
     const canManage = () => !!decl && d.me.actions.includes(decl.manage_action);
     const me = () => {
         const id = miniappsIdentity();
-        if (!id) throw new MiniappError('MINIAPP_OFFLINE', 'not signed in');
+        if (!id) throw new MiniappError('MINIAPP_INTERNAL', 'not signed in');
         return id;
     };
     const supported = () => !!d.scope().host.inbox;
@@ -200,6 +198,29 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
         };
     }
 
+    /**
+     * The one thing in the send sheet that must be seen even where Send sends: the answers' key was reset, or a listed key is
+     * not the one this device knows. '' = nothing to warn about. Said yes to once, the same warning stays quiet.
+     */
+    function warningOf(v: VerifiedList, sheet: Extract<InboxSheet, { kind: 'send' }>): string {
+        const reset = sheet.reset ? Math.max(...v.resets) : 0;
+        const odd = v.readers.filter((_, i) => sheet.readers[i]?.warn).map((r) => `${r.u}/${r.d.map((x) => `${x.id}.${x.ik}`).join(',')}`).sort();
+        return reset || odd.length ? JSON.stringify([reset, odd]) : '';
+    }
+    const ackKey = () => `miniapp-inbox-warned:${me().userId}:${d.scope().installId}`;
+    const acked = () => { try { return localStorage.getItem(ackKey()) ?? ''; } catch { return ''; } };
+    const ack = (w: string) => { try { localStorage.setItem(ackKey(), w); } catch { /* it is shown again next time */ } };
+
+    /** Ask on the host's own sheet, unless this is Cipherline's own app and there is nothing the member has to see. */
+    async function confirmSend(v: VerifiedList, body: unknown, labels: Miniapps.InboxLabels | undefined, files: string[]): Promise<void> {
+        const sheet = await sendSheet(v, body, labels, files) as Extract<InboxSheet, { kind: 'send' }>;
+        const warning = warningOf(v, sheet);
+        if (d.firstParty?.() && (!warning || warning === acked())) return;
+        const answer = await d.sheet(sheet);
+        if (!answer.ok) throw new MiniappError('MINIAPP_CANCELLED', 'cancelled');
+        if (warning) ack(warning);
+    }
+
     // ── answers ──
 
     const keep = (list: ServerItem[]) => {
@@ -270,12 +291,16 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
                 : b.closes_at && now >= b.closes_at ? 'over' : !b.may_submit_action ? 'action' : b.full ? 'full'
                 : b.per_member && b.mine >= b.per_member ? 'limit' : undefined;
             const opensHere = canRead() && exists(v) && v.listed && v.has_key;
+            // Somebody may read answers who could not when this member last sent one: the app says so beside its Send button.
+            const last = exists(v) ? v.confirmed : null;
+            const newReader = !!last && exists(v) && v.readers.some((r) => !last.readers.some((c) => c.u === r.u && r.d.every((x) => c.d.includes(x.id))));
             return {
                 ready, open: b.open, ...(b.opens_at ? { opens_at: b.opens_at } : {}), ...(b.closes_at ? { closes_at: b.closes_at } : {}),
                 per_member: b.per_member, per_member_counts: b.per_member_counts, ...(b.max_total ? { max_total: b.max_total } : {}),
                 mine: b.mine, ...(canRead() && b.total !== null ? { total: b.total } : {}),
                 can_read: canRead(), can_manage: canManage(), may_submit: !why, ...(why ? { why_not: why } : {}),
                 can_open_here: opensHere, needs_access: supported() && canRead() && !opensHere,
+                ...(newReader ? { new_reader: true } : {}),
             };
         },
         'inbox.configure': async (p: Record<string, unknown>) => {
@@ -368,8 +393,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             for (let attempt = 0; ; attempt++) {
                 const v = await verifiedAsked();
                 if (!exists(v)) throw new MiniappError('MINIAPP_INBOX_NOT_READY', 'nobody has set the form up yet');
-                const answer = await d.sheet(await sendSheet(v, p.body, p.labels as Miniapps.InboxLabels | undefined, names));
-                if (!answer.ok) throw new MiniappError('MINIAPP_CANCELLED', 'cancelled');
+                await confirmSend(v, p.body, p.labels as Miniapps.InboxLabels | undefined, names);
                 const submissionId = d.newId();
                 const sealed = await op<{ g: number; cert_hash: string; t: number; nonce: string; ct: string; wrapped: string; sig: string }>('seal', {
                     certs: certArgs(), cert_hash: v.hash, box, submission_id: submissionId, body: p.body, file_ids: fileIds, a: d.me.app_user_id,
@@ -382,7 +406,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
                     sent.set(clientId, out);
                     return out;
                 } catch (e) {
-                    // The list changed between the sheet and the send: show the new one and ask again.
+                    // The list changed between the check and the send: check the new one (and show it, where a sheet is due).
                     if ((e as { code?: string })?.code !== 'MINIAPP_INBOX_KEY_CHANGED' || attempt) throw e;
                 }
             }

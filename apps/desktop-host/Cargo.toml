@@ -1,6 +1,6 @@
 [package]
 name = "cipherline-next"
-version = "0.2.5-0"
+version = "0.2.6-0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
@@ -166,6 +166,10 @@ overflow-checks = true
 # cl-crypto's PBKDF2/AES/SHA are slow unoptimised (backup tests take minutes).
 [profile.dev.package."*"]
 opt-level = 2
+
+[target.'cfg(unix)'.dependencies]
+# Free disk space before a download in an app (statvfs; already in the tree). MIT OR Apache-2.0.
+libc = "0.2"
 
 [dev-dependencies]
 # Same version the global-shortcut plugin uses (Cargo.lock): the shortcut tests parse with the real parser.

@@ -7,13 +7,16 @@ const dash = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
 
 describe('an incoming call on a screen with no right panel', () => {
     it('the panel mounts for the ringing call, whatever else is open', () => {
-        const mount = dash.slice(dash.indexOf('{divider2El}') - 480, dash.indexOf('{divider2El}'));
+        const at = dash.indexOf("&& divider2El}");
+        const mount = dash.slice(at - 480, at);
         expect(mount).toContain('!!globalIncomingCall');
+        // It ringing also forces a closed panel open (utils/callPlacement `ringing`).
+        expect(dash).toContain('ringing: !!globalIncomingCall,');
     });
 
     it('that panel is where the ringing screen lives', () => {
         const pane = dash.slice(dash.indexOf('const pane4El = ('));
         expect(pane.indexOf('{globalIncomingCall && (')).toBeGreaterThan(0);
-        expect(pane.indexOf('{globalIncomingCall && (')).toBeLessThan(pane.indexOf('{divider2El}'));
+        expect(pane.indexOf('{globalIncomingCall && (')).toBeLessThan(pane.indexOf('&& divider2El}'));
     });
 });

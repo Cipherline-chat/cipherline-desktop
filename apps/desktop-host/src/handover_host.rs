@@ -129,7 +129,10 @@ pub fn action(profile: &Path, action: &str, args: &[Value]) -> Option<Result<Val
             hlog!("handover: page restore {}", s);
             if ok {
                 crate::deeplink_host::register_if_allowed(profile);
-                uninstall_electron_later(profile.to_path_buf());
+                // Restored from a folder after a reinstall: a classic install, if any, is the person's own business.
+                if !profile.join(cl_host::restore::RESTORED_FILE).exists() {
+                    uninstall_electron_later(profile.to_path_buf());
+                }
             }
             Ok(json!({ "state": s }))
         }
@@ -178,6 +181,17 @@ fn uninstall_electron_later(profile: std::path::PathBuf) {
             Ok(s) => hlog!("handover: Electron uninstall finished ({s})"),
             Err(e) => hlog!("handover: Electron uninstall failed to start: {e}"),
         }
+        // NSIS uninstallers copy themselves to %TEMP% and exit at once, so `wait()` above returns BEFORE the
+        // shortcuts are deleted (found 2026-12-21: a second tester lost every shortcut even with the restore
+        // below). Wait until Electron's uninstall entry is gone (up to 3 min), then a little longer.
+        for _ in 0..36 {
+            let still = handover::pick_electron_uninstaller(&uninstall_entries(), &std::env::var("LOCALAPPDATA").unwrap_or_default()).is_some();
+            if !still {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(8));
         // Electron's Run values now start a deleted exe (Next's own is separate: `CipherlineNext`).
         let local_now = std::env::var("LOCALAPPDATA").unwrap_or_default();
         for name in handover::electron_autostart(&run_values(RUN_KEY), &[], &local_now).0 {
@@ -194,6 +208,8 @@ fn uninstall_electron_later(profile: std::path::PathBuf) {
                 }
             }
         }
+        // Whatever the uninstaller took that was not captured above: make sure at least one entry exists.
+        ensure_start_menu_shortcut(&profile);
     });
 }
 
@@ -211,6 +227,61 @@ pub fn electron_installed() -> bool {
 pub fn electron_installed() -> bool {
     false
 }
+
+/// Self-heal for a missing Start menu entry. Electron's uninstaller deletes `Cipherline.lnk` on the Desktop
+/// and in the Start menu by NAME, and Next uses the same name, so a hand-over could leave the app with no
+/// shortcut at all (found 2026-12-21 on the owner's PC: closed the app, nothing to reopen it with). Once per
+/// app version (a marker is written only after one is created), when NO shortcut anywhere on the Desktop or in the Start menu points at this exe, write
+/// `Cipherline.lnk` into the Start menu. A shortcut that exists, or one made since, is never touched.
+#[cfg(windows)]
+pub fn ensure_start_menu_shortcut(profile: &Path) {
+    let profile = profile.to_path_buf();
+    std::thread::spawn(move || {
+        let marker = profile.join(format!("shortcut-heal-{}", crate::APP_VERSION));
+        if marker.exists() {
+            return;
+        }
+        if !own_shortcuts().is_empty() {
+            return;
+        }
+        match create_start_menu_shortcut() {
+            Ok(p) => {
+                hlog!("shortcut: no Cipherline shortcut existed; created {}", p.display());
+                let _ = std::fs::write(&marker, b"created");
+            }
+            Err(e) => hlog!("shortcut: could not create the Start menu entry: {e}"),
+        }
+    });
+}
+
+#[cfg(windows)]
+fn create_start_menu_shortcut() -> Result<std::path::PathBuf, String> {
+    use windows::core::{Interface, HSTRING};
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::*;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("no exe folder")?.to_path_buf();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let programs = SHGetKnownFolderPath(&FOLDERID_Programs, KNOWN_FOLDER_FLAG(0), None).map_err(|e| e.to_string())?;
+        let root = std::path::PathBuf::from(programs.to_string().unwrap_or_default());
+        CoTaskMemFree(Some(programs.0 as *const _));
+        if root.as_os_str().is_empty() {
+            return Err("no Start menu folder".into());
+        }
+        let lnk = root.join("Cipherline.lnk");
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| e.to_string())?;
+        link.SetPath(&HSTRING::from(exe.as_os_str())).map_err(|e| e.to_string())?;
+        link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str())).map_err(|e| e.to_string())?;
+        link.SetDescription(&HSTRING::from("Cipherline")).map_err(|e| e.to_string())?;
+        let file = link.cast::<IPersistFile>().map_err(|e| e.to_string())?;
+        file.Save(&HSTRING::from(lnk.as_os_str()), true).map_err(|e| e.to_string())?;
+        Ok(lnk)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ensure_start_menu_shortcut(_profile: &Path) {}
 
 /// Every `.lnk` on the Desktop and in the Start menu (one folder deep) whose
 /// target is this exe, as `(path, bytes)`.

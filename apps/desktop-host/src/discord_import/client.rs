@@ -370,7 +370,7 @@ impl DiscordClient {
 
     /// Sleep `ms` on the client's clock; `Aborted` when cancelled before or during.
     pub fn pause(&self, ms: i64, cancel: &Cancel) -> ApiResult<()> {
-        let aborted = || DiscordApiError::new(ErrorKind::Aborted, "Cancelled");
+        let aborted = || DiscordApiError::new(ErrorKind::Aborted, "Canceled");
         if cancel.is_cancelled() {
             return Err(aborted());
         }
@@ -398,7 +398,7 @@ impl DiscordClient {
 
     #[allow(clippy::too_many_arguments)]
     fn send(&mut self, url: &str, key: &str, accept: &str, cancel: &Cancel, authorize: bool, max_body: u64, media_body: bool) -> ApiResult<HttpResponse> {
-        let aborted = || DiscordApiError::new(ErrorKind::Aborted, "Cancelled");
+        let aborted = || DiscordApiError::new(ErrorKind::Aborted, "Canceled");
         let mut last_err: Option<DiscordApiError> = None;
         for attempt in 0..=self.cfg.max_retries {
             if cancel.is_cancelled() {

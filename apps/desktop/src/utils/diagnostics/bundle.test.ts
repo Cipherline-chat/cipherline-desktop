@@ -17,24 +17,24 @@ import type { StatsEntry } from '../streamStatsHud';
 const NOW = Date.UTC(2026, 9, 7, 18, 22, 41);
 
 // ── Planted identities ───────────────────────────────────────────────────────
-const ME = { username: 'dawson_kraai', display: 'Dawson Kraai', email: 'dawson.kraai@gmail.com' };
+const ME = { username: 'alex_rivera', display: 'Alex Rivera', email: 'alex.rivera@gmail.com' };
 const FRIENDS = ['nightowl42', 'Mira Okafor'];
 const SERVER = 'Pixel Pirates';
 const CHANNEL = 'secret-raid-planning';
 const GROUP = 'Saturday Squad';
-const OS_USER = 'dawsonk';
-const HOME_WIN = 'C:\\Users\\Dawson Kraai';
-const HOME_POSIX = '/home/dawson kraai';
+const OS_USER = 'alexk';
+const HOME_WIN = 'C:\\Users\\Alex Rivera';
+const HOME_POSIX = '/home/alex rivera';
 const UUID = '3f9a12bc-1d2e-4f50-8a6b-9c0d1e2f3a4b';
 const SID_P = 'PA_8fKq2LmZx9Qw';
 const SID_T = 'TR_AbCdEf12345x';
-const DEVICE_LABEL = 'Dawson’s AirPods Pro';
+const DEVICE_LABEL = 'Alex’s AirPods Pro';
 const FILE = 'tax return 2025.pdf';
 const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U';
 
 const PLANTED = [
     ME.username, ME.display, ME.email, ...FRIENDS, SERVER, CHANNEL, GROUP, OS_USER,
-    'Dawson Kraai', 'dawson kraai', UUID, SID_P, SID_T, 'AirPods', 'tax return', '2025.pdf', TOKEN.slice(0, 20),
+    'Alex Rivera', 'alex rivera', UUID, SID_P, SID_T, 'AirPods', 'tax return', '2025.pdf', TOKEN.slice(0, 20),
 ];
 const TERMS = [ME.username, ME.display, ME.email, ...FRIENDS, SERVER, CHANNEL, GROUP, OS_USER];
 
@@ -288,7 +288,7 @@ describe('limits and truncation', () => {
     });
 
     it('verbatim keys that do not match their pattern become <invalid>', () => {
-        const { body } = buildDiagnosticReport(input('other', { system: { ...SYSTEM, build_commit: `dawson ${UUID}` } }));
+        const { body } = buildDiagnosticReport(input('other', { system: { ...SYSTEM, build_commit: `alex ${UUID}` } }));
         expect(body.payload.system.build_commit).toBe('<invalid>');
     });
 });

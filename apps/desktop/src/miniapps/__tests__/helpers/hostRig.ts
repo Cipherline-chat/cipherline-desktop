@@ -54,6 +54,13 @@ export interface HostMember {
     badges: Array<string | null>;
     fullscreen: boolean[];
     opened: string[];
+    /** The `open` payload each move carried (rooms), beside `opened`. */
+    openedWith: Array<string | null>;
+    /** Events the host sent on its own (`members.changed`). */
+    emitted: Array<[string, unknown]>;
+    /** The host behind the router, for what AppFrame calls directly (pushes, `onHere`). */
+    host: ReturnType<typeof createHostHandlers>;
+    dialogs: import('../../cards/postDialogState').CardDialog[];
     me: ReturnType<FakeBackend['me']>;
     /** The host's media slot when the app holds media.youtube; `consent` is this member's stored answer. */
     media: MediaSlotController | null;
@@ -73,7 +80,7 @@ export interface HostRig {
     call: CallState;
     played: Array<{ bytes: number; volume: number }>;
     stops: number;
-    addMember(name: string, manager?: boolean, capabilities?: MiniappManifest['capabilities']): HostMember;
+    addMember(name: string, manager?: boolean, capabilities?: MiniappManifest['capabilities'], at?: { sessionId?: string; surface?: 'settings'; deps?: Partial<RuntimeDeps>; user?: FakeUser }): HostMember;
     dispose(): void;
 }
 
@@ -106,19 +113,28 @@ export function makeHostRig(manifest: MiniappManifest, backendIn?: FakeBackend):
     (globalThis as unknown as { electronAPI: unknown }).electronAPI = { getLatestChannelEpoch: async () => 3 };
     // the device directory lookup the host does through axios (identity keys of the author's devices)
     registerShelfEncoder(async (input, opts) => sniff(opts.accept, opts.maxBytes)(input));
+    // The fake call keeps the real start rule: one per 200 ms, a press inside it waits, the newest wins.
+    let soundTurn = 0;
+    let soundStart = -Infinity;
     registerCallSoundHost({
         state: () => ({ in_call: call.in_call, can_speak: call.can_speak }),
         onChange: () => () => undefined,
-        play: async (bytes, volume = 1) => {
+        play: async (_viewer, sound, volume = 1) => {
+            const bytes = await sound.load();
             if (!call.in_call) return 'not_in_call';
             if (!call.can_speak) return 'cannot_speak';
             if (call.deafened) return 'deafened';
-            const last = played[played.length - 1] as { at?: number } | undefined;
-            if (last?.at !== undefined && clock.t - last.at < 500) return 'rate_limited';
-            played.push({ bytes: bytes.byteLength, volume, ...({ at: clock.t } as object) });
+            const turn = ++soundTurn;
+            const wait = soundStart + 200 - clock.t;
+            if (wait > 0) {
+                await new Promise((r) => setTimeout(r, wait));
+                if (turn !== soundTurn) return null;
+            }
+            soundStart = clock.t + Math.max(0, wait);
+            played.push({ bytes: bytes.byteLength, volume });
             return null;
         },
-        stop: () => { rig.stops += 1; },
+        stop: () => { soundTurn++; rig.stops += 1; },
     });
     _resetRecordsForTests();
     _resetShelfForTests();
@@ -133,11 +149,12 @@ export function makeHostRig(manifest: MiniappManifest, backendIn?: FakeBackend):
     };
 
     const members: HostMember[] = [];
-    const addMember = (name: string, manager = false, capabilities = manifest.capabilities): HostMember => {
-        const user = backend.addUser(name, manager);
+    const addMember: HostRig['addMember'] = (name, manager = false, capabilities = manifest.capabilities, at = {}) => {
+        const user = at.user ?? backend.addUser(name, manager);
         rememberSelf(backend.installId, user.userId, user.appUserId as never);
         const me = backend.me(user, capabilities);
         const cards: HostMember['cards'] = [], toasts: string[] = [], titles: string[] = [], badges: Array<string | null> = [], fullscreen: boolean[] = [], opened: string[] = [];
+        const openedWith: Array<string | null> = [], emitted: Array<[string, unknown]> = [], dialogs: HostMember['dialogs'] = [];
         const consent = { granted: false };
         const mediaEvents: unknown[] = [];
         const media = capabilities.includes('media.youtube') ? new MediaSlotController({
@@ -152,23 +169,32 @@ export function makeHostRig(manifest: MiniappManifest, backendIn?: FakeBackend):
         const identity = () => setMiniappsIdentity({ userId: user.userId, deviceId: user.deviceId });
         identity();
         const deps: RuntimeDeps = {
-            view: { installId: backend.installId, channelId: backend.channelId, serverId: backend.serverId, appId: manifest.id, releaseId: me.release_id, sessionId: backend.installId, layout: manifest.layouts[0] },
+            view: { installId: backend.installId, channelId: backend.channelId, serverId: backend.serverId, appId: manifest.id, releaseId: me.release_id, sessionId: at.sessionId ?? backend.installId, layout: manifest.layouts[0] },
             manifest, me, settings: me.settings, token: user.userId, host, api: miniappsApi, locale: 'en-US',
             theme: () => ({ mode: 'dark', tokens: { '--bg': '#1e1f22' } }),
             serverOffsetMs: () => 0,
             memberName: (id) => [...backend.users.values()].find((u) => u.userId === id)?.name ?? null,
             rosterIds: () => [...backend.users.values()].map((u) => u.userId),
             sendCard: async (c) => { cards.push({ title: c.title, body: c.body, button: c.button, ...(c.session_id ? { sessionId: c.session_id } : {}) }); return `msg-${cards.length}`; },
+            // The member's "Post" in the share dialog (an invite opens it too, owner 2026-12-20): recorded as posted.
+            openCardDialog: async (d) => { dialogs.push(d); cards.push({ title: d.card.title, body: d.card.body, button: d.card.button, ...(d.card.session_id ? { sessionId: d.card.session_id } : {}) }); },
             newId: () => `00000000-0000-4000-8000-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`,
             ui: {
                 setTitle: (t) => titles.push(t), toast: (t) => toasts.push(t), setBadge: (t) => badges.push(t),
-                requestFullscreen: () => fullscreen.push(true), exitFullscreen: () => fullscreen.push(false), openSession: (s) => opened.push(s),
+                requestFullscreen: () => fullscreen.push(true), exitFullscreen: () => fullscreen.push(false), openSession: (s, payload) => { opened.push(s); openedWith.push(payload ?? null); },
             },
             ...(extraHandlers ? { extraHandlers } : {}),
             now: () => clock.t,
             openRecord: (r, kind) => openRecord(scopeRef(), r, kind),
+            emit: (ev, p) => emitted.push([ev, p]),
+            defer: (fn) => fn(),
+            // As AppFrame does (the router exists by the time a method runs).
+            pressed: () => router.activation.within(clock.t, 5000),
+            ...(at.surface ? { surface: at.surface } : {}),
+            ...at.deps,
         };
-        const { handlers, scope } = createHostHandlers(deps);
+        const hostSide = createHostHandlers(deps);
+        const { handlers, scope } = hostSide;
         const scopeRef = scope;
         // HOST_RIG_DEBUG=1 prints what a handler threw before the router turns it into MINIAPP_INTERNAL.
         const watched = !process.env.HOST_RIG_DEBUG ? handlers : Object.fromEntries(Object.entries(handlers).map(([k, fn]) => [k, async (p: Record<string, unknown>) => {
@@ -187,13 +213,13 @@ export function makeHostRig(manifest: MiniappManifest, backendIn?: FakeBackend):
             };
         };
         const m: HostMember = {
-            user, router, media, consent, cards, toasts, titles, badges, fullscreen, opened, me,
+            user, router, media, consent, openedWith, emitted, host: hostSide, dialogs, cards, toasts, titles, badges, fullscreen, opened, me,
             click: () => router.activation.note(clock.t),
             raw: (method, p) => { identity(); return router.handle({ v: 1, id: Math.floor(Math.random() * 1e9), m: method, ...(p === undefined ? {} : { p }) }); },
             async connect() {
                 const client = new AppClient(mkPort(), { timeoutMs: 5000 });
                 const ctx = await ready(client);
-                return { client, ctx, api: createApi(client), mem: {}, member: m, sleep: async (ms) => { clock.t += ms; } };
+                return { client, ctx, api: createApi(client), mem: {}, member: m, sleep: async (ms) => { clock.t += ms; }, withoutPress: async (run) => { router.activation.consume(); return run(); } };
             },
         };
         members.push(m);

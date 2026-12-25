@@ -1,7 +1,7 @@
 //! The web slot without its window (contract 9.7): what a navigation, an answer, a press or a timer means, and what the
 //! renderer is told. The same decisions as `apps/desktop/electron/miniapps/web/slot.ts`; the events have the same shape.
 //! No WebView2, no Tauri, no clock of its own: the window half (`web_win.rs`, and the phones' views) asks before it acts.
-use super::web_policy::{account_kind, host_ok, nav_decision, presented_url, shows_others, site_for, web_url, within_ok, Followed, Input, Links, Nav, NavKind, Refused, SiteRule, ANSWER_MS, HIDDEN_MS, MEMORY_BYTES, SITES, ZOOM_MAX, ZOOM_MIN};
+use super::web_policy::{account_kind, host_ok, nav_decision, presented_url, shows_others, site_for, web_url, within_ok, Followed, Input, Links, Nav, NavKind, Refused, SiteRule, ANSWER_MS, HIDDEN_MS, MEMORY_BYTES, PRESS_MS, SITES, ZOOM_MAX, ZOOM_MIN};
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
 
@@ -272,6 +272,8 @@ pub struct Slot {
     /// How long after the last real press the navigation under way began. A slow website answers much later.
     press_age: Option<i64>,
     typed: bool,
+    /// Addresses the view moved to by itself, and whether a real press led there (the last 200).
+    clicked: Vec<(String, bool)>,
     used_sent: Option<u64>,
     hidden_since: Option<u64>,
     answer_by: Option<u64>,
@@ -281,7 +283,7 @@ pub struct Slot {
 
 impl Slot {
     pub fn new(opt: Open, now: u64) -> Slot {
-        Slot { opt, seen: Seen::default(), state: State::Closed, opening: false, ever_ready: false, form: false, press: None, press_age: None, typed: false, used_sent: None, hidden_since: Some(now), answer_by: None, hung_since: None, out: Vec::new() }
+        Slot { opt, seen: Seen::default(), state: State::Closed, opening: false, ever_ready: false, form: false, press: None, press_age: None, typed: false, clicked: Vec::new(), used_sent: None, hidden_since: Some(now), answer_by: None, hung_since: None, out: Vec::new() }
     }
     pub fn state(&self) -> State {
         self.state
@@ -520,6 +522,22 @@ impl Slot {
         (self.state != State::Stopped && self.state != State::Closed && self.decide(u.as_str(), NavKind::Open).is_ok() && account_kind(&u).is_none()).then(|| u.as_str().to_owned())
     }
 
+    /// `web.pickStart`: the address on screen and how it came to be, for the warnings Cipherline shows before an app may
+    /// have it. `link`: somebody pressed a link (or it is the address the page was opened with). `typed`: something was
+    /// typed in this view, so any later address may carry it.
+    pub fn picked(&self) -> Option<Value> {
+        let url = self.address()?;
+        let link = self.clicked.iter().find(|c| c.0 == url).map_or_else(|| self.at_start_url(&url), |c| c.1);
+        Some(json!({ "url": url, "link": link, "typed": self.typed }))
+    }
+    fn at_start_url(&self, url: &str) -> bool {
+        matches!((web_url(url), web_url(&self.opt.url)), (Some(a), Some(b)) if a == b)
+    }
+    /// The view has a document of the site in it (perhaps still loading).
+    pub fn committed_page(&self) -> bool {
+        self.ever_ready
+    }
+
     /// The page goes away, with a reason the member sees.
     pub fn stop(&mut self, why: &'static str) {
         if self.state == State::Stopped {
@@ -543,6 +561,16 @@ impl Slot {
     }
     fn follow(&mut self, url: &str) {
         let how = Followed { link: !self.form, press_ms: self.press_age, typed: self.typed };
+        if let Some(u) = web_url(url) {
+            let link = !self.form && self.press_age.is_some_and(|p| (0..=PRESS_MS).contains(&p));
+            match self.clicked.iter_mut().find(|c| c.0 == u.as_str()) {
+                Some(c) => c.1 = link,
+                None => self.clicked.push((u.as_str().to_owned(), link)),
+            }
+            if self.clicked.len() > 200 {
+                self.clicked.remove(0);
+            }
+        }
         self.form = false;
         if let Some(u) = presented_url(url, how, &self.opt.sites) {
             self.out.push(json!({ "slot": self.opt.slot, "type": "followed", "url": u }));
@@ -571,6 +599,47 @@ impl Slot {
         e.insert("at_start".into(), json!(here.is_none() || self.at_start()));
         self.out.push(Value::Object(e));
     }
+}
+
+// ── the picture of a page for a card (contract §27, Electron web/snapshot.ts) ─────────────────────────────────────
+
+/// The most a card's picture may weigh for readers to take it (`LINK_EMBED_THUMB_MAX_BYTES`).
+pub const PICTURE_MAX_BYTES: usize = 150 * 1024;
+
+/// A cookie or consent box over the middle of the page: a picture of that says nothing about the page.
+pub const BANNER_SCRIPT: &str = r#"(() => {
+  const w = innerWidth, h = innerHeight;
+  for (let e = document.elementFromPoint(w / 2, h / 2); e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    if (s.position !== 'fixed' && s.position !== 'sticky' && !e.matches('dialog,[role=dialog],[aria-modal=true]')) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width * r.height > w * h * 0.15 && /cookie|consent|gdpr|privacy (choices|settings|preferences)/i.test((e.innerText || '').slice(0, 3000))) return true;
+  }
+  return false;
+})()"#;
+
+/// The view a card's picture is taken of: a listed address, looked at only, in a view of its own that nobody typed into.
+pub fn snapshot_open(arg: &Value, slot: &str) -> R<Open> {
+    if !arg.is_object() {
+        return Err("expected an object");
+    }
+    open_arg(&json!({
+        "slot": slot, "url": arg["url"], "sites": arg["sites"], "links": "page", "within": arg["within"],
+        "input": "view", "sound": false, "zoom": 1, "layout": "desktop", "dark": arg["dark"],
+    }))
+}
+
+/// Nearly one color: nothing was drawn yet, or a blank page. Pixels of 3 or 4 bytes (only the first three are read).
+pub fn nearly_blank(pixels: &[u8], bytes_per_pixel: usize) -> bool {
+    let mut seen = std::collections::HashMap::new();
+    let (mut most, mut all) = (0usize, 0usize);
+    for p in pixels.chunks_exact(bytes_per_pixel.max(3)) {
+        let n = seen.entry((p[0] >> 3, p[1] >> 3, p[2] >> 3)).or_insert(0usize);
+        *n += 1;
+        most = most.max(*n);
+        all += 1;
+    }
+    most * 100 >= all * 99
 }
 
 #[cfg(test)]
@@ -800,5 +869,45 @@ mod tests {
             assert!(ua.contains("chrome/142.0.0.0") && !ua.contains("edg") && !ua.contains("cipherline") && !ua.contains("webview"));
         }
         assert!(page_text().harden.contains("RTCPeerConnection") && page_text().guard(Input::Scroll).contains("let mode = 'scroll'"));
+    }
+
+    #[test]
+    fn what_is_picked_says_how_the_address_came_to_be() {
+        let mut s = shown(json!({}));
+        let start = s.opt.url.clone();
+        assert_eq!(s.picked(), Some(json!({ "url": web_url(&start).unwrap().as_str(), "link": true, "typed": false })));
+        s.said("press", 1000);
+        s.navigating("https://club.org/b", true, false, true, 1100);
+        s.committed(at("https://club.org/b"));
+        assert_eq!(s.picked().unwrap()["link"], true);
+        // By script, long after the press; then something typed.
+        s.navigating("https://club.org/c", true, false, true, 60_000);
+        s.committed(at("https://club.org/c"));
+        assert_eq!(s.picked().unwrap()["link"], false);
+        s.said("typed", 61_000);
+        assert_eq!(s.picked().unwrap()["typed"], true);
+        s.in_page(at("https://club.org/#/login"), 62_000);
+        assert_eq!(s.picked(), None, "a stopped page hands on nothing");
+    }
+
+    #[test]
+    fn the_picture_one_color_is_none_and_only_a_listed_shape_of_address() {
+        let px = |n: usize, white: usize| (0..n).flat_map(|i| if i < white { [255u8; 4] } else { [0u8; 4] }).collect::<Vec<u8>>();
+        assert!(nearly_blank(&px(1000, 1000), 4));
+        assert!(nearly_blank(&px(1000, 995), 4));
+        assert!(!nearly_blank(&px(1000, 900), 4));
+        let ok = json!({ "url": "https://club.org/", "sites": [{ "host": "club.org", "subdomains": false }], "dark": false });
+        let o = snapshot_open(&ok, "abc").unwrap();
+        assert!(!o.sound && o.input == Input::View && o.start.is_none());
+        for (k, v) in [("url", json!("file:///etc/passwd")), ("url", json!("http://club.org/")), ("sites", json!("all")), ("within", json!("../x")), ("dark", json!("no"))] {
+            let mut bad = ok.clone();
+            bad[k] = v;
+            assert!(snapshot_open(&bad, "abc").is_err(), "{bad}");
+        }
+        assert!(snapshot_open(&Value::Null, "abc").is_err());
+        // `web.picked` takes one thing, the slot's name.
+        for bad in [json!({}), json!({ "slot": 1 }), json!({ "slot": "../x" }), json!({ "slot": "a".repeat(65) }), Value::Null] {
+            assert!(slot_arg(&bad).is_err(), "{bad}");
+        }
     }
 }

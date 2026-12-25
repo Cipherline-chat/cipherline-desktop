@@ -25,6 +25,10 @@ function store(): Store | undefined {
     try { return storeModule.secureLocalStore ?? (storeModule.default as unknown as Store); } catch { return undefined; }
 }
 
+const changed = new Set<() => void>();
+/** Somebody said yes (or took it back) in this run: what waited for it draws again. */
+export const subscribeConsent = (l: () => void) => { changed.add(l); return () => { changed.delete(l); }; };
+
 const SERVER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_SERVERS = 500;
 
@@ -45,6 +49,7 @@ export function createConsentStore(userId: string, backing: Pick<Store, 'getItem
     const read = () => { try { return parseConsent(backing?.getItem(key)); } catch { return []; } };
     const write = (servers: string[]) => {
         try { backing?.setItem(key, JSON.stringify({ servers: servers.slice(-MAX_SERVERS) })); } catch { /* best effort: asked again next time */ }
+        changed.forEach(l => l());
     };
     return {
         get(serverId) {

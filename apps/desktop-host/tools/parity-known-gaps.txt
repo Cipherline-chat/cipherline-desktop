@@ -2,3 +2,4 @@
 # `node tools/inventory.mjs --check` (CI) fails on any NEW gap; add a line here only for a deliberate, documented gap.
 # Empty since 2026-12-12: the last six (Discover deep link, key-link/invite copies) were ported.
 setNextMoveCohort           # Windows Electron -> Next move cohort setter: Electron-only by design (a Next user has already moved)
+miniapps.web.snapshot        # card picture of a web page: written (web_win.rs), compiled for Windows, never run there; off until tried. The card shows its drawn stand-in

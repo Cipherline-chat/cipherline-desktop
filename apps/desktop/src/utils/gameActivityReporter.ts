@@ -117,6 +117,8 @@ export class GameActivityReporter {
         this.detail = null;
         this.sentDetail = null;
         this.clearDetailTimer();
+        // Its first lines go at once: they are what says an app's status is not a game (apps contract §38).
+        this.detailSentAt = -Infinity;
         this.send(next);
         this.schedule();
     }

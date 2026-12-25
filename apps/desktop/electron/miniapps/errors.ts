@@ -25,11 +25,19 @@ export type MiniappErrorCode =
     /** §16 inbox: the reader list does not verify (or goes back), moved on since it was shown, or holds no key for us. */
     | 'MINIAPP_INBOX_CHAIN'
     | 'MINIAPP_INBOX_KEY_CHANGED'
-    | 'MINIAPP_INBOX_NOT_READY';
+    | 'MINIAPP_INBOX_NOT_READY'
+    // §32 files and transfers
+    | 'MINIAPP_BAD_HANDLE'
+    | 'MINIAPP_SITE_NOT_APPROVED'
+    | 'MINIAPP_TRANSFER_FAILED'
+    | 'MINIAPP_RATE_LIMITED'
+    | 'MINIAPP_NOT_ALLOWED';
 
 export class MiniappHostError extends Error {
-    constructor(public readonly code: MiniappErrorCode, message: string) {
+    readonly code: MiniappErrorCode;
+    constructor(code: MiniappErrorCode, message: string) {
         super(`[${code}] ${message}`);
+        this.code = code;
         this.name = 'MiniappHostError';
     }
 }

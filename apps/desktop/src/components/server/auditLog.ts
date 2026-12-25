@@ -13,6 +13,7 @@
  *    names, flags, permission names). Nothing here can reveal message content:
  *    the log never holds any.
  */
+import { platformLabel } from '../../miniapps/platformWords';
 import { PERMISSION_GROUPS } from './roles/permissions';
 import { slowmodeLabel } from '@cipherline/shared';
 import { formatDateTime } from '../../utils/a11y/timeFormat';
@@ -90,6 +91,8 @@ export const AUDIT_FILTER_OPTIONS: AuditFilterOption[] = [
     { value: 'divider.update', get label() { return i18n.t('Divider edited'); } },
     { value: 'divider.delete', get label() { return i18n.t('Divider deleted'); } },
     { value: 'layout.update', get label() { return i18n.t('Channel list rearranged'); } },
+    { value: 'app.auto_update', get label() { return i18n.t('App updated automatically'); } },
+    { value: 'app.auto_update_setting', get label() { return i18n.t('Automatic app updates changed'); } },
     { value: 'server.update', get label() { return i18n.t('Server settings changed'); } },
     { value: 'server.transfer_ownership', get label() { return i18n.t('Ownership transferred'); } },
     { value: 'member.kick', get label() { return i18n.t('Member kicked'); } },
@@ -485,8 +488,8 @@ function describe(e: AuditEntryLike): AuditDescription {
             for (const k of Object.keys(after)) {
                 if (JSON.stringify(before[k]) === JSON.stringify(after[k])) continue;
                 if (k === 'name') details.push(`Name: "${String(before[k])}" to "${String(after[k])}"`);
-                else if (k === 'color') details.push('Colour changed');
-                else if (k === 'secondary_color') details.push(after[k] === -1 ? 'Gradient removed' : before[k] === -1 || before[k] === undefined ? 'Gradient added' : 'Gradient colour changed');
+                else if (k === 'color') details.push('Color changed');
+                else if (k === 'secondary_color') details.push(after[k] === -1 ? 'Gradient removed' : before[k] === -1 || before[k] === undefined ? 'Gradient added' : 'Gradient color changed');
                 else if (k === 'icon') details.push(roleIconChange(before[k], after[k]));
                 else if (k === 'hoisted') details.push(after[k] ? 'Now shown separately in the member list' : 'No longer shown separately');
                 else if (k === 'mentionable') details.push(after[k] ? 'Now mentionable by anyone' : 'No longer mentionable');
@@ -610,7 +613,7 @@ function describe(e: AuditEntryLike): AuditDescription {
                 if (JSON.stringify(before[k] ?? null) === JSON.stringify(after[k] ?? null)) continue;
                 if (k === 'label') details.push(`Label: "${String(before.label ?? '')}" to "${String(after.label ?? '')}"`);
                 else if (k === 'style') details.push(`Style: ${String(before.style)} to ${String(after.style)}`);
-                else if (k === 'color') details.push('Colour changed');
+                else if (k === 'color') details.push('Color changed');
             }
             return out('divider', 'accent', `${actor} edited ${dividerName({ ...d, label: str(after.label) ?? d.label })}${panelNote(d)}`);
         }
@@ -804,6 +807,21 @@ function describe(e: AuditEntryLike): AuditDescription {
             const r = str(d.reason); if (r) details.push(i18n.t('Why: {why}', { why: humanizeAction(r).toLowerCase() }));
             return out('info', 'neutral', e.actor_user_id ? i18n.t('{actor} paused an automation', { actor }) : i18n.t('An automation paused itself'));
         }
+        case 'app.auto_update': {
+            const added = [...(Array.isArray(d.new_capabilities) ? d.new_capabilities : []), ...(Array.isArray(d.new_websites) ? d.new_websites : []), ...(Array.isArray(d.new_permissions) ? d.new_permissions : [])];
+            if (added.length) details.push(i18n.t('New: {list}', { list: added.map(String).join(', ') }));
+            if (d.chat === 'added') details.push(i18n.t('It adds a chat.'));
+            if (d.chat === 'removed') details.push(i18n.t('It removes its chat. Old messages are kept.'));
+            if (Array.isArray(d.runs_on)) details.push(i18n.t('Runs on: {where}', { where: platformLabel(d.runs_on) }));
+            return out('info', 'accent', i18n.t('{app} updated to {version} automatically', { app: str(d.app_name) ?? i18n.t('An app'), version: str(d.version) ?? '?' }));
+        }
+        case 'app.auto_update_setting': {
+            const app = str(d.app_name);
+            if (!app) return out('info', 'accent', d.auto_update === true ? i18n.t('{actor} turned automatic app updates on', { actor }) : i18n.t('{actor} turned automatic app updates off', { actor }));
+            return out('info', 'accent', d.mode === 'always' ? i18n.t('{actor} set {app} to always update', { actor, app })
+                : d.mode === 'never' ? i18n.t('{actor} set {app} to never update by itself', { actor, app })
+                    : i18n.t('{actor} set {app} to follow the server for updates', { actor, app }));
+        }
         case 'automation.resume': return out('info', 'ok', i18n.t('{actor} switched an automation back on', { actor }));
         case 'automation.settings': {
             const sec = str(d.section) ?? '';
@@ -822,7 +840,7 @@ function describe(e: AuditEntryLike): AuditDescription {
             if (d.recurring === true) details.push(i18n.t('Repeats'));
             return out('hash', 'ok', i18n.t('{actor} scheduled {n, plural, one {a message} other {# messages}} in {channel}', { actor, n, channel: channelLabel(chanName) }));
         }
-        case 'scheduled_message.cancel': return out('hash', 'neutral', d.series_id ? i18n.t('{actor} cancelled a repeating scheduled message', { actor }) : i18n.t('{actor} cancelled a scheduled message', { actor }));
+        case 'scheduled_message.cancel': return out('hash', 'neutral', d.series_id ? i18n.t('{actor} canceled a repeating scheduled message', { actor }) : i18n.t('{actor} canceled a scheduled message', { actor }));
         // ── Discovery, stickers, apps, webhooks, export ──
         case 'discovery.listing_update': {
             if (d.back_to_review === true) details.push(i18n.t('Sent back for review'));
@@ -939,6 +957,6 @@ function categoryEdit(
     if (!styleBefore && styleAfter) details.push(i18n.t('Now a divider category ({styleAfter} style)', { styleAfter }));
     else if (styleBefore && !styleAfter) details.push(i18n.t('Now an ordinary category'));
     else if (styleBefore && styleAfter && styleBefore !== styleAfter) details.push(i18n.t('Divider style changed from {styleBefore} to {styleAfter}', { styleBefore, styleAfter }));
-    if (styleBefore && styleAfter && JSON.stringify(before.header_color ?? null) !== JSON.stringify(after.header_color ?? null)) details.push(i18n.t('Divider colour changed'));
+    if (styleBefore && styleAfter && JSON.stringify(before.header_color ?? null) !== JSON.stringify(after.header_color ?? null)) details.push(i18n.t('Divider color changed'));
     return out('folder', 'accent', `${actor} edited the ${kind} "${now}"`);
 }

@@ -53,6 +53,8 @@ const SlottedCodeInput = forwardRef<SlottedCodeInputHandle, {
     const focusFillCount  = useRef(0);   // max 20 per mount
     const lastFillAt      = useRef(0);   // cooldown between focus fills
     const lastFilledCode  = useRef('');  // don't re-fill the same code
+    // One clipboard read at a time: coming back to the window fires both focus signals below at once.
+    const reading         = useRef(false);
 
     // Refs for the stable [] closure — track current prop values without recreating the handler
     const disabledRef    = useRef(disabled);
@@ -106,11 +108,14 @@ const SlottedCodeInput = forwardRef<SlottedCodeInputHandle, {
 
         const now = Date.now();
         if (now - lastFillAt.current < 1_500) return;        // 1.5 s cooldown (was 10 s)
+        if (reading.current) return;
 
         let text = '';
+        reading.current = true;
         try {
             text = await window.electronAPI.readClipboard();
         } catch { return; }
+        finally { reading.current = false; }
         if (!mounted.current || !text) return;
 
         const cleaned = text.trim().replace(/[^0-9]/g, '').slice(0, length);

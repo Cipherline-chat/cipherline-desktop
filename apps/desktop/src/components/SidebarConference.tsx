@@ -19,6 +19,8 @@ import { useCallRoster } from '../hooks/useCallParticipants';
 import { isAuxCallIdentity, realRemoteCount } from '../utils/shareAudioHelper';
 import { BotVoiceStrip } from './call/BotVoice';
 import { useMiniappCallSound } from '../miniapps/callsound';
+import { AppSoundNotice } from '../miniapps/callsound/AppSoundNotice';
+import { ProximityNotice, useProximityCall } from '../miniapps/abilities/proximity/ui';
 import { selfCallIntent, deriveSelfIntent } from '../utils/selfCallIntent';
 import { setLocalServerDeafened } from '../utils/localServerDeafen';
 import { Track, RoomEvent, ParticipantEvent, TrackEvent, RemoteParticipant, RemoteTrackPublication, LocalAudioTrack, LocalVideoTrack, ConnectionState } from 'livekit-client';
@@ -253,6 +255,7 @@ import { takePipelinePeak } from '../utils/micLevelRegistry';
 import { flatRecordEqual } from '../utils/flatRecordEqual';
 import { ROSTER_ONLY } from '../utils/callRosterEvents';
 import { setCallParticipantSpeaking, clearCallSpeaking } from '../utils/callSpeakingStore';
+import { setCallHasVideo } from '../utils/callVideoFlag';
 import { isKeyComboClaimed } from '../utils/keyClaims';
 import { HoldMicController } from '../utils/holdMic';
 import { getPttUiState, setPttUiState, resetPttUiState, subscribePttUiState, usePttUiState, selfMicShownMuted } from '../utils/pushToTalk';
@@ -1431,7 +1434,14 @@ export const SidebarConference = ({
     const isLocalDeafened = localDeafened || baseLocalDeafened;
     const isDeafenedForUi = isLocalDeafened || baseServerDeafened;
     // Apps: soundboard sounds on their own track, each listener's soundboard volume (miniapps/callsound).
-    useMiniappCallSound({ canSpeak, serverMuted: localServerMutedAudio, listeningOnly: listeningOnlyUntil !== null, deafened: isDeafenedForUi });
+    useMiniappCallSound({ canSpeak, serverMuted: localServerMutedAudio, listeningOnly: listeningOnlyUntil !== null, deafened: isDeafenedForUi, serverId: noRinging ? callServerId ?? null : null });
+    // Apps: proximity (miniapps/abilities/proximity) - who is in this call; leaving it turns proximity off.
+    useProximityCall({
+        key: sessionId ?? null, oneToOne: !isGroup && !noRinging && !isHuddle,
+        localIdentity: localParticipant?.identity, participants, isAux: isAuxCallIdentity,
+        // A server's call (voice channel or Calls channel) names its server; only that server's apps hear of it.
+        serverId: noRinging && !callServerId ? null : callServerId,
+    });
 
     // Echo detection (only while echo cancellation is off): if the mic is carrying a delayed copy of
     // what we play, offer to turn echo cancellation on. localIsMuted covers push-to-talk with the key
@@ -3057,7 +3067,9 @@ export const SidebarConference = ({
     React.useEffect(() => {
         if (!controlsRoot) return;
         const obs = new MutationObserver(() => {
-            if (!document.body.contains(controlsRoot)) setControlsRoot(null);
+            // It moves between the channel list and the right panel (utils/callPlacement): go straight to the new one, so the
+            // controls are never drawn inline for a frame in between.
+            if (!document.body.contains(controlsRoot)) setControlsRoot(document.getElementById('call-controlbar-root'));
         });
         obs.observe(document.body, { childList: true, subtree: true });
         return () => obs.disconnect();
@@ -3187,6 +3199,9 @@ export const SidebarConference = ({
         : audioOnlyParticipantsBaseFiltered;
 
     const anyVideo = videoParticipantIds.size > 0;
+    // The Dashboard opens the right panel for it (utils/callPlacement).
+    React.useEffect(() => { setCallHasVideo(anyVideo); }, [anyVideo]);
+    React.useEffect(() => () => setCallHasVideo(false), []);
 
     // Keep refs current so the polling interval never has stale values.
     // Invalidate the cached normal-height when the participant count changes
@@ -3294,11 +3309,12 @@ export const SidebarConference = ({
         }
         const measure = () => {
             const scRect = scroller.getBoundingClientRect();
-            // The control pill floats over the bottom of the scroll zone, so a tile
-            // under it is as good as cut off: the visible bottom is the higher of
-            // the zone's bottom edge and the pill's top.
+            // The call controls lie over the bottom of the scroll zone (CallDock), so a
+            // tile under them is as good as cut off: the visible bottom is the higher
+            // of the zone's bottom edge and the strip's top.
             const bar = document.getElementById('call-controlbar-root');
-            const barTop = bar && bar.childElementCount > 0 ? bar.getBoundingClientRect().top : Infinity;
+            // Only when it is in this panel: a server call's controls sit under the channel list.
+            const barTop = bar && bar.childElementCount > 0 && scroller.parentElement?.contains(bar) ? (bar.closest('[data-call-bar]') ?? bar).getBoundingClientRect().top : Infinity;
             const visibleBottom = Math.min(scRect.bottom, barTop);
             // Sentinel bottom as it sits at scrollTop = 0, so scrolling can't flip
             // the result. getBoundingClientRect reports the in-flow position even
@@ -7986,6 +8002,8 @@ export const SidebarConference = ({
                         ) : null}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
                         {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
+                        <ProximityNotice />
+                        <AppSoundNotice />
                         {/* Voice bots in this call (Calls channels in bot mode only; renders nothing otherwise). */}
                         <BotVoiceStrip isLocalDeafened={isDeafenedForUi} />
                         <ControlBar

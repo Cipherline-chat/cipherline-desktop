@@ -17,8 +17,9 @@ import * as nodePath from 'path';
 import * as nodeCrypto from 'crypto';
 import {
     STORE_SUBDIR, newStoreId, targetPathProblem, writeJournal, readJournal, clearJournal, type TargetProblem, type MoveJournal, type FsLike,
+    writePointer, clearPointer, writeMarker, normForCompare, isInsideOrEqual,
 } from './storage-location';
-import { measureStore, freeBytesAt } from './storage-move';
+import { measureStore, freeBytesAt, locateExistingStore } from './storage-move';
 import { classifyLocation, measureWriteSpeed, SLOW_WRITE_MBPS, type LocationKind } from './storage-network';
 import { checkStoreAsync } from './storage-probe';
 import type { StoreCheck } from './storage-location';
@@ -68,6 +69,8 @@ export interface StorageIpcDeps {
     relocatedStoreId: string | null;
     platform: NodeJS.Platform;
     pickFolder: () => Promise<string | null>;
+    /** Picker for a folder that already holds Cipherline data (no "new folder" button). */
+    pickExistingFolder: () => Promise<string | null>;
     keyProtection: () => KeyProtectionLevel;
     /** Flush main-process stores, then relaunch the app (the shell takes over). */
     relaunch: () => void;
@@ -81,6 +84,16 @@ export interface StorageIpcDeps {
     pid?: number;
     now?: () => number;
 }
+
+export interface StorageAttachPreflight {
+    token: string | null;
+    dir: string;
+    /** `newer-app`: a folder written by the Rust app, which this app can't read. */
+    problem: 'no-data' | 'already-open' | 'inside-bootstrap' | 'newer-app' | null;
+}
+
+/** The Rust app's store folder name inside a chosen folder (storage_location.rs `STORE_SUBDIR`). */
+const NEXT_STORE_SUBDIR = 'Cipherline-Next';
 
 export const STORAGE_STATUS_CHANNEL = 'storage-location:status';
 export const STORAGE_MOVE_ABORTED_CHANNEL = 'storage-location:move-aborted';
@@ -190,6 +203,53 @@ export function registerStorageLocationIpc(deps: StorageIpcDeps): { stop: () => 
     deps.handle('storage-location:preflight-default', async (): Promise<StoragePreflight> => {
         pending = null;
         return preflightDefault();
+    });
+
+    // ── Restore from an existing data folder (after a reinstall) ──────────
+    // Nothing is copied or deleted: the pointer is rewritten and the app opens
+    // the folder. Whatever is in the current folder stays where it is. A folder
+    // whose master key this computer can't unwrap opens on the recovery-key
+    // screen (StorageLockedScreen).
+    let attachPending: { token: string; dir: string; storeId: string | null } | null = null;
+
+    deps.handle('storage-location:attach-choose', async (): Promise<StorageAttachPreflight | null> => {
+        attachPending = null;
+        const picked = await deps.pickExistingFolder();
+        if (!picked) return null;
+        const found = locateExistingStore(fs, picked);
+        if ((found ? [found.dir] : [picked, nodePath.join(picked, NEXT_STORE_SUBDIR)]).some(d => fs.existsSync(nodePath.join(d, 'WebView2')))) {
+            return { token: null, dir: picked, problem: 'newer-app' };
+        }
+        if (!found) return { token: null, dir: picked, problem: 'no-data' };
+        const lib = deps.platform === 'win32' ? nodePath.win32 : nodePath.posix;
+        const norm = (p: string) => normForCompare(lib.resolve(p), deps.platform);
+        if (norm(found.dir) === norm(deps.currentDir)) return { token: null, dir: found.dir, problem: 'already-open' };
+        if (isInsideOrEqual(deps.bootstrapDir, found.dir, deps.platform)) return { token: null, dir: found.dir, problem: 'inside-bootstrap' };
+        const token = nodeCrypto.randomUUID();
+        attachPending = { token, dir: found.dir, storeId: found.storeId };
+        return { token, dir: found.dir, problem: null };
+    });
+
+    deps.handle('storage-location:attach-confirm', async (_e: unknown, token: unknown): Promise<{ ok: boolean }> => {
+        if (typeof token !== 'string' || !attachPending || attachPending.token !== token) return { ok: false };
+        const p = attachPending;
+        attachPending = null;
+        let storeId = p.storeId;
+        if (!storeId) {
+            storeId = newStoreId();
+            writeMarker(fs, p.dir, storeId);
+        }
+        writePointer(fs, deps.bootstrapDir, { path: p.dir, storeId });
+        deps.relaunch();
+        return { ok: true };
+    });
+
+    /** "Stop using this folder" on the locked screen: back to the default folder, the chosen one untouched. */
+    deps.handle('storage-location:detach', async (): Promise<{ ok: boolean }> => {
+        if (isDefault) return { ok: false };
+        clearPointer(fs, deps.bootstrapDir);
+        deps.relaunch();
+        return { ok: true };
     });
 
     deps.handle('storage-location:start-move', async (_e: unknown, token: unknown): Promise<{ ok: boolean }> => {

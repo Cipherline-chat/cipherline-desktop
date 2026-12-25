@@ -1,0 +1,30 @@
+/* §37 helpers in App settings and the two helper windows. */
+.mapp-admin-block.mapp-helper{gap:8px}
+.mapp-helper-warn{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--cl-border);font-size:13px;color:var(--cl-text)}
+.mapp-helper-warn > svg{flex:none;margin-top:2px;color:var(--cl-flash-text, var(--cl-flash))}
+.mapp-helper-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--cl-muted)}
+.mapp-helper-error{font-size:12.5px;color:var(--cl-flash-text, var(--cl-flash))}
+.mapp-helper-done{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--cl-text)}
+.mapp-helper-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;padding:8px 10px;border:1px solid var(--cl-border);border-radius:10px}
+.mapp-helper-row-text{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.mapp-helper-name{font-size:13.5px;font-weight:700;color:var(--cl-text)}
+.mapp-helper-status{font-size:12.5px;color:var(--cl-muted)}
+.mapp-helper-status.is-on{color:var(--cl-text)}
+.mapp-helper-status::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;border:1px solid var(--cl-muted)}
+.mapp-helper-status.is-on::before{background:var(--cl-lume);border-color:var(--cl-lume)}
+.mapp-helper-rename{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+.mapp-helper-rename .inp{flex:1 1 180px;min-width:0}
+.mapp-helper-pair{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;border:1px solid var(--cl-border);border-radius:10px;font-size:13px;color:var(--cl-text)}
+.mapp-helper-code{display:block;padding:10px;border-radius:8px;background:var(--cl-sink, var(--cl-abyss));font-family:var(--font-mono, ui-monospace, monospace);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere;user-select:all}
+.mapp-helper-words{display:flex;flex-wrap:wrap;gap:8px}
+.mapp-helper-words > span{padding:6px 12px;border-radius:8px;border:1px solid var(--cl-border);background:var(--cl-sink, var(--cl-abyss));font-size:16px;font-weight:700}
+.mapp-helper-field{display:flex;flex-direction:column;gap:4px}
+.mapp-helper-field .inp{width:100%;max-width:320px}
+.mapp-helper .clc.mapp-helper-agree{display:flex;align-items:flex-start;gap:8px;text-align:left;height:auto;white-space:normal}
+.mapp-helper-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mapp-helper-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mapp-helper-log li{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.mapp-helper-log-what{font-size:13px;color:var(--cl-text)}
+.mapp-helper-values{margin:0;padding:8px 10px;border-radius:8px;background:var(--cl-sink, var(--cl-abyss));display:grid;grid-template-columns:auto 1fr;gap:4px 10px;max-height:240px;overflow:auto;font-size:13px;color:var(--cl-text)}
+.mapp-helper-values dt{color:var(--cl-muted);overflow-wrap:anywhere}
+.mapp-helper-values dd{margin:0;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}

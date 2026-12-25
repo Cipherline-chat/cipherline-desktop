@@ -7,6 +7,7 @@ import { hexToHsl, itemTint, shade, type HSL } from './colour';
 import { arcPath, bez, f1, gapHalf, gappedRing, inGap, polar, pt, ribbon, rng } from './geometry';
 import { KeysHead, KeysPaws, Lin, Rad } from './svgParts';
 import { HALO_ART } from './halos';
+import { HOLIDAY_ART } from './holiday';
 
 /**
  * Avatar decoration ART (SVG). Ids + unlock rules: utils/profileCosmetics.ts.
@@ -579,6 +580,7 @@ export const DECORATION_ART: Readonly<Record<string, DecorationArt>> = {
     'jack-o-lantern': { front: jackOLantern },
     'frost-crown': { front: frostCrown },
     ...HALO_ART,
+    ...HOLIDAY_ART,
 };
 
 /**

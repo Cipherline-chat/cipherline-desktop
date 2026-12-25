@@ -54,7 +54,7 @@ const permText = (f: FieldChange): string => {
 };
 export function fieldText(f: FieldChange): string {
     if (f.field === 'permissions') return t('Permissions: {permText}', { permText: permText(f) });
-    const label: Record<string, string> = { color: 'Colour', hoisted: 'Shown separately', mentionable: 'Anyone can mention', icon_emoji: 'Emoji', topic: 'Topic', slowmode_seconds: 'Slow mode (seconds)', age_restricted: 'Age-restricted', member_limit: 'Member limit' };
+    const label: Record<string, string> = { color: 'Color', hoisted: 'Shown separately', mentionable: 'Anyone can mention', icon_emoji: 'Emoji', topic: 'Topic', slowmode_seconds: 'Slow mode (seconds)', age_restricted: 'Age-restricted', member_limit: 'Member limit' };
     return `${label[f.field] ?? f.field}: ${f.from === null || f.from === '' ? 'none' : valueText(f.from)} → ${f.to === null || f.to === '' ? 'none' : valueText(f.to)}`;
 }
 

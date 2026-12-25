@@ -79,3 +79,16 @@ describe('FrameMonitor (contract §4.4)', () => {
     });
     it('unknown frames are ignored', () => { expect(new FrameMonitor().sample('x', { cpuPct: 999, memBytes: 1e12, visible: true }, 0)).toBeNull(); });
 });
+
+describe('§34: live connections from a connected app', () => {
+    const domainsFor = () => ['live.clfixture.org', '*.edge.clfixture.org'];
+    const decide = (url: string) => decideFrameRequest({ url, frameUrl: frame, domainsFor });
+    it.each(['wss://live.clfixture.org/ws', 'wss://live.clfixture.org:443/ws?x=1', 'wss://a.edge.clfixture.org/s', 'https://live.clfixture.org/api'])('allows %s', (url) => expect(decide(url)).toBe('allow'));
+    it.each([
+        'ws://live.clfixture.org/ws', 'http://live.clfixture.org/x', 'wss://other.clfixture.org/ws', 'wss://live.clfixture.org.evil.net/ws', 'wss://edge.clfixture.org/ws',
+        'wss://live.clfixture.org:8443/ws', 'wss://93.184.216.34/ws', 'wss://[::1]/ws', 'wss://user:pw@live.clfixture.org/ws', 'ftp://live.clfixture.org/x',
+    ])('blocks %s', (url) => expect(decide(url)).toBe('block'));
+    it('blocks every socket for an app with no sites', () => {
+        expect(decideFrameRequest({ url: 'wss://live.clfixture.org/ws', frameUrl: frame })).toBe('block');
+    });
+});

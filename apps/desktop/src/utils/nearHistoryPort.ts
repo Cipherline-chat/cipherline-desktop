@@ -116,6 +116,18 @@ export interface VaultPortOptions {
     transferKey?: (() => Promise<Uint8Array | null>) | null;
 }
 
+/** Installs the `keys:v1` record when the container holds one (and, for a stopped transfer, when it arrived whole). First, so the
+ *  messages that follow find their keys. Never throws: a transfer without keys is still a transfer. */
+async function installKeysFrom(records: readonly { id: string }[], read: (id: string) => Promise<unknown>, userId: string): Promise<void> {
+    try {
+        const { KEYS_RECORD_ID, installKeysRecord } = await import('./nearKeys');
+        if (!records.some(r => r.id === KEYS_RECORD_ID)) return;
+        await installKeysRecord(userId, await read(KEYS_RECORD_ID));
+    } catch (e) {
+        console.warn('[near] channel keys in the transfer were not installed', e);
+    }
+}
+
 /** The real port, over the user's vault. Imports are account-bound (`applyBackupContainer` checks the user id). */
 export function createVaultHistoryPort(o: VaultPortOptions): NearHistoryPort {
     const withKey = async <T,>(use: (key: Uint8Array) => Promise<T>): Promise<T> => {
@@ -156,6 +168,9 @@ export function createVaultHistoryPort(o: VaultPortOptions): NearHistoryPort {
                     },
                 });
                 report();
+                // The channel keys ride along (utils/nearKeys.ts): a new computer is keyed the moment the history lands.
+                const keysRec = await (await import('./nearKeys')).exportKeysRecord(o.userId);
+                if (keysRec) await writer.addJson((await import('./nearKeys')).KEYS_RECORD_ID, keysRec);
                 await writer.finish({ userId: o.userId, fingerprint: await fingerprintOfWritten(plan, result) });
                 return { attachmentsLeftOut: plan.attachmentIds.length - result.attachmentsWritten };
             });
@@ -164,6 +179,7 @@ export function createVaultHistoryPort(o: VaultPortOptions): NearHistoryPort {
             return withKey(async key => {
                 const [{ applyBackupContainer }, { openContainer }] = await Promise.all([import('../services/backupRecords'), import('./backupContainer')]);
                 const container = await openContainer(source, { rawKey: key });
+                await installKeysFrom(container.index.records, id => container.readJson(id), o.userId);
                 const r = await applyBackupContainer(o.userId, container, undefined, { merge: true });
                 return { messages: 0, attachments: r.attachmentsApplied, attachmentsIncomplete: r.attachmentsIncomplete };
             });
@@ -178,6 +194,7 @@ export function createVaultHistoryPort(o: VaultPortOptions): NearHistoryPort {
                 // Only the records that arrived; the rest of the index is not offered to the importer, so a record that did not
                 // arrive is never read (it would be zeros) and is never counted as applied.
                 const partial = { ...container, index: { ...container.index, records: held } };
+                await installKeysFrom(held, id => container.readJson(id), o.userId);
                 const r = await applyBackupContainer(o.userId, partial, undefined, { merge: true });
                 return { messages: 0, attachments: r.attachmentsApplied, attachmentsIncomplete: r.attachmentsIncomplete };
             });

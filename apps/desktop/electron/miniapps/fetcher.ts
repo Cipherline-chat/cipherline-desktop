@@ -54,7 +54,9 @@ export async function ensureRelease(opts: {
     opts.floor?.marks.check(opts.floor.installId, rec);
     const done = (r: MiniappRelease): MiniappRelease => { opts.floor?.marks.record(opts.floor.installId, rec); return r; };
     const cached = await opts.cache.open(rec.bundle_hash, opts.developerKey);
-    if (cached) return done(cached);
+    // The same files published again are another release: keep its own record, or the frame runs under an id that no
+    // longer exists ("the app is not open").
+    if (cached && cached.release_id === rec.release_id) return done(cached);
 
     const files = new Map<string, Uint8Array>();
     const queue = [...rec.files];

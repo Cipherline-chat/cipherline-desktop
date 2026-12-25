@@ -116,7 +116,7 @@ export function refreshDesktopSources(kind: DesktopSourceKind, getSources: GetSo
         .then(n => (g === generation ? storeNames(kind, n) : mergeNames(undefined, n)));
     const run = { names, cancelled: false } as RefreshRun;
     run.previews = names.then(() => {
-        if (run.cancelled) throw new Error('preview capture cancelled (picker closed)');
+        if (run.cancelled) throw new Error('preview capture canceled (picker closed)');
         return getSources([kind]);
     }).then(full => (g === generation ? storePreviews(kind, full) : mergePreviews(undefined, full)));
     const previews = run.previews;

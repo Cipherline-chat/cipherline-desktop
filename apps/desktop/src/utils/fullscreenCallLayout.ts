@@ -423,20 +423,23 @@ export const stripCardSize = (density: StripDensity): 'large' | 'tiny' =>
 // dock. A status row (signal bars + ping + city, and a labelled Leave) over
 // one row of five equal controls (mic, deafen, camera, share, fullscreen).
 // Still parked bottom-right, still docked in the strip, still two rows.
+//
+// 2026-12-24 (owner: "match that look [the docked strip's] in the full screen
+// view too, but make it a little more compact"): the same two rows at 240 x 90
+// instead of 312 x 114.
 
-/** Control cell height (and, five across, width) in the fullscreen dock. Was a
- *  44px circle in the 3x2 glass block; 52px is the panel dock's roomy size. */
-export const FS_CONSOLE_CONTROL_PX = 52;
+/** Control cell height (and, five across, width) in the fullscreen dock. */
+export const FS_CONSOLE_CONTROL_PX = 40;
 /** Gap between controls, and between the status row and the controls. */
-export const FS_CONSOLE_GAP_PX = 8;
+export const FS_CONSOLE_GAP_PX = 6;
 /** Dock padding. */
-export const FS_CONSOLE_PAD_PX = 10;
+export const FS_CONSOLE_PAD_PX = 8;
 /** Controls per row: mic, deafen, camera, share, fullscreen (Leave is on the status row). */
 export const FS_CONSOLE_COLS = 5;
 /** Rows of controls under the status row. */
 export const FS_CONSOLE_ROWS = 1;
-/** Height of the status row (ping on the left, Leave on the right): the panel dock's Leave height. */
-export const FS_CONSOLE_STATUS_PX = 34;
+/** Height of the status row (ping on the left, Leave on the right): the docked strip's (callConsoleFit STATUS_ROW_PX). */
+export const FS_CONSOLE_STATUS_PX = 28;
 /** Air between the console block and the annotation request dock above it. */
 export const FS_CONSOLE_DOCK_GAP_PX = 16;
 
@@ -454,7 +457,7 @@ export const FS_CONSOLE_MIN_CONTROL_PX = 24;
 /**
  * How far the console may be scaled down, as a fraction of its nominal size.
  *
- * Derived from the control floor above rather than stated: 24/44 ≈ 0.545. So
+ * Derived from the control floor above rather than stated: 24/40 = 0.6. So
  * "the minimum scale" and "the minimum tap target" cannot drift apart, and
  * changing `FS_CONSOLE_CONTROL_PX` re-derives this instead of silently
  * shrinking or raising the real floor.
@@ -464,10 +467,10 @@ export const FS_CONSOLE_MIN_SCALE = FS_CONSOLE_MIN_CONTROL_PX / FS_CONSOLE_CONTR
 /**
  * The fullscreen dock's own box, at full size.
  *
- * Five 52px cells with 8px gaps and 10px padding across (312), and the 34px
- * status row + 8px gap + one 52px row of controls + padding down (114): about
- * the height the 3x2 block had (116), so the strip it docks in needs no more
- * room than before, and it reads as one more card in the strip.
+ * Five 40px cells with 6px gaps and 8px padding across (240), and the 28px
+ * status row + 6px gap + one 40px row of controls + padding down (90): the
+ * width the right panel has at its narrowest, where the same rows are known to
+ * fit in every language, and shorter than the strip's cards.
  *
  * This is the NOMINAL box. What actually gets painted is
  * `fullscreenConsoleMetrics(stripHeight)`, which may scale it down to fit the
@@ -490,10 +493,9 @@ const STRIP_CARD_FLOOR_PX = STRIP_DENSE_CONTENT_PX + STRIP_PADDING_PX;
  * The smallest strip that the docked fullscreen console provably fits inside
  * without being clipped AND without shrinking past `FS_CONSOLE_MIN_SCALE`.
  *
- * Nominal height is 114 (the dock, 2026-12-12: 34 status row + 8 gap + 52
- * controls + 2×10 padding), so at the minimum scale the block is
- * ceil(114 × 24/52) = 53, and the arithmetic is 53 + 16 = **69**. (It was
- * 116 → 64 + 16 = 80 for the 3x2 block.)
+ * Nominal height is 90 (28 status row + 6 gap + 40 controls + 2×8 padding), so
+ * at the minimum scale the block is ceil(90 × 24/40) = 54, and the arithmetic
+ * is 54 + 16 = **70**.
  *
  * It used to be the console's FULL 116 + 16 = 132, because the console could
  * not shrink and the only alternative to clipping it was floating it over the
@@ -523,7 +525,7 @@ const STRIP_CONSOLE_FLOOR_PX =
  * So the console scales instead of floating, the 132 floor is no longer
  * load-bearing, and giving those 32px back to the video is the point rather
  * than a side effect — "make room" is what the drag is FOR. At this floor the
- * console runs at 84/114 ≈ 0.74 scale (≈38px controls), comfortably above
+ * console runs at 84/90 ≈ 0.93 scale (≈37px controls), comfortably above
  * `FS_CONSOLE_MIN_SCALE`, so nothing is clipped and nothing is unpressable.
  *
  * `STRIP_CONSOLE_FLOOR_PX` stays in the `Math.max` for the same reason it

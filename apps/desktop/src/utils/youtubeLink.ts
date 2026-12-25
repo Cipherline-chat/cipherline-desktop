@@ -78,6 +78,9 @@ export function youTubeEmbedSrc(link: YouTubeLink, origin: string): string {
     return `https://www.youtube-nocookie.com/embed/${link.id}?${q.toString()}`;
 }
 
+/** An 11-character video id that did not come out of a link (an app's card): nothing else is ever asked for. */
+export const isYouTubeId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
+
 /** Thumbnail candidates, best first: hqdefault (480×360), then mqdefault (320×180). */
 export function youTubeThumbUrls(id: string): string[] {
     return [`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, `https://i.ytimg.com/vi/${id}/mqdefault.jpg`];

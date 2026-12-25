@@ -12,10 +12,12 @@
 import { MediaSlotController, type MediaStateEvent } from './slotController';
 import { createConsentStore } from './youtubeConsent';
 import { loadYouTubeMeta } from '../../utils/youtubeMeta';
+import { loadThumbs } from './thumbs';
 
 export { MediaSlotController, MediaSlotError } from './slotController';
 export type { MediaStateEvent, MediaSlotSnapshot } from './slotController';
 export { MediaSlot } from './MediaSlot';
+export type { MediaPlace } from './MediaSlot';
 export { isMediaMethod, MEDIA_METHODS } from './mediaParams';
 
 export function createMediaSlot(opts: { serverId: string; userId: string; emit(ev: MediaStateEvent): void }): MediaSlotController {
@@ -24,5 +26,6 @@ export function createMediaSlot(opts: { serverId: string; userId: string; emit(e
         consent: createConsentStore(opts.userId),
         emit: opts.emit,
         fetchMeta: (id) => loadYouTubeMeta(id, typeof window !== 'undefined' ? window.electronAPI?.youtubeOEmbed : undefined),
+        thumbs: (ids) => loadThumbs(ids),
     });
 }

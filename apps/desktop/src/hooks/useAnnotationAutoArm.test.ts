@@ -66,7 +66,7 @@ describe('useAnnotationAutoArm', () => {
         expect(h.toasts.map(t => t.message)).toEqual(["Drawing on Bob's screen — Esc to stop"]);
     });
 
-    it('CONTROL: with the hook not mounted (old behaviour) the same approval leaves drawing off and silent', async () => {
+    it('CONTROL: with the hook not mounted (old behavior) the same approval leaves drawing off and silent', async () => {
         await render(React.createElement('span'));
         store.requestAccess(BOB_SHARE);
         approvedByBob();
@@ -116,11 +116,11 @@ describe('useAnnotationAutoArm', () => {
 });
 
 describe('AnnotationToolbar after an auto-arm', () => {
-    const swatches = () => container.querySelectorAll('button[aria-label^="Colour "]');
+    const swatches = () => container.querySelectorAll('button[aria-label^="Color "]');
     const press = (key: string, target: EventTarget = window) =>
         act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
 
-    it('the colour picker is expanded (all swatches) and the stop control is pressed', async () => {
+    it('the color picker is expanded (all swatches) and the stop control is pressed', async () => {
         await render(React.createElement(React.Fragment, null,
             React.createElement(Tile, { surfaceActive: true, granted: true }),
             React.createElement(AnnotationToolbar),
@@ -160,7 +160,7 @@ describe('AnnotationToolbar after an auto-arm', () => {
         expect(store.getState().enabled).toBe(false);
     });
 
-    it('CONTROL: with no toolbar mounted (old behaviour) Escape does not leave drawing mode', async () => {
+    it('CONTROL: with no toolbar mounted (old behavior) Escape does not leave drawing mode', async () => {
         await render(React.createElement('span'));
         act(() => { store.setEnabled(true); });
         press('Escape');

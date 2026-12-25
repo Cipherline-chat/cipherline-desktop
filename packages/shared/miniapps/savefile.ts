@@ -4,7 +4,7 @@ import { MiniappLimits } from './limits';
  * Saving a file to the member's own computer (contract §9.8). Only plain data that no system runs when it is opened, and
  * the ending always follows from the kind: an app cannot hand somebody a program, or data dressed up as one.
  */
-export const SAVE_FILE_KINDS = { 'text/csv': 'csv', 'text/plain': 'txt', 'application/json': 'json' } as const;
+export const SAVE_FILE_KINDS = { 'text/csv': 'csv', 'text/plain': 'txt', 'application/json': 'json', 'text/calendar': 'ics' } as const;
 export type SaveFileMime = keyof typeof SAVE_FILE_KINDS;
 
 // Control characters, invisible marks and the ones that turn writing around ("gpj.exe" read backwards).

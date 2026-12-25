@@ -29,7 +29,7 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     {
         id: 'rules',
         get label() { return i18n.t('Rules'); },
-        get hint() { return i18n.t('A gradient frame, a centred title and room to read'); },
+        get hint() { return i18n.t('A gradient frame, a centered title and room to read'); },
         sample: '# Server rules\n1. **Be kind.** Disagree with ideas, not people.\n2. No spam or self-promo outside #showcase.\n3. Keep it safe for work. ||Yes, that includes memes.||\n\nFull guidelines: [cipherline.chat/guidelines](https://cipherline.chat)',
         style: {
             v: 1,
@@ -44,7 +44,7 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     {
         id: 'announcement',
         get label() { return i18n.t('Announcement'); },
-        get hint() { return i18n.t('Indigo into teal, centred, with a soft glow and a slow drift'); },
+        get hint() { return i18n.t('Indigo into teal, centered, with a soft glow and a slow drift'); },
         sample: '[large]v0.2 is here[/large]\nMessage styles, rules cards and faster sync.\nUpdate from Settings → Advanced.',
         style: {
             v: 1,
@@ -76,7 +76,7 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     {
         id: 'welcome',
         get label() { return i18n.t('Welcome'); },
-        get hint() { return i18n.t('Violet dusk, centred, with a passing shimmer'); },
+        get hint() { return i18n.t('Violet dusk, centered, with a passing shimmer'); },
         sample: '[large]Welcome in 👋[/large]\nSay hi in #introductions and grab your roles in #roles.',
         style: {
             v: 1,

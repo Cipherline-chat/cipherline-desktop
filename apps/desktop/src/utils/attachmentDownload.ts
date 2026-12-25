@@ -50,7 +50,7 @@ export function describeDownloadError(err: unknown): string {
             : `Server error (HTTP ${err.httpStatus ?? '?'})`;
         case 'download_timeout':  return 'Download timed out';
         case 'download_http_error': return `Download failed (HTTP ${err.httpStatus ?? '?'})`;
-        case 'aborted':           return 'Cancelled';
+        case 'aborted':           return 'Canceled';
         case 'network':           return 'Network error — check your connection';
     }
 }

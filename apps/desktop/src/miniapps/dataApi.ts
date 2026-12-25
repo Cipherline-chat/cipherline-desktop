@@ -23,7 +23,7 @@ export type Authors = Record<string, { app_user_id: string; devices: Record<stri
 
 export interface SealedTopicEvent {
     seq: number; author_user_id: string; author_device_id: string; client_event_id: string; created_at: number;
-    as?: string; reply?: boolean; card?: boolean; replaces?: number;
+    as?: string; reply?: boolean; card?: boolean; replaces?: number; rules?: string[];
     /** Erased on the server: no sealed fields. */
     redacted?: boolean; epoch?: number; nonce?: string; ct?: string; sig?: string;
 }
@@ -110,3 +110,20 @@ export const dataApi = {
         call<{ url: string; bytes: number }>(axios.get(`${base(installId)}/inbox/submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(fileId)}`, auth(token))),
 };
 export type DataApi = typeof dataApi;
+
+/** §26: one restricted form as the server has it. The lists are sent to people who may change them only. */
+export interface ServerDoc {
+    box: string; rev: number; also: string[]; role_ids?: string[]; user_ids?: string[];
+    record: { author_user_id: string; author_device_id: string; client_event_id: string; epoch: number; nonce: string; ct: string; sig: string } | null;
+}
+export const docsApi = {
+    docs: (token: string, installId: string, have: string[]) =>
+        call<{ docs: ServerDoc[]; hidden: string[]; authors: Authors }>(axios.get(`${base(installId)}/inbox/docs`, { ...auth(token), params: have.length ? { have: have.join(',') } : {} })),
+    putDoc: (token: string, installId: string, box: string, body: Record<string, unknown>) =>
+        call<{ rev: number }>(axios.put(`${base(installId)}/inbox/docs/${encodeURIComponent(box)}`, body, auth(token))),
+    deleteDoc: (token: string, installId: string, box: string) =>
+        call<unknown>(axios.delete(`${base(installId)}/inbox/docs/${encodeURIComponent(box)}`, auth(token))),
+    docFilter: (token: string, installId: string, box: string, userIds: string[]) =>
+        call<{ user_ids: string[] }>(axios.post(`${base(installId)}/inbox/docs/${encodeURIComponent(box)}/filter`, { user_ids: userIds }, auth(token))),
+};
+export type DocsApi = typeof docsApi;

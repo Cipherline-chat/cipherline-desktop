@@ -792,7 +792,7 @@ fn cancel_aborts_the_request_in_flight_and_only_that_one() {
         t.join().unwrap()
     });
     assert_failure(&first, "aborted");
-    assert_eq!(first["error"]["message"], json!("Cancelled."));
+    assert_eq!(first["error"]["message"], json!("Canceled."));
     // a call that starts after the cancel gets a fresh signal
     assert_eq!(h.list_guilds(), json!({ "ok": true, "guilds": [] }));
 }

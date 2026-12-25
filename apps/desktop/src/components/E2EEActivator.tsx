@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useRoomContext } from '@livekit/components-react';
-import { RoomEvent, type ExternalE2EEKeyProvider } from 'livekit-client';
+import { RoomEvent, type ExternalE2EEKeyProvider, type Room } from 'livekit-client';
 import { activateRoomE2EE, installE2EEKey, type E2EEActivationFailure } from '../utils/e2eeActivation';
 import type { PerIdentityKeyProvider } from '../utils/botVoice/perIdentityKeyProvider';
 import { isAuxCallIdentity } from '../utils/shareAudioHelper';
+import { armPublishProof, type PublishProofController, type ProofRoom } from '../utils/publishProof';
 import { KEYRING_ATTR, KEYRING_ATTR_VALUE, RotatingKeyProvider, allRemotesRingCapable } from '../utils/e2eeKeyRing';
 
 /**
@@ -44,8 +45,17 @@ import { KEYRING_ATTR, KEYRING_ATTR_VALUE, RotatingKeyProvider, allRemotesRingCa
  * upstream and never mount keyless) — it is logged, not failed, because
  * failing it would be a behaviour change this activation has no mandate for.
  * The rollout doc tracks closing that gap.
+ *
+ * Publish only after proof (utils/publishProof.ts): `onActive` below is the
+ * ONLY place the proof controller is told "E2EE is on". It runs after the key
+ * is installed and the worker has acknowledged, so a token that arrived with
+ * canPublish:false is released (POST /calls/publish-ready) strictly after
+ * encryption is live. A keyless mount returns before activation and never
+ * marks active, so it never asks and stays unable to publish: with a gated
+ * token that call is listen-only (it used to be a knowingly-unencrypted call
+ * in which the member could talk).
  */
-export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActive }: {
+export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActive, publishProof }: {
     keyProvider: ExternalE2EEKeyProvider | PerIdentityKeyProvider;
     /** The room key, base64; '' for a keyless (unencrypted) mount. Mirrors the gate that built the `encryption:` block. */
     keyB64: string;
@@ -54,6 +64,12 @@ export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActi
     onFailure: (failure: E2EEActivationFailure) => void;
     /** Test/observability hook; CallPane leaves it unset and relies on the console line. */
     onActive?: () => void;
+    /** Publish-after-proof hooks (utils/publishProof.ts). Omit and nothing is ever asked (old behaviour). */
+    publishProof?: {
+        postReady: (roomName: string) => Promise<{ released: boolean }>;
+        onReleased: (room: Room) => void;
+        onFailure: (err: unknown) => void;
+    };
 }) => {
     const room = useRoomContext();
     const expectEncrypted = !!keyB64;
@@ -62,7 +78,20 @@ export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActi
     // Room alone, exactly once per Room.
     const onFailureRef = useRef(onFailure);
     const onActiveRef = useRef(onActive);
-    useEffect(() => { onFailureRef.current = onFailure; onActiveRef.current = onActive; });
+    const publishProofRef = useRef(publishProof);
+    useEffect(() => { onFailureRef.current = onFailure; onActiveRef.current = onActive; publishProofRef.current = publishProof; });
+
+    // ── 0. Publish-after-proof controller: armed per Room, told "active" only from activation's onActive ──
+    const proofRef = useRef<PublishProofController | null>(null);
+    useEffect(() => {
+        const ctl = armPublishProof(room as unknown as ProofRoom, {
+            postReady: (name) => publishProofRef.current ? publishProofRef.current.postReady(name) : Promise.resolve({ released: false }),
+            onReleased: () => publishProofRef.current?.onReleased(room),
+            onFailure: (err) => publishProofRef.current?.onFailure(err),
+        });
+        proofRef.current = ctl;
+        return () => { ctl.dispose(); if (proofRef.current === ctl) proofRef.current = null; };
+    }, [room]);
 
     // ── 1. Key install — the first key and every rotation ─────────────────
     // Declared BEFORE the activation effect on purpose: within one commit
@@ -132,6 +161,8 @@ export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActi
             onActive: () => {
                 console.log('[CallPane] E2EE active: worker acknowledged; every local publication is checked for GCM');
                 onActiveRef.current?.();
+                // Only reached once the key is installed and the worker acknowledged. No proof hooks: never asks.
+                if (publishProofRef.current) proofRef.current?.markActive();
             },
         }, { keyReady });
     }, [room, keyProvider, expectEncrypted]);

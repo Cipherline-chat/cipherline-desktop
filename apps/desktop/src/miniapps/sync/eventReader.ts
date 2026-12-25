@@ -12,7 +12,11 @@ import type { AppUserId } from '../contract';
 
 /** `author` null = the server names nobody this install knows; `sealed` null = the server has nothing under this number. */
 export interface SealedEvent { seq: number; author: AppUserId | null; sealed: unknown }
-export interface OpenedEvent { seq: number; author: AppUserId; type: string; body: unknown; client_event_id: string }
+export interface OpenedEvent { seq: number; author: AppUserId; type: string; body: unknown; client_event_id: string; /** §41, as the server stamped it. */ rules?: string[] }
+
+/** The `state.event` a live record becomes: the same fields `state.load` answers with, the rule stamps among them. */
+export const liveStateEvent = ({ seq, type, body, author, client_event_id, rules }: OpenedEvent): OpenedEvent =>
+    ({ seq, type, body, author, client_event_id, ...(rules ? { rules } : {}) });
 
 /** What the platform host's `open` answers for one record. */
 export type OpenResult =
@@ -27,6 +31,13 @@ export const SKIPPED_TYPE = 'cl.skipped';
 /** The author of a skipped number: a well-formed id that is nobody's and holds no action. */
 export const NOBODY: AppUserId = 'a'.repeat(26);
 
+/** The rule stamps beside a stored row (§41). Outside the signature: the server's word, like who holds which action. */
+function stampsOf(sealed: unknown): { rules?: string[] } {
+    const rules = (sealed as { rules?: unknown } | null)?.rules;
+    if (!Array.isArray(rules)) return {};
+    const ids = rules.filter((r): r is string => typeof r === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(r)).slice(0, 50);
+    return ids.length ? { rules: ids } : {};
+}
 export const skippedEvent = (seq: number): OpenedEvent => ({ seq, type: SKIPPED_TYPE, body: { sv: 1 }, author: NOBODY, client_event_id: `skipped-${seq}` });
 
 /** More than two full logs; then the memory starts again. */
@@ -81,6 +92,6 @@ export class EventReader {
         if (r.author === null) { this.incomplete = true; return skip('no_author'); }
         if (o.signer !== r.author) return skip('signer_mismatch');
         if (o.type.startsWith(HOST_TYPE_PREFIX)) return skip('host_type');
-        return { seq: r.seq, author: r.author, type: o.type, body: o.body, client_event_id: o.client_event_id };
+        return { seq: r.seq, author: r.author, type: o.type, body: o.body, client_event_id: o.client_event_id, ...stampsOf(r.sealed) };
     }
 }

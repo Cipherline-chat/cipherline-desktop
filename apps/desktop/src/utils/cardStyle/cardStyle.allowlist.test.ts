@@ -39,7 +39,7 @@ describe('colours', () => {
         expect(parseCardColor(input)).toBe(out);
     });
 
-    it('rejects every other colour form', () => {
+    it('rejects every other color form', () => {
         for (const bad of ['red', 'transparent', 'currentcolor', 'inherit', '#abcde', '#ggg', 'rgb(1,2)', 'rgb(1,2,3,4,5)', 'hwb(0 0% 0%)', 'color(srgb 1 0 0)', 'oklch(0.7 0.1 200)', '', ' ', 'rgb(1e2, 0, 0)']) {
             expect(parseCardColor(bad), bad).toBeNull();
         }
@@ -47,7 +47,7 @@ describe('colours', () => {
 });
 
 describe('background', () => {
-    it('solid colour via background, background-color', () => {
+    it('solid color via background, background-color', () => {
         expect(style('background: #131a30')).toEqual({ v: 1, background: { type: 'solid', color: '#131a30' } });
         expect(style('background-color: rgba(19, 26, 48, 0.5)')).toEqual({ v: 1, background: { type: 'solid', color: '#131a3080' } });
     });
@@ -72,7 +72,7 @@ describe('background', () => {
         });
     });
 
-    it('radial gradient: centred, circle or ellipse', () => {
+    it('radial gradient: centered, circle or ellipse', () => {
         expect(style('background: radial-gradient(circle, #243056, #0b0f1e)')!.background).toEqual({
             type: 'radial', shape: 'circle', stops: [{ color: '#243056', at: 0 }, { color: '#0b0f1e', at: 100 }],
         });
@@ -169,7 +169,7 @@ describe('radius and padding', () => {
 });
 
 describe('shadows (box-shadow)', () => {
-    it('one or two outer shadows with x, y, blur, spread and colour, clamped', () => {
+    it('one or two outer shadows with x, y, blur, spread and color, clamped', () => {
         expect(style('box-shadow: 0 0 12px #25e0c866')!.shadows).toEqual([{ x: 0, y: 0, blur: 12, spread: 0, color: '#25e0c866' }]);
         expect(style('box-shadow: 0 4px 16px #00000066, 0 0 10px 2px theme(accent / 30%)')!.shadows).toEqual([
             { x: 0, y: 4, blur: 16, spread: 0, color: '#00000066' },
@@ -184,14 +184,14 @@ describe('shadows (box-shadow)', () => {
 });
 
 describe('text: colour, glow, alignment, heading alignment, letter-spacing', () => {
-    it('color, any colour form incl. theme colours', () => {
+    it('color, any color form incl. theme colors', () => {
         expect(style('color: #f4f7ff')).toEqual({ v: 1, text: '#f4f7ff' });
         expect(style('color: theme(warning)')).toEqual({ v: 1, text: 'theme(warning)' });
     });
-    it('text-shadow is one centred glow, blur 1..8', () => {
+    it('text-shadow is one centered glow, blur 1..8', () => {
         expect(style('text-shadow: 0 0 6px theme(accent / 40%)')).toEqual({ v: 1, textGlow: { color: 'theme(accent / 40%)', blur: 6 } });
         expect(style('text-shadow: 0 0 30px #fff')!.textGlow!.blur).toBe(8);
-        expect(css('text-shadow: 2px 2px 0 #000').declarations[0].reason).toMatch(/centred/);
+        expect(css('text-shadow: 2px 2px 0 #000').declarations[0].reason).toMatch(/centered/);
     });
     it('text-align and heading-align: left / center / right (start, end accepted)', () => {
         expect(style('text-align: center')).toEqual({ v: 1, align: 'center' });
@@ -209,7 +209,7 @@ describe('text: colour, glow, alignment, heading alignment, letter-spacing', () 
 });
 
 describe('stripe and animation', () => {
-    it('stripe: <width> <colour>, 2..6px, solid', () => {
+    it('stripe: <width> <color>, 2..6px, solid', () => {
         expect(style('stripe: 4px theme(danger)')).toEqual({ v: 1, stripe: { color: 'theme(danger)', width: 4 } });
         expect(style('stripe: #ff6b5e')).toEqual({ v: 1, stripe: { color: '#ff6b5e', width: 3 } });
     });
@@ -344,7 +344,7 @@ describe('message content', () => {
 });
 
 describe('colour names (report 4e11f674: background-color / box-shadow with a plain colour name did nothing)', () => {
-    it('folds a CSS colour name to the same hex a typed hex gives, in fills, shadows and text', () => {
+    it('folds a CSS color name to the same hex a typed hex gives, in fills, shadows and text', () => {
         const r = parseCardStyleCss('background-color: navy; box-shadow: 0 0 10px red; color: white;');
         expect(r.declarations.map(d => d.status)).toEqual(['accepted', 'accepted', 'accepted']);
         expect(r.style?.background).toEqual({ type: 'solid', color: '#000080' });
@@ -353,7 +353,7 @@ describe('colour names (report 4e11f674: background-color / box-shadow with a pl
         expect(parseCardStyleCss('background-color: Red').style?.background).toEqual({ type: 'solid', color: '#ff0000' });
         expect(parseCardStyleCss('background-color: transparent').style?.background).toEqual({ type: 'solid', color: '#00000000' });
     });
-    it('still refuses a word that is not a colour', () => {
+    it('still refuses a word that is not a color', () => {
         const r = parseCardStyleCss('background-color: notacolour;');
         expect(r.style).toBeNull();
         expect(r.declarations[0].status).toBe('ignored');

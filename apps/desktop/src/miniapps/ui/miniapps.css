@@ -24,14 +24,14 @@
 }
 .mapp-tile[data-hue="watch"]{background:#E8556A}
 .mapp-tile[data-hue="calendar"]{background:#4A86F0}
-.mapp-tile[data-hue="board"]{background:#1FAE90}
+.mapp-tile[data-hue="board"]{background:#8E3A9D}
 .mapp-tile[data-hue="sound"]{background:#EE9A38}
 .mapp-tile[data-hue="web"]{background:#0E8A9E}
 .mapp-tile[data-hue="forum"]{background:#5B6CF0}
 .mapp-tile[data-hue="forms"]{background:#8A5BD6}
 .mapp-tile[data-hue="verify"]{background:#2E9E5B}
 .mapp-tile[data-hue="words"]{background:#C2791A}
-.mapp-tile[data-hue="party"]{background:#D9539A}
+.mapp-tile[data-hue="party"]{background:#C93D84}
 .mapp-tile[data-hue="other"]{background:var(--mapp-violet);color:var(--mapp-on-violet)}
 
 .mapp-tag{
@@ -45,11 +45,50 @@
 .mapp-live-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--cl-ok-dot, var(--cl-ok))}
 
 /* ── channel list row ── */
-.mapp-row{cursor:pointer}
-.mapp-row:focus-visible{outline:2px solid var(--cl-glow);outline-offset:-2px}
-.mapp-row-open{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mapp-violet);
-  padding:1px 6px;border-radius:999px;background:var(--mapp-violet-tint)}
-.mapp-row-here{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--cl-muted)}
+.mapp-chan-row{cursor:pointer;container-type:inline-size}
+.mapp-chan-row:focus-visible{outline:2px solid var(--cl-glow);outline-offset:-2px}
+.mapp-chan-name{min-width:0}
+.mapp-chan-open{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:6px;color:var(--cl-muted)}
+.mapp-chan-row:hover > .mapp-chan-open{color:var(--cl-text);background:var(--mapp-violet-tint)}
+
+/* The faces of the people in the app's rooms (§22). The ring is the row's own background, in each of its states. */
+.mapp-chan-row{--mapp-face-ring:var(--cl-deep)}
+.mapp-chan-row:hover{--mapp-face-ring:color-mix(in srgb, var(--cl-lume) 6%, var(--cl-deep))}
+.mapp-chan-row[aria-pressed="true"]{--mapp-face-ring:color-mix(in srgb, var(--cl-lume) 10%, var(--cl-deep))}
+/* 18 px high like the app's tile, so a row never changes height when people come and go. */
+.mapp-faces{flex:none;display:flex;align-items:center;gap:3px;height:18px}
+.mapp-faces-stack{display:flex;direction:inherit}
+.mapp-face{flex:none;width:18px;height:18px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1.5px var(--mapp-face-ring)}
+.mapp-face + .mapp-face{margin-inline-start:-6px}
+.mapp-face{animation:mapp-face-in .18s ease-out}
+@keyframes mapp-face-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mapp-face{animation:none}}
+.mapp-faces-more{font-size:11px;font-weight:700;line-height:1;color:var(--cl-muted);font-variant-numeric:tabular-nums}
+/* A narrow list (or large text) shows fewer faces so the app's name stays readable; the number says the rest. The open row
+   gives way sooner: it has the X too. */
+.mapp-faces-more{direction:ltr;unicode-bidi:isolate}
+.mapp-faces-more[data-shown]{display:none}
+.mapp-faces-more[data-shown="3"]{display:inline}
+@container (max-width:13rem){
+  .mapp-face[data-room="3"]{display:none}
+  .mapp-faces-more[data-shown="3"]{display:none}
+  .mapp-faces-more[data-shown="2"]{display:inline}
+}
+@container (max-width:12rem){
+  .mapp-face:not([data-room="1"]){display:none}
+  .mapp-faces-more[data-shown="2"]{display:none}
+  .mapp-faces-more[data-shown="1"]{display:inline}
+}
+@container (max-width:15.5rem){
+  .mapp-chan-row[aria-pressed="true"] .mapp-face[data-room="3"]{display:none}
+  .mapp-chan-row[aria-pressed="true"] .mapp-faces-more[data-shown="3"]{display:none}
+  .mapp-chan-row[aria-pressed="true"] .mapp-faces-more[data-shown="2"]{display:inline}
+}
+@container (max-width:13rem){
+  .mapp-chan-row[aria-pressed="true"] .mapp-face:not([data-room="1"]){display:none}
+  .mapp-chan-row[aria-pressed="true"] .mapp-faces-more[data-shown="2"]{display:none}
+  .mapp-chan-row[aria-pressed="true"] .mapp-faces-more[data-shown="1"]{display:inline}
+}
 
 /* ── header strip ── */
 .mapp-head{
@@ -78,6 +117,13 @@
 .mapp-head-status--btn:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
 .mapp-head-status--btn svg{flex:none}
 .mapp-head-actions{flex:none;display:flex;align-items:center;gap:4px}
+.mapp-update{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;margin-right:4px;border-radius:8px;border:1px solid var(--cl-glow);
+  background:transparent;color:var(--cl-text);font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer;transition:background-color 120ms ease;
+}
+.mapp-update svg{color:var(--cl-glow)}
+.mapp-update:hover{background:var(--cl-overlay-hover)}
+.mapp-update:focus-visible{outline:2px solid var(--cl-glow);outline-offset:2px}
 
 .mapp-seg{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--cl-sink, var(--cl-abyss));border:1px solid var(--cl-border)}
 .mapp-seg-btn{
@@ -116,6 +162,9 @@
 .mapp-body{flex:1;display:flex;min-height:0;min-width:0;position:relative}
 .mapp-slot{position:relative;min-width:0;min-height:0;outline:none}
 .mapp-main-slot{flex:1;background:var(--cl-abyss)}
+/* "Opening …" behind a frame that has not drawn yet (frameBoot.ts) */
+.mapp-main-slot{position:relative}
+.mapp-main-slot > .mapp-loading{position:absolute;inset:0;margin:0;justify-content:center}
 
 /* the chat beside an app, in the right-hand panel (MiniappChannelView portals it into .mapp-rp--chat) */
 .mapp-companion{display:flex;flex-direction:column;height:100%;width:100%;min-width:0;min-height:0}
@@ -127,6 +176,10 @@
 .mapp-companion-bar > button{flex:none}
 .mapp-companion-body{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 .mapp-companion-body > *{flex:1;min-height:0}
+/* the app's own chat (contract §2.1): the bubble, pressed while the chat is open, and what is unread */
+.mapp-chat-btn{position:relative}
+.mapp-chat-btn[aria-pressed="true"]{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.mapp-chat-count{position:absolute;top:-3px;right:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--cl-lume);color:var(--cl-on-lume);font-size:9.5px;font-weight:800;line-height:15px;text-align:center;pointer-events:none}
 .mapp-empty{flex:1}
 
 /* stopped / notices / loading */
@@ -166,25 +219,24 @@
      (owner 2026-12-12). The top edge sits under the host header, so it stays square. */
   border-bottom-left-radius:var(--mapp-pane-corner,17px);border-bottom-right-radius:var(--mapp-pane-corner,17px)}
 .mapp-positioned--full{z-index:2;border-radius:0}
+/* Moving between an app's lobby and a room: the old page on top, over the new one, until that has drawn (FrameLayer, ViewFrames). */
+.mapp-positioned--leaving{z-index:3;pointer-events:none}
 /* Apps with the host media slot (Watch Party, contract §9.2). The consent card and the "videos off" bar are a strip
    above the app. A playing video is a cinema: on a narrow pane the player sits on top (16:9, never under 200px) and
    the app gets the rest, at least 250px, below it; on a wide pane (FrameLayer adds --cinema-side) the app becomes a
    sidebar to the right of the player, so the queue never hides below the fold. Nothing scrolls outside the app.
-   FrameLayer computes the sizes (cinemaLayout) and sets --cl-media-stage-h / --mapp-side on the element. */
+   FrameLayer computes both boxes (stage.ts mediaPlaces): the player takes its box as a prop, the frame reads --mapp-app-x/y. Both are
+   only moved by styles, so neither loads again. */
 .mapp-positioned > .cl-media-slot{flex:none}
-.mapp-positioned:has(> .cl-media-slot--video){display:grid;grid-template-columns:minmax(0,1fr);
-  grid-template-rows:var(--cl-media-stage-h,320px) minmax(0,1fr)}
-.mapp-positioned--cinema-side:has(> .cl-media-slot--video){
-  grid-template-columns:minmax(0,1fr) var(--mapp-side,360px);grid-template-rows:minmax(0,1fr)}
-.mapp-positioned--cinema-side > .cl-media-slot--video ~ .mapp-frame{border-left:1px solid var(--cl-border)}
-.mapp-positioned > .cl-media-slot--video ~ .mapp-frame{min-height:0;height:100%}
+.mapp-positioned:has(> .cl-media-slot--placed) > .mapp-frame{position:absolute;left:var(--mapp-app-x,0px);top:var(--mapp-app-y,0px);
+  width:calc(100% - var(--mapp-app-x,0px));height:calc(100% - var(--mapp-app-y,0px))}
+.mapp-positioned--cinema-side > .cl-media-slot--placed ~ .mapp-frame{border-left:1px solid var(--cl-border)}
 .mapp-frame{display:block;width:100%;flex:1 1 auto;min-height:0;border:0;background:transparent;color-scheme:normal}
 
 /* full screen keeps the APP badge and a way out (M6) */
 .mapp-full-badge{
-  position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:6px;max-width:min(320px, 60vw);
-  padding:4px 4px 4px 6px;border-radius:9px;background:var(--cl-deep);border:1px solid var(--cl-border);
-  box-shadow:0 4px 14px rgb(0 0 0 / .35);
+  position:fixed;z-index:4;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;gap:6px;
+  padding:0 6px 0 10px;background:var(--cl-deep);border-bottom:1px solid var(--cl-border);
 }
 .mapp-full-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--cl-text)}
 .mapp-full-exit{
@@ -193,12 +245,7 @@
 }
 .mapp-full-exit:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
 .mapp-full-exit:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
-.mapp-full-hint{
-  position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:calc(100% - 40px);
-  padding:8px 14px;border-radius:9px;font-size:13px;font-weight:700;color:var(--cl-text);
-  background:var(--cl-deep);border:1px solid var(--cl-border);box-shadow:0 4px 14px rgb(0 0 0 / .35);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
+.mapp-full-hint{flex:1;min-width:0;text-align:right;font-size:12px;color:var(--cl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ── consent sheets ── */
 .mapp-consent{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -242,19 +289,23 @@
 .mapp-admin-foot{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--cl-border)}
 
 /* ── cards in chat (contract §9.5): an ordinary message from the member, drawn with the app's tile and "via App" ── */
-.mapp-card{
-  max-width:min(420px, 100%);margin-top:4px;padding:12px;border-radius:12px;
-  background:var(--cl-raise);border:1px solid var(--cl-border);
-  display:flex;flex-direction:column;gap:8px;min-width:0;
-}
-.mapp-card--bad{color:var(--cl-muted);font-size:13px}
-.mapp-card-head{display:flex;align-items:center;gap:10px;min-width:0}
-.mapp-card-head-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.mapp-card-title{font-weight:600;color:var(--cl-text);font-size:14px;line-height:1.3;min-width:0}
-.mapp-card-name{overflow-wrap:anywhere}
-.mapp-card-via{display:flex;align-items:center;gap:6px;color:var(--cl-muted);font-size:12px}
-.mapp-card-body{color:var(--cl-text);font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-.mapp-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mapp-card--bad{margin-top:4px;padding:12px;border-radius:12px;background:var(--cl-raise);border:1px solid var(--cl-border);width:fit-content;max-width:min(420px, 100%);color:var(--cl-muted);font-size:13px}
+/* a card about a website (contract 27): a drawn tile with the site's name where there is no picture */
+.mapp-page-standin{box-sizing:border-box;width:100%;aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;border-radius:10px;
+  background:rgb(var(--cl-bright-rgb) / .05);box-shadow:inset 0 0 0 1px var(--cl-border);color:var(--cl-muted);overflow:hidden}
+.mapp-page-standin-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:rgb(var(--cl-bright-rgb) / .07);color:var(--cl-text)}
+.mapp-page-standin-site{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;color:var(--cl-text)}
+.mapp-invite-page{flex:none;display:flex;align-items:center;gap:12px;min-width:0}
+.mapp-invite-shot{flex:none;width:176px;aspect-ratio:16/9}
+.mapp-invite-shot img{display:block;width:100%;height:100%;object-fit:cover;border-radius:10px;box-shadow:0 0 0 1px var(--cl-border)}
+.mapp-invite-shot .mapp-page-standin{height:100%;gap:4px}
+.mapp-invite-shot .mapp-page-standin-mark{width:32px;height:32px;border-radius:10px}
+.mapp-invite-shot .mapp-page-standin-site{display:none}
+.mapp-invite-page-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mapp-invite-page-site{font-size:13px;font-weight:700;color:var(--cl-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapp-invite-page-say{font-size:12px;color:var(--cl-muted);line-height:1.4}
+.mapp-invite-page-tick{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--cl-text);cursor:pointer}
+.mapp-invite-page-tick input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--cl-lume)}
 .mapp-card-btn{
   display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:8px;border:0;cursor:pointer;
   background:var(--cl-lume);color:var(--cl-on-lume);font-weight:600;font-size:13px;
@@ -389,7 +440,7 @@
 .mapp-who-x:hover,.mapp-who-x:focus-visible{background:color-mix(in srgb,var(--cl-text) 12%,transparent);color:var(--cl-text)}
 .mapp-who-except{font-size:11.5px;color:var(--cl-faint)}
 .mapp-who-none{font-size:12px;color:var(--cl-faint)}
-.mapp-who-add{display:inline-flex;min-width:150px;max-width:220px}
+.mapp-who-add{display:inline-flex;width:220px;max-width:100%}
 .mapp-who-add > *{width:100%}
 .mapp-who-always{margin-top:4px}
 .mapp-who-notice{display:flex;align-items:flex-start;gap:8px;padding:6px 10px;margin:2px 0 6px;border-radius:9px;font-size:12px;color:var(--cl-glow-text, var(--cl-text));background:color-mix(in srgb,var(--cl-glow) 12%,transparent);border:1px solid color-mix(in srgb,var(--cl-glow) 35%,transparent)}
@@ -403,21 +454,14 @@
 .mapp-advanced-toggle .app-card-sub{flex-basis:100%;padding-left:22px}
 .mapp-advanced-editor{height:min(520px,calc(100dvh - 260px));min-height:280px;border:1px solid var(--cl-border);border-radius:12px;overflow:hidden}
 .mapp-settings-page{display:flex;flex-direction:column;gap:6px;min-height:0;flex:1 1 auto}
-/* Below Cipherline's own fields (§5.4), the app's page is as tall as the tab: the fields scroll away and the page gets the
-   whole tab, instead of a 320px window inside a scrolling tab (Party Night at 1000x720, 2026-12-15 run). */
-.mapp-admin-block.mapp-settings-page{min-height:100%}
+/* Below Cipherline's own fields (§5.4) the app's page takes the rest of the tab. In a tall window that is enough and only the page scrolls;
+   in a small one (1000x720) it keeps 440px and the fields scroll away, instead of a 320px window (Party Night, 2026-12-15 run). It used to
+   be as tall as the tab always, which gave every window size two scroll bars. */
+.mapp-admin-block.mapp-settings-page{min-height:min(100%,440px)}
 .mapp-settings-frame{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:320px;border:1px solid var(--cl-border);border-radius:12px;overflow:hidden;background:var(--cl-deep)}
 .mapp-settings-frame--notice{align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
 
 /* ── "Share from <App>": the card dialog (contract §9.5) ─────────────────────────────────────────────────────── */
-.mapp-post-preview{pointer-events:none;margin-bottom:12px;min-width:0}
-.mapp-post-preview .mapp-card{max-width:100%}
-.mapp-post-where{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0 4px 6px;margin:0 -4px}
-.mapp-post-label{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--cl-faint)}
-.mapp-post-opt{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
-.mapp-post-opt-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mapp-post-opt-note{font-size:11px;color:var(--cl-faint);white-space:nowrap}
-.mapp-post-error{margin-top:10px;font-size:12px;color:var(--cl-flash-text)}
 
 /* ── App links in chat: a chip, opened only by a click (contract §9.5) ──────────────────────────────────────── */
 .mapp-applink{display:flex;align-items:center;gap:10px;max-width:min(440px,100%);min-width:0;margin:4px 0;padding:8px 10px;border-radius:12px;border:1px solid var(--cl-border);background:color-mix(in srgb,var(--cl-text) 4%,transparent)}
@@ -426,3 +470,90 @@
 .mapp-applink-via{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--cl-faint);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mapp-applink-btn{flex:none}
 .mapp-applink-note{font-size:11.5px;color:var(--cl-flash-text)}
+
+/* ── Invite dialog (contract §19.4) ── fixed height, so typing in the search never makes the card jump. */
+.mcard.dlg-card.mapp-invite{height:min(660px,calc(100vh - 48px))}
+.mapp-invite .dlg-head{align-items:center}
+.mapp-invite .dlg-head-icon{background:none;box-shadow:none}
+.mapp-invite .dlg-title,.mapp-invite .dlg-subtitle{overflow-wrap:anywhere}
+.dlg-body.mapp-invite-body{overflow:hidden;gap:10px}
+.mapp-invite-preview{flex:none;min-width:0}
+.mapp-invite-preview-eyebrow{font-size:11px;font-weight:700;color:var(--cl-faint);margin-bottom:2px}
+.mapp-invite-search,.mapp-invite-note{flex:none}
+.mapp-calls{padding-bottom:16px}
+.mapp-invite-note .inp{width:100%}
+.mapp-invite-search .srch .inp{width:100%}
+.mapp-invite-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -12px;padding:0 12px 8px}
+.mapp-invite .mapp-invite-section{margin:8px 10px 2px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--cl-faint)}
+.mapp-invite .mapp-invite-rows{list-style:none;margin:0;padding:0}
+/* Rows out of sight are not laid out or painted. */
+.mapp-invite-rows>li{content-visibility:auto;contain-intrinsic-size:auto 54px}
+.mapp-invite-row{--sbi-ring:var(--cl-deep)}
+.mapp-invite-row:hover,.mapp-invite-row:focus-within{--sbi-ring:var(--cl-surface)}
+.mapp-invite-row:focus-within{background:var(--cl-surface)}
+.mapp-invite-row .mapp-invite-av{display:flex;align-items:center;justify-content:center;background:var(--cl-raise);color:var(--cl-muted)}
+.mapp-invite-row .mapp-invite-av--plain{background:none}
+.mapp-invite-who{flex:1;min-width:0}
+.mapp-invite-name{font-size:14px;font-weight:700;color:var(--cl-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapp-invite-sub{font-size:12px;color:var(--cl-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapp-invite-err{font-size:12px;font-weight:600;line-height:1.35;color:var(--cl-flash-text)}
+.mapp-invite-send{flex:none}
+.mapp-invite-more{padding:4px 10px 6px;font-size:12px;color:var(--cl-faint)}
+.mapp-invite .dlg-foot{flex-wrap:nowrap}
+.mapp-invite-link{
+  width:100%;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid var(--cl-border);
+  background:var(--cl-abyss);color:var(--cl-muted);font-size:12px;font-family:inherit;text-overflow:ellipsis}
+.mapp-invite-link:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
+
+/* §26 who can see a form */
+.mapp-aud-pick{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mapp-aud-option{display:flex;align-items:center;gap:8px;min-width:0}
+.mapp-aud-option > span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapp-aud-face{width:18px;height:18px;border-radius:50%;flex:none;overflow:hidden}
+.mapp-who-chip .mapp-aud-face{margin-left:-5px}
+.mapp-aud-summary{margin:0;font-size:13px;font-weight:600;color:var(--cl-text);overflow-wrap:anywhere}
+
+/* Automatic updates (contract §29) */
+.mapp-unrev-card.mapp-upd-card{border-color:rgb(var(--cl-lume-rgb, 45 224 201) / .3);background:rgb(var(--cl-lume-rgb, 45 224 201) / .05)}
+.mapp-upd-card .mapp-unrev-card-ic{color:var(--cl-lume-text, var(--cl-lume))}
+.mapp-upd-card .mapp-unrev-card-switch{gap:8px}
+.mapp-upd-saving{color:var(--cl-muted)}
+.mapp-upd-line{display:flex;align-items:flex-start;gap:8px;min-width:0;margin-top:6px;font-size:12px;color:var(--cl-muted)}
+.mapp-upd-line>svg{flex:none;margin-top:3px}
+.mapp-upd-line-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.mapp-upd-new{margin-left:4px;font-weight:700;color:var(--cl-text)}
+.mapp-upd-line ul{margin:2px 0 0;padding-left:16px;list-style:disc}
+.mapp-upd-line>button{flex:none}
+
+/* §36 linked account question */
+.mapp-account-hide, .mapp-account-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; }
+.mapp-account-hide-label { font-weight: 600; }
+.mapp-account-link { flex-wrap: wrap; }
+.mapp-account-link > span:first-child { flex: 1 1 220px; font-size: 13px; line-height: 1.45; }
+.mapp-account-wait { display: inline-flex; align-items: center; gap: 8px; }
+.mapp-account-link .mapp-spin { animation: mapp-account-spin 1s linear infinite; }
+@keyframes mapp-account-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mapp-account-link .mapp-spin { animation: none; } }
+/* §40 "Give this message to <app>" */
+.mapp-hand-quote { border: 1px solid var(--cl-border); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.mapp-hand-author { font-weight: 700; overflow-wrap: anywhere; }
+.mapp-hand-text { max-height: 132px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.mapp-hand-file { min-width: 0; }
+.mapp-hand-file .clc { max-width: 100%; text-align: left; align-items: flex-start; }
+.mapp-hand-file-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+/* §33: the "open this link?" question. A long address wraps and, past a few lines, scrolls; the buttons stay in place. */
+.mapp-link-q { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mapp-link-q .lcd-url { max-height: 132px; overflow: auto; overflow-wrap: anywhere; }
+
+/* §42: a card's changing value. One line that never grows, so the card does not jump. */
+.mapp-card-live { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--cl-text); font-variant-numeric: tabular-nums; }
+.mapp-card-live-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.mapp-card-live-age { flex: none; color: var(--cl-muted); }
+/* The one-table question: three buttons on one line, or each a whole row where the window is too narrow for that. */
+.mapp-onetable footer button{white-space:nowrap}
+
+/* An app that does not run on this computer (app-platforms.md §3): the sign on its row, and the screen in its place. */
+.mapp-chan-elsewhere { flex: none; color: var(--cl-faint); }
+.mapp-elsewhere { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.mapp-elsewhere-title { margin: 8px 0 0; font-size: 17px; font-weight: 600; color: var(--cl-text); overflow-wrap: anywhere; max-width: 420px; text-wrap: balance; }
+.mapp-elsewhere-body { margin: 0 0 6px; color: var(--cl-muted); max-width: 360px; text-wrap: balance; }

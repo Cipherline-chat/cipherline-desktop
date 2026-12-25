@@ -22,7 +22,7 @@ import {
     type BackupShrinkWarning,
 } from '../services/driveBackup';
 import { backupStoreBlock, backupStoreBlockMessage } from '../services/backupStoreGuard';
-import { readBackupCfg, writeBackupCfg, type BackupCfg } from '../hooks/useBackupAutoSchedule';
+import { readBackupCfg, writeBackupCfg, type BackupCfg, clearNoPassphraseBlock } from '../hooks/useBackupAutoSchedule';
 import { useBackupStateVersion } from '../hooks/useBackupState';
 import {
     readBackupIssues, setBackupIssue, checkLocalFolderGrant, BACKUP_ISSUE_COPY, type BackupIssueKind,
@@ -144,6 +144,14 @@ export const BackupSection: React.FC = () => {
     const [connecting, setConnecting] = useState(false);
     const [password, setPassword] = useState('');
     const [hasSavedPw, setHasSavedPw] = useState(false);
+    /** The keystore has answered, so "no saved passphrase" is real. */
+    const [pwLoaded, setPwLoaded] = useState(false);
+    const pwFieldRef = useRef<HTMLDivElement>(null);
+    /** Bring the required passphrase into view after a folder / Drive is chosen without one. */
+    const showPwRequired = useCallback(() => {
+        pwFieldRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        pwFieldRef.current?.querySelector('input')?.focus({ preventScroll: true });
+    }, []);
     const [showPw, setShowPw] = useState(false);
     /** F9: the passphrase already saved on this device (null when none). A
      *  different one is a NEW passphrase and must meet the strength bar. */
@@ -267,7 +275,7 @@ export const BackupSection: React.FC = () => {
         if (!_hostnameCache) {
             window.electronAPI.getDeviceName?.().then(h => { _hostnameCache = h || ''; }).catch(() => {});
         }
-        getCachedPassword().then(pw => { if (pw) { setSavedPw(pw); setPassword(pw); setHasSavedPw(true); setShowPw(false); } }).catch(() => {});
+        getCachedPassword().then(pw => { if (pw) { setSavedPw(pw); setPassword(pw); setHasSavedPw(true); setShowPw(false); } setPwLoaded(true); }).catch(() => {});
         if (userId) {
             const c = readBackupCfg(userId);
             if (!c.backupFileBase || c.backupFileBase === 'cipherline-backup') {
@@ -323,6 +331,7 @@ export const BackupSection: React.FC = () => {
                 const s = { linked: true as const, email: info.email };
                 _linkedCache = s; _linkedCacheLoaded = true; setLinked(s);
                 persist({ driveEnabled: true });
+                if (!savedPw) showPwRequired();
                 if (userId && setBackupIssue(userId, 'drive', null)) notifyBackupStateChanged();
             }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -333,9 +342,9 @@ export const BackupSection: React.FC = () => {
             const msg = typeof err?.message === 'string'
                 ? err.message.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '')
                 : '';
-            toast.push({ kind: 'error', title: 'Google Drive', message: msg || t('Connection failed or was cancelled.') });
+            toast.push({ kind: 'error', title: 'Google Drive', message: msg || t('Connection failed or was canceled.') });
         } finally { setConnecting(false); }
-    }, [toast, persist, userId]);
+    }, [toast, persist, userId, savedPw, showPwRequired]);
 
     const onDisconnect = useCallback(async () => {
         await window.electronAPI?.gdriveDisconnect?.().catch(() => {});
@@ -349,10 +358,11 @@ export const BackupSection: React.FC = () => {
         const r = await window.electronAPI?.showOpenDialog?.({ title: 'Choose backup folder', properties: ['openDirectory', 'createDirectory'] });
         if (r && !r.canceled && r.filePaths[0]) {
             persist({ localDir: r.filePaths[0], localEnabled: true });
+            if (!savedPw) showPwRequired();
             // The picker just granted this folder to this install.
             if (userId && setBackupIssue(userId, 'local', null)) notifyBackupStateChanged();
         }
-    }, [persist, userId]);
+    }, [persist, userId, savedPw, showPwRequired]);
 
     // Accounts that picked their own folder under the old folder browser keep
     // writing their existing backup there (see resolveDriveBackupTarget); say
@@ -362,6 +372,8 @@ export const BackupSection: React.FC = () => {
     const wantLocal = cfg.localEnabled && !!cfg.localDir;
     const wantDrive = cfg.driveEnabled && linked.linked;
     const destinationsReady = wantLocal || wantDrive;
+    // Backups need a SAVED passphrase. Red once a folder / Drive / the schedule is chosen without one.
+    const passphraseMissing = pwLoaded && !hasSavedPw && (destinationsReady || cfg.enabled);
     // What the last runs recorded, plus the one thing visible from here: Drive
     // switched on but no longer linked (the main process drops a revoked link).
     const stored = userId ? readBackupIssues(userId) : {};
@@ -497,6 +509,7 @@ export const BackupSection: React.FC = () => {
                 title: t('Automatic backups'),
                 message: t('Enter a backup passphrase first — scheduled backups need it to encrypt.'),
             });
+            showPwRequired();
             return;
         }
         const weak = await checkNewPassphrase();
@@ -505,12 +518,28 @@ export const BackupSection: React.FC = () => {
             await setCachedPassword(password);
             setSavedPw(password);
             setHasSavedPw(true); setShowPw(false);
+            if (userId) clearNoPassphraseBlock(userId);
         } catch {
             toast.push({ kind: 'error', title: t('Automatic backups'), message: t('Couldn\'t save the passphrase securely.') });
             return;
         }
         persist({ enabled: true });
-    }, [password, persist, toast, checkNewPassphrase]);
+    }, [password, persist, toast, checkNewPassphrase, showPwRequired, userId]);
+
+    /** Save a typed passphrase without having to run a backup or flip the schedule. */
+    const onSavePassphrase = useCallback(async () => {
+        const weak = await checkNewPassphrase();
+        if (weak) { toast.push({ kind: 'error', title: t('Backup'), message: weak }); return; }
+        try {
+            await setCachedPassword(password);
+        } catch {
+            toast.push({ kind: 'error', title: t('Backup'), message: t('Couldn\'t save the passphrase securely.') });
+            return;
+        }
+        setSavedPw(password); setHasSavedPw(true); setShowPw(false);
+        if (userId) clearNoPassphraseBlock(userId);
+        toast.push({ kind: 'success', title: t('Backup'), message: t('Passphrase saved.') });
+    }, [password, toast, checkNewPassphrase, userId]);
 
     /** Local restore: pick the file first, THEN ask for that file's password. */
     const startRestore = useCallback(async (source: 'drive' | 'local') => {
@@ -605,7 +634,7 @@ export const BackupSection: React.FC = () => {
                     <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>{t('Passphrase')}</label>
                     {/* The field draws the box; the input and Show sit side by side inside it, so a long
                         "Show" in any language never covers the passphrase being typed. */}
-                    <div className="bk-pw mt-1.5">
+                    <div ref={pwFieldRef} className={passphraseMissing ? 'bk-pw bk-pw--required mt-1.5' : 'bk-pw mt-1.5'}>
                         <span className="bk-pw-lock" aria-hidden="true">
                             <Lock size={15} />
                         </span>
@@ -613,6 +642,9 @@ export const BackupSection: React.FC = () => {
                             type={showPw ? 'text' : 'password'}
                             value={password}
                             onChange={e => setPassword(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter' && password && password !== savedPw) void onSavePassphrase(); }}
+                            error={passphraseMissing}
+                            aria-label={t('Passphrase')}
                             placeholder={hasSavedPw ? t('•••••••••••• (saved on this device)') : t('Choose a strong passphrase')}
                         />
                         <ClButton
@@ -623,7 +655,15 @@ export const BackupSection: React.FC = () => {
                         >
                             {(showPw ? t('Hide') : t('Show'))}
                         </ClButton>
+                        {pwLoaded && password && password !== savedPw && (
+                            <ClButton type="button" size="sm" onClick={() => { void onSavePassphrase(); }}>{t('Save')}</ClButton>
+                        )}
                     </div>
+                    {passphraseMissing && (
+                        <p className="text-[12px] font-bold mt-1.5" role="alert" data-testid="backup-passphrase-required" style={{ color: 'var(--cl-danger-text)' }}>
+                            {t('Passphrase required. Backups are off until you enter one and press Save.')}
+                        </p>
+                    )}
                     {/* F9: only for a passphrase being chosen, never for the saved one. */}
                     {pwVerdict && !pwVerdict.existing && (
                         <p className="text-[11.5px] mt-1.5" role="status" style={{ color: pwVerdict.ok ? 'var(--cl-faint)' : 'var(--cl-glow)' }}>
@@ -867,7 +907,7 @@ export const BackupSection: React.FC = () => {
                             <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>{t('Automatic backups')}</div>
                             <div className="text-[11.5px]" style={{ color: 'var(--cl-faint)' }}>{t('Last backup: {lastBackup}', { lastBackup: fmtTime(lastBackup) })}</div>
                         </div>
-                        <ClToggle checked={cfg.enabled} onChange={v => handleToggleAuto(v)} />
+                        <ClToggle checked={cfg.enabled && !passphraseMissing} onChange={v => handleToggleAuto(v)} />
                     </div>
                     <AnimatePresence initial={false}>
                         {cfg.enabled && (
@@ -929,6 +969,7 @@ export const BackupSection: React.FC = () => {
                 fileName={restorePrompt?.filePath ? restorePrompt.filePath.split(/[\\/]/).pop() : undefined}
                 busy={busy === 'restore'}
                 progressLabel={progressLabel ?? undefined}
+                progress={progress}
                 error={restorePrompt?.error ?? null}
                 currentPassword={hasSavedPw ? password : null}
                 onSubmit={pw => { void doRestore(pw); }}

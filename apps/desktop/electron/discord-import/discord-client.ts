@@ -138,9 +138,9 @@ export class DiscordClient {
     }
 
     private async pause(ms: number, signal?: AbortSignal): Promise<void> {
-        if (signal?.aborted) throw new DiscordApiError('aborted', 'Cancelled');
+        if (signal?.aborted) throw new DiscordApiError('aborted', 'Canceled');
         await this.sleep(ms);
-        if (signal?.aborted) throw new DiscordApiError('aborted', 'Cancelled');
+        if (signal?.aborted) throw new DiscordApiError('aborted', 'Canceled');
     }
 
     private learn(key: string, headers: { get(n: string): string | null }): void {
@@ -164,7 +164,7 @@ export class DiscordClient {
     private async send(url: string, key: string, headers: Record<string, string>, signal?: AbortSignal, authorize = true) {
         let lastErr: DiscordApiError | null = null;
         for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-            if (signal?.aborted) throw new DiscordApiError('aborted', 'Cancelled');
+            if (signal?.aborted) throw new DiscordApiError('aborted', 'Canceled');
             await this.waitForSlot(key, signal);
 
             const ctl = new AbortController();
@@ -183,7 +183,7 @@ export class DiscordClient {
             } catch (e) {
                 clearTimeout(timer);
                 signal?.removeEventListener('abort', onAbort);
-                if (signal?.aborted) throw new DiscordApiError('aborted', 'Cancelled');
+                if (signal?.aborted) throw new DiscordApiError('aborted', 'Canceled');
                 lastErr = timedOut
                     ? new DiscordApiError('timeout', 'Discord did not answer in time.')
                     : new DiscordApiError('network', this.safe(`Could not reach Discord (${(e as Error)?.name ?? 'error'}).`));

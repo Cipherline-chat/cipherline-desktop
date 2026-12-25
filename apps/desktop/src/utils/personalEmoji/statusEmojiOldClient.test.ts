@@ -79,9 +79,10 @@ describe('old client receiving the status-emoji delivery', () => {
     });
 
     it('is not an unread / notification / preview candidate on an old client', () => {
-        const src = readFileSync(join(__dirname, '../../components/Dashboard.tsx'), 'utf8');
-        // The pull loop only notifies for these types; profile_update is not one of them.
-        expect(src).toContain("['text', 'attachment', 'server_invite', 'safety_number', 'klipy_gif', 'pro_gift'].includes(m.content.type)");
+        // The pull loop only notifies for the types on this list; profile_update is not one of them.
+        const list = readFileSync(join(__dirname, '../messageNotifText.ts'), 'utf8').match(/'text', 'attachment'[^\]]*/)?.[0] ?? '';
+        expect(list).toContain("'server_invite', 'safety_number', 'klipy_gif', 'pro_gift'");
+        expect(list).not.toContain('profile_update');
         // Retention treats it as a control row, never a visible message.
         const sweeper = readFileSync(join(__dirname, '../retentionSweeper.ts'), 'utf8');
         expect(sweeper).toMatch(/CONTROL_TYPES[\s\S]*'profile_update'/);

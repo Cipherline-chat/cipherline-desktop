@@ -589,55 +589,48 @@ img {
  * from — so it is zeroed. The portal root only ever holds that one element. */
 :root[data-cl-fullscreen="on"] #call-fullscreen-controls-root > * { padding: 0; }
 
-/* The dock, on the fullscreen stage (owner 2026-12-12: "redo the full-screen
- * call controls in the same style" as the docked dock: dark, bigger, obvious,
- * ping built in).
+/* The dock, on the fullscreen stage: the docked strip's two rows and look (the
+ * "Call strip" block further down applies here too) as one small card of
+ * frosted glass, parked bottom-right.
  *
- * It is the SAME dock as the right panel's (the "Call dock" block further down
- * applies here too): a dark island with the ping + city and a labelled Leave
- * on the top row, and mic / deafen / camera / share / fullscreen as five equal
- * filled cells below. It replaces the 3x2 glass block, and keeps everything
- * that block was asked for: parked bottom-right, docked inside the strip and
+ * Owner 2026-12-24: "match that look in the full screen view too, but make it a
+ * little more compact". So 240 x 90 where it was 312 x 114, 40% less of the
+ * video covered. Kept from before: two rows, docked inside the strip and
  * centred in it ("IT SHOULD ALWAYS BE DOWN THERE"), scaled down rather than
- * floated when the strip is short, and hidden with the pointer (cinema idle).
+ * floated when the strip is short, hidden with the pointer (cinema idle).
  *
- *   [ bars 24ms City ............... ( Leave ) ]   --sh   status row
- *   [ mic ][ deafen ][ camera ][ share ][ full ]   --cs   five equal cells
+ *   [ bars 24ms  noise ........ ( Leave ) ]   --sh   status row
+ *   [ mic ][ deaf ][ cam ][ share ][ full ]   --cs   five equal cells
  *
- * Only the lengths differ from the panel's dock: they are flat px published by
- * FullscreenOverlay from fullscreenConsoleMetrics() (utils/fullscreenCallLayout.ts,
- * 52px cells, 34px status row, 8px gap, 10px padding = 312 x 114 at full size),
- * because the root's width must be explicit (`contain: inline-size`, above)
- * and the strip, the lane reservation and the annotation dock all read the
- * same box. The fallbacks are only what paints if the overlay never published.
+ * It takes the look of what it lies on: the theme's own glass in the strip of
+ * small videos (which is in the theme's colours), dark glass over video itself,
+ * like the name labels there (themes.ts DARK_ISLAND_SELECTORS, by the
+ * data-over that FullscreenOverlay sets on the root). Any picture can be behind
+ * it, so the glass is denser and blurs more than the docked one.
  *
- * A live share keeps five EQUAL cells here (the panel's dock widens the share
- * cell to 1.56): the block is parked over video at a fixed width, and a share
- * starting must not re-divide it. The stop + options segment splits its one
- * cell 64 / 36, as in the panel. */
+ * Only the lengths are its own: flat px published by FullscreenOverlay from
+ * fullscreenConsoleMetrics() (utils/fullscreenCallLayout.ts), because the
+ * root's width must be explicit (`contain: inline-size`, above) and the strip,
+ * the lane reservation and the annotation dock all read the same box. The
+ * fallbacks are only what paints if the overlay never published. */
 :root[data-cl-fullscreen="on"] #call-fullscreen-controls-root .cl-console-inner,
 :root[data-cl-fullscreen="on"] #call-fullscreen-controls-root .cl-console-inner[data-live-share] {
-  --cs: var(--cl-fs-console-cs, 52px);
-  --cg: var(--cl-fs-console-cg, 8px);
-  --cp: var(--cl-fs-console-cp, 10px);
-  --sh: var(--cl-fs-console-sh, 34px);
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  --cs: var(--cl-fs-console-cs, 40px);
+  --cg: var(--cl-fs-console-cg, 6px);
+  --cp: var(--cl-fs-console-cp, 8px);
+  --sh: var(--cl-fs-console-sh, 28px);
+  --ci: calc(var(--cs) * .48);   /* icons follow the cell, so a strip-shrunk dock does not crowd them */
   grid-template-rows: var(--sh) var(--cs);
+  gap: var(--cg);
+  padding: var(--cp);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--cl-deep) 82%, transparent);   /* text stays 4.7:1 or better over a pure white picture (a bad ping 3.5:1) */
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 0 0 1px var(--cl-border), 0 10px 28px -12px rgb(var(--cl-shade-rgb) / .7);
   /* sized to fit exactly (see the root's width); a subpixel rounding must
      hang over by a pixel, not squeeze a cell */
   max-width: none;
-  /* over moving video: a firmer rim and a deeper shadow than in the panel */
-  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .11), 0 14px 36px -10px rgb(var(--cl-shade-rgb) / .85);
-}
-:root[data-cl-fullscreen="on"] #call-fullscreen-controls-root .cl-console-inner > .cl-ctrlbtn--wide {
-  height: var(--sh);
-  padding: 0 calc(var(--sh) * .4);
-}
-/* Icons follow the cell, so a strip-shrunk dock does not crowd them. */
-:root[data-cl-fullscreen="on"] #call-fullscreen-controls-root .cl-console-inner > .cl-ctrlbtn:not(.cl-ctrlbtn--wide) svg,
-:root[data-cl-fullscreen="on"] #call-fullscreen-controls-root .cl-console-inner > .cl-share-live .cl-share-stop svg {
-  width: calc(var(--cs) * .44);
-  height: calc(var(--cs) * .44);
 }
 
 /* Cinema idle: the console steps out of the way once the pointer has been
@@ -948,30 +941,7 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   gap: var(--cg);
   padding: var(--cp);
   max-width: 100%;
-  border-radius: 999px;
-  /* Glass, flat. No gradient and no top highlight — a lighter top edge reads
-   * as a reflection, which makes it a rendered object rather than a piece of
-   * glass. An even wash plus a hairline rim is all it needs.
-   *
-   * The wash matters more than the blur: the pane behind is a flat colour, so
-   * a backdrop-filter alone has nothing to refract. The blur earns its keep
-   * once something textured (video, a share) is behind it.
-   * -webkit- prefix matches .mod / .cl-mod elsewhere in this file.
-   *
-   * Reverted here after two commits (00c5d5c7, 1e786f51) chased the wrong
-   * element — direct owner correction: "you're changing the wrong thing...
-   * change that back... I want what is behind that and to the side of it."
-   * The pill itself was never the actual complaint. */
-  background: rgb(var(--cl-bright-rgb) / 0.05);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / 0.10);
-  /* #call-controlbar-root (Dashboard.tsx) is now pointer-events:none so the
-   * empty margin either side of this centered pill lets clicks fall through
-   * to whatever's scrolled underneath, now that the control bar floats as
-   * an overlay instead of reserving its own strip. Restored here since
-   * pointer-events:none is inherited — without this the actual buttons
-   * would stop receiving clicks too. */
+  /* The fullscreen root is pointer-events:none, so clicks beside the console reach the video. */
   pointer-events: auto;
 }
 /* Live share replaces one plain control with the stop+chevron segment
@@ -1032,58 +1002,84 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   .cl-console-sep--leave { margin: 0; }
 }
 
-/* ── Call dock (docked controls, owner 2026-12-12, concept "A · Dock") ──────
- * Docked in the right panel the console is no longer the glass capsule above:
- * it is a dark dock with two rows, so the ping can live IN the controls and
- * the buttons can be bigger at every panel width:
+/* ── Call strip (docked controls) ─────────────────────────────────────────
+ * Two rows (owner 2026-12-12), and since 2026-12-24 part of the panel they sit
+ * in instead of a dark pad floating on it: smaller, edge to edge, and frosted
+ * glass in that panel's own colour, so channels pass behind it as you scroll
+ * ("integrate them better into the UI ... follow a theme ... not easy to miss",
+ * then "don't stick out like a sore thumb ... frosted glass feel ... channels
+ * behind the call controls, it would be kind of cool to see that a little"):
  *
  *   [ bars  20ms  City ..................... ( Leave ) ]   status row
  *   [  mic  ][ deafen ][ camera ][ share  ][ fullscr ]    five equal cells
  *
- * Leave moves up to the status row with its label always shown (it is a
- * different kind of act, and the five cells get the whole width). The cells
- * share the width equally, so the narrowest panel (240px, ~215px of console)
- * still gets ~35px-wide, 46px-tall controls, where the capsule had 31px.
- * The group dividers are a one-row device and are hidden here.
+ * No colour of its own: the panel's ground (--cl-deep) over a light blur (a
+ * strong one, 16px, left nothing of the rows to see) and the app's border
+ * line. What keeps it easy to find: always the same edge of the column, filled
+ * buttons, and Leave in solid coral.
+ * Leave sits in the status row with its label (it is a different kind of act,
+ * and the five cells get the whole width). The group dividers are a one-row
+ * device and are hidden here.
  *
  * The SAME ControlBar is re-parented onto the fullscreen stage
- * (FullscreenOverlay), and since 2026-12-12 it is this same dock there too,
- * with flat px lengths from fullscreenConsoleBox() (see "The dock, on the
+ * (FullscreenOverlay) with these two rows and this look, its own flat px lengths
+ * from fullscreenConsoleBox() and a glass card around it (see "The dock, on the
  * fullscreen stage" above, whose id selectors win over these).
  * Both desktop clients (Electron, Cipherline Next on WebView2) render this one
  * stylesheet. Geometry mirrored + pinned by utils/callConsoleFit.ts. */
+.cl-calldock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+  padding: 7px 8px 8px;
+  border-top: 1px solid var(--cl-border);
+}
+/* The glass is a layer behind the controls, not the strip itself: an element with a backdrop-filter becomes the frame
+   that position:fixed children (noise panel, share menu) are placed in. */
+.cl-calldock::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  /* Denser behind the small text of the status row (measured 4.6:1 or better whatever passes behind, 4.1:1 for a bad ping), clearer behind the buttons. */
+  background: linear-gradient(color-mix(in srgb, var(--cl-deep) 72%, transparent) 32px, color-mix(in srgb, var(--cl-deep) 52%, transparent) 60px);
+  backdrop-filter: blur(6px) saturate(150%);
+  -webkit-backdrop-filter: blur(6px) saturate(150%);
+}
+/* What scrolls behind it ends this much earlier, so the last row comes clear of it: the strip's height at its tallest
+   (callConsoleFit.stripHeight). On the column, so that the list, its unread arrow and keyboard focus all read it. */
+.cl-has-calldock { --cl-calldock-h: 88px; }
+.cl-behind-calldock { scroll-padding-bottom: var(--cl-calldock-h, 0px); }
+/* Solid for the high contrast themes and for people who turned transparency off in their system. */
+:root[data-theme^="hc-"] .cl-calldock::before { background: var(--cl-deep); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .cl-calldock::before { background: var(--cl-deep); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+/* Muted / deafened: coral mixed into the panel's own ground, solid, so it reads the same whatever passes behind; the slow
+   breathing stays inside the button, where the floating pad had room for a glow around it. */
+.cl-console-inner { --cl-ctrl-off: color-mix(in srgb, var(--cl-flash) 24%, var(--cl-deep)); }
+@keyframes ctrl-breathe-off-in {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgb(var(--cl-flash-rgb) / .45); }
+  50%      { box-shadow: inset 0 0 0 1.5px rgb(var(--cl-flash-rgb) / 1); }
+}
+.cl-console-inner .cl-ctrlbtn[data-pulse="off"] { animation-name: ctrl-breathe-off-in; }
+.cl-console-inner .cl-ctrlbtn[data-pulse="live"] { animation: none; }
+.cl-calldock:not(:has(.cl-console)) { display: none; }
 .cl-console { display: block; }
 .cl-console-inner {
-  --cs: 46px;                 /* control height */
-  --cg: 8px;                  /* gap */
-  --cp: 10px;                 /* dock padding */
-  /* the panel's own abyss, pushed toward black: darker than anything behind it,
-     and see-through with a blur behind (owner 2026-12-13: "make it slightly
-     transparent", then "some blur behind it too, not just transparency"):
-     80% opaque over a 12px blur. The blur covers only the dock's own box
-     (~312x114 at most), not the viewport, so its cost is a small fraction of the
-     full-screen scrim blur measured in the modal-scrim note below; measured for
-     this dock in the work log (2026-12-13-dock-noise-switch). */
-  --cl-dock-bg: color-mix(in srgb, color-mix(in srgb, var(--cl-abyss) 62%, rgb(var(--cl-shade-rgb))) 80%, transparent);
-  --cl-dock-blur: blur(12px) saturate(140%);
+  --cs: 34px;                 /* control height */
+  --sh: 28px;                 /* status row: ping, noise switch, Leave (28px = the smallest click target) */
+  --cg: 6px;                  /* gap */
+  --cr: 9px;                  /* corners, a channel row's */
+  --ci: 18px;                 /* icon */
   --cl-ctrl-fill: rgb(var(--cl-bright-rgb) / .075);   /* idle control fill (ControlBar toneStyle.neutral) */
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: var(--sh) var(--cs);
   align-items: center;
   width: 100%;
   max-width: 460px;
   margin: 0 auto;
-  border-radius: 18px;
-  /* Darker than the panel behind it (owner: "darker ... more obvious"), in
-     every theme: the dock is a dark island like the capsule was. */
-  background: var(--cl-dock-bg);
-  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .09), 0 10px 28px -8px rgb(var(--cl-shade-rgb) / .7);
-  backdrop-filter: var(--cl-dock-blur);
-  -webkit-backdrop-filter: var(--cl-dock-blur);
+  padding: 0;
 }
 /* A live share's stop + chevron segment takes ~1.56 cells. */
 .cl-console-inner[data-live-share] {
-  --cs: 46px;
+  --cs: 34px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.56fr) minmax(0, 1fr);
 }
 .cl-console-inner > .cl-console-sep { display: none; }
@@ -1105,6 +1101,8 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   min-width: 0; font-size: 11px; font-weight: 600; color: rgb(var(--cl-bright-rgb) / .5);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.cl-console-inner .cl-ping-city { color: var(--cl-muted); }
+.cl-console-inner [data-testid="ping-readout"]:focus-visible { box-shadow: 0 0 0 2px rgb(var(--cl-lume-ui-rgb) / .7); }
 /* Noise suppression switch (call/NoiseSwitch.tsx, owner 2026-12-13): a small pill
    right of the ping naming the level on; it opens .cl-ns-panel above it. */
 .cl-ns-switch {
@@ -1123,6 +1121,8 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
 .cl-ns-switch:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
 .cl-ns-switch[data-ns="strong"] svg { color: var(--cl-lume-text); }
 .cl-ns-switch[data-ns="off"] { color: rgb(var(--cl-bright-rgb) / .5); }
+.cl-console-inner .cl-ns-switch { height: var(--sh); min-width: 32px; justify-content: center; border-radius: 8px; }
+.cl-console-inner .cl-ns-switch[data-ns="off"] { color: var(--cl-muted); }
 /* Narrow dock: the icon alone (the title and aria-label still name the level). */
 @container (max-width: 299.98px) {
   .cl-ns-switch { padding: 0; width: 26px; justify-content: center; }
@@ -1176,12 +1176,10 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
 .cl-ping-e2ee svg { width: 12px; height: 12px; flex: 0 0 auto; }
 .cl-ping-e2ee[data-state="ok"] { color: var(--cl-ok); background: color-mix(in srgb, var(--cl-ok) 12%, transparent); }
 .cl-ping-e2ee[data-state="warn"] { color: var(--cl-glow); background: color-mix(in srgb, var(--cl-glow) 12%, transparent); }
-/* The dock is dark in every theme (its tokens are Dark's, like the capsule's
-   were): the ping colours come from those tokens, not the Tailwind utilities
-   pingColor() returns, which Light darkens for a white ground. */
-.cl-console-status .text-green-400 { color: var(--cl-ok); }
-.cl-console-status .text-yellow-400 { color: var(--cl-glow); }
-.cl-console-status .text-red-400 { color: var(--cl-flash); }
+/* Ping colours from the theme (as text: readable on its ground), not the Tailwind utilities pingColor() returns. */
+.cl-console-status .text-green-400 { color: var(--cl-ok-text); }
+.cl-console-status .text-yellow-400 { color: var(--cl-glow-text); }
+.cl-console-status .text-red-400 { color: var(--cl-flash-text); }
 .cl-console-status .text-gray-500 { color: var(--cl-faint); }
 /* Leave: top row, right, label always on. */
 .cl-console-inner > .cl-ctrlbtn--wide {
@@ -1189,11 +1187,12 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   grid-column: 4 / 6;
   justify-self: end;
   width: auto;
-  height: 34px;
-  padding: 0 14px;
+  height: var(--sh);
+  padding: 0 11px;
+  border-radius: 8px;
 }
-.cl-console-inner > .cl-ctrlbtn--wide .cl-ctrl-label { display: inline; font-size: 13.5px; }
-.cl-console-inner > .cl-ctrlbtn--wide svg { width: 17px; height: 17px; }
+.cl-console-inner > .cl-ctrlbtn--wide .cl-ctrl-label { display: inline; font-size: 12.5px; }
+.cl-console-inner > .cl-ctrlbtn--wide svg { width: 15px; height: 15px; }
 /* The five controls (and the joining view's status segment): row 2. */
 .cl-console-inner > .cl-ctrlbtn:not(.cl-ctrlbtn--wide),
 .cl-console-inner > .cl-share-live,
@@ -1201,24 +1200,31 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   grid-row: 2;
   width: 100%;
   height: var(--cs);
-  border-radius: 14px;
+  border-radius: var(--cr);
 }
 .cl-console-inner > .cl-join-status { grid-column: span 3; }
 .cl-console-inner > .cl-ctrlbtn:not(.cl-ctrlbtn--wide) svg,
-.cl-console-inner > .cl-share-live .cl-share-stop svg { width: 22px; height: 22px; }
+.cl-console-inner > .cl-share-live .cl-share-stop svg { width: var(--ci); height: var(--ci); }
 .cl-console-inner > .cl-share-live .cl-share-stop {
-  flex: 1 1 auto; width: auto; height: 100%; border-radius: 14px 5px 5px 14px;
+  flex: 1 1 auto; width: auto; height: 100%; border-radius: var(--cr) 4px 4px var(--cr);
 }
 /* The chevron sits in an unclassed wrapper (ControlBar's chevronRef div): size the wrapper, fill it. */
 .cl-console-inner > .cl-share-live > :not(.cl-share-stop) {
   flex: 0 0 36%; display: flex; height: 100%;
 }
 .cl-console-inner > .cl-share-live .cl-share-chev {
-  width: 100%; height: 100%; border-radius: 5px 14px 14px 5px;
+  width: 100%; height: 100%; border-radius: 4px var(--cr) var(--cr) 4px;
 }
-/* Narrowest panels: a little less gap and padding (the cells keep the rest). */
+/* Narrowest panels: a little less gap (the cells keep the rest). */
 @container (max-width: 251.98px) {
-  .cl-console-inner { --cg: 6px; --cp: 8px; }
+  .cl-console-inner { --cg: 5px; }
+}
+/* Under a narrow channel list (it goes down to 200px where the right panel stops at 240): Leave is its icon, in the
+   same coral (title and aria-label stay), so that no language's label pushes the ping or the noise switch away. */
+@container (max-width: 211.98px) {
+  .cl-calldock .cl-console-inner { --cg: 4px; }
+  .cl-calldock .cl-console-inner > .cl-ctrlbtn--wide { width: 34px; padding: 0; justify-content: center; }
+  .cl-calldock .cl-console-inner > .cl-ctrlbtn--wide .cl-ctrl-label { display: none; }
 }
 /* The city only where it fits beside the ping, the noise switch and Leave
    (it is always in the ping's hover card). */
@@ -1228,8 +1234,7 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
 /* Roomy panels: taller controls, larger icons. */
 @container (min-width: 380px) {
   .cl-console-inner,
-  .cl-console-inner[data-live-share] { --cs: 52px; }
-  .cl-console-inner > .cl-ctrlbtn:not(.cl-ctrlbtn--wide) svg { width: 24px; height: 24px; }
+  .cl-console-inner[data-live-share] { --cs: 38px; --ci: 20px; }
 }
 
 /* Joining controls (call/JoiningControlBar.tsx): one status segment standing
@@ -1360,7 +1365,7 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   opacity: 0;
   transition: opacity .16s ease;
 }
-.cl-ctrlbtn::before { background: #fff; }                 /* hover veil  */
+.cl-ctrlbtn::before { background: rgb(var(--cl-bright-rgb)); } /* hover veil  */
 .cl-ctrlbtn::after  { background: rgb(var(--cl-shade-rgb) / .55); }   /* press veil  */
 
 .cl-ctrlbtn:hover:not(:disabled)::before  { opacity: .08; }
@@ -1389,7 +1394,7 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
 .cl-ctrlbtn[data-pulse]:focus-visible {
   outline: none;
   animation: none;
-  box-shadow: 0 0 0 2.5px rgb(var(--cl-lume-rgb) / .55);
+  box-shadow: 0 0 0 2.5px rgb(var(--cl-lume-ui-rgb) / .6);
 }
 
 /* Icon rides in .cl-ico sized as a share of the button, so it grows and
@@ -1506,7 +1511,7 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
   /* Muted lands on the finished slash at once: no draw, same end state. */
   .cl-slash { transition: none; }
   .cl-ctrlbtn::before, .cl-ctrlbtn::after { transition: none; }
-  .cl-ctrlbtn[data-pulse] { animation: none; }
+  .cl-ctrlbtn[data-pulse], .cl-console-inner .cl-ctrlbtn[data-pulse="off"] { animation: none; }
   .cl-ctrlbtn:hover:not(:disabled) { transform: none; }
 }
 
@@ -1922,6 +1927,8 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
 .cmp-ico:hover:not(:disabled){color:var(--cl-text);background:rgb(var(--cl-bright-rgb) / .06)}
 .cmp-ico:active:not(:disabled){transform:scale(.92)}
 .cmp-ico:disabled{opacity:.4;cursor:not-allowed}
+.cl-composer[data-tight] .cmp-ico{padding:6px 3px}
+.cl-composer[data-words] .cmp-extra{display:none}
 .cmp-ico--send{color:var(--cl-lume-text)}
 .cmp-ico--send:hover:not(:disabled){color:var(--cl-lume-hi,var(--cl-lume-hi));background:rgb(var(--cl-lume-rgb) / .12)}
 .cmp-ico--send:disabled{color:var(--cl-faint);opacity:.5}
@@ -2671,11 +2678,6 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
 .cl-chrome-text::before { content: attr(data-chrome-text); }
 /* A picked image may have transparent pixels (kept as PNG by the cropper): once an <img> is in the frame the placeholder fill comes off so it shows through to the surface behind. The fill stays for the empty/loading state. */
 .cl-newgroup-avatar-picker:has(img) { background: transparent; }
-
-/* Happening now rows (server channel list): in a narrow list (1000x720 window) the faces give way so
-   "server · N in call" and the Join / Return button keep their room. */
-.cl-hn-row { container-type: inline-size; }
-@container (max-width: 230px) { .cl-hn-faces { display: none; } }
 
 /* The small "saved" glyph in a message row's header (shown on hover). Drawn as ONE masked box instead of an
    inline <svg> with three <path>s: with "save forever" every row carries it, and a history page mounts 20 rows,

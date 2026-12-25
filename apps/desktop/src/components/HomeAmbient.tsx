@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useEffectsEnabled, useMotionSnapshot } from '../utils/a11y/motionPrefs';
 import { moteCount, makeMotes } from '../utils/homeAmbient';
+import { isChristmas } from '../utils/christmasDay';
 
 /**
  * HomeAmbient — bioluminescent motes rising through the home deck. The
@@ -14,6 +15,8 @@ import { moteCount, makeMotes } from '../utils/homeAmbient';
  * random — identical every mount), negative delays start it mid-drift, and
  * the count is clamped by the PANE's width (ResizeObserver — the home pane
  * is a drag-resized flex child, so window width is the wrong measure).
+ *
+ * At Christmas the motes are snow: the same field, falling.
  *
  * Renders nothing under reduced motion or when toggled off.
  */
@@ -43,7 +46,7 @@ export const HomeAmbient: React.FC<{ enabled: boolean }> = ({ enabled }) => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
 
     return (
-        <div ref={hostRef} className="hd-ambient" aria-hidden="true">
+        <div ref={hostRef} className={isChristmas() ? 'hd-ambient hd-ambient--snow' : 'hd-ambient'} aria-hidden="true">
             {motes.map((m, i) => (
                 <span
                     key={i}

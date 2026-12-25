@@ -1,4 +1,0 @@
-mf|window:ShareRigGame|40000|--enc mf
-nv-p4|window:ShareRigGame|40000|--enc nv
-nv-p5hq|window:ShareRigGame|40000|--enc nv --nv-preset 5 --nv-tuning 1
-nv-vbv1500|window:ShareRigGame|40000|--enc nv --nv-vbv-ms 1500

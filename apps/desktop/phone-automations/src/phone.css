@@ -1,0 +1,120 @@
+/* Phone layout over the computer's styles. Nothing here reaches the computer.
+   `.cl-kit` in front of a selector gives it the weight to win over the kit's own rule for the same class. */
+
+:root{
+  /* The kit's height for buttons, fields and selects (42px on the computer): 44px for a finger. */
+  --cl-ctl-h:44px;
+  --ph-safe-top:max(env(safe-area-inset-top,0px),var(--ph-inset-top,0px));
+  --ph-safe-right:max(env(safe-area-inset-right,0px),var(--ph-inset-right,0px));
+  --ph-safe-bottom:max(env(safe-area-inset-bottom,0px),var(--ph-inset-bottom,0px));
+  --ph-safe-left:max(env(safe-area-inset-left,0px),var(--ph-inset-left,0px));
+}
+html,body,#root{margin:0;padding:0;width:100%;height:100%;overflow:hidden}
+body{background:var(--cl-deep);-webkit-tap-highlight-color:transparent;overscroll-behavior:none;font-size:14px}
+
+/* ── The layers follow the visible part of the screen (above the keyboard) ── */
+.cl-kit .mod{top:var(--ph-top,0px);bottom:auto;height:var(--ph-vh,100%);align-items:flex-end;justify-content:stretch;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* ── The sheet itself: the whole screen, scrolling as ONE page, so nothing is squeezed out at large text or with the keyboard up.
+      The footer's Close sits beside the title. ── */
+.cl-kit .mcard.dlg-card.mapp-auto-card{
+  width:100%;max-width:none!important;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  padding:var(--ph-safe-top) var(--ph-safe-right) 0 var(--ph-safe-left);
+}
+.cl-kit .mapp-auto-card > .dlg-head{grid-area:1/1;padding:12px 8px 8px 16px;min-width:0}
+.cl-kit .mapp-auto-card > .dlg-head .dlg-head-icon{display:none}
+.cl-kit .mapp-auto-card .dlg-title,.cl-kit .mapp-auto-card .dlg-subtitle{overflow-wrap:anywhere}
+.cl-kit .mapp-auto-card > .dlg-foot{grid-area:1/2;align-self:start;margin:0;padding:10px 12px 0 0;border:0;background:none;flex-wrap:nowrap}
+.cl-kit .mapp-auto-card > .dlg-body{grid-area:2/1/3/3;flex:none;min-height:auto;overflow:visible;padding:4px 16px calc(24px + var(--ph-safe-bottom))}
+
+/* ── Other dialogs (discard, delete, create a role): full-width sheets from the bottom ── */
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card){
+  width:100%;max-width:none!important;max-height:calc(var(--ph-vh,100%) - var(--ph-safe-top) - 8px);
+  border-radius:20px 20px 0 0;border-width:1px 0 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  padding-bottom:var(--ph-safe-bottom);padding-left:var(--ph-safe-left);padding-right:var(--ph-safe-right);
+}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) > *{flex:none}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-body{overflow:visible;min-height:auto;flex:none}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-head{padding:18px 16px 0;gap:10px}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-title{overflow-wrap:anywhere}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-body{padding-left:16px;padding-right:16px}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot{padding:12px 16px 14px;flex-direction:column;align-items:stretch}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot-actions{margin:0;width:100%;justify-content:stretch}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot-actions > *{flex:1 1 140px}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot-actions .clb{width:100%;justify-content:stretch}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot-actions .cap{width:100%}
+.cl-kit .mcard.dlg-card:not(.mapp-auto-card) .dlg-foot-hint:empty{display:none}
+
+/* ── Pickers: full-width sheets. Their position is computed for a mouse; a phone always gets the bottom of the screen. ── */
+.cl-kit .selm.cl-portal,.mk-menu{
+  position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--ph-kb,0px)!important;
+  width:100%!important;min-width:0!important;max-width:none!important;max-height:calc(var(--ph-vh,100vh) * .72)!important;
+  margin:0!important;border-radius:18px 18px 0 0;border-width:1px 0 0;
+  padding-left:var(--ph-safe-left);padding-right:var(--ph-safe-right);padding-bottom:max(6px,var(--ph-safe-bottom));
+  box-shadow:0 -10px 36px rgb(0 0 0 / .5),0 0 0 100vmax rgb(5 8 18 / .45);
+}
+.cl-kit .selm.selm--search.cl-portal{height:calc(var(--ph-vh,100vh) * .72)!important;padding-top:8px}
+.cl-kit .selm button{min-height:48px;font-size:15px;gap:10px;overflow-wrap:anywhere}
+.mk-menu .mk-item{min-height:48px;font-size:15px}
+.mk-menu .mk-search input{height:44px;font-size:16px}
+.mk-menu .mk-search-x{min-width:44px;min-height:44px;align-items:center;justify-content:center}
+
+/* ── Touch targets: 44px ── */
+.cl-kit.clb{max-width:100%}
+/* The kit never wraps a button's words; a phone must, or large text ends in "…". */
+.cl-kit.clb .cap{min-height:44px;min-width:44px;max-width:100%;padding-top:6px;padding-bottom:6px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.cl-kit .selt{min-height:44px}
+/* 16px keeps iOS from zooming the page when a field gets the focus. */
+.cl-kit .inp{min-height:44px;font-size:16px;min-width:0}
+.cl-kit .selm--search .selm-search .inp{font-size:16px}
+.cl-kit .clt::after{content:"";position:absolute;inset:-7px -2px}
+.cl-kit .clc,.cl-kit .clr{min-height:44px;min-width:44px;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.cl-kit .seg{display:flex;width:100%;max-width:100%}
+.cl-kit .seg button{flex:1 1 0;min-width:0;min-height:44px;padding-left:8px;padding-right:8px;overflow-wrap:anywhere;white-space:normal}
+.mk-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;text-align:left}
+.mk-iconbtn,.mab-step-top .mk-iconbtn{width:44px;height:44px;flex:none}
+.mab-day{min-width:44px;height:44px}
+.mk-pill,.mab .mk-pill{min-height:44px;height:auto}
+.mk-chip{min-height:44px;min-width:44px}
+
+/* ── The editor at phone width ── */
+.mab-namerow{grid-template-columns:minmax(0,1fr)}
+.mab-sec{padding:12px}
+/* The dialog's own `.mcard h4` outranks the builder's section label. */
+.mapp-auto-card h4.mab-sec-h{margin:0;font-family:var(--cl-font-body,sans-serif);font-weight:800;font-size:12px}
+.mab-sel,.mab-kind,.mab-add,.mab-fsel{max-width:none}
+.mab-step-top{row-gap:4px}
+.mab-step-top .mab-kind{flex:1 1 100%}
+.mab-step-top > .mk-tag{margin-right:auto}
+.mab-step-top > .mab-move,.mab-step-top > .mk-iconbtn:not(.mab-move + .mk-iconbtn){margin-left:auto}
+.mab-fields{grid-template-columns:minmax(0,1fr)}
+.mab-dur,.mab-num-unit,.mab-sched{flex-wrap:wrap}
+.mab-dur .mab-num,.mab-num-unit .mab-num{min-width:88px}
+.mab-dur .mab-unit{flex:1 1 120px;width:auto}
+.mab-time,.mab-num{width:100%}
+.mab-group.is-sub{padding:8px}
+.mab-if{padding-left:8px}
+.mab-branch{padding-left:6px}
+.mab-addrow .mab-add{max-width:none;flex-basis:100%}
+.mab-try-row{grid-template-columns:minmax(0,1fr)}
+.mab-moderow{flex-direction:column;align-items:stretch}
+.mcm-editor-foot{flex-direction:column-reverse;align-items:stretch}
+.mcm-editor-foot .clb{width:100%;justify-content:stretch}
+.mcm-editor-foot .clb .cap{width:100%}
+.mapp-auto-actions .clb .cap{min-width:88px}
+/* Long names (roles, channels, addresses) wrap; nothing pushes the page sideways. */
+.mapp-auto .mk-tag{height:auto;min-height:22px;max-width:100%;padding-top:2px;padding-bottom:2px;white-space:normal}
+.mapp-auto,.mapp-auto strong,.mapp-auto p,.mapp-auto span,.mapp-auto li,.mapp-auto label{overflow-wrap:anywhere}
+.mab-title{overflow-wrap:anywhere}
+
+/* Hover tooltips say nothing a phone can show. */
+.tip,.tip2{display:none!important}
+
+/* ── Short messages (the page's own, stubs/ToastContext.tsx) ── */
+.ph-toasts{position:fixed;left:0;right:0;bottom:calc(var(--ph-kb,0px) + var(--ph-safe-bottom) + 8px);z-index:5000;display:flex;flex-direction:column;gap:8px;padding:0 12px;pointer-events:none}
+.ph-toast{pointer-events:auto;min-height:44px;width:100%;text-align:left;padding:10px 14px;border-radius:14px;border:1px solid var(--cl-border);border-left:4px solid var(--cl-lume);
+  background:var(--cl-raise);color:var(--cl-text);font:700 14px/1.4 var(--cl-font-body,sans-serif);overflow-wrap:anywhere}
+.ph-toast.is-success{border-left-color:var(--cl-ok)}
+.ph-toast.is-error,.ph-toast.is-warning{border-left-color:var(--cl-flash)}
