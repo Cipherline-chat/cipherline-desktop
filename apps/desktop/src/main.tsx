@@ -67,6 +67,8 @@ import StorageCorruptedScreen from './components/StorageCorruptedScreen';
 import StorageReadFailedScreen from './components/StorageReadFailedScreen';
 import { storeFailureCode } from './utils/storeHealthReport';
 import StorageOpeningScreen from './components/StorageOpeningScreen';
+import StoreLostScreen from './components/StoreLostScreen';
+import { storeSafetyInfo, storeVerdict } from './utils/storeSafety';
 import RootErrorBoundary from './components/RootErrorBoundary';
 import { RouteErrorRethrow } from './components/RouteErrorRethrow';
 import StagingLockScreen from './components/StagingLockScreen';
@@ -177,6 +179,21 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
     root.render(<LocaleRoot render={() => (
 <StrictMode><RootErrorBoundary><StorageLockedScreen /></RootErrorBoundary></StrictMode>
     )} />);
+    return;
+  }
+
+  // The store that was here is gone (utils/storeSafety.ts). Going on would open
+  // the app as if it were a new install. With a copy to put back, restart: the
+  // engine holds the files until this process ends.
+  const store = storeVerdict();
+  if (store !== 'ok') {
+    root.render(<LocaleRoot render={() => (
+<StrictMode><RootErrorBoundary>
+        {store === 'restart' ? <StorageOpeningScreen restoring /> : <StoreLostScreen space={!!storeSafetyInfo()?.space} />}
+      </RootErrorBoundary></StrictMode>
+    )} />);
+    // Not restartApp(): its fallback is a reload, which would end up right here again.
+    if (store === 'restart') await window.electronAPI?.relaunchApp?.().catch((e: unknown) => console.error('[main] restart failed', e));
     return;
   }
 

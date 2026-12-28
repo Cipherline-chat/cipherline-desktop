@@ -22,6 +22,10 @@ import {
     trialPromptCopy, trialPromptToShow, recordTrialPromptShown, parseTrialPromptRecord,
     trialPromptKey, localDay, type TrialPromptCopy, type TrialPromptStatus,
 } from './trialEndingPromptRule';
+import { PlanBoxes, PlanMark } from './PlanBoxes';
+import './trial-offer.css';
+import { formatPlanPrice, REGULAR_PRICE_AFTER_FOUNDERS_MINOR, type PlanTier } from '@cipherline/shared';
+import { planBoxes, regularPrice, ultraOffers, type PlanPrice } from './planBoxCopy';
 import * as i18n from '../../i18n';
 
 /** Let the app settle after boot (and after a call ends) before anything pops. */
@@ -32,9 +36,11 @@ const SETTLE_MS = 4000;
 export const TrialEndingPromptView: React.FC<{
     open: boolean;
     copy: TrialPromptCopy;
-    onKeep: () => void;
+    /** Set when Ultra can be bought: both plans are shown, Ultra first. */
+    offers?: { plus: PlanPrice; pro: PlanPrice } | null;
+    onKeep: (plan?: PlanTier) => void;
     onLater: () => void;
-}> = ({ open, copy, onKeep, onLater }) => {
+}> = ({ open, copy, offers, onKeep, onLater }) => {
     const reduced = useReducedMotion();
     const container: Variants = {
         hidden: {},
@@ -47,7 +53,49 @@ export const TrialEndingPromptView: React.FC<{
     const founder = copy.variant === 'founder';
     // The founding offer has its own look (owner, 2026-11-12: "it looks like a
     // regular pop up"); the closed / no-data variant keeps the standard one.
-    if (founder) return <FounderOfferView open={open} copy={copy} onKeep={onKeep} onLater={onLater} rise={rise} container={container} />;
+    if (offers) {
+        const [ultra] = planBoxes(offers, onKeep);
+        const proPrice = formatPlanPrice(offers.pro.amount, offers.pro.currency);
+        const proRegular = regularPrice(offers.pro, REGULAR_PRICE_AFTER_FOUNDERS_MINOR);
+        return (
+            <ClModal open={open} onClose={onLater} width={480} label={copy.title}>
+                <motion.div
+                    data-testid="trial-ending-prompt"
+                    data-variant={copy.variant}
+                    className="trial-offer"
+                    variants={container}
+                    initial="hidden"
+                    animate="show"
+                >
+                    <motion.h2 variants={rise} className="trial-offer-title">{copy.title}</motion.h2>
+                    <motion.div variants={rise} className="trial-offer-ultra">
+                        <PlanBoxes boxes={[ultra]} />
+                    </motion.div>
+                    <motion.div variants={rise} className="trial-offer-pro" data-testid="trial-offer-pro">
+                        <PlanMark plan="pro" size={40} />
+                        <div className="trial-offer-pro-words">
+                            <div className="trial-offer-pro-name">
+                                Cipherline Pro <span data-testid="trial-prompt-price">{proPrice}</span>
+                            </div>
+                            {proRegular && <div className="plan-box-regular" data-testid="trial-prompt-regular">{proRegular.label} <s>{proRegular.price}</s></div>}
+                            <div className="trial-offer-pro-detail">{i18n.t('Video, screen share, 2 GB files. Billed monthly until you cancel.')}</div>
+                        </div>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={() => onKeep('pro')}>{i18n.t('Get Pro')}</ClButton>
+                    </motion.div>
+                    {founder && (
+                        <motion.p variants={rise} data-testid="trial-prompt-rise" className="trial-offer-note">
+                            {i18n.t('Founding price: yours for as long as you stay subscribed.')}
+                        </motion.p>
+                    )}
+                    <motion.div variants={rise} data-testid="trial-prompt-later">
+                        <ClButton fullWidth variant="ghost" onClick={onLater}>{copy.secondaryLabel}</ClButton>
+                    </motion.div>
+                    <motion.p variants={rise} className="trial-offer-foot">{copy.footnote}</motion.p>
+                </motion.div>
+            </ClModal>
+        );
+    }
+    if (founder) return <FounderOfferView open={open} copy={copy} onKeep={() => onKeep()} onLater={onLater} rise={rise} container={container} />;
 
     return (
         <ClModal open={open} onClose={onLater} width={440} label={copy.title} cardStyle={{ padding: 0, overflow: 'hidden' }}>
@@ -127,7 +175,7 @@ export const TrialEndingPromptView: React.FC<{
 
                 <motion.div variants={rise} className="flex flex-col gap-2.5">
                     <span data-testid="trial-prompt-keep" style={{ display: 'block' }}>
-                        <ClButton fullWidth onClick={onKeep}>{copy.primaryLabel}</ClButton>
+                        <ClButton fullWidth onClick={() => onKeep()}>{copy.primaryLabel}</ClButton>
                     </span>
                     <span data-testid="trial-prompt-later" style={{ display: 'block' }}>
                         <ClButton fullWidth variant="ghost" onClick={onLater}>{copy.secondaryLabel}</ClButton>
@@ -356,7 +404,8 @@ export const TrialEndingPrompt: React.FC<{ blocked: boolean }> = ({ blocked }) =
         <TrialEndingPromptView
             open={open}
             copy={trialPromptCopy(shown)}
-            onKeep={() => { close(); openInAppCheckout(); }}
+            offers={ultraOffers(shown)}
+            onKeep={(plan) => { close(); openInAppCheckout(plan); }}
             onLater={close}
         />
     );

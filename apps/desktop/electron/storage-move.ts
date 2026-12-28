@@ -16,7 +16,7 @@ import * as nodePath from 'path';
 import * as nodeCrypto from 'crypto';
 import {
     type MoveJournal, type FsLike, type StoragePointer,
-    isBootstrapEntry, isSkippedProfileEntry, readMarker, readPointer, writeJournal, clearJournal,
+    isBootstrapEntry, isSafetyCopy, isSkippedProfileEntry, readMarker, readPointer, writeJournal, clearJournal,
     writeMarker, writePointer, clearPointer, STORE_SUBDIR, SET_ASIDE_PREFIX,
 } from './storage-location';
 
@@ -114,6 +114,7 @@ async function scan(root: string): Promise<Entry[]> {
     const walk = async (rel: string, names: string[]) => {
         for (const name of names) {
             const r = rel ? nodePath.join(rel, name) : name;
+            if (isSafetyCopy(r)) continue;
             const st = await fsp.lstat(nodePath.join(root, r));
             // Symlinks and sockets are Chromium's live singletons: never carried over.
             if (st.isSymbolicLink()) continue;

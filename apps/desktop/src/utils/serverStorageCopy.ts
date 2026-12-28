@@ -38,7 +38,7 @@ export const isFlatStoragePlan = (plan: string | undefined | null): boolean => p
 export function quotaExceededMessage(data?: StorageLimitInfo): string {
     const limit = formatBytes(data?.limit_bytes ?? 0);
     if (isFlatStoragePlan(data?.storage_plan)) {
-        return t('Server storage limit reached ({limit}). This server\'s owner is on the Free plan, which includes {limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Pro for much more.', { limit });
+        return t('Server storage limit reached ({limit}). This server\'s owner is on the Free plan, which includes {limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Ultra or Pro for much more.', { limit });
     }
     return t('Server storage limit reached ({limit}). Remove old server saves or custom emojis, or grow the server\'s member count to unlock the next tier.', { limit });
 }
@@ -55,7 +55,7 @@ export function emojiQuotaExceededMessage(data?: StorageLimitInfo & { used_bytes
         ? `${formatBytes(data.used_bytes)} of ${limit} used`
         : `${limit} limit`;
     const upgrade = isFlatStoragePlan(data?.storage_plan)
-        ? ', or the server owner can upgrade to Pro for much more'
+        ? ', or the server owner can upgrade to Ultra or Pro for much more'
         : '';
     return t('This emoji doesn\'t fit in the server\'s storage ({used}). Remove some emojis or server saves to make room{upgrade}.', { used, upgrade });
 }
@@ -92,7 +92,7 @@ export function isEmojiCountLimitError(data: unknown): data is { code: 'EMOJI_CO
 /** The warning under the meter once usage passes 90%. */
 export function nearLimitMessage(plan: string | undefined | null): string {
     return isFlatStoragePlan(plan)
-        ? t('Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Pro for a limit that grows with the server.')
+        ? t('Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Ultra or Pro for a limit that grows with the server.')
         : t('Near the storage limit. Remove server saves or custom emojis, or grow your member count to unlock the next tier.');
 }
 

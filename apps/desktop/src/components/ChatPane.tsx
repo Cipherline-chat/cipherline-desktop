@@ -189,7 +189,7 @@ import { deliveryQueue, withRateLimitRetry, SEND_POST_TIMEOUT_MS } from '../util
 import {
     slowmodeSecondsOf, isSlowmodeExempt, isSlowmodeError, slowmodeRetryMs, startSlowmode, slowmodeLeftMs, clampSlowmode, formatCountdown,
 } from '../utils/channelModeration';
-import { slowmodeLabel, slowmodeShort, formatPlanPrice } from '@cipherline/shared';
+import { slowmodeLabel, slowmodeShort } from '@cipherline/shared';
 import { sendClock, markDelivered, wasDelivered, markCancelled, wasCancelled, clearCancelled, undeliveredMenu } from '../utils/undeliveredSend';
 import { useUndeliveredSends } from '../hooks/useUndeliveredSends';
 import { UndeliveredIndicator } from './UndeliveredIndicator';
@@ -1743,7 +1743,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const sendTypingEvent = affordances.typingIndicators ? sendTypingEventProp : NOOP_TYPING;
     // Free tier caps uploads at 100 MB (paid/trial = 2 GB). Server enforces it
     // on initiate; this is the friendly pre-upload check + upgrade nudge.
-    const { maxUploadBytes, isFreeTier, promptUpgrade, status: subStatus } = useSubscription();
+    const { maxUploadBytes, isFreeTier, promptUpgrade } = useSubscription();
     // Copies of expiring linked media (utils/linkEmbeds/mediaCopy.ts) never exceed the account's per-file limit.
     useEffect(() => { setMediaCopyUploadLimit(maxUploadBytes); }, [maxUploadBytes]);
 
@@ -8302,7 +8302,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     !isFriend && activeChat?.type === 'dm'
                                         ? i18n.t('You must be friends to call')
                                         : isFreeTier
-                                        ? i18n.t('Video calls are a Pro feature — upgrade for {plan_amount}', { plan_amount: formatPlanPrice(subStatus?.plan_amount, subStatus?.plan_currency) })
+                                        ? i18n.t('Video calls are an Ultra or Pro feature')
                                         : i18n.t('Start Video Call')
                                 }
                                 variant="ghost"

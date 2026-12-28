@@ -214,7 +214,7 @@ fn pid_alive(pid: u32) -> bool {
 /// WebView2's browser outlives the host process by a moment while it flushes the profile;
 /// its `lockfile` is held without sharing until it exits.
 #[cfg(windows)]
-fn webview_locked(profile: &Path) -> bool {
+pub(crate) fn webview_locked(profile: &Path) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     let f = profile.join("WebView2").join("EBWebView").join("lockfile");
     match std::fs::OpenOptions::new().read(true).share_mode(0).open(&f) {
@@ -224,7 +224,7 @@ fn webview_locked(profile: &Path) -> bool {
 }
 
 #[cfg(not(windows))]
-fn webview_locked(_profile: &Path) -> bool {
+pub(crate) fn webview_locked(_profile: &Path) -> bool {
     false
 }
 

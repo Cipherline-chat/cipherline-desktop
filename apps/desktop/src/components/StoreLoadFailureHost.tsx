@@ -52,6 +52,20 @@ export function StoreLoadFailureHost() {
         });
     }), []);
 
+    // A chat's stored copy is damaged for good, so the chat goes on without that
+    // part (secureLocalStore: damagedKeys). Said once per session, like the above.
+    const damagedShown = useRef(false);
+    useEffect(() => secureLocalStore.onDamagedRecords(() => {
+        if (damagedShown.current) return;
+        damagedShown.current = true;
+        pushRef.current({
+            kind: 'info',
+            title: t('Part of your history is damaged'),
+            message: t('Some older messages stored on this device can’t be read anymore. New messages are saved as usual. If you have a backup, restoring it can bring them back.'),
+            durationMs: 0,
+        });
+    }), []);
+
     return null;
 }
 

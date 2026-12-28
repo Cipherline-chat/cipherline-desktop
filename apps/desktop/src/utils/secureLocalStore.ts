@@ -61,6 +61,7 @@
  */
 
 import { openDb, dropDbConnection, KV_STORE } from './attachmentCache';
+import { onStoreLost, storeLoaded, storeSafetyBridge } from './storeSafety';
 import {
     STORE_LOAD_RETRY_DELAYS_MS, StoreLoadStageError, classifyStoreLoadError, storeErrorName,
     type StoreLoadFailureInfo,
@@ -388,12 +389,23 @@ class SecureLocalStore {
     private unreadableKeys = new Map<string, string>();
     private unreadableListeners = new Set<() => void>();
     private unreadableNotified = false;
+    /**
+     * Message-history records that came back but do not decrypt: their file was
+     * overwritten with other bytes. Unlike `unreadableKeys` there is nothing
+     * that could come back, so writes are NOT held (that chat would stop saving
+     * for good). They are only counted, so the member is told instead of a chat
+     * going missing without a word, and so the backup keeps its older copy.
+     */
+    private damagedKeys = new Set<string>();
+    private damagedListeners = new Set<() => void>();
     private loadFailureListeners = new Set<() => void>();
     private loadRetryListeners = new Set<(attempt: number) => void>();
     /** Delays between load attempts; replaced only by tests. */
     private loadRetryDelays: readonly number[] = STORE_LOAD_RETRY_DELAYS_MS;
     private lastLoadFailure: StoreLoadFailureRecord | null = null;
     private hydrated = false;
+    /** Records in the store at the last read, readable or not. */
+    private recordCount = 0;
     private locked = false;
     private status: MasterKeyStatus = 'absent';
     private activeUserId: string | null = null;
@@ -525,6 +537,12 @@ class SecureLocalStore {
                 break;
             }
         }
+
+        // Tell the host how it went: it is what decides whether an empty store is
+        // a new one or one that was lost (utils/storeSafety.ts). From here on, a
+        // store that turns out to be gone holds every write like a failed load.
+        await storeLoaded(this.loadHealth().status, this.recordCount);
+        onStoreLost(() => this.noteLoadFailure(null));
 
         this.hydrated = true;
         // Clean cutover: nuke any leftover plaintext so no unencrypted copy
@@ -1020,7 +1038,17 @@ class SecureLocalStore {
      * so it keeps the previous copy instead of dropping them (services/backupHold.ts).
      * A key can name an account or a conversation — never log it or put it in a report.
      */
-    unreadableKeyList(): string[] { return [...this.unreadableKeys.keys()]; }
+    unreadableKeyList(): string[] { return [...new Set([...this.unreadableKeys.keys(), ...this.damagedKeys])]; }
+
+    /** How many message-history records were there but did not decrypt (see `damagedKeys`). */
+    damagedRecordCount(): number { return this.damagedKeys.size; }
+
+    /** Be told when history did not decrypt: now if some did not, else when it happens. */
+    onDamagedRecords(fn: () => void): () => void {
+        if (this.damagedKeys.size > 0) fn();
+        this.damagedListeners.add(fn);
+        return () => { this.damagedListeners.delete(fn); };
+    }
 
     /**
      * Remove the unreadable records from disk, so the keys can be written again.
@@ -1141,6 +1169,9 @@ class SecureLocalStore {
         this.storeUnread = false;
         this.unreadableKeys.clear();
         this.unreadableNotified = false;
+        this.damagedKeys.clear();
+        // Deleted on purpose: the host must not keep a copy, or put one back.
+        await storeSafetyBridge()?.forget().catch((e) => console.error('[secureLocalStore] safe copy not removed', e));
         // Phase-2 state belongs to the account that was just wiped. Leaving it
         // set worked only by accident — hydrateMessages() short-circuits on the
         // now-null activeUserId — which is not something to rely on.
@@ -1460,6 +1491,9 @@ class SecureLocalStore {
         }
         const opened = await api.secureKvOpen(entries.map(([k, rec]) => ({ k, o: rec.o, b: rec.b })));
         this.noteRebind(entries, opened);
+        const before = this.damagedKeys.size;
+        for (const { k, v } of opened) if (v === null && isDeferredKey(k)) this.damagedKeys.add(k);
+        if (this.damagedKeys.size > before) for (const fn of [...this.damagedListeners]) { try { fn(); } catch { /* isolate */ } }
         return opened.flatMap(({ k, v }) => (v === null ? [] : ([[k, v]] as Array<[string, string]>)));
     }
 
@@ -1544,6 +1578,7 @@ class SecureLocalStore {
             tx.onabort = () => fail(tx.error ?? new DOMException('Transaction aborted', 'AbortError'));
         });
 
+        this.recordCount = keys.length;
         const records = new Map<string, KvRecord>();
         const unreadable = new Map<string, unknown>();
         const accept = (key: IDBValidKey, value: unknown) => {
@@ -1650,6 +1685,9 @@ class SecureLocalStore {
         this.unreadableKeys.clear();
         this.unreadableListeners.clear();
         this.unreadableNotified = false;
+        this.damagedKeys.clear();
+        this.damagedListeners.clear();
+        this.recordCount = 0;
         this.loadFailureListeners.clear();
         this.loadRetryListeners.clear();
         this.lastLoadFailure = null;

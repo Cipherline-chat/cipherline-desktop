@@ -583,6 +583,8 @@ declare global {
         getUserDataPath: () => Promise<string>;
         /** Settings → Storage → where local data is kept (utils/storageLocation.ts). Absent in older builds. */
         storageLocation?: import('./utils/storageLocation').StorageLocationApi;
+        /** The safe copy of the message store (utils/storeSafety.ts). Absent in older builds. */
+        storeSafety?: import('./utils/storeSafety').StoreSafetyBridge;
         setContentProtection: (enabled: boolean) => void;
         /** The call in a window of its own (components/call/popout). Absent on a host that cannot open one. */
         callPopout?: import('./components/call/popout/popoutBridge').CallPopoutBridge;

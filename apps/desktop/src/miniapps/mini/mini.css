@@ -1,7 +1,7 @@
 /* The small floating window of a game the member left (mini/MiniWindow.tsx). Above what sticks out of the panels,
    below menus and dialogs. The window itself sets no z-index, so the running frame (z 2, in the same layer) can lie
    between its background and the parts that take the pointer. */
-.mapp-layer:has(> .mapp-mini){z-index:35}
+.mapp-layer:has(> .mapp-mini):not(:has(> .mapp-positioned--full)){z-index:35}
 /* Settings is a place like any other: the window stays over it (dialogs inside still cover the window). */
 :root:has(.sd-root, .sd-veil) .mapp-layer:has(> .mapp-mini){z-index:101}
 .mapp-positioned--mini{z-index:2;transform-origin:0 0;pointer-events:none;border-radius:0}

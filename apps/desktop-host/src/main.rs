@@ -44,6 +44,7 @@ mod repaint_host;
 mod smoke_host;
 mod storage_host;
 mod storage_shell;
+mod store_safety_host;
 mod miniapps_host;
 mod youtube_referer;
 
@@ -609,7 +610,7 @@ fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -
     if action.starts_with("near") {
         return near_host::invoke(action, args);
     }
-    if let Some(r) = share_host::action(app, action, args).or_else(|| annot_host::action(app, action, args)).or_else(|| drive_host::action(app, engine, action, args)).or_else(|| media_host::action(app, action, args)).or_else(|| update_host::action(app, engine, action, args)).or_else(|| deeplink_host::action(action, args)).or_else(|| perf_host::action(app, action, args)).or_else(|| staging_host::action(app, engine, action, args)).or_else(|| crash_host::action(action, args)).or_else(|| process_host::action(action, args)).or_else(|| handover_host::action(&storage_host::data_dir(), action, args)).or_else(|| storage_host::action(app, engine, action, args)).or_else(|| theme_host::action(app, engine, action, args)).or_else(|| discord_import_host::action(engine, action, args)).or_else(|| cl_host::embeds::ipc::action(action, args)) {
+    if let Some(r) = share_host::action(app, action, args).or_else(|| annot_host::action(app, action, args)).or_else(|| drive_host::action(app, engine, action, args)).or_else(|| media_host::action(app, action, args)).or_else(|| update_host::action(app, engine, action, args)).or_else(|| deeplink_host::action(action, args)).or_else(|| perf_host::action(app, action, args)).or_else(|| staging_host::action(app, engine, action, args)).or_else(|| crash_host::action(action, args)).or_else(|| process_host::action(action, args)).or_else(|| handover_host::action(&storage_host::data_dir(), action, args)).or_else(|| storage_host::action(app, engine, action, args)).or_else(|| store_safety_host::action(action, args)).or_else(|| theme_host::action(app, engine, action, args)).or_else(|| discord_import_host::action(engine, action, args)).or_else(|| cl_host::embeds::ipc::action(action, args)) {
         return r;
     }
     match action {
@@ -1889,6 +1890,10 @@ fn main() {
             let engine_for_load = engine_for_setup.clone();
             let app_for_windows = app.handle().clone();
             let app_for_redirects = app.handle().clone();
+            // The first window with the page's data folder: a damaged store has to be put right before it exists. Here
+            // no second instance is left (it handed over and ended before setup) and the port is ours.
+            store_safety_host::prepare(&profile, &url.origin().ascii_serialization());
+            boot_mark("store-checked");
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("Cipherline");
             // Windows: frameless, like Electron's `frame:false` + titleBarOverlay: the renderer's
@@ -2049,6 +2054,7 @@ fn main() {
                 if let Ok(mut e) = engine_for_exit.lock() {
                     e.persist_ledgers();
                 }
+                store_safety_host::note_now();
             }
         });
 }

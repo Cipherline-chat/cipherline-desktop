@@ -75,6 +75,8 @@ import { createQuitGuard, shouldAskBeforeClose } from './discord-import/quit-gua
 import { KEYRING_ACTION_CHANNEL, KEYRING_RETRY_COOLDOWN_MS, KEYRING_STATUS_CHANNEL, parseKeyringAction, relaunchOptions } from './keyring-ipc';
 import { getStorageBootState } from './storage-boot';
 import { registerStorageLocationIpc } from './storage-location-ipc';
+import { StoreSafety } from './store-safety';
+import { registerStoreSafetyIpc } from './store-safety-ipc';
 import { shouldShowKeyProtectionNotice, keyProtectionNoticeToken } from './key-protection';
 import { KvCrypto } from './kv-crypto';
 import { isRendererSecureKey, filterRendererSecureKeys } from './secure-store-policy';
@@ -1488,6 +1490,15 @@ function noteGlobalShortcutPress(actionId: string): void {
 // build from colliding.
 // The update-survival gate gets its own port for the same reason (42919).
 const CIPHERLINE_PROD_PORT = IS_SMOKE_TEST ? 42918 : IS_UPDATE_SURVIVAL ? UPDATE_SURVIVAL_PORT : 42917;
+// The safe copy of the page's database (store-safety.ts). Made on first use:
+// the profile folder is only decided once storage-boot.ts has run.
+let storeSafetyInstance: StoreSafety | null = null;
+const storeSafety = (): StoreSafety => (storeSafetyInstance ??= new StoreSafety({
+  profile: app.getPath('userData'),
+  origin: DEV_SERVER_URL ?? `http://127.0.0.1:${CIPHERLINE_PROD_PORT}`,
+  log: (line) => console.log(`[StoreSafety] ${line}`),
+}));
+app.on('will-quit', () => storeSafetyInstance?.noteNow());
 // Set to true before calling app.quit() so the minimize-to-tray close intercept
 // lets the quit go through rather than just hiding the window.
 // Wrapped in an object so tray.ts callbacks can read the latest value by reference.
@@ -2022,6 +2033,8 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     // Dev: no port to win — the single-instance lock is the only gate.
     startSessionMarker();
     console.log(`[Main] Attempting to load URL: ${url}`);
+    await storeSafety().prepare();
+    if (mainWindow.isDestroyed()) return;
     loadHandled('loadURL', mainWindow.loadURL(url));
     // Dev only (this branch never runs packaged). DevTools no longer opens by
     // itself: measured with the freeze harness against the Tier-1 dev setup,
@@ -2214,6 +2227,9 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     // This instance holds the port, so it IS the live one: take over the
     // unclean-exit marker (once per launch).
     startSessionMarker();
+    // Before the page can open its database: a damaged one would be deleted.
+    await storeSafety().prepare();
+    if (mainWindow.isDestroyed()) return;
     loadHandled('loadURL', mainWindow.loadURL(`http://127.0.0.1:${CIPHERLINE_PROD_PORT}/`));
   }
 
@@ -5054,6 +5070,12 @@ app.whenReady().then(async () => {
     });
   }
 
+  registerStoreSafetyIpc({
+    handle: (channel, fn) => ipcMain.handle(channel, fn),
+    safety: storeSafety,
+    showFolder: (dir) => { void shell.openPath(dir); },
+  });
+
   // "Import from Discord" (structure only): the user's own Discord BOT token is
   // kept in SecureStore and used from THIS process only (electron/discord-import/).
   // The renderer never receives it back, and Cipherline's servers never see it.
@@ -7525,7 +7547,8 @@ app.whenReady().then(async () => {
       return;
     }
     beginQuit('relaunch');
-    app.relaunch();
+    // An AppImage has to be started from its own file (keyring-ipc.ts).
+    app.relaunch(relaunchOptions(process.env, process.argv));
     // Let this reply reach the renderer before windows start closing (same
     // reason as updater:quit-and-install).
     setImmediate(() => app.quit());

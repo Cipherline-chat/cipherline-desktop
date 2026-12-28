@@ -17,7 +17,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Check, Crown, MonitorUp, ShieldCheck, Sparkles, Upload, Video, HardDrive, Hash } from 'lucide-react';
 import { formatConfirmedTotal, formatTotalBreakdown, type BillingInterval, type SubscribeResult } from '@cipherline/shared';
 import { PLUS_PERK_MESSAGES } from './plusCopy';
-import { CheckoutBackContext, CheckoutPlanContext } from './checkoutPlan';
+import { CheckoutBackContext, CheckoutRegularContext, CheckoutPlanContext } from './checkoutPlan';
+import './plan-boxes.css';
 import { PlanMark } from './PlanBoxes';
 import { UltraIcon } from '../cl/ultra/UltraIcon';
 import { Keys, type KeysSignal } from '../mascot/Keys';
@@ -81,6 +82,7 @@ export interface CheckoutSummaryProps {
 export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLabel, interval = 'month', intervalPicker, total, signal, bubble, announceBubble = true, backHidden }) => {
     const plan = useContext(CheckoutPlanContext);
     const back = useContext(CheckoutBackContext);
+    const regular = useContext(CheckoutRegularContext);
     return (
     <aside className="ckt-summary" data-testid="checkout-summary" aria-labelledby="ckt-plan-title">
         {back && !backHidden && (
@@ -94,6 +96,7 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLab
                 <div className="ckt-price" data-testid="checkout-price">
                     {total ? formatConfirmedTotal(total, interval) : priceLabel}
                 </div>
+                {!total && regular && interval === 'month' && <div className="plan-box-regular" data-testid="checkout-regular">{regular.label} <s>{regular.price}</s></div>}
                 {total && <div className="ckt-price-sub">{formatTotalBreakdown(total)}</div>}
             </div>
         </div>

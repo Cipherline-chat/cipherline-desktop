@@ -86,7 +86,7 @@ describe('automatic update flow wiring', () => {
         const rl = block(CODE, "ipcMain.handle('app:relaunch'", '(', ')');
         expect(rl.indexOf("updateState.phase === 'ready'")).toBeGreaterThan(-1);
         expect(rl.indexOf('quitAndInstall(true, true)')).toBeGreaterThan(rl.indexOf("updateState.phase === 'ready'"));
-        expect(rl.indexOf('quitAndInstall(true, true)')).toBeLessThan(rl.indexOf('app.relaunch()'));
+        expect(rl.indexOf('quitAndInstall(true, true)')).toBeLessThan(rl.indexOf('app.relaunch('));
     });
 
     it('app.exit() skips electron-updater\'s quit hook: exactly the six known sites exist (smoke fail, 2nd-instance hand-off x2, fatal init, Next hand-over x2)', () => {

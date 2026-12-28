@@ -1,0 +1,16 @@
+/* The trial prompt while Ultra is on sale: Ultra's box on top, Pro as one row under it.
+   Has to fit the 1000x720 minimum window without scrolling. */
+.trial-offer { display: flex; flex-direction: column; gap: 10px; padding: 14px 22px 12px; }
+.trial-offer .trial-offer-title { margin: 0; font: 600 22px/1.2 var(--cl-font-display); color: var(--cl-text); text-align: center; }
+.trial-offer-ultra .plan-boxes { grid-template-columns: 1fr; }
+.trial-offer-ultra .plan-box { gap: 10px; padding: 14px 16px; }
+.trial-offer-ultra .plan-box-head { justify-content: center; }
+.trial-offer-ultra .plan-box-intro { text-align: center; }
+.trial-offer-ultra .plan-box .plan-box-perks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.trial-offer-pro { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 16px; background: var(--cl-surface); }
+.trial-offer-pro-words { flex: 1; min-width: 0; }
+.trial-offer-pro-name { font-size: 14px; font-weight: 800; color: var(--cl-text); }
+.trial-offer-pro-name span { color: var(--cl-lume-text, var(--cl-lume)); margin-left: 4px; white-space: nowrap; }
+.trial-offer-pro-detail { font-size: 12px; line-height: 1.35; color: var(--cl-muted); }
+.trial-offer .trial-offer-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--cl-muted); text-align: center; }
+.trial-offer .trial-offer-foot { margin: 0; font-size: 12px; line-height: 1.4; color: var(--cl-faint); text-align: center; }

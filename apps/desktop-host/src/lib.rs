@@ -15,6 +15,8 @@
 
 pub mod keystore;
 pub mod electron_idb;
+pub mod leveldb_files;
+pub mod store_safety;
 pub mod restore;
 pub mod spell;
 pub mod overlay_glyphs;

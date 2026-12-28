@@ -64,7 +64,7 @@ describe('crash-vs-quit wiring in main.ts', () => {
     it('OS session end, OS shutdown and relaunch are quits', () => {
         expect(CODE).toContain("mainWindow.on('session-end', () => beginQuit('session-end'));");
         expect(CODE).toContain("powerMonitor.on('shutdown', () => beginQuit('os-shutdown'));");
-        expect(block(CODE, "ipcMain.handle('app:relaunch'", '(', ')')).toMatch(/beginQuit\('relaunch'\);\s*app\.relaunch\(\);/);
+        expect(block(CODE, "ipcMain.handle('app:relaunch'", '(', ')')).toMatch(/beginQuit\('relaunch'\);\s*app\.relaunch\(relaunchOptions\(/);
     });
 
     it('the marker is taken over only after the port is won — never before the second-instance hand-off', () => {

@@ -66,6 +66,8 @@ export interface BackupShrinkWarning {
     nextConversations: number;
     title: string;
     message: string;
+    /** The backup may hold what this device lost (backupLossGuard.ts), rather than just more. */
+    lost?: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

@@ -238,7 +238,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
                                 <div className="px-4 pt-3 pb-2 border-b border-cl-border/30">
                                     <p className="text-[11px] font-semibold text-cl-muted">{t('Storage Tiers')}</p>
                                     <p className="text-[10px] text-cl-faint mt-0.5">
-                                        {(isFlat ? t('The server owner is on the Free plan, so this server has a flat 100 MB of saved storage. With Cipherline Pro the owner\'s limit grows as the server gains members:') : t('Quota grows automatically as your server gains members.'))}
+                                        {(isFlat ? t('The server owner is on the Free plan, so this server has a flat 100 MB of saved storage. With Cipherline Ultra or Pro the owner\'s limit grows as the server gains members:') : t('Quota grows automatically as your server gains members.'))}
                                     </p>
                                 </div>
 

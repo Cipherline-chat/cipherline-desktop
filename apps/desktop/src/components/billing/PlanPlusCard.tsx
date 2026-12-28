@@ -11,6 +11,8 @@ import { useToast } from '../../contexts/ToastContext';
 import { ClButton } from '../cl';
 import { PlanMark } from './PlanBoxes';
 import { canBuyUltra } from './planOffer';
+import { regularPrice, REGULAR_ULTRA_MINOR } from './planBoxCopy';
+import './plan-boxes.css';
 import { RenewalConsent } from './RenewalConsent';
 import { formatSwitchDate } from './planInterval';
 import { PLUS_MORE_COMING_MESSAGE, PLUS_PERK_MESSAGES } from './plusCopy';
@@ -34,6 +36,8 @@ export const PlanPlusCard: React.FC = () => {
     const canBuy = canBuyUltra(status);
     const giftLive = !!status.gift_pro_until && new Date(status.gift_pro_until).getTime() > Date.now();
     const price = plus && typeof plus.price_minor === 'number' ? formatPlanPrice(plus.price_minor, plus.currency) : null;
+    const regular = plus && typeof plus.price_minor === 'number'
+        ? regularPrice({ amount: plus.price_minor, currency: plus.currency ?? 'usd', founder: plus.founder }, REGULAR_ULTRA_MINOR) : undefined;
     const yearPrice = plus && typeof plus.year_price_minor === 'number'
         ? formatPlanPrice(plus.year_price_minor, plus.currency, { period: 'yr' }) : null;
     /** "$59.99/yr + tax" for the switch being confirmed. */
@@ -88,6 +92,7 @@ export const PlanPlusCard: React.FC = () => {
                     <div className="flex items-center gap-2 text-[13px] font-bold text-cl-text">
                         {plus?.founder && <span className="sd-chip">{t('Founding price')}</span>}
                         <span data-testid="plan-plus-price">{price}</span>
+                        {regular && <span className="plan-box-regular" data-testid="plan-plus-regular">{regular.label} <s>{regular.price}</s></span>}
                         {yearPrice && <span data-testid="plan-plus-year-price" style={{ color: 'var(--cl-muted)' }}>{t('or {price}', { price: yearPrice })}</span>}
                     </div>
                 )}

@@ -26,6 +26,8 @@ export interface PlanBox {
     yearly?: string;
     /** "Founding price" */
     tag?: string;
+    /** The regular price a founding price undercuts, shown crossed out: "Regular price $9.99/mo". */
+    regular?: { label: string; price: string };
     /** "Everything in Pro, and:" */
     intro?: string;
     perks: ReadonlyArray<PlanPerk>;
@@ -44,6 +46,7 @@ export const PlanBoxes: React.FC<{ boxes: ReadonlyArray<PlanBox> }> = ({ boxes }
                     <div className="plan-box-title">
                         <h4>{box.name}</h4>
                         <div className="plan-box-price">{box.price}</div>
+                        {box.regular && <div className="plan-box-regular" data-testid={`plan-regular-${box.plan}`}>{box.regular.label} <s>{box.regular.price}</s></div>}
                         {box.yearly && <div className="plan-box-yearly" data-testid={`plan-box-yearly-${box.plan}`}>{box.yearly}</div>}
                         {box.tag && <span className="plan-box-tag">{box.tag}</span>}
                     </div>

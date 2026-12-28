@@ -40,8 +40,8 @@ export const ShrinkBackupModal: React.FC<{
             />
             <DialogBody>
                 <DialogCopy>{warning?.message}</DialogCopy>
-                <DialogCopy>
-                    {t('If your history should be on this device, keep the existing backup and restart Cipherline.')}</DialogCopy>
+                {!warning?.lost && <DialogCopy>
+                    {t('If your history should be on this device, keep the existing backup and restart Cipherline.')}</DialogCopy>}
             </DialogBody>
             <DialogFooter hint={<><ShieldCheck size={13} aria-hidden /> {' '}{t('Keeping is safe')}</>}>
                 <ClButton variant="ghost" size="sm" onClick={() => onDecide(true)}>{t('Replace anyway')}</ClButton>

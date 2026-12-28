@@ -20,14 +20,18 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### What's new
 
+- **Your messages are safer.** A damaged message store is repaired or restored instead of opening empty.
+- **Ultra.** When your trial ends you can pick Ultra or Pro.
 - **Buttons work in bot chats.** Buttons, menus and slash commands now work in a bot's direct messages.
 - **Boost any server.** Every member can boost, and you can cancel some boosts instead of all.
 - **Copy a user ID.** Right-click yourself or anyone to copy their ID.
 - **Clearer app warnings.** An app nobody has reviewed shows a warning icon.
-- **Fewer crashes.** App cards no longer crash the app when apps close under them.
 
 ### Changes
 
+- The message store is checked at every start and kept in a safe copy; after a loss, automatic backups do not replace the older backup.
+- Ultra is shown first wherever Pro is offered, including when a trial ends.
+- Webhook posts show in history again, private forms can be set up with a bot as a reader, and the unread button stays under full-screen apps.
 - Bot direct messages support buttons, menus and slash commands, and show a bot's edits and deletes.
 - Any member of a server can boost it, and the boost button is always there.
 - Boosts can be cancelled one at a time.

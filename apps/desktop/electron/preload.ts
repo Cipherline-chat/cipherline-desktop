@@ -990,6 +990,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
         },
     },
 
+    // The safe copy of the message store (electron/store-safety.ts; page side: src/utils/storeSafety.ts).
+    storeSafety: {
+        info: (): Promise<unknown> => ipcRenderer.invoke('store-safety:info'),
+        opened: (created: boolean): Promise<unknown> => ipcRenderer.invoke('store-safety:opened', created === true),
+        loaded: (report: { status: string; records: number }): Promise<unknown> => ipcRenderer.invoke('store-safety:loaded', report),
+        retry: (): Promise<unknown> => ipcRenderer.invoke('store-safety:retry'),
+        accept: (): Promise<unknown> => ipcRenderer.invoke('store-safety:accept'),
+        seenNotice: (): Promise<unknown> => ipcRenderer.invoke('store-safety:seen-notice'),
+        releaseHold: (): Promise<unknown> => ipcRenderer.invoke('store-safety:release-hold'),
+        forget: (): Promise<unknown> => ipcRenderer.invoke('store-safety:forget'),
+        showFolder: (): Promise<unknown> => ipcRenderer.invoke('store-safety:show-folder'),
+    },
+
     // Fetch a remote URL through the main process, bypassing renderer CORS/hotlink restrictions.
     // Returns { b64: string, mimeType: string }.
     fetchBinary: (url: string): Promise<{ b64: string; mimeType: string }> =>

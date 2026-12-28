@@ -614,6 +614,18 @@ function startFrameMeter(ms) {
       onStatus: (cb) => listen('cl:storage-status', (e) => { if (e && typeof e.reachable === 'boolean') cb(e); }),
       onMoveAborted: (cb) => listen('cl:storage-move-aborted', () => cb()),
     },
+    // The safe copy of the message store (src/store_safety_host.rs; page side: src/utils/storeSafety.ts).
+    storeSafety: {
+      info: () => host('storeSafetyInfo'),
+      opened: (created) => host('storeSafetyOpened', created === true),
+      loaded: (report) => host('storeSafetyLoaded', { status: String(report && report.status), records: Number(report && report.records) }),
+      retry: () => host('storeSafetyRetry'),
+      accept: () => host('storeSafetyAccept'),
+      seenNotice: () => host('storeSafetySeenNotice'),
+      releaseHold: () => host('storeSafetyReleaseHold'),
+      forget: () => host('storeSafetyForget'),
+      showFolder: () => host('storeSafetyShowFolder'),
+    },
     openExternal: (url) => host('openExternal', String(url)),
     paypalApprove: (url) => host('paypalApprove', String(url)),
     payRedirectWait: () => host('payRedirectWait'),
@@ -1324,6 +1336,7 @@ function startFrameMeter(ms) {
   Object.defineProperty(window, 'audioEngine', { configurable: false, writable: false, value: audioEngine });
 
   if (HOST_PLATFORM.platform !== 'windows') delete api.storageLocation; // see storageLocation above
+  if (HOST_PLATFORM.platform !== 'windows') delete api.storeSafety; // no store on disk to guard, see src/store_safety_host.rs
 
   const missing = new Set();
   let flush = null;

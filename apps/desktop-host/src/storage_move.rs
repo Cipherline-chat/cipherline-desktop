@@ -191,7 +191,7 @@ fn copy_file_hashed(src: &Path, dst: &Path, on_bytes: &mut dyn FnMut(u64), cance
     Ok(hex(&h.finalize()))
 }
 
-fn rm_rf(p: &Path) -> std::io::Result<()> {
+pub(crate) fn rm_rf(p: &Path) -> std::io::Result<()> {
     let md = match std::fs::symlink_metadata(p) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -470,6 +470,10 @@ mod tests {
             std::fs::write(boot.join("host.log"), b"log").unwrap();
             std::fs::create_dir_all(boot.join("backup-staging")).unwrap();
             std::fs::write(boot.join("backup-staging/x"), b"spool").unwrap();
+            let safety = boot.join("store-safety/http_127.0.0.1_42937");
+            std::fs::create_dir_all(safety.join("g1/good")).unwrap();
+            std::fs::write(safety.join("g1/good/CURRENT"), b"x").unwrap();
+            std::fs::write(safety.join("state.json"), b"{}").unwrap();
             T { root, boot }
         }
         fn chosen(&self) -> PathBuf {
@@ -530,6 +534,9 @@ mod tests {
         assert!(!chosen.join("WebView2/EBWebView/Default/Cache").exists());
         assert!(!chosen.join("WebView2/EBWebView/lockfile").exists());
         assert!(!chosen.join("backup-staging").exists() && !chosen.join("host.log").exists());
+        // of the safe copies (store_safety.rs) only what is known goes along, not the copies
+        let safety = chosen.join("store-safety/http_127.0.0.1_42937");
+        assert!(safety.join("state.json").exists() && !safety.join("g1").exists());
         // the default folder keeps only the pointer and this machine's own files
         let mut left: Vec<String> = std::fs::read_dir(&t.boot).unwrap().flatten().map(|d| d.file_name().to_string_lossy().into_owned()).collect();
         left.sort();
@@ -689,8 +696,8 @@ mod tests {
     fn set_aside_locate_measure() {
         let t = T::new("aside");
         let (bytes, files) = measure_store(&t.boot).unwrap();
-        assert_eq!(files, 3); // vault, key, history log
-        assert_eq!(bytes, 11 + 40 + 3 * CHUNK as u64 + 17);
+        assert_eq!(files, 4); // vault, key, history log, what is known about a loss
+        assert_eq!(bytes, 11 + 40 + 3 * CHUNK as u64 + 17 + 2);
         let aside = set_aside_bootstrap_profile(&t.boot, 42).unwrap().unwrap();
         assert!(aside.join("secure-store.json").exists() && t.boot.join("host.log").exists());
         assert_eq!(set_aside_bootstrap_profile(&t.boot, 43).unwrap(), None);

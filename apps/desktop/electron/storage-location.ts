@@ -52,6 +52,16 @@ const SKIP_TOP_LEVEL = new Set([
     'backup-staging',
 ]);
 
+/**
+ * The safe copies of the message store stay behind too: they are hard links, so
+ * a move would write every message file twice, and the first start from the new
+ * folder makes a new copy. What is known about a loss (store-safety.ts) goes along.
+ */
+export function isSafetyCopy(rel: string): boolean {
+    const parts = rel.split(/[\\/]/);
+    return parts[0] === 'store-safety' && parts.length >= 3 && parts[2] !== 'state.json';
+}
+
 /** True when a top-level entry of a profile folder is left behind by a move. */
 export function isSkippedProfileEntry(name: string): boolean {
     return SKIP_TOP_LEVEL.has(name) || isBootstrapEntry(name) || name === MARKER_FILE;

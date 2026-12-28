@@ -4,7 +4,8 @@
  *
  * Who: a live, internal Pro trial (isTrialBannerEligible: raw status 'trial',
  * server verdict 'active', never a comp) with no paid subscription behind it.
- * Already-paying users, comps and free users whose trial is over never see it.
+ * Already-paying users and comps never see it. A free user sees it ONCE more in
+ * the week after the trial runs out ('ended', owner 2026-12-28), then never.
  *
  * When: the last 3 days. It appears at most TWICE per trial and never twice on
  * the same calendar day: once when the trial enters its last 3 days ('early'),
@@ -53,12 +54,16 @@ export interface TrialPromptStatus {
 /** The window the prompt opens in. */
 export const TRIAL_PROMPT_WINDOW_DAYS = 3;
 
-export type TrialPromptStage = 'early' | 'last';
+export type TrialPromptStage = 'early' | 'last' | 'ended';
+
+/** How long after the trial runs out the one 'ended' appearance is still due. */
+export const TRIAL_ENDED_PROMPT_DAYS = 7;
 
 /** What has been shown on this device: stage -> local day (YYYY-MM-DD). */
 export interface TrialPromptRecord {
     early?: string;
     last?: string;
+    ended?: string;
 }
 
 /** secureLocalStore key, per account (classified in services/backupRegistry.ts). */
@@ -80,6 +85,7 @@ export function parseTrialPromptRecord(raw: string | null | undefined): TrialPro
         const out: TrialPromptRecord = {};
         if (typeof o.early === 'string') out.early = o.early;
         if (typeof o.last === 'string') out.last = o.last;
+        if (typeof o.ended === 'string') out.ended = o.ended;
         return out;
     } catch {
         return {};
@@ -94,8 +100,17 @@ export function trialPromptAudience(s: TrialPromptStatus | null | undefined): bo
     return true;
 }
 
+/** A trial that ran out in the last week, on an account that never subscribed. */
+export function trialJustEnded(s: TrialPromptStatus | null | undefined, now: Date = new Date()): boolean {
+    if (!s || s.is_comp === true || s.has_subscription === true || (s as { gift_pro_until?: string | null }).gift_pro_until) return false;
+    if (s.subscription_status !== 'trial' || s.effective_status !== 'expired' || !s.trial_ends_at) return false;
+    const since = now.getTime() - new Date(s.trial_ends_at).getTime();
+    return since >= 0 && since <= TRIAL_ENDED_PROMPT_DAYS * 86_400_000;
+}
+
 /** Which stage the trial is in now, or null outside the window. */
-export function trialPromptStage(s: TrialPromptStatus | null | undefined): TrialPromptStage | null {
+export function trialPromptStage(s: TrialPromptStatus | null | undefined, now: Date = new Date()): TrialPromptStage | null {
+    if (trialJustEnded(s, now)) return 'ended';
     if (!trialPromptAudience(s)) return null;
     const days = s!.trial_days_left;
     if (!Number.isFinite(days) || days > TRIAL_PROMPT_WINDOW_DAYS) return null;
@@ -118,7 +133,7 @@ export function trialPromptToShow(input: {
     const stage = trialPromptStage(input.status);
     if (!stage) return null;
     const { record, today } = input;
-    if (record.early === today || record.last === today) return null;   // once per day
+    if (record.early === today || record.last === today || record.ended === today) return null;   // once per day
     if (record[stage]) return null;                                     // once per stage
     return stage;
 }
@@ -192,20 +207,24 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
     const bare = formatPlanPrice(s.plan_amount, s.plan_currency, { period: null, tax: false });
     const perMonth = formatPlanPrice(s.plan_amount, s.plan_currency, { period: 'mo', tax: false });
     const yearly = yearlyUpsellLabel(s);
+    const ended = trialJustEnded(s, now);
     const common = {
         yearlyNote: yearly ? `Prefer yearly? ${yearly}.` : null,
         eyebrow: t('{days, plural, one {Pro trial · last day} other {Pro trial · # days left}}', { days }),
         title: t('Your Pro trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
         priceAmount: bare,
         priceSuffix: '/mo + tax',
+        ...(ended ? { eyebrow: t('Pro trial ended'), title: t('Your Pro trial has ended') } : {}),
         secondaryLabel: 'Maybe later',
-        footnote: 'If you do nothing you move to the free plan: messages, audio calls and encrypted backups keep working.',
+        footnote: ended
+            ? 'You are on the free plan now: messages, audio calls and encrypted backups keep working.'
+            : 'If you do nothing you move to the free plan: messages, audio calls and encrypted backups keep working.',
     };
     if (founderOpen) {
         return {
             ...common,
             variant: 'founder',
-            eyebrow: t('Founding offer · trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
+            eyebrow: ended ? common.eyebrow : t('Founding offer · trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
             headline: founderHeadline(s),
             qualifier: 'for as long as you stay subscribed',
             wasPrice: regularPriceAfterFoundersLabel({ period: null, tax: false }),

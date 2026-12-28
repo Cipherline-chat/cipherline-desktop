@@ -27,20 +27,20 @@ const MAX_ROWS: usize = 20_000;
 
 type R<T> = Result<T, String>;
 
-fn bad(what: &str) -> String {
+pub(crate) fn bad(what: &str) -> String {
     format!("idb: {what}")
 }
 
-struct Cur<'a> {
+pub(crate) struct Cur<'a> {
     b: &'a [u8],
-    p: usize,
+    pub(crate) p: usize,
 }
 
 impl<'a> Cur<'a> {
-    fn new(b: &'a [u8]) -> Self {
+    pub(crate) fn new(b: &'a [u8]) -> Self {
         Cur { b, p: 0 }
     }
-    fn done(&self) -> bool {
+    pub(crate) fn done(&self) -> bool {
         self.p >= self.b.len()
     }
     fn u8(&mut self) -> R<u8> {
@@ -51,13 +51,13 @@ impl<'a> Cur<'a> {
     fn peek(&self) -> Option<u8> {
         self.b.get(self.p).copied()
     }
-    fn take(&mut self, n: usize) -> R<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> R<&'a [u8]> {
         let end = self.p.checked_add(n).filter(|e| *e <= self.b.len()).ok_or_else(|| bad("truncated"))?;
         let s = &self.b[self.p..end];
         self.p = end;
         Ok(s)
     }
-    fn varint(&mut self) -> R<u64> {
+    pub(crate) fn varint(&mut self) -> R<u64> {
         let mut v = 0u64;
         for shift in (0..64).step_by(7) {
             let c = self.u8()?;
@@ -68,7 +68,7 @@ impl<'a> Cur<'a> {
         }
         Err(bad("varint"))
     }
-    fn len(&mut self) -> R<usize> {
+    pub(crate) fn len(&mut self) -> R<usize> {
         usize::try_from(self.varint()?).map_err(|_| bad("length"))
     }
     /// IndexedDB `StringWithLength`: a count of UTF-16 units, then UTF-16BE.
@@ -84,7 +84,7 @@ fn utf16be(b: &[u8]) -> R<String> {
 }
 
 /// Raw Snappy (the block format LevelDB and Chromium use).
-fn unsnappy(src: &[u8]) -> R<Vec<u8>> {
+pub(crate) fn unsnappy(src: &[u8]) -> R<Vec<u8>> {
     let mut c = Cur::new(src);
     let want = c.len()?;
     if want > MAX_UNCOMPRESSED {
@@ -145,7 +145,7 @@ fn table_block(file: &[u8], handle: &mut Cur) -> R<Vec<u8>> {
     }
 }
 
-fn block_entries(block: &[u8], mut f: impl FnMut(&[u8], &[u8]) -> R<()>) -> R<()> {
+pub(crate) fn block_entries(block: &[u8], mut f: impl FnMut(&[u8], &[u8]) -> R<()>) -> R<()> {
     let n = block.len();
     if n < 4 {
         return Err(bad("block size"));

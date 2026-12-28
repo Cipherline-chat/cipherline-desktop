@@ -21,7 +21,7 @@ import { type PaymentMethodView, type InvoiceView } from '@cipherline/shared';
 import { API_BASE } from '../../constants';
 import { writeToClipboard } from '../../utils/clipboard';
 import { motion } from 'framer-motion';
-import { formatBillingDateOr, cancellationKeepProSentence, formatPlanPrice, founderPanel, founderCancelPrompt } from '@cipherline/shared';
+import { formatBillingDateOr, cancellationKeepProSentence, formatPlanPrice, founderPanel, founderCancelPrompt, founderOfferApplies } from '@cipherline/shared';
 import { nudges } from '../../utils/firstWeekNudgeStore';
 import { useOwnedServersOverFreeStorage } from '../../hooks/useServerStorageStatus';
 import { CancelServerStorageNotice } from './CancelServerStorageNotice';
@@ -441,7 +441,7 @@ export const BillingTab: React.FC = () => {
                             {isExpired && (hadPro
                                 ? <>{t('Your Pro subscription ended')}{' '}{status.current_period_end ? <>{t('on {current_period_end}', { current_period_end: formatDate(status.current_period_end) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working; video, screen share and big uploads are paused until you resubscribe, and servers you own keep a flat 100 MB of saved storage.')}</>
                                 : <>{t('Your trial ended')}{' '}{status.trial_ends_at ? <>{t('on {trial_ends_at}', { trial_ends_at: formatDate(status.trial_ends_at) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working.')}</>)}
-                            {(status.subscription_status !== 'active' && !trialLive && !giftLive && status.subscription_status !== 'canceled_pending' && !isPastDue && !isExpired) && <>{t('Messaging & audio calls are free. Pro adds video, 2 GB uploads, bigger server storage & custom #0001 tags.')}</>}
+                            {(status.subscription_status !== 'active' && !trialLive && !giftLive && status.subscription_status !== 'canceled_pending' && !isPastDue && !isExpired) && <>{t('Messaging & audio calls are free. Ultra and Pro add video, 2 GB uploads, bigger server storage & custom #0001 tags.')}</>}
                         </div>
                     </div>
                 </div>
@@ -453,7 +453,7 @@ export const BillingTab: React.FC = () => {
                     <div className="mt-3 mb-1">
                         <PlanBoxes boxes={planBoxes({
                             plus: { amount: ultraPrice, currency: status.plus?.currency ?? status.plan_currency ?? 'usd', founder: status.plus?.founder, year: status.plus?.year_price_minor },
-                            pro: { amount: status.plan_amount ?? 0, currency: status.plan_currency ?? 'usd', year: status.intervals_available?.includes('year') ? status.plan_prices?.year?.amount : null },
+                            pro: { amount: status.plan_amount ?? 0, currency: status.plan_currency ?? 'usd', founder: founderOfferApplies(status.founder), year: status.intervals_available?.includes('year') ? status.plan_prices?.year?.amount : null },
                         }, openInAppCheckout)} />
                     </div>
                 )}

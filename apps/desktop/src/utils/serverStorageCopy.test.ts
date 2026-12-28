@@ -73,7 +73,7 @@ describe('serverStorageCopy', () => {
     });
 
     it('near-limit warning follows the plan', () => {
-        expect(nearLimitMessage('flat25')).toMatch(/owner can upgrade to Pro/);
+        expect(nearLimitMessage('flat25')).toMatch(/owner can upgrade to Ultra or Pro/);
         expect(nearLimitMessage('ladder')).toMatch(/member count/);
     });
 });

@@ -158,7 +158,7 @@ export const GiftsSection: React.FC = () => {
                 <div>
                     <h3 style={{ margin: 0 }}>{i18n.t('Gifts')}</h3>
                     <p className="sd-sub" style={{ margin: 0 }}>
-                        {i18n.t('Give a friend 1 or 12 months of Cipherline Pro. One payment, nothing renews.')}</p>
+                        {i18n.t('Give a friend 1 or 12 months of Cipherline Ultra or Pro. One payment, nothing renews.')}</p>
                 </div>
                 {buyable && (
                     <div className="gft-sec-cta">

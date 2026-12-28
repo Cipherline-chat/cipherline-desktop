@@ -33,6 +33,7 @@ export function bridgeError(e: unknown): unknown {
         if (e.code === 'MINIAPP_INBOX_NOT_READY') return new MiniappError('MINIAPP_INBOX_NOT_READY', 'nobody has set the form up yet');
         if (e.code === 'MINIAPP_TOO_LARGE') return new MiniappError('MINIAPP_TOO_LARGE', 'too large');
         if (e.code === 'MINIAPP_NO_KEY') return new MiniappError('MINIAPP_OFFLINE', 'this channel\'s key has not arrived yet');
+        if (e.code === 'MINIAPP_INBOX_CHAIN') return new MiniappError('MINIAPP_INTERNAL', 'the list of people who can read this form did not check out');
         return new MiniappError('MINIAPP_INTERNAL', e.code);
     }
     return e;

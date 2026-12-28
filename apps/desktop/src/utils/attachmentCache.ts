@@ -29,6 +29,7 @@
 
 import { wrapBlob, unwrapBlob, getBlobCacheKey } from './blobCacheKey';
 import { withSniffedImageType } from './imageSniff';
+import { storeMayOpen, storeOpened, storeSafetyBridge, type StoreSafetyBridge } from './storeSafety';
 
 const DB_NAME = 'cipherline';
 const STORE = 'attachments_enc';
@@ -74,10 +75,32 @@ export function dropDbConnection(): void {
  * Open (and upgrade) the shared `cipherline` IndexedDB. Exported so
  * `secureLocalStore` can transact against the `kv_enc` store using the same
  * connection + schema version — keeping all object-store creation in one place.
+ *
+ * On the desktop every open is checked with the host first (utils/storeSafety.ts):
+ * a store the engine emptied must not pass for a new one.
  */
 export function openDb(): Promise<IDBDatabase> {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
+    const safety = storeSafetyBridge();
+    dbPromise = safety ? openChecked(safety) : openRaw();
+    return dbPromise;
+}
+
+async function openChecked(safety: StoreSafetyBridge): Promise<IDBDatabase> {
+    try {
+        await storeMayOpen(safety);
+        let created = false;
+        const db = await openRaw(() => { created = true; });
+        try { await storeOpened(safety, created); } catch (e) { db.close(); throw e; }
+        return db;
+    } catch (e) {
+        dbPromise = null;
+        throw e;
+    }
+}
+
+function openRaw(onCreated?: () => void): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') {
             reject(new Error('IndexedDB unavailable in this environment'));
             return;
@@ -86,6 +109,7 @@ export function openDb(): Promise<IDBDatabase> {
         req.onupgradeneeded = (ev) => {
             const db = req.result;
             const from = (ev as IDBVersionChangeEvent).oldVersion;
+            if (from === 0) onCreated?.();
             // v3 → v4: drop the two blob caches, whose records were wrapped
             // under the old master key and can no longer be opened. Deleting
             // and recreating inside onupgradeneeded is atomic with the version
@@ -109,7 +133,6 @@ export function openDb(): Promise<IDBDatabase> {
         };
         req.onerror = () => { dbPromise = null; reject(req.error); };
     });
-    return dbPromise;
 }
 
 function run<T>(storeName: string, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

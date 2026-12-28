@@ -20,7 +20,7 @@ export interface BackupNudge {
 export type BackupDestIssue = 'drive' | 'local';
 
 /** Why automatic backups aren't running, as recorded by useBackupAutoSchedule. */
-export type BackupBlockedReason = 'no-passphrase' | 'last-run-failed';
+export type BackupBlockedReason = 'no-passphrase' | 'last-run-failed' | 'may-hold-lost';
 
 const BACKUP_BODY =
     msg("Your history only exists on this device. If you lose it it's gone — by design, nobody can recover it for you.");
@@ -46,6 +46,12 @@ export function computeBackupNudge(
     opts: { configured?: boolean; blocked?: BackupBlockedReason | null; issue?: BackupDestIssue | null; now?: number } = {},
 ): BackupNudge | null {
     const { configured = false, blocked = null, issue = null, now = Date.now() } = opts;
+
+    // This device lost history and the backup may still have it, so automatic
+    // backups wait (services/backupLossGuard.ts). First: a restore fixes it for good.
+    if (blocked === 'may-hold-lost') {
+        return { critical: true, chip: t('Action needed'), title: t('Your backup may have messages this device lost'), body: t('Automatic backups wait so they don’t replace it. Open Storage and restore it, or back up now if you don’t need it.'), cta: t('Open backups') };
+    }
 
     // A destination that cannot work until the user acts (Drive sign-in gone, saved
     // folder not allowed on this install). Without this the scheduler failed in

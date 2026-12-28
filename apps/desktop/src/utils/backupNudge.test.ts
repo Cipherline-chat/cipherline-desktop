@@ -35,6 +35,14 @@ describe('computeBackupNudge', () => {
         });
     });
 
+    it('asks to restore when the backup may have what this device lost, however new it is', () => {
+        for (const last of [null, daysAgo(0), daysAgo(40)]) {
+            const n = computeBackupNudge(last, { configured: true, blocked: 'may-hold-lost', now: NOW });
+            expect(n?.critical).toBe(true);
+            expect(n?.body).toMatch(/restore it/);
+        }
+    });
+
     describe('a backup exists', () => {
         it('says nothing at all when the last backup is recent', () => {
             expect(computeBackupNudge(daysAgo(0), { configured: true, now: NOW })).toBeNull();

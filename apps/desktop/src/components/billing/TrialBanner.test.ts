@@ -69,11 +69,18 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe('TrialBanner: trial ending', () => {
+    it('shows no single price once Ultra is on sale: Upgrade opens both plans', () => {
+        sub.status = trial({ plus: { price_minor: 499, currency: 'usd', founder: true, can_switch: false } });
+        render();
+        expect(q('[data-action="price"]')).toBeNull();
+        expect(q('[data-action="upgrade"] button')?.textContent).toBe('Upgrade');
+    });
+
     it('shows in the last 3 days with the new copy, the price, and Upgrade as the primary action', () => {
         render();
         expect(q('.cl-banner')).not.toBeNull();
         expect(q('.cl-banner__title')?.textContent).toBe('3 days left in your trial');
-        expect(q('.cl-banner__desc')?.textContent).toContain('Keep video, screen share and 2 GB uploads with Pro');
+        expect(q('.cl-banner__desc')?.textContent).toContain('Keep video, screen share and 2 GB uploads with Ultra or Pro');
         expect(q('[data-action="price"]')?.textContent).toMatch(/\$2\.50\/mo \+ tax/);
         expect(q('[data-action="upgrade"] button')?.textContent).toBe('Upgrade');
         // The price is secondary text, not crammed into the button.

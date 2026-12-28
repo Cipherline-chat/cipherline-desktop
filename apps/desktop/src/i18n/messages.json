@@ -6172,6 +6172,11 @@
    "src/utils/backupNudge.ts"
   ]
  },
+ "Automatic backups wait so they don’t replace it. Open Storage and restore it, or back up now if you don’t need it.": {
+  "files": [
+   "src/utils/backupNudge.ts"
+  ]
+ },
  "Automatic lockdown length": {
   "files": [
    "src/components/server/auditLog.ts"
@@ -9138,7 +9143,7 @@
    "src/components/server/audit/LogsPanels.tsx"
   ]
  },
- "Changing your #number is a Pro feature": {
+ "Changing your #number is an Ultra or Pro feature": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -10289,6 +10294,11 @@
  "Cipherline couldn’t count the messages in these channels right now. Every message in them will be deleted.": {
   "files": [
    "src/components/mcp/AiChangeReview.tsx"
+  ]
+ },
+ "Cipherline couldn’t open your messages and settings, and has no safe copy that works. Nothing more was deleted, and your other devices aren’t affected.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Cipherline couldn’t open your wallet": {
@@ -11694,7 +11704,8 @@
  },
  "Copy User ID": {
   "files": [
-   "src/components/server/ServerContextPanel.tsx"
+   "src/components/call/PopoverMenu.tsx",
+   "src/components/copyUserId.tsx"
   ]
  },
  "Copy a channel or category’s permissions first": {
@@ -13407,6 +13418,11 @@
  "Couldn’t save it. Pick again": {
   "files": [
    "src/components/onboarding/steps/pinEntry.ts"
+  ]
+ },
+ "Couldn’t save that choice. Make sure your disk has free space, then try again.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Couldn’t save that recording. Try recording it again.": {
@@ -17790,6 +17806,11 @@
    "src/components/billing/CheckoutLayout.tsx"
   ]
  },
+ "Everything up to {when} is here. Messages from after that may be missing on this device.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
  "Everything you and <strong>{remoteUsername}</strong> send is locked with keys that belong only to the two of you. A verification code is a short fingerprint of those keys.": {
   "files": [
    "src/components/SafetyVerificationModal.tsx"
@@ -19279,6 +19300,11 @@
    "src/components/billing/planBoxCopy.ts"
   ]
  },
+ "Founding price: yours for as long as you stay subscribed.": {
+  "files": [
+   "src/components/billing/TrialEndingPrompt.tsx"
+  ]
+ },
  "Four rising notes": {
   "files": [
    "src/utils/entranceSounds.ts"
@@ -19940,6 +19966,7 @@
  },
  "Get Pro": {
   "files": [
+   "src/components/billing/TrialEndingPrompt.tsx",
    "src/components/billing/planBoxCopy.ts"
   ]
  },
@@ -20072,7 +20099,7 @@
    "src/components/billing/gifts/GiftProModal.tsx"
   ]
  },
- "Give a friend 1 or 12 months of Cipherline Pro. One payment, nothing renews.": {
+ "Give a friend 1 or 12 months of Cipherline Ultra or Pro. One payment, nothing renews.": {
   "files": [
    "src/components/billing/gifts/GiftsSection.tsx"
   ]
@@ -21833,6 +21860,11 @@
  "If you continue, you’ll need to sign in, your history won’t show, and nothing you change will be saved on this device. Your stored data stays as it is for next time.": {
   "files": [
    "src/components/StorageReadFailedScreen.tsx"
+  ]
+ },
+ "If you have a newer backup, you can restore it in Settings → Storage.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
   ]
  },
  "If you keep it, it stays signed in.": {
@@ -24084,7 +24116,7 @@
    "src/components/server/discordImport/DiscordImportProgressView.tsx"
   ]
  },
- "Keep video, screen share and 2 GB uploads with Pro.": {
+ "Keep video, screen share and 2 GB uploads with Ultra or Pro.": {
   "files": [
    "src/components/billing/TrialBanner.tsx"
   ]
@@ -24158,6 +24190,11 @@
  "Kept their Discord join date ({member_since}) when this server was imported": {
   "files": [
    "src/components/server/members/MemberRow.tsx"
+  ]
+ },
+ "Kept your existing backup: it may have messages this device lost. Restore it first, or use Back up now to replace it.": {
+  "files": [
+   "src/services/backupLossGuard.ts"
   ]
  },
  "Kept your existing backup: the new one would hold far fewer conversations{detail}. Use Back up now to replace it if that’s expected.": {
@@ -27938,7 +27975,7 @@
    "src/components/ChatPane.tsx"
   ]
  },
- "Messaging & audio calls are free. Pro adds video, 2 GB uploads, bigger server storage & custom #0001 tags.": {
+ "Messaging & audio calls are free. Ultra and Pro add video, 2 GB uploads, bigger server storage & custom #0001 tags.": {
   "files": [
    "src/components/billing/BillingTab.tsx"
   ]
@@ -29092,7 +29129,7 @@
    "src/utils/serverStorageCopy.ts"
   ]
  },
- "Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Pro for a limit that grows with the server.": {
+ "Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Ultra or Pro for a limit that grows with the server.": {
   "files": [
    "src/utils/serverStorageCopy.ts"
   ]
@@ -32406,6 +32443,7 @@
  },
  "OK": {
   "files": [
+   "src/components/StoreSafetyHost.tsx",
    "src/components/apps/StoreReviews.tsx"
   ]
  },
@@ -32910,7 +32948,7 @@
    "src/components/diagnostics/ReportImagePicker.tsx"
   ]
  },
- "Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can go Pro any time in Settings → Billing.": {
+ "Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can get Ultra or Pro any time in Settings → Billing.": {
   "files": [
    "src/components/onboarding/ending/endingTrial.ts"
   ]
@@ -33591,6 +33629,12 @@
  "Open at login": {
   "files": [
    "src/utils/startupSettings.ts"
+  ]
+ },
+ "Open backups": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx",
+   "src/utils/backupNudge.ts"
   ]
  },
  "Open ban sync…": {
@@ -34379,6 +34423,11 @@
   ]
  },
  "Part of what’s stored on this device couldn’t be read this time, so some older messages may be missing. Nothing was deleted, and it’s kept as it is. New messages in those chats wait on the server until it can be read. Your backups still run and keep their copy of it; Settings → Backup can remove the damaged items.": {
+  "files": [
+   "src/components/StoreLoadFailureHost.tsx"
+  ]
+ },
+ "Part of your history is damaged": {
   "files": [
    "src/components/StoreLoadFailureHost.tsx"
   ]
@@ -35523,7 +35572,7 @@
    "src/utils/discriminatorField.ts"
   ]
  },
- "Pick the number after your name (like #0042) with Cipherline Pro. It is not included in the free trial.": {
+ "Pick the number after your name (like #0042) with Cipherline Ultra or Pro. It is not included in the free trial.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -36802,6 +36851,11 @@
    "src/components/ProfileBadgeRow.tsx"
   ]
  },
+ "Pro trial ended": {
+  "files": [
+   "src/components/billing/trialEndingPromptRule.ts"
+  ]
+ },
  "Pro until {until}": {
   "files": [
    "src/components/billing/gifts/giftCopy.ts"
@@ -37157,6 +37211,11 @@
  "Puts it back in the inbox": {
   "files": [
    "src/components/modinbox/modInboxRows.ts"
+  ]
+ },
+ "Putting your data back…": {
+  "files": [
+   "src/components/StorageOpeningScreen.tsx"
   ]
  },
  "Quarantine": {
@@ -38021,6 +38080,11 @@
    "src/utils/achievements/catalog.ts"
   ]
  },
+ "Regular price": {
+  "files": [
+   "src/components/billing/planBoxCopy.ts"
+  ]
+ },
  "Reject": {
   "files": [
    "src/components/mcp/AiChangeReview.tsx"
@@ -38836,6 +38900,11 @@
    "src/components/settings/panes/CustomEntranceSound.tsx"
   ]
  },
+ "Replace a backup that may have your lost messages?": {
+  "files": [
+   "src/services/backupLossGuard.ts"
+  ]
+ },
  "Replace anyway": {
   "files": [
    "src/components/ShrinkBackupModal.tsx"
@@ -39493,7 +39562,8 @@
  },
  "Restart and try again": {
   "files": [
-   "src/components/StorageReadFailedScreen.tsx"
+   "src/components/StorageReadFailedScreen.tsx",
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Restart isn’t available in this build — download the latest version from cipherline.chat.": {
@@ -39511,12 +39581,19 @@
  "Restart now": {
   "files": [
    "src/components/StorageUnreachableHost.tsx",
+   "src/components/StoreSafetyHost.tsx",
    "src/components/settings/GamingVideoSetting.tsx"
+  ]
+ },
+ "Restart to get your data back": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
   ]
  },
  "Restarting": {
   "files": [
-   "src/components/StorageReadFailedScreen.tsx"
+   "src/components/StorageReadFailedScreen.tsx",
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Restarting…": {
@@ -41325,13 +41402,9 @@
    "src/components/call/ControlBar.tsx"
   ]
  },
- "Screen sharing is a Pro feature": {
+ "Screen sharing is an Ultra or Pro feature": {
   "files": [
-   "src/components/billing/UpgradePromptModal.tsx"
-  ]
- },
- "Screen sharing is a Pro feature — upgrade for {proPriceLabel}": {
-  "files": [
+   "src/components/billing/UpgradePromptModal.tsx",
    "src/components/call/ControlBar.tsx"
   ]
  },
@@ -41742,11 +41815,6 @@
  "Security key changed": {
   "files": [
    "src/components/apps/AppsHost.tsx"
-  ]
- },
- "See Ultra and Pro": {
-  "files": [
-   "src/components/billing/UpgradePromptModal.tsx"
   ]
  },
  "See activity counts": {
@@ -42877,7 +42945,7 @@
    "src/utils/serverStorageCopy.ts"
   ]
  },
- "Server storage limit reached ({limit}). This server's owner is on the Free plan, which includes {limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Pro for much more.": {
+ "Server storage limit reached ({limit}). This server's owner is on the Free plan, which includes {limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Ultra or Pro for much more.": {
   "files": [
    "src/utils/serverStorageCopy.ts"
   ]
@@ -43345,7 +43413,7 @@
    "src/components/profile/ProfileShareDialog.tsx"
   ]
  },
- "Share your screen in calls with Cipherline Pro. Audio calls are always free.": {
+ "Share your screen in calls with Cipherline Ultra or Pro. Audio calls are always free.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -43848,6 +43916,11 @@
    "src/components/server/HiddenByRule.tsx"
   ]
  },
+ "Show the kept files": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
  "Show the leaderboard": {
   "files": [
    "src/components/server/settingsSearch.ts"
@@ -44146,6 +44219,11 @@
    "src/components/AuthScreen.tsx"
   ]
  },
+ "Sign in and restore a backup": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
  "Sign in failed.": {
   "files": [
    "src/components/AuthScreen.tsx"
@@ -44215,6 +44293,11 @@
  "Sign in with your phone": {
   "files": [
    "src/components/AuthScreen.tsx"
+  ]
+ },
+ "Sign in without it": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Sign out": {
@@ -44689,6 +44772,11 @@
    "src/components/HistoryGapRow.tsx"
   ]
  },
+ "Some new messages may be missing": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
  "Some of this can’t be applied.": {
   "files": [
    "src/utils/blueprint/blueprintFailure.ts"
@@ -44700,6 +44788,11 @@
   ]
  },
  "Some older history couldn’t be read": {
+  "files": [
+   "src/components/StoreLoadFailureHost.tsx"
+  ]
+ },
+ "Some older messages stored on this device can’t be read anymore. New messages are saved as usual. If you have a backup, restoring it can bring them back.": {
   "files": [
    "src/components/StoreLoadFailureHost.tsx"
   ]
@@ -45463,7 +45556,7 @@
    "src/components/server/community/ActivityPanel.tsx"
   ]
  },
- "Start face-to-face calls with Cipherline Pro. Voice calls are always free.": {
+ "Start face-to-face calls with Cipherline Ultra or Pro. Voice calls are always free.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -48531,6 +48624,41 @@
    "src/components/server/webhooks/WebhooksPanel.tsx"
   ]
  },
+ "The data on this device was damaged, and the backup in your folder may still have the messages that were lost. Restore it first: it adds them to what’s here.": {
+  "files": [
+   "src/services/backupLossGuard.ts"
+  ]
+ },
+ "The data on this device was damaged, and your backup in Google Drive may still have the messages that were lost. Restore it first: it adds them to what’s here.": {
+  "files": [
+   "src/services/backupLossGuard.ts"
+  ]
+ },
+ "The data on this device was damaged, and your backups may still have the messages that were lost. Restore first: it adds them to what’s here.": {
+  "files": [
+   "src/services/backupLossGuard.ts"
+  ]
+ },
+ "The data on this device was damaged, so Cipherline put back its safe copy.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
+ "The data on this device was damaged. Cipherline has a safe copy, but there isn’t enough free space to put it back. Free up some space, then try again.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
+ "The data on this device was damaged. Cipherline restarts to put back its safe copy. If it doesn’t restart by itself, close it and open it again.": {
+  "files": [
+   "src/components/StorageOpeningScreen.tsx"
+  ]
+ },
+ "The data on this device was just damaged. Cipherline keeps a safe copy and puts it back when it restarts. Until then, nothing new can be saved here.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
  "The default role is automatically assigned to every member. Its membership cannot be managed manually.": {
   "files": [
    "src/components/server/roles/RoleMembersEditor.tsx"
@@ -49023,6 +49151,16 @@
    "src/components/apps/AppMessageRow.tsx"
   ]
  },
+ "The newest messages may be missing on this device.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
+ "The newest part of the data on this device couldn’t be read, so Cipherline opened it without that part.": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
+  ]
+ },
  "The next five times": {
   "files": [
    "src/components/server/community/messages/ScheduleDialog.tsx"
@@ -49438,7 +49576,7 @@
    "src/miniapps/ui/appErrText.ts"
   ]
  },
- "The server owner is on the Free plan, so this server has a flat 100 MB of saved storage. With Cipherline Pro the owner's limit grows as the server gains members:": {
+ "The server owner is on the Free plan, so this server has a flat 100 MB of saved storage. With Cipherline Ultra or Pro the owner's limit grows as the server gains members:": {
   "files": [
    "src/components/server/ServerStoragePanel.tsx"
   ]
@@ -51002,7 +51140,7 @@
    "src/components/ReportModal.tsx"
   ]
  },
- "This file exceeds the {FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Pro lifts it to {PRO_UPLOAD_LIMIT_LABEL}.": {
+ "This file exceeds the {FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Ultra or Pro lifts it to {PRO_UPLOAD_LIMIT_LABEL}.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -53215,7 +53353,7 @@
    "src/components/apps/CommandPermissionsDialog.tsx"
   ]
  },
- "Turn your camera on in calls with Cipherline Pro. Audio calls are always free.": {
+ "Turn your camera on in calls with Cipherline Ultra or Pro. Audio calls are always free.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
   ]
@@ -55059,24 +55197,16 @@
    "src/components/diagnostics/CallRatingCard.tsx"
   ]
  },
- "Video calling is a Pro feature": {
+ "Video calling is an Ultra or Pro feature": {
   "files": [
-   "src/components/billing/UpgradePromptModal.tsx"
-  ]
- },
- "Video calling is a Pro feature — upgrade for {proPriceLabel}": {
-  "files": [
+   "src/components/billing/UpgradePromptModal.tsx",
    "src/components/call/ControlBar.tsx"
   ]
  },
- "Video calls are a Pro feature": {
+ "Video calls are an Ultra or Pro feature": {
   "files": [
+   "src/components/ChatPane.tsx",
    "src/components/billing/UpgradePromptModal.tsx"
-  ]
- },
- "Video calls are a Pro feature — upgrade for {plan_amount}": {
-  "files": [
-   "src/components/ChatPane.tsx"
   ]
  },
  "Video filling the screen. Press Escape to go back.": {
@@ -55117,6 +55247,11 @@
  "Video stopped after a graphics driver reset": {
   "files": [
    "src/components/diagnostics/GpuRestartPrompt.tsx"
+  ]
+ },
+ "Video, screen share, 2 GB files. Billed monthly until you cancel.": {
+  "files": [
+   "src/components/billing/TrialEndingPrompt.tsx"
   ]
  },
  "Videos always show at full player size. Turn on to show them as a small card instead.": {
@@ -56602,6 +56737,11 @@
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
+ "What’s left of your data is moved to a folder of its own and kept. After you sign in, you can restore your backup.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
  "What’s new": {
   "files": [
    "src/components/AdvancedSettings.tsx"
@@ -57544,6 +57684,11 @@
  "Works only in age-restricted channels": {
   "files": [
    "src/components/apps/BotDirectory.tsx"
+  ]
+ },
+ "Worth trying if an antivirus or cleaner took a file away and you’ve put it back.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Would share": {
@@ -59345,6 +59490,11 @@
    "src/components/billing/BillingTab.tsx"
   ]
  },
+ "Your Pro trial has ended": {
+  "files": [
+   "src/components/billing/trialEndingPromptRule.ts"
+  ]
+ },
  "Your Pro trial has started.": {
   "files": [
    "src/components/onboarding/ending/endingTrial.ts"
@@ -59484,6 +59634,11 @@
  "Your avatar, or one of your own emojis, drifting down the card.": {
   "files": [
    "src/utils/profileCosmetics.ts"
+  ]
+ },
+ "Your backup may have messages this device lost": {
+  "files": [
+   "src/utils/backupNudge.ts"
   ]
  },
  "Your ban in {server} has ended": {
@@ -59686,14 +59841,29 @@
    "src/components/settings/AttachDataFolder.tsx"
   ]
  },
+ "Your data is moved to a folder of its own and kept.": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
  "Your data on this device couldn’t be read, so backing up now could overwrite a good backup with an empty one. Restart Cipherline and try again.": {
   "files": [
    "src/services/backupStoreGuard.ts"
   ]
  },
+ "Your data on this device is damaged": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
+  ]
+ },
  "Your data stays encrypted with this device’s key while it moves. If the move is interrupted and the folder ever has to be opened again from scratch — or this computer’s secure storage is reset — your recovery key is what unlocks it. Save it in your password manager now.": {
   "files": [
    "src/components/settings/StorageLocationCard.tsx"
+  ]
+ },
+ "Your data was put back": {
+  "files": [
+   "src/components/StoreSafetyHost.tsx"
   ]
  },
  "Your decision": {
@@ -59740,6 +59910,11 @@
   "files": [
    "src/components/settings/panes/DevicesPane.tsx",
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Your disk is too full to open your data": {
+  "files": [
+   "src/components/StoreLostScreen.tsx"
   ]
  },
  "Your disk is too full.": {

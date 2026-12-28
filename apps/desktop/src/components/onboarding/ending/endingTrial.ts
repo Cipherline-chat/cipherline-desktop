@@ -95,7 +95,7 @@ export function decideTrialBeat(i: TrialFactsInput): TrialBeat | null {
         return {
             kind: 'withheld',
             title: t('Your free trial didn’t start this time.'),
-            sub: t('Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can go Pro any time in Settings → Billing.'),
+            sub: t('Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can get Ultra or Pro any time in Settings → Billing.'),
         };
     }
 

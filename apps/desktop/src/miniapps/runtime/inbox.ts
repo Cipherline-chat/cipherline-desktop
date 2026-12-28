@@ -133,7 +133,8 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
         return op<Verified>('verify', { certs: certArgs() });
     }
 
-    const readersFrom = (users: Candidate[]) => users.map((u) => ({
+    // A reader with no device (a bot, or somebody who never finished signing in) makes the whole list refused.
+    const readersFrom = (users: Candidate[]) => users.filter((u) => u.devices.length).map((u) => ({
         u: u.user_id,
         d: u.devices.map((x) => ({ id: x.device_id, ik: x.identity_key, spk: { public: x.signed_prekey.public, signature: x.signed_prekey.signature } })),
     }));

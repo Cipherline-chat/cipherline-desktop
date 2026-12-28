@@ -32,6 +32,7 @@ const { openContainer, MemoryContainer, memorySource, HEADER_LEN, CONTAINER_VERS
 // The v3 writer exactly as shipped, to seed a destination with a legacy file.
 const { ContainerWriterV3, MemoryContainerV3 } = await import('../utils/__fixtures__/backupContainerV3');
 const { fingerprintPlan, splitVaultForRecords, specsFromVault, writeBackupRecords, bucketByMonth, monthBucket } = await import('./backupRecords');
+import { keptForLoss, lossHoldMessage, mayHoldLostHistory } from './backupLossGuard';
 import type { SingleFileDestination, DestinationSink, WriteMode, DriveManifestFile } from './driveBackup';
 // The REAL main-process Drive logic, run against the fake Drive below: these tests drive
 // renderer -> bridge -> drive-api.ts -> (faked) Google, so the whole contract is exercised.
@@ -331,6 +332,72 @@ describe('runSingleFileBackup — safety', () => {
             lastFingerprints: {}, writeRecords: async () => { throw new Error('boom'); },
         })).rejects.toThrow(/boom/);
         expect((await openContainer(memorySource(files.get(FILE)!), 'pw')).index.fingerprint).toBe(plan1.fingerprint);
+    });
+});
+
+describe('runSingleFileBackup — this device lost history (backupLossGuard.ts)', () => {
+    const LOST = Date.parse('2026-12-28T10:00:00Z');
+    const COPY = Date.parse('2026-12-28T08:00:00Z');
+    const hold = { at: LOST, copyAt: COPY };
+    /** A destination with a good backup of three chats, written at `when`, under another passphrase than the new one. */
+    const seeded = async (label: 'local' | 'drive', when: string | undefined, password = 'pw') => {
+        const d = makeFakeDestination(label);
+        const plan = await makePlan({ history: Object.fromEntries(['a', 'b', 'c'].map(c => [`conv-${c}`, [{ id: `m-${c}`, text: 'old', timestamp: JAN(1) }]])) });
+        await runSingleFileBackup({ destinations: [d.dest], plan, password, fileName: FILE, basePattern: BASE, lastFingerprints: {}, writeRecords: (w) => writeBackupRecords(plan, w) });
+        const stat = d.dest.stat;
+        d.dest.stat = async (n) => { const s = await stat(n); return s ? { ...s, modifiedTime: when } : null; };
+        d.log.length = 0;
+        return { ...d, old: d.files.get(FILE)! };
+    };
+
+    it('an automatic run keeps the backup from before the loss, whatever its passphrase', async () => {
+        for (const password of ['pw', 'an older passphrase']) {
+            const d = await seeded('local', '2026-12-28T09:30:00Z', password);
+            const err: unknown = await run([d.dest], await makePlan(), {}, { lossHold: hold }).catch((e: unknown) => e);
+            expect(err).toBeInstanceOf(AllDestinationsFailedError);
+            const { destinationErrors } = err as InstanceType<typeof AllDestinationsFailedError>;
+            expect(destinationErrors).toEqual({ local: lossHoldMessage() });
+            expect(keptForLoss(destinationErrors)).toBe(true);
+            expect(d.files.get(FILE)).toBe(d.old);
+            expect(d.log).toEqual([]);
+        }
+    });
+
+    it('without the hold that same backup was replaced without a word (the gap this closes)', async () => {
+        const d = await seeded('local', '2026-12-28T09:30:00Z', 'an older passphrase');
+        const { errors } = await run([d.dest], await makePlan());
+        expect(errors).toBeUndefined();
+        expect(d.files.get(FILE)).not.toBe(d.old);
+    });
+
+    it('asks about it in a manual run, and replaces it on a yes', async () => {
+        const d = await seeded('local', '2026-12-28T09:30:00Z');
+        const confirmShrink = vi.fn(async () => true);
+        const { errors } = await run([d.dest], await makePlan(), {}, { lossHold: hold, confirmShrink });
+        expect(confirmShrink).toHaveBeenCalledTimes(1);
+        expect(confirmShrink.mock.calls[0]).toEqual([expect.objectContaining({ lost: true, destinations: [expect.objectContaining({ label: 'local' })] })]);
+        expect(errors).toBeUndefined();
+        expect(d.files.get(FILE)).not.toBe(d.old);
+    });
+
+    it('goes on with the other destination', async () => {
+        const held = await seeded('local', '2026-12-28T09:30:00Z');
+        const free = await seeded('drive', '2026-12-28T07:00:00Z');
+        const { errors, results } = await run([held.dest, free.dest], await makePlan(), {}, { lossHold: hold });
+        expect(Object.keys(errors!)).toEqual(['local']);
+        expect(results.drive?.skipped).toBe(false);
+        expect(held.files.get(FILE)).toBe(held.old);
+    });
+
+    it('only holds a file that can have more than this device', () => {
+        const t = (s: string) => `2026-12-28T${s}:00Z`;
+        expect(mayHoldLostHistory(hold, t('09:30'))).toBe(true);
+        expect(mayHoldLostHistory(hold, t('07:59'))).toBe(false);  // older than what was put back
+        expect(mayHoldLostHistory(hold, t('10:01'))).toBe(false);  // written after it
+        expect(mayHoldLostHistory({ at: LOST, copyAt: null }, t('07:59'))).toBe(true);
+        expect(mayHoldLostHistory(hold, undefined)).toBe(true);
+        expect(mayHoldLostHistory(hold, 'no date')).toBe(true);
+        expect(mayHoldLostHistory(null, undefined)).toBe(false);
     });
 });
 

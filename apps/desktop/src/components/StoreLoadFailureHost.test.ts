@@ -12,7 +12,7 @@ const h = vi.hoisted(() => {
     (window as unknown as { matchMedia: unknown }).matchMedia = () => ({
         matches: false, addEventListener: () => {}, removeEventListener: () => {},
     });
-    return { push: vi.fn(), failed: false, listeners: new Set<() => void>(), partial: false, partialListeners: new Set<() => void>() };
+    return { push: vi.fn(), failed: false, listeners: new Set<() => void>(), partial: false, partialListeners: new Set<() => void>(), damaged: false, damagedListeners: new Set<() => void>() };
 });
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => ({ push: h.push, dismiss: () => {} }) }));
 // The store's side of this (when it reports a failure) is covered against the
@@ -29,6 +29,11 @@ vi.mock('../utils/secureLocalStore', () => ({
             h.partialListeners.add(fn);
             return () => { h.partialListeners.delete(fn); };
         },
+        onDamagedRecords: (fn: () => void) => {
+            if (h.damaged) fn();
+            h.damagedListeners.add(fn);
+            return () => { h.damagedListeners.delete(fn); };
+        },
     },
 }));
 
@@ -44,6 +49,8 @@ beforeEach(() => {
     h.listeners.clear();
     h.partial = false;
     h.partialListeners.clear();
+    h.damaged = false;
+    h.damagedListeners.clear();
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -107,6 +114,17 @@ describe('StoreLoadFailureHost', () => {
         // Once per session, even when the store reports it again (an account switch).
         act(() => { for (const fn of h.partialListeners) fn(); });
         expect(h.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('history that does not decrypt is said once, and does not promise that it comes back', () => {
+        h.damaged = true;
+        mountHost();
+        act(() => { for (const fn of h.damagedListeners) fn(); });
+        expect(h.push).toHaveBeenCalledTimes(1);
+        const toast = h.push.mock.calls[0][0];
+        expect(toast.durationMs).toBe(0);
+        expect(toast.message).toMatch(/can’t be read anymore/);
+        expect(toast.message).toMatch(/backup/);
     });
 
     it('is mounted in the signed-in app', () => {

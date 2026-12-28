@@ -5,8 +5,9 @@ import type { LucideIcon } from 'lucide-react';
 import { ClModal, ClButton } from '../cl';
 import { useSubscription } from '../../contexts/SubscriptionContext';
 import { yearlyUpsellLabel } from './planInterval';
-import { canBuyUltra } from './planOffer';
-import { formatPlanPrice } from '@cipherline/shared';
+import { PlanBoxes } from './PlanBoxes';
+import { planBoxes, ultraOffers } from './planBoxCopy';
+import { formatPlanPrice, type PlanTier } from '@cipherline/shared';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../../utils/uploadLimitCopy';
 import { msg, t, tDynamic } from '../../i18n';
 
@@ -35,28 +36,28 @@ interface Props {
 const COPY: Record<UpgradeReason, { Icon: LucideIcon; title: string; subtitle: string }> = {
     video: {
         Icon: Video,
-        get title() { return t('Video calling is a Pro feature'); },
-        get subtitle() { return t('Turn your camera on in calls with Cipherline Pro. Audio calls are always free.'); },
+        get title() { return t('Video calling is an Ultra or Pro feature'); },
+        get subtitle() { return t('Turn your camera on in calls with Cipherline Ultra or Pro. Audio calls are always free.'); },
     },
     screenshare: {
         Icon: MonitorUp,
-        get title() { return t('Screen sharing is a Pro feature'); },
-        get subtitle() { return t('Share your screen in calls with Cipherline Pro. Audio calls are always free.'); },
+        get title() { return t('Screen sharing is an Ultra or Pro feature'); },
+        get subtitle() { return t('Share your screen in calls with Cipherline Ultra or Pro. Audio calls are always free.'); },
     },
     video_call: {
         Icon: Video,
-        get title() { return t('Video calls are a Pro feature'); },
-        get subtitle() { return t('Start face-to-face calls with Cipherline Pro. Voice calls are always free.'); },
+        get title() { return t('Video calls are an Ultra or Pro feature'); },
+        get subtitle() { return t('Start face-to-face calls with Cipherline Ultra or Pro. Voice calls are always free.'); },
     },
     upload: {
         Icon: Upload,
         get title() { return t('File too large for the free plan'); },
-        get subtitle() { return t('This file exceeds the {FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Pro lifts it to {PRO_UPLOAD_LIMIT_LABEL}.', { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL }); },
+        get subtitle() { return t('This file exceeds the {FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Ultra or Pro lifts it to {PRO_UPLOAD_LIMIT_LABEL}.', { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL }); },
     },
     discriminator: {
         Icon: Hash,
-        get title() { return t('Changing your #number is a Pro feature'); },
-        get subtitle() { return t('Pick the number after your name (like #0042) with Cipherline Pro. It is not included in the free trial.'); },
+        get title() { return t('Changing your #number is an Ultra or Pro feature'); },
+        get subtitle() { return t('Pick the number after your name (like #0042) with Cipherline Ultra or Pro. It is not included in the free trial.'); },
     },
 };
 
@@ -94,9 +95,12 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
     const reduced = useReducedMotion();
     const { Icon, title, subtitle } = COPY[reason];
 
-    const handleUpgrade = () => {
+    // Both plans, Ultra first, whenever this account can buy Ultra.
+    const offers = ultraOffers(status);
+
+    const handleUpgrade = (plan?: PlanTier) => {
         onClose();
-        openInAppCheckout();
+        openInAppCheckout(plan);
     };
 
     // Parent orchestrator — staggers its direct children once the card lands.
@@ -123,7 +127,7 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
     };
 
     return (
-        <ClModal open={open} onClose={onClose} width={400} label={title}>
+        <ClModal open={open} onClose={onClose} width={offers ? 580 : 400} label={title}>
             <motion.div className="p-6" variants={container} initial="hidden" animate="show">
                 <motion.div variants={rise} className="flex items-start gap-3 mb-5">
                     <motion.div
@@ -140,25 +144,35 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
                     </div>
                 </motion.div>
 
-                <motion.div variants={perkCard} className="bg-cl-sink border border-white/[0.06] rounded-xl p-4 mb-5 space-y-2.5">
-                    <p className="text-[11px] font-semibold text-cl-lume-text tracking-wide uppercase m-0 mb-3">
-                        {t('What you get with Pro')}</p>
-                    {PERKS.map((perk, i) => (
-                        <motion.div key={i} variants={rise} className="flex items-center gap-2 text-sm text-cl-text">
-                            <Sparkles size={13} className="text-cl-lume-text shrink-0" />
-                            <span>{perkContent(tDynamic(perk))}</span>
-                        </motion.div>
-                    ))}
-                </motion.div>
+                {offers ? (
+                    <motion.div variants={rise} className="mb-3">
+                        <PlanBoxes boxes={planBoxes(offers, handleUpgrade)} />
+                    </motion.div>
+                ) : (
+                    <motion.div variants={perkCard} className="bg-cl-sink border border-white/[0.06] rounded-xl p-4 mb-5 space-y-2.5">
+                        <p className="text-[11px] font-semibold text-cl-lume-text tracking-wide uppercase m-0 mb-3">
+                            {t('What you get with Pro')}</p>
+                        {PERKS.map((perk, i) => (
+                            <motion.div key={i} variants={rise} className="flex items-center gap-2 text-sm text-cl-text">
+                                <Sparkles size={13} className="text-cl-lume-text shrink-0" />
+                                <span>{perkContent(tDynamic(perk))}</span>
+                            </motion.div>
+                        ))}
+                    </motion.div>
+                )}
 
                 <motion.div variants={rise} className="flex flex-col gap-2.5">
-                    <ClButton fullWidth onClick={handleUpgrade}>
-                        {canBuyUltra(status) ? t('See Ultra and Pro') : t('Upgrade — {plan_amount}', { plan_amount: formatPlanPrice(status?.plan_amount, status?.plan_currency) })}
-                    </ClButton>
-                    {yearly && (
-                        <div className="text-[12.5px] text-cl-muted text-center m-0 leading-snug" data-testid="upgrade-yearly">
-                            {t('or {yearly}', { yearly })}
-                        </div>
+                    {!offers && (
+                        <>
+                            <ClButton fullWidth onClick={() => handleUpgrade()}>
+                                {t('Upgrade — {plan_amount}', { plan_amount: formatPlanPrice(status?.plan_amount, status?.plan_currency) })}
+                            </ClButton>
+                            {yearly && (
+                                <div className="text-[12.5px] text-cl-muted text-center m-0 leading-snug" data-testid="upgrade-yearly">
+                                    {t('or {yearly}', { yearly })}
+                                </div>
+                            )}
+                        </>
                     )}
                     <ClButton fullWidth variant="ghost" onClick={onClose}>
                         {t('Maybe later')}</ClButton>

@@ -70,6 +70,11 @@ afterEach(() => {
 describe('runMove: default folder → chosen folder', () => {
     it('copies every profile file byte-for-byte, writes the marker and pointer, then deletes the old copy', async () => {
         const files = makeProfile(boot);
+        // Of the safe copies (store-safety.ts) only what is known goes along, not the copies.
+        const safety = path.join(boot, 'store-safety', 'http_127.0.0.1_0');
+        fs.mkdirSync(path.join(safety, 'g1', 'good'), { recursive: true });
+        fs.writeFileSync(path.join(safety, 'g1', 'good', 'CURRENT'), 'x');
+        fs.writeFileSync(path.join(safety, 'state.json'), '{"v":1}');
         fs.mkdirSync(path.join(boot, SHELL_PROFILE_DIR));
         fs.writeFileSync(path.join(boot, SHELL_PROFILE_DIR, 'x'), 'shell');
         const j = journal({});
@@ -84,6 +89,7 @@ describe('runMove: default folder → chosen folder', () => {
         // caches and singleton locks are not carried; the marker is
         expect(Object.keys(copied).some(k => k.startsWith('Cache'))).toBe(false);
         expect(fs.existsSync(path.join(j.to, 'SingletonLock'))).toBe(false);
+        expect(fs.readdirSync(path.join(j.to, 'store-safety', 'http_127.0.0.1_0'))).toEqual(['state.json']);
         expect(fs.existsSync(path.join(j.to, 'empty-dir'))).toBe(true);
         expect(readMarker(fs, j.to)).toEqual({ v: 1, storeId: 'new-store' });
         expect(readPointer(fs, boot)).toEqual({ v: 1, path: j.to, storeId: 'new-store' });

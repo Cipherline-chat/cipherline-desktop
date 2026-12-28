@@ -6,12 +6,13 @@ import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/settings-descent.css';
 import '../src/utils/clPhysics';
-import { loadWebFonts } from '../src/utils/webFonts';
 import React from 'react';
 import { TrialEndingPromptView } from '../src/components/billing/TrialEndingPrompt';
 import { trialPromptCopy } from '../src/components/billing/trialEndingPromptRule';
 import { BillingTab } from '../src/components/billing/BillingTab';
 import { UpgradePromptModal } from '../src/components/billing/UpgradePromptModal';
+import { ultraOffers } from '../src/components/billing/planBoxCopy';
+import { TrialBanner } from '../src/components/billing/TrialBanner';
 
 /**
  * Trial-ending prompt + Settings → Subscription harness. The prompt view, its copy builder,
@@ -20,8 +21,8 @@ import { UpgradePromptModal } from '../src/components/billing/UpgradePromptModal
  *
  * ?scene=prompt&founder=open|closed&days=3|2|1
  * ?scene=billing&who=founder|trial|trial-closed|former
+ * ?scene=prompt|upgrade|billing|banner ... &ultra=founder|regular (Ultra on sale)
  */
-loadWebFonts();
 const q = new URLSearchParams(location.search);
 const scene = q.get('scene') ?? 'prompt';
 const days = Number(q.get('days') ?? 2);
@@ -32,7 +33,10 @@ const founderBlock = (over: Record<string, unknown> = {}) => ({
 const trialStatus = (over: Record<string, unknown> = {}) => ({
     subscription_status: 'trial', effective_status: 'active', is_comp: false, trial_days_left: days,
     trial_ends_at: new Date(Date.now() + days * 86_400_000 - 3_600_000).toISOString(), trial_extended: false,
-    has_subscription: false, stripe_customer_id: null, current_period_end: null,
+    has_subscription: false, stripe_customer_id: null,
+    ...(q.get('ultra') ? { plus: q.get('ultra') === 'founder'
+        ? { price_minor: 499, year_price_minor: 5999, currency: 'usd', founder: true, can_switch: false }
+        : { price_minor: 999, year_price_minor: 9999, currency: 'usd', founder: false, can_switch: false } } : {}), current_period_end: null,
     plan_amount: 250, plan_currency: 'usd', founder: founderBlock(), ...over,
 });
 const closed = founderBlock({ claimed: 10000, remaining: 0, open: false });
@@ -86,22 +90,26 @@ let el: React.ReactNode;
 if (scene === 'billing') {
     (window as any).__sub = statuses[q.get('who') ?? 'founder'];
     el = <Settings />;
+} else if (scene === 'banner') {
+    (window as any).__sub = trialStatus({ trial_days_left: 2, trial_extended: false });
+    el = <div style={{ width: '100vw', height: 200, background: 'var(--cl-abyss)' }}><TrialBanner /></div>;
 } else if (scene === 'upgrade') {
-    (window as any).__sub = trialStatus({ trial_days_left: 0, effective_status: 'expired', intervals_available: ['month', 'year'], plan_prices: q.get('prices') === 'regular' ? REGULAR_PRICES : FOUNDER_PRICES });
+    (window as any).__sub = trialStatus({ trial_days_left: 0, effective_status: 'expired', intervals_available: ['month', 'year'], plan_prices: q.get('prices') === 'regular' ? REGULAR_PRICES : FOUNDER_PRICES, ...(q.get('prices') === 'regular' ? { plan_amount: 499 } : {}) });
     el = (<>
         <AppBehind />
-        <UpgradePromptModal open reason="video" onClose={() => {}} />
+        <UpgradePromptModal open reason={(q.get('reason') as any) ?? 'video'} onClose={() => {}} />
     </>);
 } else {
     const yearly = q.get('yearly');
     const st = trialStatus({
+        ...(q.get('ended') ? { effective_status: 'expired', trial_days_left: 0, trial_ends_at: new Date(Date.now() - 86_400_000).toISOString() } : {}),
         ...(q.get('founder') === 'closed' ? { founder: closed } : {}),
         ...(yearly ? { intervals_available: ['month', 'year'], plan_prices: yearly === 'regular' ? REGULAR_PRICES : FOUNDER_PRICES } : {}),
         ...(yearly === 'regular' ? { plan_amount: 499 } : {}),
     });
     el = (<>
         <AppBehind />
-        <TrialEndingPromptView open copy={trialPromptCopy(st as any)} onKeep={() => {}} onLater={() => {}} />
+        <TrialEndingPromptView open copy={trialPromptCopy(st as any)} offers={ultraOffers(st as any)} onKeep={() => {}} onLater={() => {}} />
     </>);
 }
 createRoot(document.getElementById('root')!).render(el);

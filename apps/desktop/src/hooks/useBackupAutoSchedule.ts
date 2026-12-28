@@ -22,6 +22,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { reportBeta } from '../utils/betaDiagnostics/reporter';
 import { setBackupIssue, checkLocalFolderGrant } from '../services/backupIssues';
 import { backupStoreBlock } from '../services/backupStoreGuard';
+import { keptForLoss } from '../services/backupLossGuard';
+import { storeSafetyInfo } from '../utils/storeSafety';
 import { runBackup, getCachedPassword, getLastBackupMs, getDestinationLastMs, DEFAULT_MAX_ATTACHMENT_BYTES, notifyBackupStateChanged } from '../services/driveBackup';
 
 const CHECK_EVERY_MS = 5 * 60 * 1000; // 5 minutes
@@ -96,7 +98,7 @@ export function writeBackupCfg(userId: string, cfg: BackupCfg): void {
 /** Why automatic backups aren't currently running, or null when healthy.
  *  Written by the scheduler, read by the UI so a permanently-stalled
  *  schedule surfaces instead of failing invisibly. */
-export type BackupBlockedReason = 'no-passphrase' | 'last-run-failed';
+export type BackupBlockedReason = 'no-passphrase' | 'last-run-failed' | 'may-hold-lost';
 
 const BLOCKED_KEY = (uid: string) => `cipherline_backup_blocked_${uid}`;
 
@@ -137,6 +139,8 @@ export function isAutoBackupConfigured(userId: string): boolean {
 export function readBackupBlocked(userId: string): BackupBlockedReason | null {
     try {
         const v = secureLocalStore.getItem(BLOCKED_KEY(userId));
+        // Over as soon as a restore (or a backup the member confirmed) ends the hold.
+        if (v === 'may-hold-lost') return storeSafetyInfo()?.hold ? v : null;
         return v === 'no-passphrase' || v === 'last-run-failed' ? v : null;
     } catch { return null; }
 }
@@ -172,6 +176,9 @@ export function useBackupAutoSchedule() {
             // refuses too (backupStoreGuard.ts); bailing here first also keeps
             // the scheduler from recording anything about a run it never made.
             if (backupStoreBlock(userId)) return;
+            // Waiting for the member to restore, or to replace that backup themself
+            // (services/backupLossGuard.ts): the answer won't change by trying again.
+            if (readBackupBlocked(userId) === 'may-hold-lost') return;
 
             const cfg = readBackupCfg(userId);
             if (!cfg.enabled) return;
@@ -268,10 +275,10 @@ export function useBackupAutoSchedule() {
                 const succeededAny = !!(res.local || res.drive);
                 const failedAny = !!(res.errors && Object.keys(res.errors).length);
                 if (failedAny) console.warn('[backup] auto run partial failure', res.errors);
-                writeBackupBlocked(userId, succeededAny ? null : (failedAny ? 'last-run-failed' : null));
+                writeBackupBlocked(userId, keptForLoss(res.errors) ? 'may-hold-lost' : succeededAny ? null : (failedAny ? 'last-run-failed' : null));
             } catch (err) {
                 console.warn('[backup] auto run failed', err);
-                writeBackupBlocked(userId, 'last-run-failed');
+                writeBackupBlocked(userId, keptForLoss((err as { destinationErrors?: Record<string, string> } | null)?.destinationErrors) ? 'may-hold-lost' : 'last-run-failed');
             } finally {
                 inFlight.current = false;
             }

@@ -23,6 +23,7 @@ import { loadDashboard } from './utils/dashboardChunk';
 const Dashboard = lazy(loadDashboard);
 import UpgradeRequiredOverlay from './components/UpgradeRequiredOverlay';
 import { StorageUnreachableHost } from './components/StorageUnreachableHost';
+import { StoreSafetyHost } from './components/StoreSafetyHost';
 import LeavingCipherlineHost from './components/LeavingCipherlineDialog';
 import { ClientControlGate } from './components/ClientControlGate';
 import UpdateRailTile from './components/UpdateRailTile';
@@ -297,6 +298,8 @@ function AppInner() {
   );
 }
 
+const StoreSafety = () => <StoreSafetyHost signedIn={useAuth().isAuthenticated} />;
+
 function App() {
   // The router hands this element over unchanged, so a language switch would stop
   // here: subscribing re-renders everything below (i18n/LocaleRoot.tsx).
@@ -323,6 +326,8 @@ function App() {
         <UpgradeRequiredOverlay />
         {/* The chosen data folder (another drive, a network share) stopped answering. */}
         <StorageUnreachableHost />
+        {/* A safe copy of this device's data was put back, or has to be. */}
+        <StoreSafety />
       </UpdateProvider>
     </ToastProvider>
   );

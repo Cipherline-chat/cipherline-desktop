@@ -1,3 +1,4 @@
+import { releaseStoreBackupHold } from '../utils/storeSafety';
 import secureLocalStore from '../utils/secureLocalStore';
 import { celebrationReducedNow } from '../utils/a11y/motionPrefs';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -1193,6 +1194,7 @@ const AuthScreen: React.FC = () => {
             try { await secureLocalStore.discardUnreadableRecords(); } catch { /* restore anyway; Settings → Backup can remove them */ }
             await backup.apply(pendingRegPayload.userId, setRestoreProgress);
             recordBackupDiag('restore', { ok: true, step: 'done', dest: 'local' });
+            void releaseStoreBackupHold();
             markLocalHistory(pendingRegPayload.userId);
             login(pendingRegPayload.token, pendingRegPayload.userId, pendingRegPayload.deviceId, false, pendingRegPayload.refresh_token);
         } catch (err: unknown) {

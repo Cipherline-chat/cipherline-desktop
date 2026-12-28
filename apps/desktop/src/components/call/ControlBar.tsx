@@ -4,7 +4,6 @@ import ReactDOM from 'react-dom';
 import { PhoneCall, ScreenShare, Loader2, X, ChevronDown, ChevronLeft, Maximize2, Minimize2, Monitor, Sliders, Check, Volume2, VolumeX, LifeBuoy, Settings2, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { useCallContextSafe } from '../../contexts/CallContext';
 import { useSubscription } from '../../contexts/SubscriptionContext';
-import { formatPlanPrice } from '@cipherline/shared';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { useMediaDevices, buildDeviceRowModel } from '../../hooks/useMediaDevices';
@@ -399,8 +398,7 @@ export const ControlBar = ({
     // still hear/see others (canSubscribe) — they just can't publish their own
     // camera/screen. The LiveKit token enforces this; here we make the buttons
     // route to the upgrade sheet instead of silently failing.
-    const { canPublishVideo, promptUpgrade, status: subStatus } = useSubscription();
-    const proPriceLabel = formatPlanPrice(subStatus?.plan_amount, subStatus?.plan_currency);
+    const { canPublishVideo, promptUpgrade } = useSubscription();
     const videoLocked = !canPublishVideo;
     const appInFront = useAppInFront();
     const showCallWindow = useCallWindowElsewhere();
@@ -1043,7 +1041,7 @@ export const ControlBar = ({
                     }}
                     onContextMenu={openCameraMenu}
                     title={
-                        videoLocked ? i18n.t('Video calling is a Pro feature — upgrade for {proPriceLabel}', { proPriceLabel })
+                        videoLocked ? i18n.t('Video calling is an Ultra or Pro feature')
                         : serverMutedVideo ? i18n.t('Your camera has been disabled by a moderator')
                         : cameraDisabled && timeoutTip ? timeoutTip
                         : cameraDisabled ? i18n.t('You don\'t have permission to enable video in this channel')
@@ -1137,7 +1135,7 @@ export const ControlBar = ({
                         onMouseEnter={videoLocked || shareDisabled || shareStarting ? undefined : () => onScreenShareIntent?.()}
                         title={
                             shareStarting ? i18n.tDynamic(STARTING_SHARE_LABEL)
-                            : videoLocked ? i18n.t('Screen sharing is a Pro feature — upgrade for {proPriceLabel}', { proPriceLabel })
+                            : videoLocked ? i18n.t('Screen sharing is an Ultra or Pro feature')
                             : serverMutedScreenShare ? i18n.t('Screen sharing has been disabled by a moderator')
                             : shareDisabled && timeoutTip ? timeoutTip
                             : shareDisabled        ? i18n.t('You don\'t have permission to screen share in this channel')

@@ -25,6 +25,7 @@ import { ClBanner } from '../ClBanner';
 import secureLocalStore from '../../utils/secureLocalStore';
 import { formatPlanPrice } from '@cipherline/shared';
 import { isTrialBannerEligible } from './trialBannerRule';
+import { canBuyUltra } from './planOffer';
 import * as i18n from '../../i18n';
 
 /** Local calendar day, as YYYY-MM-DD. Local (not UTC) so "comes back the next
@@ -128,7 +129,7 @@ export const TrialBanner: React.FC = () => {
                 ? i18n.t('Your trial ends today')
                 : i18n.t('{daysLeft, plural, one {Your trial ends tomorrow} other {# days left in your trial}}', { daysLeft })}
             description={<>
-                {i18n.t('Keep video, screen share and 2 GB uploads with Pro.')}{error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
+                {i18n.t('Keep video, screen share and 2 GB uploads with Ultra or Pro.')}{error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
             </>}
             actions={[
                 ...(!status.trial_extended ? [{
@@ -145,10 +146,11 @@ export const TrialBanner: React.FC = () => {
                         if (!r.ok) setError(r.message || i18n.t('Could not extend.'));
                     },
                 }] : []),
-                {
+                // With two plans on sale one price would mislead: Upgrade opens both.
+                ...(canBuyUltra(status) ? [] : [{
                     key: 'price',
                     node: <span className="cl-banner__meta">{formatPlanPrice(status?.plan_amount, status?.plan_currency)}</span>,
-                },
+                }]),
                 {
                     key: 'upgrade',
                     label: i18n.t('Upgrade'),

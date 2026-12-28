@@ -79,6 +79,11 @@ pub fn is_skipped_entry(parts: &[&str]) -> bool {
     if parts.len() == 1 {
         return SKIP_NAMES.contains(first) || *first == "backup-staging" || is_bootstrap_entry(first) || *first == MARKER_FILE;
     }
+    // The safe copies of the message store (src/store_safety.rs) stay behind: they are hard links, so a move would write
+    // every message file twice, and the first start from the new folder makes a new copy. What is known about a loss goes along.
+    if *first == "store-safety" {
+        return parts.len() >= 3 && parts[2] != "state.json";
+    }
     // Inside WebView2's user-data folder: its caches and locks at any depth.
     *first == "WebView2" && parts[1..].iter().any(|p| SKIP_NAMES.contains(p))
 }

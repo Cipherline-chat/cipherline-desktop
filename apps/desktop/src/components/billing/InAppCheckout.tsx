@@ -40,8 +40,8 @@
  * Reused from both onboarding (after finalize, account+token exist) and the
  * BillingTab / expired upgrade path.
  */
-import { CheckoutBackContext, CheckoutPlanContext } from './checkoutPlan';
-import type { PlanTier } from '@cipherline/shared';
+import { CheckoutBackContext, CheckoutPlanContext, CheckoutRegularContext } from './checkoutPlan';
+import { founderOfferApplies, REGULAR_PRICE_AFTER_FOUNDERS_MINOR, type FounderStatus, type PlanTier } from '@cipherline/shared';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 // `/pure`, not the default entry point. Importing '@stripe/stripe-js' has a
@@ -92,7 +92,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { PayOptions } from './PayOptions';
 import { SavedOrOther, savedMethodName, type SavedMethod } from './SavedOrOther';
 import { PlanBoxes } from './PlanBoxes';
-import { planBoxes, type PlanPrice } from './planBoxCopy';
+import { planBoxes, regularPrice, REGULAR_ULTRA_MINOR, type PlanPrice } from './planBoxCopy';
 import { canBuyUltra, type PlanOfferStatus } from './planOffer';
 import { ClButton } from '../ClButton';
 import { ClModal } from '../cl/ClModal';
@@ -174,13 +174,13 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, plan: ask
         (async () => {
             try {
                 const headers = { Authorization: `Bearer ${token}` };
-                const st = (await axios.get<PlanOfferStatus>(`${API_BASE}/billing/status`, { headers })).data;
+                const st = (await axios.get<PlanOfferStatus & { founder?: FounderStatus | null }>(`${API_BASE}/billing/status`, { headers })).data;
                 if (!canBuyUltra(st) || typeof st.plus?.price_minor !== 'number') throw new Error('one plan');
                 const pro = (await axios.get<CheckoutConfig>(`${API_BASE}/billing/checkout-config`, { params: { platform: 'desktop' }, headers })).data;
                 if (cancelled) return;
                 setChoice({
                     plus: { amount: st.plus.price_minor, currency: st.plus.currency ?? FALLBACK_PLAN_CURRENCY, founder: st.plus.founder, year: st.plus.year_price_minor },
-                    pro: { amount: pro.amount ?? FALLBACK_PLAN_AMOUNT_MINOR, currency: pro.currency ?? FALLBACK_PLAN_CURRENCY, year: pro.intervals_available?.includes('year') ? pro.prices?.year?.amount : null },
+                    pro: { amount: pro.amount ?? FALLBACK_PLAN_AMOUNT_MINOR, currency: pro.currency ?? FALLBACK_PLAN_CURRENCY, founder: founderOfferApplies(st.founder), year: pro.intervals_available?.includes('year') ? pro.prices?.year?.amount : null },
                 });
             } catch {
                 if (!cancelled) setPicked((p) => p ?? 'pro');
@@ -293,10 +293,16 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, plan: ask
         <LoadingView inline={inline} />
     );
 
+    const regular = picked && choice
+        ? regularPrice(choice[picked], picked === 'plus' ? REGULAR_ULTRA_MINOR : REGULAR_PRICE_AFTER_FOUNDERS_MINOR) ?? null
+        : null;
+
     const planned = (
+        <CheckoutRegularContext.Provider value={regular}>
         <CheckoutPlanContext.Provider value={plan}>
             <CheckoutBackContext.Provider value={picked && choice ? backToPlans : null}>{content}</CheckoutBackContext.Provider>
         </CheckoutPlanContext.Provider>
+        </CheckoutRegularContext.Provider>
     );
 
     if (inline) {

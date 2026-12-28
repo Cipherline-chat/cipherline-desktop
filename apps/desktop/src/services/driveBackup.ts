@@ -57,6 +57,8 @@ import {
     countConversations, isDrasticShrink, describeShrink, shrinkRefusedMessage,
     type BackupShrinkWarning, type ExistingBackupShape,
 } from './backupShrinkGuard';
+import { describeLossHold, lossHoldMessage, mayHoldLostHistory } from './backupLossGuard';
+import { releaseStoreBackupHold, storeSafetyInfo, type StoreBackupHold } from '../utils/storeSafety';
 
 export type { BackupStaleWarning } from './backupGenerationFloor';
 export type { BackupShrinkWarning } from './backupShrinkGuard';
@@ -567,6 +569,8 @@ export interface SingleFileRunOpts {
     knownConversations?: Partial<Record<SingleFileDestination['label'], number>>;
     /** See BackupShrinkConfirm. */
     confirmShrink?: BackupShrinkConfirm;
+    /** This device lost history: which backups may still hold it (backupLossGuard.ts). */
+    lossHold?: StoreBackupHold | null;
 }
 
 /**
@@ -644,6 +648,7 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
     const active: SingleFileDestination[] = [];
     /** Size of the file already at each active destination (absent = none there). */
     const existingBytes: Partial<Record<SingleFileDestination['label'], number>> = {};
+    const mayHoldLost = new Set<SingleFileDestination['label']>();
     for (const d of destinations) {
         try {
             const current = await d.stat(fileName);
@@ -651,6 +656,7 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
                 results[d.label] = { skipped: true, bytes: current.size, bytesWritten: 0, deadBytes: 0, legacyFilesRemoved: 0 };
             } else {
                 if (current) existingBytes[d.label] = current.size;
+                if (current && mayHoldLostHistory(opts.lossHold, current.modifiedTime)) mayHoldLost.add(d.label);
                 active.push(d);
             }
         } catch (err) {
@@ -759,14 +765,17 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
     const nextConversations = countConversations([...plan.records.map(r => r.id), ...heldFrom.keys()]);
     const drastic = opened.filter(o => {
         const shape = shapes[o.dest.label];
-        return !!shape && isDrasticShrink(shape, nextConversations);
+        return mayHoldLost.has(o.dest.label) || (!!shape && isDrasticShrink(shape, nextConversations));
     });
     if (drastic.length) {
-        const warning = describeShrink(drastic.map(o => ({ label: o.dest.label, ...shapes[o.dest.label]! })), nextConversations);
+        const lost = drastic.map(o => o.dest.label).filter(l => mayHoldLost.has(l));
+        const warning = lost.length ? describeLossHold(lost, nextConversations) : describeShrink(drastic.map(o => ({ label: o.dest.label, ...shapes[o.dest.label]! })), nextConversations);
         let replace = false;
         try { replace = opts.confirmShrink ? (await opts.confirmShrink(warning)) === true : false; } catch { replace = false; }
         if (!replace) {
-            for (const o of drastic) errors[o.dest.label] = shrinkRefusedMessage(shapes[o.dest.label]!, nextConversations);
+            for (const o of drastic) {
+                errors[o.dest.label] = mayHoldLost.has(o.dest.label) ? lossHoldMessage() : shrinkRefusedMessage(shapes[o.dest.label]!, nextConversations);
+            }
             opened = opened.filter(o => !drastic.includes(o));
             if (opened.length === 0) return finish();
         }
@@ -987,13 +996,15 @@ export async function runBackup(opts: {
 
         const { results, attachments, errors: writeErrors, held } = await runSingleFileBackup({
             destinations: dests, plan, password, fileName, basePattern, lastFingerprints, onProgress,
-            knownConversations, confirmShrink: opts.confirmShrink,
+            knownConversations, confirmShrink: opts.confirmShrink, lossHold: storeSafetyInfo()?.hold,
             writeRecords: (writers) => writeBackupRecords(plan, writers, {
                 token, maxAttachmentBytes,
                 onAttachmentProgress: (done, total) => onProgress?.({ phase: 'encrypt', attachments: { done, total } }),
             }),
         });
         const errors: Partial<Record<DestinationLabel, string>> = { ...setupErrors, ...writeErrors };
+        // A backup the member asked for, answered for and got everywhere: nothing older is left to protect.
+        if (opts.confirmShrink && Object.keys(errors).length === 0) await releaseStoreBackupHold();
         // Beta diagnostics: one event per destination that failed (stage + reason enum).
         for (const [label, msg] of Object.entries(errors) as Array<[DestinationLabel, string]>) {
             // part: 'dest' = this destination's own step (stat / commit / verify) —
@@ -1234,7 +1245,8 @@ function restoreTracker(onProgress?: (p: DriveBackupProgress) => void) {
     return {
         progress: (p: DriveBackupProgress) => { if (p.phase !== 'error' && p.phase !== 'done') t.step = p.phase; onProgress?.(p); },
         failed: (err: unknown, dest: 'local' | 'drive') => recordBackupDiag('restore', { ok: false, step: t.step, err, dest }),
-        done: (dest: 'local' | 'drive') => recordBackupDiag('restore', { ok: true, step: 'done', dest }),
+        // What the backup had is on this device again, so it no longer has to be kept for that.
+        done: (dest: 'local' | 'drive') => { recordBackupDiag('restore', { ok: true, step: 'done', dest }); void releaseStoreBackupHold(); },
     };
 }
 
@@ -1495,7 +1507,9 @@ async function applyContainer(
     if (beforeApply && !(await beforeApply())) return { restored: false, ...(staleWarning ? { staleWarning } : {}) };
 
     onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
-    await applyBackupContainer(userId, container, (done, total) => onProgress?.({ phase: 'apply', attachments: { done, total } }));
+    // A restore normally replaces what is here. After this device lost history it
+    // must not: what came in since is only here, so the two are put together.
+    await applyBackupContainer(userId, container, (done, total) => onProgress?.({ phase: 'apply', attachments: { done, total } }), { merge: !!storeSafetyInfo()?.hold });
     onProgress?.({ phase: 'done' });
     return { restored: true, ...(staleWarning ? { staleWarning } : {}) };
 }
@@ -1540,7 +1554,9 @@ async function applyLegacy(
 
     if (beforeApply && !(await beforeApply())) return { restored: false };
     onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
-    await importLocalHistory(userId, new Blob([finalVaultJson], { type: 'application/json' }));
+    // As in applyContainer. (A bare dump from before backups had an envelope can't be merged.)
+    const merge = !!storeSafetyInfo()?.hold && typeof (parsed as { history?: unknown } | null)?.history === 'object';
+    await importLocalHistory(userId, new Blob([finalVaultJson], { type: 'application/json' }), { mode: merge ? 'merge' : 'replace' });
     onProgress?.({ phase: 'done' });
     return { restored: true };
 }
