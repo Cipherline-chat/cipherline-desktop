@@ -1,0 +1,118 @@
+/* ── "You're Ultra" (components/cl/ultra/UltraCelebration.tsx) ─────────────
+ *   0      veil; shards spiral in (canvas)
+ *   1300   the gem slams in: flash, shake, three shockwaves, rays, burst
+ *   2450   the gem shrinks into the card's badge as the card spins in
+ *   3300   title, subtitle, six unlocks, button (~5 s)
+ *   rest   the card floats, foil shifts, rays turn, diamonds fall
+ * A dark object on every theme. Every resting rule is the finished frame, so reduced motion is complete.
+ */
+.ucel {
+  --cw: clamp(280px, 44vmin, 540px);
+  position: fixed; inset: 0; z-index: 2200;
+  display: flex; overflow: hidden auto; overscroll-behavior: contain; isolation: isolate; outline: none;
+  color: #F4F7FF; color-scheme: dark;
+  font-family: var(--cl-font-body, 'Nunito', sans-serif);
+  -webkit-app-region: no-drag;
+}
+.ucel-veil { position: fixed; inset: 0; background: radial-gradient(120% 95% at 50% 36%, rgba(36, 16, 74, .97), rgba(5, 3, 16, .995) 72%); animation: ucel-fade .4s ease-out both; }
+@keyframes ucel-fade { from { opacity: 0 } }
+.ucel-rays {
+  position: fixed; left: 50%; top: 36%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax;
+  pointer-events: none; border-radius: 50%; opacity: .5;
+  background: repeating-conic-gradient(rgba(167, 139, 250, .22) 0 5deg, transparent 5deg 15deg, rgba(236, 72, 153, .16) 15deg 19deg, transparent 19deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 0, transparent 55%);
+  mask: radial-gradient(closest-side, #000 0, transparent 55%);
+  animation: ucel-rays-in .9s 1.3s ease-out both, ucel-turn 60s linear infinite;
+}
+@keyframes ucel-rays-in { from { opacity: 0; scale: .3 } 40% { opacity: 1 } }
+@keyframes ucel-turn { to { rotate: 360deg } }
+.ucel-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.ucel-flash { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; background: radial-gradient(circle at 50% 36%, #fff, rgba(233, 213, 255, .85) 35%, rgba(139, 92, 246, .35) 75%); animation: ucel-flash .75s 1.28s ease-out both; }
+@keyframes ucel-flash { 0% { opacity: 0 } 8% { opacity: 1 } 100% { opacity: 0 } }
+
+.ucel-skip { position: fixed; top: 44px; right: 22px; z-index: 6; font: 700 13px var(--cl-font-body, 'Nunito', sans-serif); color: #C4B5FD; background: transparent; border: 0; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+.ucel-skip:hover { background: rgba(255, 255, 255, .08); }
+.ucel-skip:focus-visible, .ucel-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.ucel-stage { position: relative; z-index: 2; margin: auto; width: 100%; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; animation: ucel-shake .55s 1.3s linear both; }
+@keyframes ucel-shake { 0%, 100% { transform: none } 10% { transform: translate(-12px, 8px) } 25% { transform: translate(10px, -9px) } 40% { transform: translate(-8px, -5px) } 55% { transform: translate(6px, 5px) } 70% { transform: translate(-3px, 2px) } 85% { transform: translate(2px, -1px) } }
+
+.ucel-scene { position: relative; width: var(--cw); height: calc(var(--cw) / 1.586); perspective: 1400px; --ucel-rx: 0deg; --ucel-ry: 0deg; --ucel-foil: 50%; }
+.ucel-waves { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.ucel-wave { position: absolute; left: 50%; top: 36%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid #E9D5FF; box-shadow: 0 0 30px 6px rgba(168, 85, 247, .7), inset 0 0 30px 6px rgba(236, 72, 153, .5); opacity: 0; pointer-events: none; animation: ucel-wave 1.2s 1.3s cubic-bezier(.1, .7, .3, 1) both; }
+.ucel-wave:nth-child(2) { animation-delay: 1.45s; border-color: #F9A8D4; }
+.ucel-wave:nth-child(3) { animation-delay: 1.65s; border-color: #A5F3FC; animation-duration: 1.5s; }
+@keyframes ucel-wave { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(12) } }
+.ucel-halo { position: absolute; inset: -40% -8%; pointer-events: none; background: radial-gradient(closest-side, rgba(168, 85, 247, .5), rgba(236, 72, 153, .18) 50%, transparent 75%); animation: ucel-fade 1s 1.4s ease-out both, ucel-breathe 4s 3.5s ease-in-out infinite alternate; }
+@keyframes ucel-breathe { to { opacity: .6 } }
+
+.ucel-gem { position: absolute; left: 50%; top: 50%; width: calc(var(--cw) * .74); translate: -50% -50%; pointer-events: none; opacity: 0; /* rest: it has become the card's badge */ filter: drop-shadow(0 0 30px rgba(168, 85, 247, .85)); animation: ucel-gem 1.75s 1.28s both; }
+.ucel-gem svg { display: block; width: 100%; height: auto; }
+@keyframes ucel-gem {
+  0%   { opacity: 0; transform: scale(3.6) rotateY(-540deg); animation-timing-function: cubic-bezier(.2, .9, .25, 1.15) }
+  12%  { opacity: 1 }
+  42%  { opacity: 1; transform: scale(1) rotateY(0deg) }
+  66%  { opacity: 1; transform: scale(1.08) rotateY(14deg); animation-timing-function: cubic-bezier(.6, 0, .4, 1) }
+  100% { opacity: 0; transform: translate(calc(var(--cw) * .39), calc(var(--cw) * -.19)) scale(.14) rotateY(360deg) }
+}
+.ucel-glint { transform-origin: 72px 50px; animation: ucel-glint 1.6s ease-in-out infinite; }
+@keyframes ucel-glint { 0%, 100% { transform: scale(.2); opacity: 0 } 50% { transform: scale(1.5) rotate(90deg); opacity: 1 } }
+
+.ucel-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--ucel-rx)) rotateY(var(--ucel-ry)); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.ucel-card {
+  position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--cw) * .052);
+  border: 2px solid rgba(233, 213, 255, .7); box-sizing: border-box;
+  background: linear-gradient(135deg, #4C1D95, #1E1147 42%, #500E3C 72%, #0E3A52);
+  box-shadow: 0 0 50px rgba(168, 85, 247, .55), 0 40px 80px -20px rgba(0, 0, 0, .8);
+  animation: ucel-card 1.35s 2.45s cubic-bezier(.16, 1.1, .3, 1) both, ucel-float 6s 4s ease-in-out infinite;
+}
+@keyframes ucel-card { 0% { opacity: 0; transform: translateY(40px) rotateY(-720deg) scale(.2) } 18% { opacity: 1 } 100% { opacity: 1; transform: none } }
+@keyframes ucel-float { 0%, 100% { transform: none } 50% { transform: translateY(-8px) rotateX(5deg) rotateY(-7deg) } }
+.ucel-foil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .34;
+  background: repeating-linear-gradient(115deg, #000 0 8%, #7C3AED 14%, #22D3EE 19%, #EC4899 24%, #000 32%); background-size: 260% 100%; background-position: var(--ucel-foil) 0; animation: ucel-foil 5s 3.6s ease-in-out infinite alternate; }
+@keyframes ucel-foil { from { background-position: 0% 0 } to { background-position: 100% 0 } }
+.ucel-sheen { position: absolute; inset: -20% -60%; pointer-events: none; opacity: 0; mix-blend-mode: screen; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .85) 49%, rgba(165, 243, 252, .4) 53%, transparent 58%); animation: ucel-sheen 4s 3.4s cubic-bezier(.45, .05, .3, 1) infinite; }
+@keyframes ucel-sheen { 0% { opacity: 1; transform: translateX(-48%) } 30% { opacity: 1; transform: translateX(48%) } 31%, 100% { opacity: 0; transform: translateX(48%) } }
+.ucel-card-in { position: absolute; inset: 0; z-index: 1; padding: calc(var(--cw) * .06); display: flex; flex-direction: column; justify-content: space-between; }
+.ucel-card-top { display: flex; align-items: center; justify-content: space-between; }
+.ucel-brand { display: flex; align-items: center; gap: calc(var(--cw) * .022); font: 600 calc(var(--cw) * .05)/1 var(--cl-font-display, 'Fredoka', sans-serif); }
+.ucel-brand img { width: calc(var(--cw) * .085); height: auto; display: block; }
+.ucel-medal { width: calc(var(--cw) * .11); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8B5CF6, #EC4899 55%, #22D3EE); box-shadow: 0 0 24px rgba(236, 72, 153, .8), inset 0 1px 0 rgba(255, 255, 255, .7); animation: ucel-pop .6s 2.95s cubic-bezier(.3, 1.8, .5, 1) both; }
+.ucel-medal svg { width: 62%; height: 62%; }
+@keyframes ucel-pop { 0% { opacity: 0; transform: scale(.2) } 30% { opacity: 1 } 60% { transform: scale(1.45) } 100% { opacity: 1; transform: none } }
+.ucel-card-word { font: 700 calc(var(--cw) * .16)/1 var(--cl-font-display, 'Fredoka', sans-serif); letter-spacing: .1em; background: linear-gradient(100deg, #FFFFFF, #E9D5FF 25%, #F9A8D4 45%, #A5F3FC 62%, #FFFFFF 80%, #E9D5FF); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ucel-shimmer 3.5s linear infinite; }
+@keyframes ucel-shimmer { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+.ucel-card-bot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-family: var(--cl-font-mono, 'JetBrains Mono', monospace); text-transform: uppercase; }
+.ucel-card-bot small { display: block; font-size: calc(var(--cw) * .022); letter-spacing: .2em; color: #C4B5FD; margin-bottom: 4px; }
+.ucel-card-bot b { display: block; font-weight: 600; font-size: calc(var(--cw) * .037); letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--cw) * .56); }
+.ucel-card-bot > div:first-child { min-width: 0; }
+.ucel-card-bot > div:last-child { text-align: right; flex: none; }
+
+.ucel-title { margin: clamp(20px, 4vmin, 44px) 0 0; text-align: center; max-width: 92vw; overflow-wrap: anywhere; font: 700 clamp(30px, 5.4vmin, 62px)/1.1 var(--cl-font-display, 'Fredoka', sans-serif); animation: ucel-slam .8s 3.35s cubic-bezier(.2, 1.3, .35, 1) both; text-shadow: 0 0 34px rgba(168, 85, 247, .75); }
+.ucel-title em { font-style: normal; background: linear-gradient(100deg, #C4B5FD, #F9A8D4 35%, #A5F3FC 65%, #C4B5FD); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: ucel-shimmer 3s linear infinite; }
+@keyframes ucel-slam { from { opacity: 0; transform: scale(2.4) } }
+.ucel-sub { margin: 8px 0 0; text-align: center; font: 700 clamp(14px, 1.9vmin, 19px)/1.4 var(--cl-font-body, 'Nunito', sans-serif); color: #C4B5FD; animation: ucel-up .6s 3.6s ease-out both; }
+@keyframes ucel-up { from { opacity: 0; transform: translateY(16px) } }
+.ucel-perks { list-style: none; margin: clamp(16px, 3vmin, 32px) 0 0; padding: 0; width: min(1040px, 100%); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.ucel-perk { text-align: center; border-radius: 16px; padding: clamp(10px, 1.6vmin, 18px) 8px; background: linear-gradient(160deg, rgba(139, 92, 246, .24), rgba(236, 72, 153, .10)); border: 1px solid rgba(196, 181, 253, .35); animation: ucel-perk .8s calc(3.8s + var(--i) * 110ms) cubic-bezier(.2, 1.4, .35, 1) both; }
+@keyframes ucel-perk { from { opacity: 0; transform: translateY(46px) scale(.6) rotate(-6deg) } }
+.ucel-perk svg { display: inline-block; color: #F9A8D4; }
+.ucel-perk-t { margin-top: 7px; font: 800 13.5px/1.25 var(--cl-font-body, 'Nunito', sans-serif); }
+.ucel-perk-s { margin-top: 3px; font: 600 12px/1.3 var(--cl-font-body, 'Nunito', sans-serif); color: #B7B0DA; }
+.ucel-cta { margin-top: clamp(16px, 3vmin, 30px); min-width: 220px; padding: 14px 40px; flex: none; border: 0; border-radius: 14px; cursor: pointer; font: 800 16px var(--cl-font-body, 'Nunito', sans-serif); color: #fff; background: linear-gradient(100deg, #7C3AED, #DB2777, #7C3AED); background-size: 220% 100%; box-shadow: 0 0 32px rgba(219, 39, 119, .55); animation: ucel-up .6s 4.6s ease-out both, ucel-shimmer 4s linear infinite; }
+.ucel-cta:active { scale: .98; }
+
+@media (max-width: 1060px) { .ucel-perks { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(640px, 100%); } }
+@media (max-width: 560px) { .ucel-perks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 800px) { .ucel { --cw: clamp(250px, 38vmin, 540px); } .ucel-perk svg { width: 18px; height: 18px; } }
+@media (min-width: 2200px) and (min-height: 1250px) { .ucel-stage { zoom: 1.3; } }
+
+.ucel[data-phase="closing"] { pointer-events: none; animation: ucel-out .3s ease-in both; }
+@keyframes ucel-out { to { opacity: 0 } }
+
+.ucel[data-reduced] *, .ucel[data-reduced] { animation: none !important; transition: none !important; }
+.ucel[data-reduced] .ucel-canvas { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ucel *, .ucel *::before, .ucel *::after { animation: none !important; transition: none !important; }
+  .ucel-canvas { display: none; }
+}

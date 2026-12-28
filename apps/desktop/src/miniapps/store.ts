@@ -30,7 +30,9 @@ export interface OpenView {
     /** When the view last stopped being visible (null = visible). Hidden for 60 s → the frame unloads. */
     hiddenSince: number | null;
     /** The frame was stopped (memory, CPU, navigation, kill switch) and shows a notice instead. */
-    stopped: null | 'memory' | 'cpu' | 'navigated' | 'disabled' | 'older' | 'failed' | 'unavailable' | 'keyboard';
+    stopped: null | 'memory' | 'cpu' | 'navigated' | 'disabled' | 'withdrawn' | 'older' | 'failed' | 'unavailable' | 'keyboard' | 'declined';
+    /** The host says this app is using a lot of the computer. Nothing closes; a strip offers to. */
+    busy?: boolean;
     /** Payload delivered from a card button, handed to the app once as an `open` event (contract §9.5). */
     openPayload?: string | null;
     /** One of our own apps with rooms (contract §23): while the member is in one, closing or leaving shows it small. */
@@ -97,16 +99,20 @@ interface State {
     contest: StageApp | null;
     /** Shown small a moment longer, so one can still see how it ended. */
     linger: Record<string, true>;
+    /** Apps with a video on screen right now (the host's own player). */
+    playing: Record<string, true>;
     /** The title of the room each app's page is in, as the host read it from the room's card. */
     roomTitles: Record<string, string>;
     /** The title an open app gave itself (`ui.setTitle`). */
     titles: Record<string, string>;
+    /** The number an app put on its row (`ui.setBadge`). Gone when the member closes the app or it starts afresh. */
+    badges: Record<string, number>;
     /** Bumped on any change; React subscribes to this number. */
     version: number;
 }
 
 const empty = (): Persisted => ({ v: 1, layouts: {}, consents: {} });
-const fresh = (): State => ({ uid: null, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted: empty(), front: undefined, floating: false, mini: {}, float: null, contest: null, linger: {}, roomTitles: {}, titles: {}, version: 0 });
+const fresh = (): State => ({ uid: null, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted: empty(), front: undefined, floating: false, mini: {}, float: null, contest: null, linger: {}, playing: {}, roomTitles: {}, titles: {}, badges: {}, version: 0 });
 let state: State = fresh();
 let miniSeq = 0;
 const leavingRooms = new Set<string>();
@@ -119,7 +125,7 @@ const usable = (s: State, id: string): OpenView | null => { const v = s.views[id
 /** In a room of one of our own apps: anything that is not its lobby. */
 const inRoom = (s: State, id: string): boolean => { const v = usable(s, id); return !!v?.roomy && v.sessionId !== id; };
 /** Worth keeping: in a room, or an app that said its game is on. */
-const floats = (s: State, id: string): boolean => !!usable(s, id) && (inRoom(s, id) || s.mini[id]?.on === true);
+const floats = (s: State, id: string): boolean => !!usable(s, id) && (inRoom(s, id) || s.mini[id]?.on === true || s.playing[id] === true);
 const shows = (s: State, id: string): boolean => floats(s, id) || (!!usable(s, id) && s.linger[id] === true);
 const isAway = (s: State): boolean => !!s.stage && s.front !== undefined && s.front !== s.stage.serverId;
 /** The one app drawn in the small window. */
@@ -130,7 +136,7 @@ function smallId(s: State): string | null {
 
 /** What follows from a change, in one place: the stage remembers its session, a floating app that is over goes. */
 function follow(prev: State, next: State): State {
-    let { stage, mini, float, contest, linger, views, roomTitles } = next;
+    let { stage, mini, float, contest, linger, views, roomTitles, titles } = next;
     const view = stage ? views[stage.installId] : undefined;
     if (stage && view && stage.sessionId !== view.sessionId) stage = { ...stage, sessionId: view.sessionId };
     for (const [id, info] of Object.entries(mini)) {
@@ -144,8 +150,15 @@ function follow(prev: State, next: State): State {
         roomTitles = { ...roomTitles };
         delete roomTitles[id];
     }
+    // A title is the page's own: it goes with the page.
+    for (const id of Object.keys(titles)) {
+        const v = views[id], was = prev.views[id];
+        if (v && (!was || (was.sessionId === v.sessionId && was.releaseId === v.releaseId))) continue;
+        titles = { ...titles };
+        delete titles[id];
+    }
     // It was in the small window and has nothing more to float for (its room closed, its game ended): a moment more.
-    const now = { ...next, stage, mini, float, contest, linger, views, roomTitles };
+    const now = { ...next, stage, mini, float, contest, linger, views, roomTitles, titles };
     const was = smallId(prev);
     if (was && floats(prev, was) && usable(now, was) && !floats(now, was)) linger = { ...linger, [was]: true };
     for (const id of Object.keys(linger)) {
@@ -162,17 +175,34 @@ function follow(prev: State, next: State): State {
     if (float && !views[float.installId]) float = null;
     if (contest && !views[contest.installId]) contest = null;
     if (!float && contest) { float = contest; contest = null; }
-    const done = { ...next, stage, mini, float, contest, linger, views, roomTitles };
+    const done = { ...next, stage, mini, float, contest, linger, views, roomTitles, titles };
     // The open app is in the small window: it covers no chat (stage.ts `chatCovered`).
     return { ...done, floating: !!stage && smallId(done) === stage.installId };
 }
 
 function emit(next: Partial<State>): void {
     state = follow(state, { ...state, ...next, version: state.version + 1 });
+    if (next.views) keepRooms(state.views);
     for (const l of listeners) l();
 }
 
 const key = (uid: string) => `cipherline_miniapps_ui_${uid}`;
+
+/**
+ * The room each app was in, for a reload of the window (in memory it is gone by then, and the app would open on its
+ * front page). sessionStorage: it ends with the window, so it is no record of what was used.
+ */
+const roomKey = (uid: string, installId: string) => `cipherline_miniapps_room_${uid}_${installId}`;
+function keepRooms(views: State['views']): void {
+    if (!state.uid) return;
+    for (const v of Object.values(views)) {
+        if (!v.roomy) continue;
+        try {
+            if (v.sessionId === v.installId) sessionStorage.removeItem(roomKey(state.uid, v.installId));
+            else sessionStorage.setItem(roomKey(state.uid, v.installId), v.sessionId);
+        } catch { /* best-effort: without it a reload opens the front page */ }
+    }
+}
 
 function save(): void {
     if (!state.uid) return;
@@ -188,7 +218,7 @@ function parsePersisted(raw: string | null): Persisted {
             for (const [k, v] of Object.entries(p.layouts)) if (v === 'center' || v === 'split' || v === 'right_panel') out.layouts[k] = v;
         }
         if (p && typeof p.consents === 'object' && p.consents) {
-            for (const [k, v] of Object.entries(p.consents)) if (v === true && k.length < 200) out.consents[k] = true;
+            for (const [k, v] of Object.entries(p.consents)) if (v === true && k.length < 320) out.consents[k] = true;
         }
         if (p && typeof p.yes === 'object' && p.yes) {
             for (const [k, v] of Object.entries(p.yes)) {
@@ -214,7 +244,7 @@ export const miniappsStore = {
         if (uid === state.uid) return;
         let persisted = empty();
         if (uid) { try { persisted = parsePersisted(secureLocalStore.getItem(key(uid))); } catch { /* fresh */ } }
-        emit({ uid, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted, mini: {}, float: null, contest: null, linger: {}, roomTitles: {}, titles: {} });
+        emit({ uid, stage: null, companion: false, views: {}, rightPanel: null, fullscreen: null, persisted, mini: {}, float: null, contest: null, linger: {}, playing: {}, roomTitles: {}, titles: {}, badges: {} });
     },
 
     // ── the open app (stage.ts) ────────────────────────────────────────────
@@ -235,7 +265,7 @@ export const miniappsStore = {
         if (back && float === back) float = null;
         if (back && contest === back) contest = null;
         if (cur) {
-            if (inRoom(state, cur.installId) || smallId(state) === cur.installId) {
+            if (floats(state, cur.installId) || smallId(state) === cur.installId) {
                 if (float) contest = cur; else float = cur;
             } else delete views[cur.installId];
             if (rightPanel === cur.installId) rightPanel = null;
@@ -318,6 +348,14 @@ export const miniappsStore = {
         emit({ mini: { ...state.mini, [installId]: { sessionId, on: m.on, need, seq: news ? ++miniSeq : prev?.seq ?? 0 } } });
     },
 
+    /** The host's player for this app has a video on screen (or no longer). Floats like a game that is on. */
+    setPlaying(installId: string, on: boolean): void {
+        if (!!state.playing[installId] === on) return;
+        const playing = { ...state.playing };
+        if (on) playing[installId] = true; else delete playing[installId];
+        emit({ playing });
+    },
+
     /** The moment after it ended is over. */
     endMini(installId: string): void {
         if (!state.linger[installId]) return;
@@ -341,6 +379,13 @@ export const miniappsStore = {
         const titles = { ...state.titles };
         if (title) titles[installId] = title; else delete titles[installId];
         emit({ titles });
+    },
+
+    setViewBadge(installId: string, count: number | null): void {
+        if ((state.badges[installId] ?? null) === count) return;
+        const badges = { ...state.badges };
+        if (count) badges[installId] = count; else delete badges[installId];
+        emit({ badges });
     },
 
     setRoomTitle(installId: string, sessionId: string, title: string | null): void {
@@ -385,6 +430,11 @@ export const miniappsStore = {
         if (state.companion) emit({ companion: false });
     },
 
+    /** What the member last chose for this app, if anything. */
+    savedLayout(installId: string): HostLayout | undefined {
+        return state.persisted.layouts[installId];
+    },
+
     preferredLayout(installId: string, manifestLayouts: readonly Layout[]): HostLayout {
         const saved = state.persisted.layouts[installId];
         if (saved && (manifestLayouts.includes(saved) || saved === 'center')) return saved;
@@ -402,7 +452,8 @@ export const miniappsStore = {
         if (!existing && live >= LIMITS.concurrentFrames) return 'too_many';
         const view: OpenView = { ...existing, ...v, hiddenSince: null, stopped: v.stopped ?? (existing?.stopped === 'unavailable' ? null : existing?.stopped ?? null) };
         const rightPanel = view.layout === 'right_panel' ? v.installId : state.rightPanel === v.installId ? null : state.rightPanel;
-        emit({ views: { ...state.views, [v.installId]: view }, rightPanel });
+        const { [v.installId]: stale, ...badges } = state.badges;
+        emit({ views: { ...state.views, [v.installId]: view }, rightPanel, ...(!existing && stale ? { badges } : {}) });
         return 'ok';
     },
 
@@ -421,6 +472,12 @@ export const miniappsStore = {
         emit({ views, rightPanel });
     },
 
+    /** The room this app was in before the window was reloaded. */
+    roomBeforeReload(installId: string): string | undefined {
+        if (!state.uid) return undefined;
+        try { return sessionStorage.getItem(roomKey(state.uid, installId)) ?? undefined; } catch { return undefined; }
+    },
+
     setSession(installId: string, sessionId: string): void {
         const view = state.views[installId];
         if (!view || view.sessionId === sessionId) return;
@@ -433,6 +490,12 @@ export const miniappsStore = {
         const hiddenSince = visible ? null : view.hiddenSince ?? now;
         if (hiddenSince === view.hiddenSince) return;
         emit({ views: { ...state.views, [installId]: { ...view, hiddenSince } } });
+    },
+
+    setBusy(installId: string, busy: boolean): void {
+        const view = state.views[installId];
+        if (!view || !!view.busy === busy) return;
+        emit({ views: { ...state.views, [installId]: { ...view, busy } } });
     },
 
     stop(installId: string, reason: NonNullable<OpenView['stopped']>): void {
@@ -451,7 +514,7 @@ export const miniappsStore = {
         const views = { ...state.views };
         for (const [k, v] of Object.entries(views)) {
             if (v.appId !== appId || (releaseId !== null && v.releaseId !== releaseId)) continue;
-            views[k] = { ...v, stopped: 'disabled' };
+            views[k] = { ...v, stopped: releaseId ? 'withdrawn' : 'disabled' };
             if (k === small) inSmallWindow = true;
         }
         emit({ views, fullscreen: state.fullscreen && views[state.fullscreen]?.stopped ? null : state.fullscreen });
@@ -462,10 +525,14 @@ export const miniappsStore = {
         const closesStage = state.stage?.installId === installId;
         const floating = state.float?.installId === installId ? { float: null } : state.contest?.installId === installId ? { contest: null } : null;
         if (!state.views[installId] && !closesStage && !floating) return;
+        try { sessionStorage.removeItem(roomKey(state.uid ?? '', installId)); } catch { /* best-effort */ }
         const views = { ...state.views };
         delete views[installId];
+        const { [installId]: _badge, ...badges } = state.badges;
+        void _badge;
         emit({
             views,
+            badges,
             ...floating,
             ...(closesStage ? { stage: null, companion: false } : {}),
             rightPanel: state.rightPanel === installId ? null : state.rightPanel,

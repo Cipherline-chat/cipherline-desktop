@@ -78,6 +78,7 @@
  * the raw capture with no processor at all (voiceProcessorManager.ts).
  */
 
+import { createChannelRouter, isMultiChannel, micDeviceKey, type ChannelRouter } from './micChannels';
 import RNNoiseWorker from '../workers/rnnoise.worker?worker';
 import type { VoiceSettings } from '../hooks/useVoiceSettings';
 // The two RNNoise worklet sources are loaded on demand (the inline one is
@@ -490,6 +491,8 @@ export class CipherlineVoiceProcessor {
      *  RNNOISE_SAMPLE_RATE. */
     private _nsSupported = true;
     private source?: MediaStreamAudioSourceNode;
+    /** Turns a two-channel capture into the one channel the chain works on (utils/micChannels.ts). */
+    private micRouter?: ChannelRouter;
     /** The new audio engine's single worklet stage (only while audioEngine is 'v2' and it came up). */
     private clNode?: AudioWorkletNode;
     /** Which chain the CURRENT graph is: decided in init() from the settings, rebuilt through the manager when it changes. */
@@ -1094,6 +1097,7 @@ export class CipherlineVoiceProcessor {
         this.compressorMakeupGain.gain.value = COMPRESSOR_MAKEUP_GAIN;
 
         this.destination = ctx.createMediaStreamDestination();
+        const input = this.routeInput(ctx, opts.track);
 
         // ── Connect the full chain ──
         // Source → RNNoiseWorklet → GateWorklet → EQ[0..4] → AgcWorklet
@@ -1116,7 +1120,7 @@ export class CipherlineVoiceProcessor {
         //
         // A worklet stage that failed to come up (see above) is simply absent:
         // the chain skips it and every other stage still runs.
-        let current: AudioNode = this.source;
+        let current: AudioNode = input;
         if (this.rnnoiseWorkletNode) {
             current.connect(this.rnnoiseWorkletNode);
             current = this.rnnoiseWorkletNode;
@@ -1156,7 +1160,7 @@ export class CipherlineVoiceProcessor {
         this.compressor.connect(this.compressorMakeupGain!);
         this.compressorMakeupGain!.connect(this.analyser);
         this.analyser.connect(this.destination);
-        this.source.connect(this.rawTap);
+        input.connect(this.rawTap);
         nsOut.connect(this.nsTap);
 
         this.processedTrack = this.destination.stream.getAudioTracks()[0];
@@ -1295,7 +1299,7 @@ export class CipherlineVoiceProcessor {
         this.eqFilters = this.makeEqFilters(ctx);
         this.destination = ctx.createMediaStreamDestination();
 
-        let current: AudioNode = this.source;
+        let current: AudioNode = this.routeInput(ctx, track);
         current.connect(node);
         current = node;
         for (const filter of this.eqFilters) {
@@ -1358,6 +1362,8 @@ export class CipherlineVoiceProcessor {
             try { this.clNode.disconnect(); } catch { /* never connected */ }
             this.clNode = undefined;
         }
+        this.micRouter?.stop();
+        this.micRouter = undefined;
         try { this.source?.disconnect(); } catch { /* never connected */ }
         this.source = undefined;
         this.eqFilters.forEach(f => { try { f.disconnect(); } catch { /* never connected */ } });
@@ -1428,6 +1434,16 @@ export class CipherlineVoiceProcessor {
         });
     }
 
+    /** Where the chain starts: the source itself on a mono mic, the channel router on a two-channel one. */
+    private routeInput(ctx: AudioContext, track: MediaStreamTrack): AudioNode {
+        this.micRouter?.stop();
+        this.micRouter = undefined;
+        if (!isMultiChannel(track)) return this.source!;
+        this.micRouter = createChannelRouter(ctx, this.source!, micDeviceKey(track));
+        if (this.destination) this.destination.channelCount = 1;
+        return this.micRouter.output;
+    }
+
     async restart(opts: { track: MediaStreamTrack; audioContext?: AudioContext; kind?: string }) {
         await this.destroy();
         await this.init(opts);
@@ -1469,6 +1485,8 @@ export class CipherlineVoiceProcessor {
         }
         this.speexWasmRequested = false;
 
+        this.micRouter?.stop();
+        this.micRouter = undefined;
         try { this.source?.disconnect(); } catch { /* teardown is best-effort; the node/handle may already be closed */ }
         try { this.compressorMakeupGain?.disconnect(); } catch { /* teardown is best-effort; the node/handle may already be closed */ }
         this.compressorMakeupGain = undefined;

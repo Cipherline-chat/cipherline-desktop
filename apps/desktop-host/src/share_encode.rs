@@ -106,12 +106,28 @@ impl Flow {
 /// OWNER RULE 2026-12-15: every screen-share tier is held to 20 Mbps, hard, measured as the peak over any 1 s window.
 /// Same number as SHARE_HARD_CAP_BPS in apps/desktop/src/utils/shareTiers.ts (a vitest compares them).
 pub const HARD_CAP_BPS: u32 = 20_000_000;
+/// Ultra alone may send more (owner 2026-12-26): `share_max_bps` in packages/shared/plans.ts. The page passes it as `capBps`
+/// when the share starts; a session without it keeps HARD_CAP_BPS.
+pub const PLUS_HARD_CAP_BPS: u32 = 30_000_000;
 /// Bitrate bounds for anything the page asks.
 pub const MIN_BPS: u32 = 150_000;
-pub const MAX_BPS: u32 = HARD_CAP_BPS;
+pub const MAX_BPS: u32 = PLUS_HARD_CAP_BPS;
 /// The encoder's rate-control target is held to this, so a VBV-sized burst on top of it still fits the cap: a CBR encoder may
 /// send target x (1 + VBV seconds) in one second. 25 % headroom: measured on the 2080 Ti (hard 1440p scene) a 17.4 Mbps target (15 % headroom) still sent 19.5-20+ Mbps in one second out of every three, so the limiter dropped frames and the forced key frames made it worse.
-pub const ENC_TARGET_MAX_BPS: u32 = (HARD_CAP_BPS as u64 * 100 / 125) as u32;
+pub const ENC_TARGET_MAX_BPS: u32 = enc_target_max(HARD_CAP_BPS);
+
+/// The rate-control target ceiling under a peak cap of `cap_bps`.
+pub const fn enc_target_max(cap_bps: u32) -> u32 {
+    (cap_bps as u64 * 100 / 125) as u32
+}
+
+/// The session cap for what the page asked: never under HARD_CAP_BPS, never over PLUS_HARD_CAP_BPS.
+pub fn session_cap_bps(asked: Option<f64>) -> u32 {
+    match asked {
+        Some(v) if v.is_finite() => (v.max(0.0) as u64).clamp(HARD_CAP_BPS as u64, PLUS_HARD_CAP_BPS as u64) as u32,
+        _ => HARD_CAP_BPS,
+    }
+}
 
 /// Sliding one-second budget for the encoded stream (the safety net behind the encoder's own rate control). `admit` says whether an
 /// access unit of `bytes` sent at `t_us` keeps every 1 s window at or under `cap_bps`; when it says no the caller drops the unit and
@@ -467,16 +483,26 @@ pub struct Shared {
     pub idr_reqs: AtomicU32,
     pub keys_sent: AtomicU32,
     reports: AtomicU32,
-    /// The 20 Mbps / 1 s peak budget for the full-quality layer (the lighter copy and previews are separate and small).
+    /// The 1 s peak budget for the full-quality layer: 20 Mbps, 25 on Ultra (the lighter copy and previews are separate and small).
     limiter: Mutex<PeakLimiter>,
+    /// The rate-control target ceiling under this session's peak cap.
+    target_max: u32,
     /// Frame-level backpressure (FLOW_WINDOW).
     pub flow: Mutex<Flow>,
 }
 
 impl Shared {
     pub fn new(fps: u32, bps: u32, sink: Sink) -> Self {
+        Self::with_cap(fps, bps, HARD_CAP_BPS, sink)
+    }
+
+    /// `cap_bps`: this session's peak cap (`session_cap_bps`).
+    pub fn with_cap(fps: u32, bps: u32, cap_bps: u32, sink: Sink) -> Self {
+        let cap_bps = cap_bps.clamp(HARD_CAP_BPS, PLUS_HARD_CAP_BPS);
+        let target_max = enc_target_max(cap_bps);
         Shared {
-            bps: AtomicU32::new(bps.clamp(MIN_BPS, MAX_BPS).min(ENC_TARGET_MAX_BPS)),
+            bps: AtomicU32::new(bps.clamp(MIN_BPS, MAX_BPS).min(target_max)),
+            target_max,
             fps: AtomicU32::new(fps.clamp(1, 240)),
             idr: AtomicBool::new(false),
             low_idr: AtomicBool::new(false),
@@ -496,7 +522,7 @@ impl Shared {
             idr_reqs: AtomicU32::new(0),
             keys_sent: AtomicU32::new(0),
             reports: AtomicU32::new(0),
-            limiter: Mutex::new(PeakLimiter::new(HARD_CAP_BPS)),
+            limiter: Mutex::new(PeakLimiter::new(cap_bps)),
             // OFF by default since 2026-12-16: on the owner's PC (0.2.5-110, NVENC 1440p90, two layers) backpressure carried only ~22 fps
             // ("hardware streaming is unwatchable"). `CL_SHARE_FLOW_WINDOW=<n>` (e.g. 6) turns it on for testing; unset or 0 = the old path.
             flow: Mutex::new(Flow::new(std::env::var("CL_SHARE_FLOW_WINDOW").ok().and_then(|v| v.parse().ok()).unwrap_or(0))),
@@ -514,8 +540,8 @@ impl Shared {
 
     pub fn emit(&self, o: Out<'_>) {
         if let Out::Record { flags, data, .. } = &o {
-            // The hard cap: no 1 s window of the full-quality layer may carry more than HARD_CAP_BPS. Rate control keeps well under it
-            // (ENC_TARGET_MAX_BPS + a short VBV); this is the net under it. A refused unit is dropped and a refresh asked for.
+            // The hard cap: no 1 s window of the full-quality layer may carry more than the session's cap. Rate control keeps well under it
+            // (`enc_target_max` + a short VBV); this is the net under it. A refused unit is dropped and a refresh asked for.
             if flags & (FLAG_LOW | FLAG_PREVIEW | FLAG_GAP) == 0 && !self.limiter.lock().unwrap().admit(self.now_us(), data.len()) {
                 self.idr.store(true, Ordering::SeqCst);
                 // Tell the page: the next delta would reference this missing unit (a corrupt picture for every viewer until the key
@@ -577,7 +603,7 @@ impl Shared {
                 self.idr.store(true, Ordering::SeqCst)
             }
             Cmd::Idr { low: true } => self.low_idr.store(true, Ordering::SeqCst),
-            Cmd::Bitrate(b) => self.bps.store(b.min(ENC_TARGET_MAX_BPS), Ordering::SeqCst),
+            Cmd::Bitrate(b) => self.bps.store(b.min(self.target_max), Ordering::SeqCst),
             Cmd::Preview { on, w, fps } => *self.preview.lock().unwrap() = on.then_some((w, fps)),
             Cmd::Low(r) => {
                 if r.is_some() && self.low_failed.load(Ordering::SeqCst) {
@@ -680,6 +706,49 @@ pub fn encoder_short_name(vendor_id: u32) -> &'static str {
         0x1002 | 0x1022 => "amf",
         0x8086 => "qsv",
         _ => "mft",
+    }
+}
+
+/// A gap this long between two NEW pictures means the screen was still.
+pub const STILL_GAP: Duration = Duration::from_millis(100);
+
+/// The frame rate NVENC is told. CBR budgets bitrate / fps per picture, so a rate learned from a still screen (a few repeats a second)
+/// must never carry into motion: at 40 fps told and 120 fed, every picture gets 3x its share and the burst freezes viewers (report
+/// 1a97e76b, "static to motion hitches"). Raising it is at once, lowering it (a source that really delivers less) is gradual.
+pub struct FrameRate {
+    nominal: f64,
+    eff: f64,
+    win: Instant,
+    n: u32,
+    last_new: Option<Instant>,
+}
+
+impl FrameRate {
+    pub fn new(nominal: u32, now: Instant) -> Self {
+        FrameRate { nominal: nominal as f64, eff: nominal as f64, win: now, n: 0, last_new: None }
+    }
+
+    /// A new picture is about to be encoded. Some(fps) = tell the encoder this BEFORE it: motion is back after a still screen.
+    pub fn new_picture(&mut self, now: Instant) -> Option<u32> {
+        let still = self.last_new.replace(now).is_some_and(|t| now.saturating_duration_since(t) > STILL_GAP);
+        if still {
+            (self.win, self.n, self.eff) = (now, 0, self.nominal);
+        }
+        self.n += 1;
+        still.then_some(self.nominal as u32)
+    }
+
+    /// Once a second: Some(fps) = the rate the source delivers now.
+    pub fn tick(&mut self, now: Instant) -> Option<u32> {
+        let span = now.saturating_duration_since(self.win);
+        if span < Duration::from_secs(1) {
+            return None;
+        }
+        // A still screen delivers almost nothing (repeats cost no bits): never tell the encoder less than a third of nominal.
+        let got = (self.n as f64 / span.as_secs_f64()).clamp(self.nominal / 3.0, self.nominal);
+        (self.win, self.n) = (now, 0);
+        self.eff = if got >= self.eff { got } else { 0.5 * self.eff + 0.5 * got };
+        Some(self.eff.round() as u32)
     }
 }
 
@@ -937,6 +1006,18 @@ mod win {
         Nv(crate::nvenc::NvEnc),
     }
 
+    std::thread_local! {
+        /// The step the encoder being opened on this thread is in, shared with whoever waits for it (`LaneEncoder::new`).
+        static OPEN_STEP: std::cell::RefCell<Option<Arc<Mutex<&'static str>>>> = const { std::cell::RefCell::new(None) };
+    }
+    /// Names the opening step that starts now, so that an opening that never comes back says where it hung.
+    pub fn note_open_step(step: &'static str) {
+        OPEN_STEP.with(|s| {
+            if let Some(s) = s.borrow().as_ref() {
+                *s.lock().unwrap() = step;
+            }
+        });
+    }
     /// Process-wide ladder state: the failure memory (a rung that failed twice is skipped for ten minutes) and the injected faults of a test
     /// run (`CL_SHARE_FAULT`, or `set_faults` from the share rig). Both outlive one share so the memory carries to the next.
     static LADDER_MEM: std::sync::OnceLock<Mutex<crate::share_ladder::Memory>> = std::sync::OnceLock::new();
@@ -1074,6 +1155,7 @@ mod win {
                 return Err(format!("no_hw_encoder: page:{} [{}]", rung.as_str(), errs.join("; ")));
             }
             let t0 = Instant::now();
+            note_open_step(rung.as_str());
             match open_rung(rung, dev, tex, w, h, fps, bps) {
                 Ok(v) => {
                     l.mark_ok(&mut ladder_mem(), wall_ms());
@@ -1211,8 +1293,9 @@ mod win {
 
     impl LaneEncoder {
         /// Opens the encoder (on its own thread, where it lives) and the texture pool; Err = this device has no
-        /// usable hardware encoder at this size.
-        pub fn new(dev: &ID3D11Device, w: u32, h: u32, layer: Layer, shared: Arc<Shared>, low: Option<LowReq>) -> Result<Self, String> {
+        /// usable hardware encoder at this size. `owner` is the capture method it belongs to: once that is retired, this encoder stops by
+        /// itself and says nothing more to the session (the method that replaced it has its own).
+        pub fn new(dev: &ID3D11Device, w: u32, h: u32, layer: Layer, shared: Arc<Shared>, low: Option<LowReq>, owner: Arc<crate::capture_guard::Health>) -> Result<Self, String> {
             let mut tex = Vec::with_capacity(POOL);
             for _ in 0..POOL {
                 tex.push(SendTex(nv12_tex(dev, w, h).map_err(|e| format!("pool texture: {e}"))?));
@@ -1224,12 +1307,16 @@ mod win {
             let tex2: Vec<SendTex> = tex.iter().map(|t| SendTex(t.0.clone())).collect();
             let tex_res: Vec<SendTex> = tex.iter().map(|t| SendTex(t.0.clone())).collect();
             let (slots2, tx2) = (slots.clone(), tx.clone());
+            let step = Arc::new(Mutex::new("start"));
+            let step2 = step.clone();
             let thread = std::thread::Builder::new()
                 .name(if layer == Layer::Full { "cl-share-encode".into() } else { "cl-share-encode-low".into() })
                 .spawn(move || {
                     let dev = dev2;
                     above_normal_thread();
                     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+                    OPEN_STEP.with(|s| *s.borrow_mut() = Some(step2));
+                    note_open_step("adapter");
                     let fps = match low {
                         Some(l) => l.fps,
                         None => shared.fps.load(Ordering::SeqCst),
@@ -1255,8 +1342,8 @@ mod win {
                     let mut bps = bps;
                     loop {
                         let ended = match be {
-                            Be::Mf(m) => run(m, &tex2, &slots2, &rx, &tx2, &shared, layer, fps, bps, low, &gen, ladder.current()),
-                            Be::Nv(n) => run_nv(n, &slots2, &rx, &shared, layer, bps, &gen, ladder.current()),
+                            Be::Mf(m) => run(m, &tex2, &slots2, &rx, &tx2, &shared, &owner, layer, fps, bps, low, &gen, ladder.current()),
+                            Be::Nv(n) => run_nv(n, &slots2, &rx, &shared, &owner, layer, bps, &gen, ladder.current()),
                         };
                         match ended {
                             RunEnd::Done => break,
@@ -1265,7 +1352,7 @@ mod win {
                                 // then the share moves down a rung (NVENC -> Media Foundation -> the page's own path) with a message
                                 // to the sender; a share is never left running on an encoder that sends nothing.
                                 crate::hlog!("native share: {layer:?} encoder failed ({why}) on rung {}", ladder.current().as_str());
-                                if shared.dead.load(Ordering::SeqCst) {
+                                if shared.dead.load(Ordering::SeqCst) || owner.retired() {
                                     break;
                                 }
                                 use crate::share_ladder::{Decision, Why};
@@ -1293,7 +1380,7 @@ mod win {
                                 }
                                 match d {
                                     Decision::End { reason } => {
-                                        fatal(&shared, layer, &format!("{reason}:{why}"));
+                                        fatal(&shared, &owner, layer, &format!("{reason}:{why}"));
                                         break;
                                     }
                                     // A lost D3D device takes the capture lane's textures with it: only the page can rebuild the share.
@@ -1301,7 +1388,7 @@ mod win {
                                         if !quiet {
                                             shared.ladder_event(ladder.report(&faults(), None), Some(crate::share_ladder::Notice::EncoderStopped));
                                         }
-                                        fatal(&shared, layer, &format!("device_lost:{why}"));
+                                        fatal(&shared, &owner, layer, &format!("device_lost:{why}"));
                                         break;
                                     }
                                     Decision::Restart { .. } | Decision::Fall { .. } => {}
@@ -1309,7 +1396,7 @@ mod win {
                                 match open_walk(&mut ladder, &shared, quiet, &dev.0, &res, w, h, fps, bps) {
                                     Ok((b, _)) => be = b,
                                     Err(e) => {
-                                        fatal(&shared, layer, &format!("reopen:{e}"));
+                                        fatal(&shared, &owner, layer, &format!("reopen:{e}"));
                                         break;
                                     }
                                 }
@@ -1325,7 +1412,11 @@ mod win {
                     let _ = thread.join();
                     return Err(e);
                 }
-                Err(_) => return Err("encoder_open_timeout".into()),
+                Err(_) => {
+                    // The thread may still come back: this is waiting for it then, and it goes again without encoding anything.
+                    let _ = tx.send(Msg::Stop);
+                    return Err(format!("encoder_open_timeout:{}", step.lock().unwrap()));
+                }
             };
             let (name, nvenc) = name;
             Ok(LaneEncoder { tex, slots, tx, thread: Some(thread), w, h, layer, name, nvenc })
@@ -1359,17 +1450,19 @@ mod win {
         Recoverable(String),
     }
 
-    fn fatal(shared: &Shared, layer: Layer, f: &str) {
+    fn fatal(shared: &Shared, owner: &crate::capture_guard::Health, layer: Layer, f: &str) {
         crate::hlog!("native share: {layer:?} encoder failed ({f})");
-        if layer == Layer::Full {
-            shared.end(&format!("encoder_error:{}", f.chars().take(80).collect::<String>()));
-        } else {
-            shared.low_failed("encode_error", f);
-        }
+        owner.while_live(|| {
+            if layer == Layer::Full {
+                shared.end(&format!("encoder_error:{}", f.chars().take(80).collect::<String>()));
+            } else {
+                shared.low_failed("encode_error", f);
+            }
+        });
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn run(mft: Mft, tex: &[SendTex], slots: &Arc<Mutex<Vec<Slot>>>, rx: &Receiver<Msg>, tx: &Sender<Msg>, shared: &Arc<Shared>, layer: Layer, fps: u32, mut bps: u32, low: Option<LowReq>, gen: &Arc<AtomicU32>, rung: crate::share_ladder::Rung) -> RunEnd {
+    fn run(mft: Mft, tex: &[SendTex], slots: &Arc<Mutex<Vec<Slot>>>, rx: &Receiver<Msg>, tx: &Sender<Msg>, shared: &Arc<Shared>, owner: &crate::capture_guard::Health, layer: Layer, fps: u32, mut bps: u32, low: Option<LowReq>, gen: &Arc<AtomicU32>, rung: crate::share_ladder::Rung) -> RunEnd {
         let my_gen = gen.fetch_add(1, Ordering::SeqCst) + 1;
         // The event pump: GetEvent blocks, so it runs on its own thread and forwards into our channel.
         struct SendGen(IMFMediaEventGenerator);
@@ -1462,7 +1555,7 @@ mod win {
                 }
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            if shared.dead.load(Ordering::SeqCst) {
+            if shared.dead.load(Ordering::SeqCst) || owner.retired() {
                 break 'main;
             }
             if let Some(f) = injected(rung, run_start.elapsed()) {
@@ -1570,14 +1663,15 @@ mod win {
             }
         }
         match fail {
-            Some(f) if !shared.dead.load(Ordering::SeqCst) => RunEnd::Recoverable(f),
+            Some(f) if !shared.dead.load(Ordering::SeqCst) && !owner.retired() => RunEnd::Recoverable(f),
             _ => RunEnd::Done,
         }
     }
 
     /// The NVENC lane: the same slot protocol, stall watchdog, repeat-on-still-source and key-frame rules as `run`
     /// (the MFT loop), driven by the encoder's completion events instead of the MFT's event queue.
-    fn run_nv(mut nv: crate::nvenc::NvEnc, slots: &Arc<Mutex<Vec<Slot>>>, rx: &Receiver<Msg>, shared: &Arc<Shared>, layer: Layer, mut bps: u32, _gen: &Arc<AtomicU32>, rung: crate::share_ladder::Rung) -> RunEnd {
+    #[allow(clippy::too_many_arguments)]
+    fn run_nv(mut nv: crate::nvenc::NvEnc, slots: &Arc<Mutex<Vec<Slot>>>, rx: &Receiver<Msg>, shared: &Arc<Shared>, owner: &crate::capture_guard::Health, layer: Layer, mut bps: u32, _gen: &Arc<AtomicU32>, rung: crate::share_ladder::Rung) -> RunEnd {
         let low_flag = if layer == Layer::Low { FLAG_LOW } else { 0 };
         let depth = nv.depth();
         let mut pending: Option<(usize, u64)> = None;
@@ -1593,7 +1687,7 @@ mod win {
         let mut last_key = Instant::now() - KEY_MIN_GAP;
         // Delivered picture rate (new pictures only), measured over ~1 s windows, smoothed: the encoder's rate control is told it.
         let nominal_fps = nv.fps();
-        let (mut win_t, mut win_n, mut eff_fps) = (Instant::now(), 0u32, nominal_fps as f64);
+        let mut rate = FrameRate::new(nominal_fps, Instant::now());
         let mut held = false;
         let emit = |d: crate::nvenc::Done, meta: &mut VecDeque<(usize, u64, Instant, bool)>, seq: &mut Option<Vec<u8>>, last_output: &mut Instant| {
             *last_output = Instant::now();
@@ -1652,7 +1746,7 @@ mod win {
                 }
                 Ok(_) | Err(RecvTimeoutError::Timeout) => {}
             }
-            if shared.dead.load(Ordering::SeqCst) {
+            if shared.dead.load(Ordering::SeqCst) || owner.retired() {
                 break 'main;
             }
             if let Some(f) = injected(rung, run_start.elapsed()) {
@@ -1729,6 +1823,11 @@ mod win {
                             s[slot].last = true;
                         }
                     }
+                    if let Some(fps) = if repeat { None } else { rate.new_picture(Instant::now()) } {
+                        if let Err(e) = nv.set_fps(fps) {
+                            crate::hlog!("native share: NVENC frame-rate change refused ({e})");
+                        }
+                    }
                     if let Err(e) = nv.encode(slot, key, cap_us) {
                         let mut s = slots.lock().unwrap();
                         s[slot].inflight = s[slot].inflight.saturating_sub(1);
@@ -1736,9 +1835,6 @@ mod win {
                         break 'main;
                     }
                     fed += 1;
-                    if !repeat {
-                        win_n += 1;
-                    }
                     last_input = Instant::now();
                     meta.push_back((slot, cap_us, Instant::now(), repeat));
                     // An idle encoder answers within a few ms: take the picture now instead of at the next wake-up.
@@ -1751,12 +1847,7 @@ mod win {
                 fail = Some(if last_output == run_start { "never_started".into() } else { "encoder_stalled".into() });
                 break 'main;
             }
-            if win_t.elapsed() >= Duration::from_secs(1) {
-                let got = win_n as f64 / win_t.elapsed().as_secs_f64();
-                (win_t, win_n) = (Instant::now(), 0);
-                // A still screen delivers almost nothing (repeats cost no bits): never tell the encoder less than a third of nominal.
-                eff_fps = 0.5 * eff_fps + 0.5 * got.clamp(nominal_fps as f64 / 3.0, nominal_fps as f64);
-                let want = eff_fps.round() as u32;
+            if let Some(want) = rate.tick(Instant::now()) {
                 if want.abs_diff(nv.fps()) >= (nv.fps() / 16).max(2) {
                     if let Err(e) = nv.set_fps(want) {
                         crate::hlog!("native share: NVENC frame-rate change refused ({e})");
@@ -1769,7 +1860,7 @@ mod win {
         }
         drop(nv);
         match fail {
-            Some(f) if !shared.dead.load(Ordering::SeqCst) => RunEnd::Recoverable(f),
+            Some(f) if !shared.dead.load(Ordering::SeqCst) && !owner.retired() => RunEnd::Recoverable(f),
             _ => RunEnd::Done,
         }
     }
@@ -1856,6 +1947,47 @@ mod win {
 }
 
 #[cfg(test)]
+mod frame_rate_tests {
+    use super::*;
+
+    /// Feed `fps` new pictures a second for `secs`, returning every rate told to the encoder.
+    fn feed(r: &mut FrameRate, t: &mut Instant, fps: u32, secs: u32) -> Vec<u32> {
+        let mut told = vec![];
+        for _ in 0..fps * secs {
+            *t += Duration::from_secs(1) / fps;
+            told.extend(r.new_picture(*t));
+            told.extend(r.tick(*t));
+        }
+        told
+    }
+
+    #[test]
+    fn motion_after_a_still_screen_is_budgeted_at_the_nominal_rate_at_once() {
+        let mut t = Instant::now();
+        let mut r = FrameRate::new(120, t);
+        feed(&mut r, &mut t, 120, 3);
+        for _ in 0..20 {
+            t += REPEAT_AFTER;
+            r.tick(t);
+        }
+        assert!(r.eff < 45.0, "a still screen lowers the rate: {}", r.eff);
+        t += REPEAT_AFTER;
+        assert_eq!(r.new_picture(t), Some(120), "told before the first moving picture is encoded");
+        assert!(feed(&mut r, &mut t, 120, 3).iter().all(|&f| f >= 119));
+    }
+
+    #[test]
+    fn a_slower_source_still_gets_its_bits_and_speeds_back_up_within_a_second() {
+        let mut t = Instant::now();
+        let mut r = FrameRate::new(120, t);
+        let told = feed(&mut r, &mut t, 60, 6);
+        assert!(told.last().is_some_and(|&f| (59..=63).contains(&f)), "{told:?}");
+        let told = feed(&mut r, &mut t, 120, 2);
+        assert!(told.last().is_some_and(|&f| f >= 119), "{told:?}");
+    }
+}
+
+#[cfg(test)]
 mod peak_tests {
     use super::*;
 
@@ -1905,8 +2037,17 @@ mod peak_tests {
     #[test]
     fn encoder_target_plus_vbv_fits_the_cap_and_requests_are_clamped() {
         assert!((ENC_TARGET_MAX_BPS as u64) * 125 / 100 <= HARD_CAP_BPS as u64);
-        assert_eq!(clamp_bps(1e12), Some(HARD_CAP_BPS));
-        assert_eq!(MAX_BPS, HARD_CAP_BPS);
+        assert_eq!(clamp_bps(1e12), Some(PLUS_HARD_CAP_BPS));
+        assert_eq!(MAX_BPS, PLUS_HARD_CAP_BPS);
+        assert_eq!(session_cap_bps(None), HARD_CAP_BPS);
+        assert_eq!(session_cap_bps(Some(1e12)), PLUS_HARD_CAP_BPS);
+        assert_eq!(session_cap_bps(Some(1.0)), HARD_CAP_BPS);
+        // A session without the Ultra cap still holds a high ask to the 20 Mbps target.
+        let plain = Shared::new(90, 25_000_000, Box::new(|_| {}));
+        plain.apply(Cmd::Bitrate(MAX_BPS));
+        assert_eq!(plain.bps.load(Ordering::SeqCst), ENC_TARGET_MAX_BPS);
+        let plus = Shared::with_cap(90, 25_000_000, PLUS_HARD_CAP_BPS, Box::new(|_| {}));
+        assert_eq!(plus.bps.load(Ordering::SeqCst), enc_target_max(PLUS_HARD_CAP_BPS));
     }
 
     /// End to end through Shared::emit: a flood of full-layer records reaches the sink at no more than the cap per second, the lighter

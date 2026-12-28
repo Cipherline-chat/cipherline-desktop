@@ -1,4 +1,5 @@
 import { SHARE_HARD_CAP_BPS, clampShareBps } from './shareTiers';
+import { getPlanMedia } from './planMedia';
 
 /**
  * The native (host-encoded) share's bitrate ceiling and start, on Cipherline Next / Windows.
@@ -25,15 +26,14 @@ export const NATIVE_SHARE_AUTO_MIN_FPS = 60;
 export const NATIVE_SHARE_AUTO_START_FRACTION = 0.6;   // 0.6 x 20 Mbps = 12 Mbps
 /** With a remembered uplink measurement, open at this share of it (never above the blind start, never below the old 12 Mbps start). */
 export const NATIVE_SHARE_AUTO_HINT_FRACTION = 0.8;
-const LEGACY_CAP_BPS = SHARE_HARD_CAP_BPS;   // owner 2026-12-15: 20 Mbps hard clamp for every tier (was 30 on the non-Auto path)
 const MIN_START_BPS = 12_000_000;
 
 export function nativeShareBitrate(
     maxBitrateBps: number, resolution: string, fps: number, opts: { auto: boolean; uplinkHintKbps?: number | null },
 ): { ceilingBps: number; startBps: number | null; auto: boolean } {
     const auto = opts.auto && resolution === 'source' && fps >= NATIVE_SHARE_AUTO_MIN_FPS;
-    if (!auto) return { ceilingBps: clampShareBps(Math.min(maxBitrateBps, LEGACY_CAP_BPS)), startBps: null, auto: false };
-    const ceilingBps = clampShareBps(NATIVE_SHARE_AUTO_MAX_BPS);
+    if (!auto) return { ceilingBps: clampShareBps(maxBitrateBps), startBps: null, auto: false };
+    const ceilingBps = getPlanMedia().share_max_bps;   // NATIVE_SHARE_AUTO_MAX_BPS, or more on Ultra
     const blind = Math.round(ceilingBps * NATIVE_SHARE_AUTO_START_FRACTION);
     const hint = opts.uplinkHintKbps;
     const startBps = typeof hint === 'number' && Number.isFinite(hint) && hint > 0

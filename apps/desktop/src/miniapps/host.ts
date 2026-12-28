@@ -35,8 +35,9 @@ export interface SealedRecord { nonce_b64: string; ciphertext_b64: string; signa
 
 export interface RawMiniappsHost {
     /** `developer_key` + `install_id`: a Not reviewed install (S5), verified against that pinned key only;
-     *  `approved_domains`: a connected app's websites as the server's admin approved them. */
-    ensureRelease(a: { release_id: string; api_origin: string; client_version?: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[] }): Wrapped<{ bundle_hash: string; host: string; app_id: string; version: string; release_id: string }>;
+     *  `approved_domains`: a connected app's websites as the server's admin approved them;
+     *  `approved_host`: the hostname the member agreed to download a self-hosted app from. */
+    ensureRelease(a: { release_id: string; api_origin: string; client_version?: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[]; approved_host?: string }): Wrapped<{ bundle_hash: string; host: string; app_id: string; version: string; release_id: string }>;
     frameOpen(a: { bundle_hash: string }): Wrapped<{ frameId: string; url: string; host: string }>;
     frameClose(a: { frame_id: string }): Wrapped<unknown>;
     frameVisible(a: { frame_id: string; visible: boolean }): Wrapped<unknown>;
@@ -72,11 +73,14 @@ export class MiniappHostCallError extends Error {
     constructor(code: string, message: string) { super(message); this.code = code; }
 }
 
-export type FrameStopReason = 'memory' | 'cpu' | 'navigated' | 'disabled' | 'failed' | 'keyboard';
+/** `busy` stops nothing: the app is heavy, the member is told and chooses. */
+export type FrameStopReason = 'memory' | 'cpu' | 'navigated' | 'disabled' | 'failed' | 'keyboard' | 'busy';
 
 export interface MiniappsPlatformHost {
     /** Fetch (or reuse from the cache) and verify a release, then open a frame slot for it (contract §3, §4.2). */
-    prepare(req: { release_id: string; token: string; trust?: { developer_key?: string; install_id?: string; approved_domains?: string[] } }): Promise<{ frame_id: string; frame_src: string }>;
+    prepare(req: { release_id: string; token: string; trust?: { developer_key?: string; install_id?: string; approved_domains?: string[]; approved_host?: string } }): Promise<{ frame_id: string; frame_src: string }>;
+    /** Gets an app ready before it is pressed (fetch and verify only, no frame). Best effort. */
+    warm?(req: { release_id: string; token: string; trust?: { developer_key?: string; install_id?: string; approved_domains?: string[]; approved_host?: string } }): Promise<void>;
     closeFrame(frameId: string): Promise<void>;
     setFrameVisible(frameId: string, visible: boolean): Promise<void>;
     /** Kill switch (contract §11.5): the host refuses this release from now on. */
@@ -115,7 +119,7 @@ async function unwrap<T>(p: Wrapped<T>): Promise<T> {
 }
 
 function stopReason(raw: string): FrameStopReason {
-    if (raw === 'memory' || raw === 'cpu') return raw;
+    if (raw === 'memory' || raw === 'cpu' || raw === 'busy') return raw;
     if (raw === 'left_page' || raw === 'navigated') return 'navigated';
     if (raw === 'revoked') return 'disabled';
     return 'failed';
@@ -132,9 +136,26 @@ export function markOwnRelease(releaseId: string, own: boolean): void { if (own)
 export const isOwnRelease = (releaseId: string): boolean => ownReleases.has(releaseId);
 
 export function wrapRawHost(raw: RawMiniappsHost): MiniappsPlatformHost {
+    // One download at a time per app: a press while it is still warming waits for that one, never a second writer.
+    const underway = new Map<string, ReturnType<typeof ensure>>();
+    function ensure({ release_id, token, trust }: { release_id: string; token: string; trust?: { developer_key?: string; install_id?: string; approved_domains?: string[]; approved_host?: string } }) {
+        return unwrap(raw.ensureRelease({ release_id, api_origin: apiOrigin(), client_version: APP_VERSION, token, ...(trust ?? {}) }));
+    }
+    const ensureOnce = (req: Parameters<typeof ensure>[0]): ReturnType<typeof ensure> => {
+        const key = JSON.stringify([req.release_id, req.trust ?? null]);
+        let p = underway.get(key);
+        if (!p) {
+            p = ensure(req);
+            underway.set(key, p);
+            const done = () => { underway.delete(key); };
+            p.then(done, done);
+        }
+        return p;
+    };
     return {
+        async warm(req) { await ensureOnce(req); },
         async prepare({ release_id, token, trust }) {
-            const rel = await unwrap(raw.ensureRelease({ release_id, api_origin: apiOrigin(), client_version: APP_VERSION, token, ...(trust ?? {}) }));
+            const rel = await ensureOnce({ release_id, token, trust });
             // With a developer's key the signature says nothing about Cipherline, whatever the id is.
             markOwnRelease(release_id, !trust?.developer_key && typeof rel.app_id === 'string' && Miniapps.isFirstPartyAppId(rel.app_id));
             const f = await unwrap(raw.frameOpen({ bundle_hash: rel.bundle_hash }));

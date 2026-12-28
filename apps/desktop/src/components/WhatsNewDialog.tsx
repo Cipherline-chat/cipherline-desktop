@@ -35,6 +35,7 @@ import {
     CHANGELOG_URL, OPEN_WHATS_NEW_EVENT, decideWhatsNew, formatReleaseDate, isNextHost, notesForVersion, readNextWelcomed,
     readSeenVersion, writeNextWelcomed, writeSeenVersion, type WhatsNewEdition,
 } from '../utils/whatsNew';
+import { noteAppsAnnounceEligibility } from '../utils/appsAnnouncement';
 import '../styles/whats-new.css';
 import * as i18n from '../i18n';
 
@@ -322,7 +323,9 @@ export const WhatsNewHost: React.FC<HostProps> = ({ enabled, version = APP_VERSI
         let timer: number | undefined;
         void secureLocalStore.whenAccountReady().catch(() => { /* read anyway */ }).then(() => {
             if (cancelled || decided.current) return;
-            const d = decideWhatsNew(version, readSeenVersion(), undefined, nextHost ? { welcomed: readNextWelcomed() } : undefined);
+            const lastSeen = readSeenVersion();
+            noteAppsAnnounceEligibility(lastSeen);               // before this launch records its version
+            const d = decideWhatsNew(version, lastSeen, undefined, nextHost ? { welcomed: readNextWelcomed() } : undefined);
             if (d.action === 'none') { decided.current = true; return; }
             if (d.action === 'record') {
                 decided.current = true;

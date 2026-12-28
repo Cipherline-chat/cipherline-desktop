@@ -38,6 +38,13 @@ export const MOTION_ACTIVE = 'active';
 /** Attribute value while the window is blurred or hidden. */
 export const MOTION_IDLE = 'idle';
 
+let windowAway = false;
+
+/** True while the window is minimised or in the tray (the page itself is not told: see boardUse.ts). */
+export function isWindowAway(): boolean {
+    return windowAway;
+}
+
 /** True when the window is focused AND visible. */
 export function isWindowActive(doc: Document = document): boolean {
     // `hasFocus()` throws in no-browsing-context edge cases; treat that as active
@@ -319,9 +326,9 @@ export function installIdleMotionGate(win: Window = window): () => void {
         if (!scrollTimer) { setScrolling(true, doc); armScrollTimer(SCROLL_REST_MS); }
     };
     win.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    const onBackground = () => { backgrounded = true; sync(); };
+    const onBackground = () => { backgrounded = true; windowAway = true; sync(); };
     // Coming back to the window counts as input.
-    const onForeground = () => { backgrounded = false; onInput(); sync(); };
+    const onForeground = () => { backgrounded = false; windowAway = false; onInput(); sync(); };
 
     const api = (win as unknown as { electronAPI?: Partial<Record<'onWindowMinimize' | 'onWindowHide' | 'onWindowFocus', (cb: () => void) => (() => void)>> }).electronAPI;
     // Only a REAL OS focus (the main process's BrowserWindow 'focus' push)

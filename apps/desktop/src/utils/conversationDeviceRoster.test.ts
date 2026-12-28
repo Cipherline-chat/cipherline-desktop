@@ -32,6 +32,6 @@ describe('ChatPane wiring', () => {
         const at = src.indexOf('axios.get(apiUrl`/conversations/${activeChat.id}/devices`,');
         expect(at).toBeGreaterThan(0);
         expect(src.slice(at - 400, at)).toMatch(/if \(!hasRoster\) return;/);
-        expect(src).toMatch(/const hasRoster = hasConversationDeviceRoster\(\{ id: activeChat\.id, type: activeChat\.type \}\);/);
+        expect(src).toMatch(/const hasRoster = !botDm && hasConversationDeviceRoster\(\{ id: activeChat\.id, type: activeChat\.type \}\);/);
     });
 });

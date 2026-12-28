@@ -1,0 +1,634 @@
+{
+ "about": "Shared by electron/call-popout-policy.test.ts and apps/desktop-host/src/call_popout.rs: both hosts must answer the same.",
+ "open": [
+  {
+   "what": "the app's own request",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "allow"
+  },
+  {
+   "what": "at the last moment of the ticket",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 6000,
+   "open": false,
+   "verdict": "allow"
+  },
+  {
+   "what": "nobody asked for a ticket: a page script, an app's frame, injected markup",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": null,
+   "now": 1200,
+   "open": false,
+   "verdict": "no_ticket"
+  },
+  {
+   "what": "a guessed name while a ticket is out",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-BBBB",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_name"
+  },
+  {
+   "what": "no name",
+   "request": {
+    "url": "about:blank",
+    "frameName": "",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_name"
+  },
+  {
+   "what": "a link with target=_blank",
+   "request": {
+    "url": "https://example.com/",
+    "frameName": "_blank",
+    "features": ""
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_name"
+  },
+  {
+   "what": "the ticket's name without its prefix",
+   "request": {
+    "url": "about:blank",
+    "frameName": "AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_name"
+  },
+  {
+   "what": "too late",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 6001,
+   "open": false,
+   "verdict": "expired"
+  },
+  {
+   "what": "a ticket from the future (the clock was set back)",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 999,
+   "open": false,
+   "verdict": "expired"
+  },
+  {
+   "what": "the right name, but a website",
+   "request": {
+    "url": "https://example.com/",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_url"
+  },
+  {
+   "what": "the right name, but a script address",
+   "request": {
+    "url": "javascript:alert(1)",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_url"
+  },
+  {
+   "what": "the right name, but the app's own page",
+   "request": {
+    "url": "http://127.0.0.1:47321/",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_url"
+  },
+  {
+   "what": "an empty page with something behind it",
+   "request": {
+    "url": "about:blank#x",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_url"
+  },
+  {
+   "what": "no address at all",
+   "request": {
+    "url": "",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_url"
+  },
+  {
+   "what": "asks for node",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup,nodeIntegration=yes"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_features"
+  },
+  {
+   "what": "asks for a place and size",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup,left=0,top=0,width=9999"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_features"
+  },
+  {
+   "what": "would be a tab",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": ""
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": false,
+   "verdict": "wrong_features"
+  },
+  {
+   "what": "a second window",
+   "request": {
+    "url": "about:blank",
+    "frameName": "cl-call-AAAA",
+    "features": "popup"
+   },
+   "ticket": {
+    "name": "cl-call-AAAA",
+    "at": 1000
+   },
+   "now": 1200,
+   "open": true,
+   "verdict": "already_open"
+  }
+ ],
+ "place": [
+  {
+   "what": "first time: in the middle of the monitor the app is on",
+   "places": {
+    "last": null,
+    "on": {},
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "B",
+     "work": {
+      "width": 2560,
+      "height": 1400
+     },
+     "app": false
+    },
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 480,
+     "y": 220,
+     "width": 960,
+     "height": 600,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "first time on a small screen",
+   "places": {
+    "last": null,
+    "on": {},
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "S",
+     "work": {
+      "width": 1000,
+      "height": 680
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "S",
+    "place": {
+     "x": 100,
+     "y": 68,
+     "width": 800,
+     "height": 544,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "where it was last, on the other monitor",
+   "places": {
+    "last": "B",
+    "on": {
+     "A": {
+      "x": 0,
+      "y": 0,
+      "width": 500,
+      "height": 300,
+      "maximized": false
+     },
+     "B": {
+      "x": 100,
+      "y": 50,
+      "width": 1200,
+      "height": 700,
+      "maximized": false
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    },
+    {
+     "key": "B",
+     "work": {
+      "width": 2560,
+      "height": 1400
+     },
+     "app": false
+    }
+   ],
+   "chosen": {
+    "key": "B",
+    "place": {
+     "x": 100,
+     "y": 50,
+     "width": 1200,
+     "height": 700,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "that monitor is gone: the place it had on this one",
+   "places": {
+    "last": "B",
+    "on": {
+     "A": {
+      "x": 10,
+      "y": 20,
+      "width": 500,
+      "height": 300,
+      "maximized": false
+     },
+     "B": {
+      "x": 100,
+      "y": 50,
+      "width": 1200,
+      "height": 700,
+      "maximized": false
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 10,
+     "y": 20,
+     "width": 500,
+     "height": 300,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "neither monitor is known",
+   "places": {
+    "last": "B",
+    "on": {
+     "B": {
+      "x": 100,
+      "y": 50,
+      "width": 1200,
+      "height": 700,
+      "maximized": false
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 480,
+     "y": 220,
+     "width": 960,
+     "height": 600,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "the monitor became smaller: back inside, title bar in reach",
+   "places": {
+    "last": "A",
+    "on": {
+     "A": {
+      "x": 1500,
+      "y": 900,
+      "width": 1200,
+      "height": 900,
+      "maximized": false
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1366,
+      "height": 728
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 166,
+     "y": 0,
+     "width": 1200,
+     "height": 728,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "a tiny stored size becomes the smallest one",
+   "places": {
+    "last": "A",
+    "on": {
+     "A": {
+      "x": -50,
+      "y": -50,
+      "width": 10,
+      "height": 10,
+      "maximized": false
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 0,
+     "y": 0,
+     "width": 400,
+     "height": 260,
+     "maximized": false
+    }
+   }
+  },
+  {
+   "what": "maximized stays maximized",
+   "places": {
+    "last": "A",
+    "on": {
+     "A": {
+      "x": 0,
+      "y": 0,
+      "width": 900,
+      "height": 600,
+      "maximized": true
+     }
+    },
+    "alwaysOnTop": false
+   },
+   "displays": [
+    {
+     "key": "A",
+     "work": {
+      "width": 1920,
+      "height": 1040
+     },
+     "app": true
+    }
+   ],
+   "chosen": {
+    "key": "A",
+    "place": {
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 600,
+     "maximized": true
+    }
+   }
+  },
+  {
+   "what": "no monitor",
+   "places": {
+    "last": null,
+    "on": {},
+    "alwaysOnTop": false
+   },
+   "displays": [],
+   "chosen": null
+  }
+ ],
+ "keys": [
+  {
+   "what": "two of the same are numbered from the left",
+   "displays": [
+    {
+     "label": "DELL",
+     "x": 1920,
+     "y": 0,
+     "width": 1920,
+     "height": 1080
+    },
+    {
+     "label": "DELL",
+     "x": 0,
+     "y": 0,
+     "width": 1920,
+     "height": 1080
+    },
+    {
+     "label": "LG",
+     "x": -2560,
+     "y": 0,
+     "width": 2560,
+     "height": 1440
+    }
+   ],
+   "keys": [
+    "DELL|1920x1080#2",
+    "DELL|1920x1080",
+    "LG|2560x1440"
+   ]
+  },
+  {
+   "what": "no name",
+   "displays": [
+    {
+     "label": "",
+     "x": 0,
+     "y": 0,
+     "width": 1280,
+     "height": 720
+    }
+   ],
+   "keys": [
+    "display|1280x720"
+   ]
+  }
+ ]
+}

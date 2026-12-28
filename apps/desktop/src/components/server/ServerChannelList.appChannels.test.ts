@@ -10,8 +10,8 @@ import { buildChannelTree } from './channelTree';
 const src = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
 
 describe('ServerChannelList: app channels', () => {
-    it('the tree is fed text channels, app channels and calls, nothing else (hidden kinds stay hidden)', () => {
-        expect(src).toMatch(/const isListed = \(c: ChannelInfo\) => c\.kind === 'text' \|\| isAppChannel\(c\) \|\| isCall\(c\);/);
+    it('the tree is fed text channels and app channels, nothing else', () => {
+        expect(src).toContain('const tree = useMemo(() => splitLayout(whole).text, [whole]);'); // callsSplit.test.ts pins what that keeps
     });
     it('an app row is drawn by AppChannelRow, which opens the app itself (click), never as a selected channel', () => {
         expect(src).toMatch(/if \(isAppChannel\(ch\)\) \{\s*return \([\s\S]{0,600}<AppChannelRow/);
@@ -21,7 +21,9 @@ describe('ServerChannelList: app channels', () => {
         expect(row).not.toContain('onSelectChannel');
     });
     it('with an app open, a click on a channel puts its chat beside it and never closes the app (owner 2026-12-13)', () => {
-        expect(src).toContain('onClick={() => { onSelectChannel(ch); rememberChannel(server.server_id, ch.channel_id); if (stageHere) miniappsStore.showCompanion(server.server_id); }}');
+        const open = src.slice(src.indexOf('const openChannel = '), src.indexOf('const renderChannelRow'));
+        for (const does of ['onSelectChannel(ch);', 'rememberChannel(server.server_id, ch.channel_id);', 'if (stageHere) miniappsStore.showCompanion(server.server_id);']) expect(open).toContain(does);
+        expect(src).toContain('onClick={() => openChannel(ch)}');
         expect(src).not.toContain('miniappsStore.closeStage()');
     });
     it('the app row menu has the unread and mute entries of a channel (§25.4) and no edit or delete ones', () => {

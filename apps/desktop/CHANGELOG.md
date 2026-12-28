@@ -16,6 +16,39 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-28
+
+### What's new
+
+- **Apps and bots are here.** Add them to your server from the store, or build your own.
+- **Calls pop out.** Move a call into its own window, or to another monitor.
+- **Server boosts.** Get more apps and storage for a server you love.
+- **Ultra.** A new plan with better screen share, and you can give it as a gift.
+- **Bot chats work like other chats.** They ping you, sort by newest and have no friend request.
+- **Screen share is smoother.** Fewer freezes, especially at the start.
+- **Reinstall without worry.** Point the app at your old data folder to get your history back.
+
+### Changes
+
+- Apps and bots are open to everyone: a store with banners and screenshots, permissions per app, bots' commands on the right-click menu, and app key and pass support for makers.
+- Apps and bots join calls like members, with volume, mute and disconnect. Apps can place video, use a small window and full screen, and play sounds. The Soundboard app is removed.
+- Bot direct messages notify like any other message. Bots have no profile; report one from its menu.
+- A server's calls are in the right-hand panel again. A call can be popped out into its own window, and the video of whoever is talking floats beside a full-screen app.
+- Server boosts, the Ultra plan (monthly or yearly), gifts of Pro or Ultra, and paid hosting for your own apps and bots. Paying has one button with the price and tax, and cancelling works.
+- Screen share: fewer freezes at the start and on a tight uplink, a Windows 10 fix, up to 30 Mbps on Ultra, and clearer notes on 90 and 120 FPS.
+- Calls: Stereo, Auto and Mono apply at once, a pop in one ear and cut-outs just after joining are fixed.
+- A kicked member can rejoin with a new invite. New members can read a server's rules on servers that hide channels until verified.
+- Bot and webhook messages from before your newest channel key now open. Webhook pictures can be changed without a crash, and bots can post in servers with word rules.
+- Kept for you: the old data folder can be restored after reinstalling, and server setup files can be saved and imported again.
+- YouTube, YouTube Music and Spotify players work again.
+- Mac: clearer help when screen recording permission is missing.
+- Settings search finds more sections, server emoji show in the chat list and notifications, and themes read better.
+- Security: a dishonest server can no longer slip an extra device into a direct message; with the SOCKS5 proxy on, call traffic no longer goes around it; a mini app can no longer run its script ahead of the safety wrapper. Thank you to nonbangkok for reporting all three.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
 ## [0.2.7] - 2026-12-25
 
 ### What's new

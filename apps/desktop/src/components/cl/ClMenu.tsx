@@ -107,7 +107,9 @@ export const ClMenu: React.FC<ClMenuProps> = ({
             if ((e.key === 'Home' || e.key === 'End') && (e.target as HTMLElement).tagName === 'INPUT') return;
             e.preventDefault();
             const cur = list.indexOf(document.activeElement as HTMLElement);
-            list[nextMenuIndex(cur, e.key, list.length)]?.focus({ preventScroll: true });
+            const next = list[nextMenuIndex(cur, e.key, list.length)];
+            next?.focus({ preventScroll: true });
+            next?.scrollIntoView?.({ block: 'nearest' }); // bring it into view inside the scrolling menu
         }
     };
 

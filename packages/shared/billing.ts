@@ -9,6 +9,8 @@
  * Display fields only — deliberately no Stripe ids beyond what a client needs
  * to render a row, no billing address, no fingerprints.
  */
+import { PLUS_PRICE_MINOR, PLUS_YEARLY_PRICE_MINOR, type PlanTier } from './plans';
+import { PLUS_FREE_BOOSTS } from './boosts';
 
 /** The saved card that will actually be charged on the next renewal. */
 export interface PaymentMethodView {
@@ -147,11 +149,15 @@ export function formatBillingDateOr(
 export function cancellationKeepProSentence(
     currentPeriodEnd: string | null | undefined,
     locale?: string,
+    tier?: PlanTier,
 ): string {
     const when = formatBillingDate(currentPeriodEnd, locale);
-    const head = when
-        ? `You'll keep Pro until ${when} — the period you've already paid for — and then move to the free tier.`
-        : `You'll keep Pro until the end of the period you've already paid for, and then move to the free tier.`;
+    const name = tier === 'plus' ? 'Ultra' : 'Pro';
+    let head = when
+        ? `You'll keep ${name} until ${when} — the period you've already paid for — and then move to the free tier.`
+        : `You'll keep ${name} until the end of the period you've already paid for, and then move to the free tier.`;
+    // Ultra's free boosts are the one thing a member can be surprised to lose.
+    if (tier === 'plus') head += ` Your ${PLUS_FREE_BOOSTS} free server boosts end then too.`;
     return `${head} Nothing is charged again, and you can resume any time before then. Your messages, keys and backups aren't affected.`;
 }
 
@@ -282,6 +288,9 @@ export interface PlanIntervalStatus {
     pending_interval?: BillingInterval | null;
     /** ISO date the pending switch happens (the end of the paid year). */
     pending_interval_at?: string | null;
+    /** 'pro' while an Ultra account has a move down booked for its renewal date. */
+    pending_plan?: 'pro' | null;
+    pending_plan_at?: string | null;
     /** EEA/UK: while the 14-day withdrawal period is open, the ISO moment it
      *  ends; clients then show "Withdraw from contract" (POST
      *  /billing/withdrawal). null/absent = no withdrawal button. */
@@ -748,15 +757,24 @@ export const FOUNDER_LOCK_ENDS_SENTENCE =
     + 'or when a renewal still can\'t be collected after every retry. Scheduling a cancel doesn\'t end it, '
     + 'and neither does a card that\'s being retried.';
 
+/** What this account's plan costs someone without a founding lock, as shown in the founder copy. */
+function regularLabelFor(tier: PlanTier | undefined, period: 'mo' | 'month' | 'yr' | 'year'): string {
+    const yearly = period === 'yr' || period === 'year';
+    return tier === 'plus'
+        ? formatPlanPrice(yearly ? PLUS_YEARLY_PRICE_MINOR : PLUS_PRICE_MINOR, REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY, { period })
+        : regularPriceAfterFoundersLabel({ period });
+}
+
 export function founderPanel(
     founder: FounderStatus | null | undefined,
-    plan: { amount: number | null | undefined; currency: string | null | undefined; interval?: BillingInterval | null },
+    plan: { amount: number | null | undefined; currency: string | null | undefined; interval?: BillingInterval | null; tier?: PlanTier },
     opts: { cancelScheduled?: boolean } = {},
 ): FounderPanel | null {
     if (!founder) return null;
     const period = intervalPeriod(plan.interval);
     const price = formatPlanPrice(plan.amount, plan.currency, { period });
-    const regular = regularPriceAfterFoundersLabel({ period });
+    const regular = regularLabelFor(plan.tier, period);
+    const name = plan.tier === 'plus' ? 'Ultra' : 'Pro';
     if (founderLockActive(founder)) {
         return {
             kind: 'member',
@@ -786,7 +804,7 @@ export function founderPanel(
             title: `Founding price: ${price}`,
             subtitle: 'Locked in for as long as you stay subscribed',
             details: [
-                `Only the first ${FOUNDER_LIMIT_LABEL} subscribers get it. After that, Pro goes up to ${regular} for new subscribers.`,
+                `Only the first ${FOUNDER_LIMIT_LABEL} subscribers get it. After that, ${name} goes up to ${regular} for new subscribers.`,
                 'If your subscription ever ends, the founding price ends with it.',
             ],
             badge: `Founding members also get the ${FOUNDER_BADGE_NAME} on their profile.`,
@@ -794,7 +812,7 @@ export function founderPanel(
     }
     return {
         kind: 'closed',
-        title: `Pro is ${price}`,
+        title: `${name} is ${price}`,
         subtitle: null,
         details: [],
         badge: null,
@@ -828,12 +846,12 @@ export interface FounderCancelPrompt {
  */
 export function founderCancelPrompt(
     founder: FounderStatus | null | undefined,
-    plan: { amount: number | null | undefined; currency: string | null | undefined; interval?: BillingInterval | null },
+    plan: { amount: number | null | undefined; currency: string | null | undefined; interval?: BillingInterval | null; tier?: PlanTier },
 ): FounderCancelPrompt | null {
     if (!founder || !founderLockActive(founder)) return null;
     const period = intervalPeriod(plan.interval);
     const now = formatPlanPrice(plan.amount, plan.currency, { period });
-    const later = regularPriceAfterFoundersLabel({ period });
+    const later = regularLabelFor(plan.tier, period);
     return {
         title: 'Canceling ends your founding price for good',
         warning: `Your ${now} is a founding price. It lasts only while your subscription stays active, and once it ends it can't be claimed again: `
@@ -869,7 +887,10 @@ export function founderCancelPrompt(
  */
 
 /** Bump whenever ANY user-visible wording in renewalDisclosure() changes. */
-export const RENEWAL_DISCLOSURE_VERSION = 'ar-2026-11-10';
+export const RENEWAL_DISCLOSURE_VERSION = 'ar-2026-12-26';
+/** The wording before this one. Apps that have not updated still show it, so the API accepts both and records which
+ *  one the member saw (billing-compliance.ts keeps its text). Drop it once no such app is left. */
+export const PREVIOUS_RENEWAL_DISCLOSURE_VERSION = 'ar-2026-11-10';
 
 /** The default billing interval (monthly). Yearly is opt-in per consent. */
 export const RENEWAL_INTERVAL: BillingInterval = 'month';
@@ -883,6 +904,8 @@ export interface RenewalDisclosureInput {
      *  byte-identical to what was recorded before yearly plans existed, so no
      *  version bump: only the interval word changes for 'year'. */
     interval?: BillingInterval;
+    /** 'plus' names Cipherline Ultra. Default Pro, whose wording (and hash) is unchanged. */
+    plan?: 'pro' | 'plus';
 }
 
 export interface RenewalDisclosure {
@@ -922,11 +945,11 @@ export function renewalDisclosure(input: RenewalDisclosureInput): RenewalDisclos
     const renewalLine =
         // GBP/EUR Prices already include VAT; the USD wording is unchanged, so
         // existing USD consents (and their hash) are untouched.
-        `Cipherline Pro renews automatically every ${interval} at ${price}${priceIncludesTax(input.currency) ? ' including VAT' : ' plus any applicable tax'}, ` +
+        `Cipherline ${input.plan === 'plus' ? 'Ultra' : 'Pro'} renews automatically every ${interval} at ${price}${priceIncludesTax(input.currency) ? ' including VAT' : ' plus any applicable tax'}, ` +
         `charged to the payment method you provide, until you cancel.`;
     const cancelLine =
         `Cancel any time in the desktop app (Settings → Subscription) or at cipherline.chat/account. ` +
-        `Cancelling stops future charges, and you keep Pro until the end of the period you have paid for.`;
+        `Canceling stops future charges, and you keep ${input.plan === 'plus' ? 'Ultra' : 'Pro'} until the end of the period you have paid for.`;
     const consentLabel =
         `I agree to these renewal terms and to the Terms of Service, and I ask for access to begin immediately.`;
     return {

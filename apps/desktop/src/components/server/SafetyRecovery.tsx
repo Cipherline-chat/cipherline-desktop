@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ClCheck } from '../cl/ClCheck';
 import axios from 'axios';
 import { History, RotateCcw, Camera, Snowflake, Users } from 'lucide-react';
 import { ClButton, ClConfirm, ClSelect } from '../cl';
@@ -6,6 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { apiUrl } from '../../utils/apiPath';
 import { ageLabel as relAge, untilLabel } from '../../utils/modReports';
 import { CAUSE_LABEL, summariseDiff, type SnapshotDiff as Diff } from '../../utils/safetyRecovery';
+import { BLOCKED_CHANGED_EVENT } from '../../utils/serverBlocked';
 import * as i18n from '../../i18n';
 
 /**
@@ -73,6 +75,12 @@ export function SafetyRecovery({ serverId, token, isOwner, canRestore, trustedAd
     }, [serverId, token]);
 
     useEffect(() => { void load(); }, [load]);
+    // Someone was stopped or let go somewhere else (the note above this page, the Bots page): no stale Unfreeze button.
+    useEffect(() => {
+        const on = (e: Event) => { const sid = (e as CustomEvent<{ server_id?: string | null }>).detail?.server_id; if (!sid || sid === serverId) void load(); };
+        window.addEventListener(BLOCKED_CHANGED_EVENT, on);
+        return () => window.removeEventListener(BLOCKED_CHANGED_EVENT, on);
+    }, [load, serverId]);
     useEffect(() => {
         if (!isOwner || !token) return;
         axios.get(apiUrl`/servers/${serverId}/members`, auth).then(r => setMembers(Array.isArray(r.data) ? r.data : [])).catch(() => undefined);
@@ -220,7 +228,7 @@ export function SafetyRecovery({ serverId, token, isOwner, canRestore, trustedAd
                             {lines.length === 0 ? <p>{i18n.t('Nothing has changed since this snapshot. There is nothing to restore.')}</p>
                                 : <ul className="list-disc pl-5 space-y-1">{lines.map(l => <li key={l}>{l}</li>)}</ul>}
                             <p className="text-xs text-cl-faint">{i18n.t('Anything created after the snapshot is left alone. Nothing is deleted. Messages are never touched, except in channels brought back from the 7-day trash.')}</p>
-                            <label className="flex items-center gap-2 text-xs text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {' '}{i18n.t('Only bring back what is missing, do not reset anything else')}</label>
+                            <label className="flex items-center gap-2 text-xs text-cl-text"><ClCheck checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {' '}{i18n.t('Only bring back what is missing, do not reset anything else')}</label>
                         </div>
                     );
                 })()}

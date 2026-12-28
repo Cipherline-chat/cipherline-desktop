@@ -75,8 +75,8 @@ describe('bundle file rules (contract 3.1)', () => {
         }
     });
     it('limits: count, total size, duplicates, case clashes, empty, bad size/hash', () => {
-        expect(validateBundleFiles(Array.from({ length: 401 }, (_, i) => ({ ...ok, path: `f${i}.js` }))).join()).toMatch(/more than 400/);
-        expect(validateBundleFiles([{ ...ok, bytes: 25 * 1024 * 1024 + 1 }]).join()).toMatch(/larger/);
+        expect(validateBundleFiles(Array.from({ length: 2001 }, (_, i) => ({ ...ok, path: `f${i}.js` }))).join()).toMatch(/more than 2000/);
+        expect(validateBundleFiles([{ ...ok, bytes: 200 * 1024 * 1024 + 1 }]).join()).toMatch(/larger/);
         expect(validateBundleFiles([ok, ok]).join()).toMatch(/duplicate/);
         expect(validateBundleFiles([ok, { ...ok, path: 'A.js' }]).join()).toMatch(/case/);
         expect(validateBundleFiles([]).length).toBe(1);

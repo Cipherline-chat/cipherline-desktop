@@ -164,8 +164,9 @@ describe('Dashboard wiring', () => {
 
     it('every notify() call site names the sender', () => {
         const calls = src.split(/(?<![.\w])notify\(\{/).slice(1).map(s => s.slice(0, 900));
-        // 3 message / call sites + the member-experience notice (a moderation action told to the member: no sender, so no avatar).
-        expect(calls.length).toBe(5);
+        // 3 message / call sites, a bot DM, the bot / webhook post (its own icon, no member sender) and the member-experience notice
+        // (a moderation action told to the member: no sender, so no avatar).
+        expect(calls.length).toBe(7);
         for (const c of calls) expect(c).toMatch(/sender_user_id:/);
     });
 });

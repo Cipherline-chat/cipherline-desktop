@@ -28,6 +28,7 @@ import {
     showMacPickerBypassNote,
     type ScreenCaptureAccess,
 } from '../utils/screenCapturePermission';
+import { isMacMediaBlocked } from '../utils/macMediaPermission';
 import * as i18n from '../i18n';
 
 export interface ScreenShareOptions {
@@ -264,13 +265,14 @@ export type MacPermissionMode =
  *  running cannot take effect until it is quit and reopened. That is the same
  *  reason macOS's own alert offers "Quit & Reopen". */
 const MacScreenPermissionNotice = ({
-    mode, onOpenSettings, onRecheck,
+    mode, onOpenSettings, onRecheck, onReopen,
 }: {
     mode: MacPermissionMode;
     onOpenSettings: () => void;
     onRecheck: () => void;
+    onReopen?: () => void;
 }) => (
-    <div className="col-span-full flex flex-col items-center justify-center py-10 px-4 gap-3">
+    <div className="col-span-full flex flex-col items-center justify-center py-1 px-4 gap-2">
         <div className="w-11 h-11 rounded-xl bg-amber-400/10 flex items-center justify-center">
             <ShieldAlert className="w-5 h-5 text-amber-400" />
         </div>
@@ -284,20 +286,28 @@ const MacScreenPermissionNotice = ({
                     ? <>{i18n.tx('Screen Recording is turned off for Cipherline, so macOS hides every window and display from this picker. Turn it on under <span>Privacy & Security → Screen Recording</span>.', undefined, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>
                     : <>{i18n.tx('Until Cipherline is allowed to record the screen, macOS hides every window and display from this picker. Enable Cipherline under <span>Privacy & Security → Screen Recording</span>.', undefined, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>}
         </p>
-        {mode !== 'relaunch' && (
-            <p className="text-cl-faint text-[12px] m-0 text-center max-w-[400px] leading-snug">
-                {i18n.t('After switching it on, quit Cipherline completely and open it again — macOS only applies the new permission to a fresh launch.')}</p>
-        )}
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
             {mode !== 'relaunch' && (
                 <ClButton variant="primary" size="sm" onClick={onOpenSettings}>
                     <Settings className="w-3.5 h-3.5" />
                     {i18n.t('Open System Settings')}</ClButton>
             )}
-            <ClButton variant={mode === 'relaunch' ? 'primary' : 'ghost'} size="sm" onClick={onRecheck}>
+            {onReopen && (
+                <ClButton variant={mode === 'relaunch' ? 'primary' : 'ghost'} size="sm" onClick={onReopen}>
+                    {i18n.t('Quit and reopen')}</ClButton>
+            )}
+            <ClButton variant="ghost" size="sm" onClick={onRecheck}>
                 <RefreshCw className="w-3.5 h-3.5" />
                 {i18n.t('Check again')}</ClButton>
         </div>
+        {mode !== 'relaunch' && (
+            <p className="text-cl-faint text-[12px] m-0 text-center max-w-[400px] leading-snug">
+                {i18n.t('After switching it on, quit Cipherline completely and open it again — macOS only applies the new permission to a fresh launch.')}</p>
+        )}
+        {onReopen && (
+            <p className="text-cl-faint text-[12px] m-0 text-center max-w-[400px] leading-snug">
+                {i18n.t('Quitting leaves any call you are in. You can rejoin right after.')}</p>
+        )}
     </div>
 );
 
@@ -315,7 +325,7 @@ const SourceGrid = ({
     onConfirm: (id: string) => void;
     emptyType: SourceType;
     onRetryScreen?: () => void;
-    macPermission?: { mode: MacPermissionMode; onOpenSettings: () => void; onRecheck: () => void };
+    macPermission?: { mode: MacPermissionMode; onOpenSettings: () => void; onRecheck: () => void; onReopen?: () => void };
 }) => (
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
         {loading
@@ -1020,8 +1030,22 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                 : isScreenAccessRefused(screenAccess) ? 'refused' as const : 'ungranted' as const,
             onOpenSettings: () => { void window.electronAPI?.openScreenRecordingSettings?.(); },
             onRecheck: () => { void fetchSourcesFor(selectedTab); },
+            onReopen: window.electronAPI?.relaunchApp ? () => { void window.electronAPI?.relaunchApp?.(); } : undefined,
         }
         : undefined;
+
+    // macOS can still list screens while refusing to capture them, which would
+    // hide the notice above behind a grid that doesn't work: say so over it.
+    const macBlockedWithSources = platform === 'mac' && filteredSources.length > 0 && isMacMediaBlocked('screen', screenAccess);
+
+    // Coming back from System Settings: check again without being asked.
+    const macNoticeShown = !!macPermission || macBlockedWithSources;
+    useEffect(() => {
+        if (!macNoticeShown) return;
+        const recheck = () => { void fetchSourcesFor(selectedTab); };
+        window.addEventListener('focus', recheck);
+        return () => window.removeEventListener('focus', recheck);
+    }, [macNoticeShown, selectedTab, fetchSourcesFor]);
 
     const chosenSource = filteredSources.find(s => s.id === selectedSourceId) ?? null;
     const chosenIsWindow = !!selectedSourceId?.startsWith('window:');
@@ -1230,7 +1254,21 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                         window picker" consent before it appears (see
                         showMacPickerBypassNote). Not while the Screen Recording
                         notice owns the body — that one comes first. */}
-                    {bypassNote && verdict !== 'macos-permission-required' && verdict !== 'macos-relaunch-required' && (
+                    {macBlockedWithSources && (
+                        <ClNote className="mx-6 mt-3 shrink-0" data-testid="share-mac-blocked-note">
+                            {i18n.t('macOS blocked the capture. Turn on Cipherline under Privacy & Security → Screen Recording, then quit and reopen Cipherline.')}
+                            <span className="flex flex-wrap gap-2 mt-2">
+                                <ClButton variant="primary" size="sm" onClick={() => { void window.electronAPI?.openScreenRecordingSettings?.(); }}>
+                                    {i18n.t('Open System Settings')}</ClButton>
+                                {window.electronAPI?.relaunchApp && (
+                                    <ClButton variant="ghost" size="sm" onClick={() => { void window.electronAPI?.relaunchApp?.(); }}>
+                                        {i18n.t('Quit and reopen')}</ClButton>
+                                )}
+                            </span>
+                        </ClNote>
+                    )}
+
+                    {bypassNote && !macBlockedWithSources && verdict !== 'macos-permission-required' && verdict !== 'macos-relaunch-required' && (
                         <ClNote className="mx-6 mt-3 shrink-0" data-testid="share-mac-bypass-note">
                             {i18n.tx('macOS may ask whether Cipherline can <span>bypass the system private window picker</span>. Choose <span2>Allow</span2>: Cipherline uses its own picker so it can share a window\'s sound and show annotations over what you share. macOS asks again about once a month.', undefined, { span: (chunks) => <span className="text-cl-text">{chunks}</span>, span2: (chunks) => <span className="font-semibold text-cl-text">{chunks}</span> })}</ClNote>
                     )}

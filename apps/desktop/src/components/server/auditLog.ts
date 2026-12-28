@@ -127,6 +127,8 @@ export const AUDIT_FILTER_OPTIONS: AuditFilterOption[] = [
     { value: 'member.mute', get label() { return i18n.t('Member timed out'); } },
     { value: 'member.unmute', get label() { return i18n.t('Timeout ended'); } },
     { value: 'member.nickname_set', get label() { return i18n.t('Nickname changed'); } },
+    { value: 'app.call_disconnect', get label() { return i18n.t('App disconnected from a call'); } },
+    { value: 'app.call_mute', get label() { return i18n.t('App server mute'); } },
     { value: 'member.call_mute', get label() { return i18n.t('Call mute / deafen'); } },
     { value: 'member.join', get label() { return i18n.t('Member joined'); } },
     { value: 'member.leave', get label() { return i18n.t('Member left'); } },
@@ -456,6 +458,13 @@ function describe(e: AuditEntryLike): AuditDescription {
             if (!after) return out('nickname', 'neutral', `${actor} cleared ${target}'s nickname`);
             if (before) details.unshift(`"${before}" to "${after}"`);
             return out('nickname', 'neutral', `${actor} changed ${target}'s nickname to "${after}"`);
+        }
+        case 'app.call_disconnect': return out('mute', 'danger', `${actor} disconnected ${str(d.app_id) ?? 'an app'} from a call`);
+        case 'app.call_mute': {
+            const app = str(d.app_id) ?? 'an app';
+            return d.muted === true
+                ? out('mute', 'danger', `${actor} server muted ${app} in a call`)
+                : out('mute', 'ok', `${actor} removed the server mute from ${app}`);
         }
         case 'member.call_mute': {
             const track = str(d.track_type);

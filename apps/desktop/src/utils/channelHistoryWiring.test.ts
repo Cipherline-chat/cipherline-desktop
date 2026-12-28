@@ -124,7 +124,7 @@ describe('channel history paging — Dashboard', () => {
 describe('channel history paging — ChatPane', () => {
     it('gap rows are interleaved into the rendered feed', () => {
         expect(pane).toContain('const rowEls = displayMessages.map((msg, index) => {');
-        expect(pane).toContain('return withHistoryGaps(rowEls, displayMessages);');
+        expect(pane).toContain('withHistoryGaps(rowEls, displayMessages, privateEls)');
     });
 
     it('scrolling to the top fills the older-history gap once the local window is exhausted', () => {

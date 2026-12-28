@@ -30,13 +30,16 @@ export type EscapeHandler = (event: KeyboardEvent) => void | boolean;
 interface Layer {
     id: number;
     handler: EscapeHandler;
+    /** The window the surface is drawn in: Escape pressed in the call pop-out never closes something in the app. */
+    view: Window;
 }
 
 const layers: Layer[] = [];
 let nextId = 1;
-let installed = false;
+/** One listener per window that ever had a surface. */
+const installed = new Map<Window, (event: KeyboardEvent) => void>();
 
-function onKeyDown(event: KeyboardEvent): void {
+function onKeyDown(event: KeyboardEvent, pressedIn: Window): void {
     if (event.key !== 'Escape') return;
     // Screen Lock up: Escape must not close layers of the app behind it.
     if (isScreenLockEngaged()) return;
@@ -46,6 +49,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
     for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i];
+        if (layer.view !== pressedIn) continue;
         const result = layer.handler(event);
         if (result === false) continue;
         event.preventDefault();
@@ -54,10 +58,11 @@ function onKeyDown(event: KeyboardEvent): void {
     }
 }
 
-function ensureInstalled(): void {
-    if (installed || typeof window === 'undefined') return;
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    installed = true;
+function ensureInstalled(view: Window): void {
+    if (installed.has(view)) return;
+    const listener = (event: KeyboardEvent) => onKeyDown(event, view);
+    view.addEventListener('keydown', listener, { capture: true });
+    installed.set(view, listener);
 }
 
 /**
@@ -65,14 +70,22 @@ function ensureInstalled(): void {
  * closes. Unregistering a layer that is not on top is fine — it is simply
  * removed, and the stack order of the others is unchanged.
  */
-export function pushEscapeLayer(handler: EscapeHandler): () => void {
-    ensureInstalled();
+export function pushEscapeLayer(handler: EscapeHandler, view: Window = window): () => void {
+    ensureInstalled(view);
     const id = nextId++;
-    layers.push({ id, handler });
+    layers.push({ id, handler, view });
     return () => {
         const idx = layers.findIndex(l => l.id === id);
         if (idx !== -1) layers.splice(idx, 1);
+        // A second window is closed one day: hold nothing of it once its last surface is gone.
+        if (view !== window && !layers.some(l => l.view === view)) forget(view);
     };
+}
+
+function forget(view: Window): void {
+    const listener = installed.get(view);
+    installed.delete(view);
+    try { if (listener) view.removeEventListener('keydown', listener, { capture: true }); } catch { /* the window is gone */ }
 }
 
 /** Test-only: how many layers are registered. */
@@ -83,8 +96,5 @@ export function escapeLayerCount(): number {
 /** Test-only: drop every layer and the listener so each test starts clean. */
 export function __resetEscapeStackForTests(): void {
     layers.length = 0;
-    if (installed && typeof window !== 'undefined') {
-        window.removeEventListener('keydown', onKeyDown, { capture: true });
-    }
-    installed = false;
+    for (const view of [...installed.keys()]) forget(view);
 }

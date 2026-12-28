@@ -132,12 +132,12 @@ export const ReportProblemHost: React.FC = () => {
 
     const markSeen = useCallback((sigs: string[]) => { void api?.diagMarkCrashesSeen?.(sigs).catch(() => {}); }, [api]);
 
-    const onReview = useCallback(() => {
+    const onReview = useCallback((description: string) => {
         if (!prompt) return;
         markSeen(prompt.unseen);
         if (prompt.entry.crash.kind === 'unclean_exit') void api?.diagUncleanPromptOutcome?.('reviewed').catch(() => {});
         setPrompt(null);
-        openReportProblem({ category: 'crash', trigger: 'crash_prompt', step: 'preview' });
+        openReportProblem({ category: 'crash', trigger: 'crash_prompt', step: 'preview', description });
     }, [prompt, markSeen, api]);
 
     const onNotNow = useCallback(() => {

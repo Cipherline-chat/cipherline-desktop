@@ -154,6 +154,10 @@ describe('deriveFriendCalls', () => {
         expect(m.get('f2')).toMatchObject({ kind: 'huddle', id: 'c9', channelName: 'Raid night' });
         expect(m.has('stranger')).toBe(false);
     });
+    it('shows the title of the call card and keeps the stored name for joining', () => {
+        const m = deriveFriendCalls(new Set(['f2']), {}, { h1: [{ call_id: 'c9', name: 'Raid night', participants: ['f2'] }] }, channels, servers, null, () => 'Elden Ring');
+        expect(m.get('f2')).toMatchObject({ channelName: 'Elden Ring', storedName: 'Raid night' });
+    });
     it('a call in a channel this client was never sent (not visible) is skipped', () => {
         const m = deriveFriendCalls(new Set(['f1']), { hidden: ['f1'] }, {}, channels, servers, null);
         expect(m.size).toBe(0);
@@ -166,7 +170,7 @@ describe('deriveFriendCalls', () => {
 
 describe('selectActiveNow', () => {
     const friends = [{ user_id: 'zed', username: 'Zed' }, { user_id: 'amy', username: 'Amy' }, { user_id: 'bo', username: 'Bo' }, { user_id: 'inv', username: 'Inv' }, { user_id: 'blk', username: 'Blk' }];
-    const call = { kind: 'voice' as const, id: 'v1', channelId: 'v1', channelName: 'Lounge', serverId: 's', serverName: 'S', participantIds: ['bo'], mine: false };
+    const call = { kind: 'voice' as const, id: 'v1', channelId: 'v1', channelName: 'Lounge', storedName: 'Lounge', serverId: 's', serverName: 'S', participantIds: ['bo'], mine: false };
     const media = { kind: 'listening' as const, track: 'T', artist: 'A', source: 'spotify', startedAt: 0, durationMs: null };
     const out = selectActiveNow(friends, {
         isPresent: id => id !== 'inv',

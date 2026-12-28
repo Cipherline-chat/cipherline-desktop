@@ -31,7 +31,6 @@ import {
     SOUND_TRACK_IDLE_MS, SOUND_UNREADY_GRACE_MS, StartLimiter,
 } from './policy';
 import { DecodedSounds, type SoundSource } from './soundCache';
-import { getSoundboardVolume, subscribeSoundboardVolume } from './soundboardVolume';
 
 export interface SoundPublisherDeps {
     createContext?: () => AudioContext;
@@ -50,6 +49,8 @@ export class MiniappSoundPublisher {
     private dest: MediaStreamAudioDestinationNode | null = null;
     private sendGain: GainNode | null = null;
     private monitorGain: GainNode | null = null;
+    /** How loud the playing app is for me alone (its own volume in the call); the others' copy is not touched. */
+    private monitorScale = 1;
     private track: LocalAudioTrack | null = null;
     private publishing: Promise<void> | null = null;
     private unpublishing: Promise<void> | null = null;
@@ -66,7 +67,6 @@ export class MiniappSoundPublisher {
     private disposed = false;
     private sounds: DecodedSounds | null = null;
     private readonly limiter: StartLimiter;
-    private readonly offVolume: () => void;
     private readonly offRoom: Array<() => void> = [];
 
     private readonly room: Room;
@@ -76,7 +76,6 @@ export class MiniappSoundPublisher {
         this.room = room;
         this.deps = deps;
         this.limiter = new StartLimiter(undefined, deps.now);
-        this.offVolume = subscribeSoundboardVolume(v => { if (this.monitorGain) this.monitorGain.gain.value = v / 100; });
         const listen = (ev: RoomEvent, fn: (pub: LocalTrackPublication) => void) => {
             room.on?.(ev, fn);
             this.offRoom.push(() => { room.off?.(ev, fn); });
@@ -84,6 +83,11 @@ export class MiniappSoundPublisher {
         listen(RoomEvent.LocalTrackSubscribed, pub => {
             if (pub?.track === this.track && this.onHeard) this.after('listeners', SOUND_LISTENER_SETTLE_MS, this.onHeard);
         });
+    }
+
+    setMonitorScale(scale: number): void {
+        this.monitorScale = scale;
+        if (this.monitorGain) this.monitorGain.gain.value = scale;
     }
 
     /** Told when a sound starts and ends: the call shows whose it is. */
@@ -201,7 +205,6 @@ export class MiniappSoundPublisher {
         this.silence();
         for (const name of [...this.timers.keys()]) this.clear(name);
         this.onHeard?.();
-        this.offVolume();
         for (const off of this.offRoom.splice(0)) off();
         await this.unpublish();
         this.sounds?.clear();
@@ -240,7 +243,7 @@ export class MiniappSoundPublisher {
         registerOutputAudioContext(ctx);
         this.sendGain = ctx.createGain();
         this.monitorGain = ctx.createGain();
-        this.monitorGain.gain.value = getSoundboardVolume() / 100;
+        this.monitorGain.gain.value = this.monitorScale;
         this.monitorGain.connect(ctx.destination);
         this.newDestination(ctx);
         this.sounds = new DecodedSounds(data => ctx.decodeAudioData(data));

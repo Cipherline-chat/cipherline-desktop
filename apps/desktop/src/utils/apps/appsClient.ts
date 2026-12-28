@@ -20,6 +20,7 @@
  *
  * Privacy: nothing here logs content; console lines carry codes and ids only.
  */
+import { onChannelKeyStored } from '../channelKeyEvents';
 import { Bots } from '@cipherline/shared';
 import { appsApi, AppsApiError, type AppsAccess } from './appsApi';
 import { buildRenderBody, safeAppName, type RenderBody } from './appMessageModel';
@@ -200,6 +201,8 @@ export function stopApps(): void {
     deletedRows.clear();
     heldUpdates.clear();
     deviceCache.clear();
+    wantedKeys.clear();
+    deviceFetches.clear();
     paletteCache.clear();
     inboxOk.clear();
     inboxWarmAt.clear();
@@ -260,7 +263,19 @@ export async function botDevices(appId: string, appName = 'This bot'): Promise<A
         if (rootWarnings.has(appId)) throw new AppsApiError('ROOT_CHANGED', null);
         return c.devices;
     }
-    const r = await appsApi.devices(session.token, appId);
+    // A page of one bot's posts asks all at once: one fetch for all of them.
+    let p = deviceFetches.get(appId);
+    if (!p) {
+        p = fetchBotDevices(b, session.token, appId, appName).finally(() => { if (deviceFetches.get(appId) === p) deviceFetches.delete(appId); });
+        deviceFetches.set(appId, p);
+    }
+    return p;
+}
+
+const deviceFetches = new Map<string, Promise<AppsBotDeviceBundle[]>>();
+
+async function fetchBotDevices(b: AppsBridge, token: string, appId: string, appName: string): Promise<AppsBotDeviceBundle[]> {
+    const r = await appsApi.devices(token, appId);
     const root = typeof r.root_pub_b64 === 'string' ? r.root_pub_b64 : null;
     const list = (Array.isArray(r.devices) ? r.devices : []) as AppsBotDeviceBundle[];
     if (!root || !list.length) throw new AppsApiError('NO_DEVICES', null);
@@ -407,6 +422,8 @@ export interface InvokeArgs {
     appName: string;
     type: Bots.InteractionType;
     data: Record<string, unknown>;
+    /** Message commands: the chosen message, sealed to the bot beside `data`. */
+    sharedMessage?: object;
     commandId?: string;
     commandName?: string;
     messageId?: string;
@@ -447,7 +464,7 @@ export async function invoke(a: InvokeArgs): Promise<InvokeResult> {
         if (!inbox) return { ok: false, code: 'NO_CHANNEL_KEY' };
         const sealed = await b.sealInvocation({
             application_id: a.appId,
-            plain: { type: a.type, data: a.data },
+            plain: { type: a.type, data: a.data, ...(a.sharedMessage ? { shared_message: a.sharedMessage } : {}) },
             ctx: { application_id: a.appId, guild_id: a.serverId, channel_id: a.channelId, kind: a.type, message_id: a.messageId ?? null },
             bot_devices: devices,
             // Self fan-out to this account's other devices is a follow-up (needs their bundles); the reply shows here.
@@ -601,6 +618,8 @@ export async function handleReply(raw: unknown): Promise<void> {
         const body = buildRenderBody(opened.body, { renderCardStyle: false });
         const serverMsgId = typeof it.message_id === 'string' && UUID.test(it.message_id) ? it.message_id.toLowerCase() : null;
         const guildId = typeof it.guild_id === 'string' ? it.guild_id : null;
+        // The server's clock, the one messages are timed by: the feed places this row among them.
+        const serverMs = typeof it.at_ms === 'number' && Number.isFinite(it.at_ms) ? it.at_ms : Date.now();
         const target = kind === 'update'
             ? updateTarget([...ephemerals.values()].filter((e) => e.channelId === channelId && e.appId === appId), id, serverMsgId, p ?? null)
             : null;
@@ -611,7 +630,7 @@ export async function handleReply(raw: unknown): Promise<void> {
             // A new private message (or an update of one this device never saw, e.g. after a reload: shown as new).
             const key = serverMsgId ?? `ix:${id}`;
             // An update naming a private message that is not ours to change (updateTarget said no) is dropped.
-            if (!(kind === 'update' && ephemerals.has(key))) ephemerals.set(key, { id: key, interactionId: id, guildId, appId, appName, channelId, label: p?.label ?? null, body, at: ephemerals.get(key)?.at ?? Date.now(), state: body ? 'shown' : 'failed' });
+            if (!(kind === 'update' && ephemerals.has(key))) ephemerals.set(key, { id: key, interactionId: id, guildId, appId, appName, channelId, label: p?.label ?? null, body, at: ephemerals.get(key)?.at ?? serverMs, state: body ? 'shown' : 'failed' });
         }
         markPending(id, { status: 'done' });
         emit();
@@ -684,6 +703,21 @@ function setRow(v: AppRowView): void {
     let m = rows.get(v.raw.channel_id);
     if (!m) { m = new Map(); rows.set(v.raw.channel_id, m); }
     m.set(v.raw.message_id, v);
+}
+
+/**
+ * A history page's posts open one after another. Telling the chat about each makes it grow (and move) once per post,
+ * so while others are still opening their changes are shown together, at most HISTORY_HOLD_MS late. Live posts and
+ * the last one to open are shown at once.
+ */
+const HISTORY_HOLD_MS = 400;
+let held: ReturnType<typeof setTimeout> | null = null;
+function publish(live: boolean): void {
+    if (!live && opening.size > 1) {
+        held ??= setTimeout(() => { held = null; emit(); }, HISTORY_HOLD_MS);
+        return;
+    }
+    if (held) { clearTimeout(held); held = null; }
     emit();
 }
 
@@ -696,6 +730,17 @@ function webhookAvatarKey(w: Record<string, unknown>): { cl_avatar_key_b64?: str
 }
 
 const webhookKeys = new Map<string, string>();
+const webhookFetches = new Map<string, Promise<string>>();
+function fetchWebhookKey(token: string, serverId: string, hookId: string): Promise<string> {
+    let p = webhookFetches.get(hookId);
+    if (!p) {
+        p = appsApi.webhookKey(token, serverId, hookId)
+            .then((k) => { webhookKeys.set(hookId, k.signing_pub_b64); return k.signing_pub_b64; })
+            .finally(() => webhookFetches.delete(hookId));
+        webhookFetches.set(hookId, p);
+    }
+    return p;
+}
 
 // ── edits: ordering, coalescing, deletes ─────────────────────────────────
 // A bot may edit one post over and over (a live status card). Every version is a complete row, so only the NEWEST
@@ -777,6 +822,7 @@ async function openRowNow(raw: AppRowRaw, live: boolean): Promise<void> {
         const cur = appRow(raw.channel_id, raw.message_id);
         if (cur && compareEditedAt(cur.raw.edited_at, raw.edited_at) > 0) return;
         setRow(v);
+        publish(live);
     };
     const prev = appRow(raw.channel_id, raw.message_id);
     // Nothing to show yet: say it is opening. An edit of a drawn post keeps showing the old version until the new one is checked.
@@ -795,11 +841,7 @@ async function openRowNow(raw: AppRowRaw, live: boolean): Promise<void> {
             botDev = await botDevices(raw.app.id, raw.app.name);
         } else if (raw.webhook_id) {
             webhookPub = webhookKeys.get(raw.webhook_id);
-            if (!webhookPub) {
-                const k = await appsApi.webhookKey(session.token, raw.server_id, raw.webhook_id);
-                webhookPub = k.signing_pub_b64;
-                webhookKeys.set(raw.webhook_id, webhookPub);
-            }
+            if (!webhookPub) webhookPub = await fetchWebhookKey((session ?? s).token, raw.server_id, raw.webhook_id);
         } else {
             throw new Error('[BOTP:MALFORMED]');
         }
@@ -831,12 +873,24 @@ async function openRowNow(raw: AppRowRaw, live: boolean): Promise<void> {
             return;
         }
         const body = buildRenderBody(opened.body, { renderCardStyle: opened.reconciled.render_card_style });
+        if (!body) console.error(`[apps] post not shown: MALFORMED (${raw.webhook_id ? 'webhook' : 'app'}, nothing to draw, message ${raw.message_id})`);
         // A new version that cannot be drawn keeps the drawn one (like a failed check below).
         if (!body && prev?.body) { commit({ ...prev, error: 'MALFORMED' }); return; }
         commit({ raw, state: body ? 'ok' : 'failed', body, error: body ? null : 'MALFORMED', frankingMismatch: opened.franking === 'mismatch', iat: opened.iat });
     } catch (e) {
         const msg = String((e as Error)?.message ?? '');
-        const code = e instanceof AppsApiError ? e.code : /\[BOTP:([A-Z_]+)\]/.exec(msg)?.[1] ?? 'ERROR';
+        let code = e instanceof AppsApiError ? e.code : /\[BOTP:([A-Z_]+)\]/.exec(msg)?.[1] ?? 'ERROR';
+        // This device simply does not hold the key the post was sealed with (a newer device, a key still on its way).
+        // Nothing is wrong with the post: ask for that epoch, as a member's message does, and open it when it lands.
+        if (code === 'INBOX_MISMATCH' && msg.includes('no channel key held') && typeof raw.sealed_post?.epoch === 'number') {
+            code = APP_ROW_NO_KEY;
+            waitForKey(raw, raw.sealed_post.epoch);
+        } else {
+            // Almost every failure draws the same words, so the code is what tells them apart. console.error: the Next
+            // host keeps errors in its local log. Codes and ids only, never the message of an unknown error.
+            const what = code === 'ERROR' ? `ERROR ${(e as Error)?.name ?? 'unknown'}` : code;
+            console.error(`[apps] post not shown: ${what} (${raw.webhook_id ? 'webhook' : 'app'}, epoch ${raw.sealed_post?.epoch ?? '?'}, message ${raw.message_id})`);
+        }
         // An edit that could not be checked leaves the version already shown in place, and keeps ITS raw so the next
         // history read or update tries the new version again (it is not mistaken for "already have it").
         if (prev?.body) commit({ ...prev, error: code });
@@ -852,6 +906,43 @@ function newestVersion(row: AppRowRaw): AppRowRaw {
     heldUpdates.delete(k);
     return compareEditedAt(held.edited_at, row.edited_at) > 0 ? held : row;
 }
+
+// ── posts waiting for a channel key ───────────────────────────────────────
+/** `AppRowView.error` of a post whose channel key has not reached this device. */
+export const APP_ROW_NO_KEY = 'NO_KEY';
+type KeyAsk = (serverId: string, channelId: string, epochs: number[]) => void;
+let keyAsk: KeyAsk | null = null;
+/** Epochs to ask for, per channel. Kept until a listener is there to take them. */
+const wantedKeys = new Map<string, { serverId: string; epochs: Set<number> }>();
+let askTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushKeyAsks(): void {
+    askTimer = null;
+    if (!keyAsk) return;
+    for (const [channelId, w] of wantedKeys) keyAsk(w.serverId, channelId, [...w.epochs]);
+    wantedKeys.clear();
+}
+
+function waitForKey(raw: AppRowRaw, epoch: number): void {
+    const w = wantedKeys.get(raw.channel_id) ?? { serverId: raw.server_id, epochs: new Set<number>() };
+    w.epochs.add(epoch);
+    wantedKeys.set(raw.channel_id, w);
+    // A page of posts fails together: one ask naming every epoch.
+    askTimer ??= setTimeout(flushKeyAsks, 250);
+}
+
+/** Dashboard: how to ask other members for channel key epochs. */
+export function onAppRowKeyNeeded(ask: KeyAsk): () => void {
+    keyAsk = ask;
+    flushKeyAsks();
+    return () => { if (keyAsk === ask) keyAsk = null; };
+}
+
+onChannelKeyStored((channelId) => {
+    for (const v of [...(rows.get(channelId)?.values() ?? [])]) {
+        if (v.state === 'failed' && v.error === APP_ROW_NO_KEY) void openRow(v.raw, false);
+    }
+});
 
 /** History page rows (`include_app=1`): opened in the background. Also called for rows the list already holds (a re-read after a reconnect carries edits the live events missed). */
 export function ingestAppRows(channelId: string, raws: unknown[]): void {

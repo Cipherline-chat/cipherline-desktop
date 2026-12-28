@@ -69,7 +69,7 @@ export function useGroupMemberInvites({ conversationId, memberIds, membersLoadin
         (async () => {
             try {
                 const res = await axios.get(`${API_BASE}/friends`, { headers: { Authorization: `Bearer ${token}` } });
-                if (!cancelled) { setFriends(res.data.accepted || []); setFriendsFailed(false); }
+                if (!cancelled) { setFriends((res.data.accepted || []).filter((f: { bot?: unknown }) => !f.bot)); setFriendsFailed(false); }
             } catch (err) {
                 console.error('Failed to fetch friends:', err);
                 if (!cancelled) setFriendsFailed(true);

@@ -26,6 +26,8 @@ export interface ServerBot {
     status: Bots.BotStatus | null;
     bio: string;
     quarantined: boolean;
+    /** Cipherline runs this bot (docs/plans/apps/hosting.md §4): what is sent to it can be read there. */
+    hosted: boolean;
 }
 
 export const SERVER_BOTS_TTL_MS = 3 * 60_000;
@@ -38,6 +40,12 @@ const bump = () => { version++; for (const l of listeners) l(); };
 
 export const subscribeServerBots = (l: () => void): (() => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const serverBotsVersion = (): number => version;
+
+/** True only for an explicit `hosted_by_cipherline: true`, on a list row or on its `application`. */
+export function isHostedByCipherline(row: unknown): boolean {
+    const o = row as { hosted_by_cipherline?: unknown; application?: { hosted_by_cipherline?: unknown } | null } | null | undefined;
+    return o?.hosted_by_cipherline === true || o?.application?.hosted_by_cipherline === true;
+}
 
 /** Parses the server app list additively: malformed rows are skipped, unknown fields ignored. Keyed by bot user id. */
 export function parseServerBots(raw: unknown): Map<string, ServerBot> {
@@ -56,6 +64,7 @@ export function parseServerBots(raw: unknown): Map<string, ServerBot> {
             status: Bots.parseBotStatus(o.cl_status),
             bio: typeof o.description === 'string' ? Bots.cleanBotProfileText(o.description, 'block').slice(0, Bots.BOT_BIO_MAX) : '',
             quarantined: o.quarantined === true,
+            hosted: isHostedByCipherline(o),
         });
     }
     return out;
@@ -105,6 +114,12 @@ export function invalidateServerBots(serverId: string | null): void {
 /** Look a bot up in any server already read (profile popover from a DM or a post). */
 export function knownServerBotByApp(appId: string): ServerBot | null {
     for (const e of cache.values()) for (const b of e.bots.values()) if (b.appId === appId) return b;
+    return null;
+}
+
+/** The same, by the bot's account id. */
+export function knownServerBotByUser(botUserId: string): ServerBot | null {
+    for (const e of cache.values()) { const b = e.bots.get(botUserId); if (b) return b; }
     return null;
 }
 

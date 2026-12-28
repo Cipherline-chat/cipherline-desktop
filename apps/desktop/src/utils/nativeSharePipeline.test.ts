@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { windowStarved, starveVerdict, STARVE_WINDOWS, ZERO_FLOW_WINDOWS, backendFacts, startNativeSharePipeline, startFailureLatchesNative, type NativeShareApi, type NativeShareParams } from './nativeSharePipeline';
+import { STANDIN_LOW_ADVERTISED_BPS, windowStarved, starveVerdict, STARVE_WINDOWS, ZERO_FLOW_WINDOWS, backendFacts, startNativeSharePipeline, startFailureLatchesNative, type NativeShareApi, type NativeShareParams } from './nativeSharePipeline';
 import { NATIVE_AU_KIND, NATIVE_STATUS_KIND } from './nativeShareWorker';
+import { STANDIN_MAX_FPS } from './nativeShareDummy';
+import { applyScreenShareSenderParams } from './screenShare';
+import { logCallEvent } from './callEventLog';
+
+vi.mock('./callEventLog', async (orig) => ({ ...(await orig<typeof import('./callEventLog')>()), logCallEvent: vi.fn() }));
 
 // Browser globals the dummy generator track needs (the test runs in node).
 class FakeFrame { close() {} }
@@ -41,6 +46,7 @@ const params: NativeShareParams = { backend: 'nvenc', maxWidth: 3440, maxHeight:
 const FORMAT = { event: 'format', srcW: 3440, srcH: 1440, w: 3440, h: 1440, encoder: 'nvenc', gpu: 'RTX 5070' };
 
 beforeEach(() => {
+    vi.mocked(logCallEvent).mockClear();
     vi.useFakeTimers();
     (globalThis as Record<string, unknown>).MediaStreamTrackGenerator = FakeGenerator;
     (globalThis as Record<string, unknown>).VideoFrame = FakeFrame;
@@ -289,6 +295,85 @@ describe('startNativeSharePipeline: the sender advertises the share\'s REAL targ
         const enc = (set.mock.calls[0] as unknown as [{ encodings: { rid: string; maxBitrate: number }[] }])[0].encodings;
         expect(enc.find((e) => e.rid === 'h')!.maxBitrate).toBe(Math.max(400_000, params.bitrateBps));
         expect(enc.find((e) => e.rid === 'q')!.maxBitrate).toBe(1_200_000);
+        r.pipeline.stop();
+    });
+    it('the stand-in ceiling stays above the share rate: at 120 fps a ceiling of 120 threw pictures away (report fd330b1e)', async () => {
+        for (const lowerLayer of [false, true]) {
+            const f = fakes(); const r = await startOk(f, { lowerLayer, params: { ...params, fps: 120 } });
+            if (!r.ok) throw new Error('start failed');
+            const { pc, set } = senderOf('gen-track-1', lowerLayer ? [{ rid: 'q' }, { rid: 'h' }] : [{}]);
+            await r.pipeline.afterPublish(pc);
+            const enc = (set.mock.calls[0] as unknown as [{ encodings: { maxFramerate: number }[] }])[0].encodings;
+            for (const e of enc) expect(e.maxFramerate).toBe(240);
+            r.pipeline.stop();
+        }
+    });
+});
+
+describe('the stand-in keeps the pipeline\'s limits (a live share froze for its viewers whenever the uplink estimate was low)', () => {
+    /** A sender that remembers what was set, with the encodings LiveKit builds from the pipeline's own publish options. */
+    const published = (r: { pipeline: { track: MediaStreamTrack; publishOptions: unknown } }) => {
+        const o = r.pipeline.publishOptions as { screenShareEncoding: { maxBitrate: number; maxFramerate: number }; screenShareSimulcastLayers?: { encoding: { maxBitrate: number; maxFramerate?: number } }[] };
+        const low = o.screenShareSimulcastLayers?.[0].encoding;
+        let prm = { encodings: [...(low ? [{ rid: 'q', maxBitrate: low.maxBitrate, maxFramerate: low.maxFramerate }] : []), { ...(low ? { rid: 'h' } : {}), maxBitrate: o.screenShareEncoding.maxBitrate, maxFramerate: o.screenShareEncoding.maxFramerate }] };
+        const stats = new Map<string, Record<string, unknown>>();
+        const sender = {
+            track: r.pipeline.track, getParameters: () => structuredClone(prm), setParameters: vi.fn(async (p: typeof prm) => { prm = structuredClone(p); }), getStats: async () => stats,
+        };
+        const pc = { getSenders: () => [sender], getStats: async () => new Map() } as unknown as RTCPeerConnection;
+        return { sender: sender as unknown as RTCRtpSender, pc, stats, now: () => Object.fromEntries(prm.encodings.map((e) => [(e as { rid?: string }).rid ?? 'one', e])) };
+    };
+    /** What SidebarConference does after EVERY share publish (its post-publish override), at the size and rate of the share. */
+    const postPublish = (s: RTCRtpSender) => applyScreenShareSenderParams(s, params.fps, 20_000_000, { codec: 'h264', step: 0, sourceSize: { width: 2560, height: 1440 }, box: { width: 3840, height: 2160 } });
+
+    it('two layers: the later sender call leaves the low layer at 150 kbps and both layers free to carry every picture', async () => {
+        const f = fakes(); const r = await startOk(f, { lowerLayer: true });
+        if (!r.ok) throw new Error('start failed');
+        const p = published(r);
+        await r.pipeline.afterPublish(p.pc);
+        await postPublish(p.sender);
+        // The low layer fills up to its limit before the full one gets anything: the real copy's 3 Mbps here paused the full layer.
+        expect(p.now().q.maxBitrate).toBe(STANDIN_LOW_ADVERTISED_BPS);
+        expect(p.now().h.maxBitrate).toBe(params.bitrateBps);
+        // A stand-in frame sooner than 1 / maxFramerate after the last one is dropped, and its picture cannot be carried.
+        expect(p.now().h.maxFramerate).toBe(STANDIN_MAX_FPS);
+        expect(p.now().q.maxFramerate).toBe(STANDIN_MAX_FPS);
+        r.pipeline.stop();
+    });
+    it('one layer: the same', async () => {
+        const f = fakes(); const r = await startOk(f);
+        if (!r.ok) throw new Error('start failed');
+        const p = published(r);
+        await r.pipeline.afterPublish(p.pc);
+        await postPublish(p.sender);
+        expect(p.now().one).toMatchObject({ maxBitrate: params.bitrateBps, maxFramerate: STANDIN_MAX_FPS });
+        r.pipeline.stop();
+    });
+    it('an ordinary share on the same sender object afterwards is sized as before', async () => {
+        const f = fakes(); const r = await startOk(f, { lowerLayer: true });
+        if (!r.ok) throw new Error('start failed');
+        const p = published(r);
+        (p.sender as unknown as { track: unknown }).track = { id: 'display', getSettings: () => ({ width: 2560, height: 1440 }) };
+        await postPublish(p.sender);
+        expect(p.now().q).toMatchObject({ maxBitrate: 3_000_000, maxFramerate: 30 });
+        expect(p.now().h).toMatchObject({ maxBitrate: 20_000_000, maxFramerate: params.fps });
+        r.pipeline.stop();
+    });
+    it('the report says which limits are on the sender, again when something changes them, and what a stalled share\'s layers get', async () => {
+        const f = fakes(); const r = await startOk(f, { lowerLayer: true });
+        if (!r.ok) throw new Error('start failed');
+        const p = published(r);
+        await r.pipeline.afterPublish(p.pc);
+        const rows = (e: string) => vi.mocked(logCallEvent).mock.calls.filter((c) => c[0] === e).map((c) => c[1]);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(rows('native_share_layers')).toEqual([{ full_max_kbps: params.bitrateBps / 1000, full_max_fps: STANDIN_MAX_FPS, low_max_kbps: 150, low_max_fps: STANDIN_MAX_FPS }]);
+        const prm = p.sender.getParameters(); prm.encodings[0].maxBitrate = 3_000_000; await p.sender.setParameters(prm);
+        p.stats.set('q', { type: 'outbound-rtp', kind: 'video', rid: 'q', targetBitrate: 2_106_000 }); p.stats.set('h', { type: 'outbound-rtp', kind: 'video', rid: 'h', targetBitrate: 0 });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('native_share_layers').at(-1)).toMatchObject({ low_max_kbps: 3000 });
+        const st = (replaced: number, auIn: number) => f.fromWorker({ kind: NATIVE_STATUS_KIND, data: { trackId: 'gen-track-1', state: 'ok', stats: { replaced, dropped: 0, auIn } } });
+        st(200, 200); await vi.advanceTimersByTimeAsync(2000); st(200, 320);
+        expect(rows('native_standin_stalled')).toEqual([{ pulls: 0, aus: 120, secs: 2, flow: false, full_kbps: 0, low_kbps: 2106 }]);
         r.pipeline.stop();
     });
 });

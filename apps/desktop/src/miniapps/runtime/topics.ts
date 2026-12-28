@@ -152,7 +152,7 @@ export function createTopics(d: TopicDeps): { handlers: Record<string, Handler>;
             const s = d.scope();
             const flags = Miniapps.topicFlags(p);
             const rules = p.rules as string[] | undefined;
-            if (rules && !d.manifest.capabilities.includes('access.scoped')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'missing capability access.scoped');
+            if (rules && !d.manifest.capabilities.includes('access.scoped')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'missing capability access.scoped', 'no_capability');
             const sealed = await sealHere({ ...s, sessionId: sessionOf(p.topic_id as string) }, 'event', p.type as string, Miniapps.topicSealedBody(p.body, flags), p.client_event_id as string);
             const res = await api.appendTopic(s.token, s.installId, p.topic_id as string, { ...sealed, ...flags, ...(rules?.length ? { rules } : {}) });
             // Known from the start, so erasing it is remembered even if this device never loads it back.

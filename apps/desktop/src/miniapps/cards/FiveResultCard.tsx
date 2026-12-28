@@ -79,7 +79,7 @@ export const FiveResultCard: React.FC<{
             title={head} titleText={head}
             action={action?.(label)}
         >
-            <div className="inv-line"><span>{t('{when} #{no}', { when, no: data.no })}</span><span>· {date}</span><span>· {LANG[data.lang]()}</span></div>
+            <div className="inv-line"><span>{t('{when} #{no}', { when, no: data.no })}</span><span>· {date}</span><span>· {Object.prototype.hasOwnProperty.call(LANG, data.lang) ? LANG[data.lang]() : data.lang}</span></div>
             {player && (
                 <div className="inv-player">
                     {player.avatar && <span className="inv-face" aria-hidden="true">{player.avatar}</span>}

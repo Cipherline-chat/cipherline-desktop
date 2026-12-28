@@ -34,3 +34,5 @@
 [data-too-far] video { opacity: .45; }
 .mapp-toofar-row { flex: none; display: inline-flex; }
 :has(> .mapp-toofar-row) > :not(.mapp-toofar-row) { opacity: .5; }
+/* Who is still missing: wraps in the narrow call column, never cut off. */
+.mapp-prox-note { margin: 0 8px 4px; padding: 0 10px; color: var(--cl-muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }

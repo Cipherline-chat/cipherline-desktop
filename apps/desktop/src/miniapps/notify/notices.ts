@@ -39,8 +39,8 @@ export async function sendNews(scope: Pick<RecordScope, 'token' | 'installId'>, 
 function refusal(e: unknown, what: string): MiniappError {
     const status = e instanceof MiniappsApiError ? e.status : null;
     if (status === 429) return new MiniappError('MINIAPP_RATE_LIMITED', 'too many notifications');
-    if (status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', 'notifications are not allowed here');
-    if (status === 404 || status === 503) return new MiniappError('MINIAPP_UNSUPPORTED', 'notifications are not available');
+    if (status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', 'notifications are not allowed here', 'no_action');
+    if (status === 404 || status === 503) return new MiniappError('MINIAPP_UNSUPPORTED', 'notifications are not available', 'old_version');
     // No answer at all is the network; an answer that is not one of the above is the server's trouble.
     return new MiniappError(status === null ? 'MINIAPP_OFFLINE' : status === 413 ? 'MINIAPP_TOO_LARGE' : status === 400 ? 'MINIAPP_BAD_REQUEST' : 'MINIAPP_INTERNAL', what);
 }

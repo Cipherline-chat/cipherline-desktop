@@ -185,6 +185,66 @@ scene('input-keys', async () => {
     await context.close();
 });
 
+/** Let go, the window floats to its side with the picture on it, and can be caught on the way. */
+scene('glide', async () => {
+    const { page, context } = await start();
+    await enter(page);
+    await page.click('[data-testid="rail-dm"]');
+    await win(page).waitFor();
+    await sleep(300);
+    const sample = () => page.evaluate((app) => new Promise((done) => {
+        const all = [], t0 = performance.now();
+        const tick = () => {
+            const w = document.querySelector('.mapp-mini').getBoundingClientRect();
+            const p = document.querySelector('.mapp-mini-picture').getBoundingClientRect();
+            const f = document.querySelector(`.mapp-positioned[data-mapp-view="${app}"]`).getBoundingClientRect();
+            all.push({ x: w.x, y: w.y, off: Math.hypot(f.x + f.width / 2 - p.x - p.width / 2, f.y + f.height / 2 - p.y - p.height / 2) });
+            if (performance.now() - t0 < 700) requestAnimationFrame(tick); else done(all);
+        };
+        requestAnimationFrame(tick);
+    }), APP);
+    const drag = async (x, y) => {
+        const r = await rect(page, '.mapp-mini-bar');
+        await page.mouse.move(r.x + 60, r.y + r.h / 2); await page.mouse.down();
+        await page.mouse.move(x, y, { steps: 10 });
+        await sleep(100);
+    };
+    await drag(400, 250);
+    const held = await rect(page, '.mapp-mini');
+    const run = sample();
+    await page.mouse.up();
+    const way = await run;
+    const end = way[way.length - 1];
+    const steps = new Set(way.map(p => `${Math.round(p.x)},${Math.round(p.y)}`)).size;
+    ok(steps > 8 && Math.hypot(end.x - held.x, end.y - held.y) > 100, `it floats there (${steps} places, ${JSON.stringify({ held, end })})`);
+    ok(way.every(p => p.off < 2), `the picture floats with the window (at most ${Math.max(...way.map(p => p.off)).toFixed(1)} px apart)`);
+    console.log('  glide places', steps, 'picture trails at most', Math.max(...way.map(p => p.off)).toFixed(1), 'px');
+    ok(await win(page).evaluate(e => !e.hasAttribute('data-gliding')), 'the float ends');
+    // caught on the way: it stays under the pointer
+    await drag(900, 300);
+    await page.mouse.up();
+    await sleep(120);
+    const mid = await rect(page, '.mapp-mini-bar');
+    await page.mouse.move(mid.x + 60, mid.y + mid.h / 2); await page.mouse.down();
+    await page.mouse.move(mid.x + 60, mid.y + mid.h / 2 + 40, { steps: 4 });
+    await sleep(100);
+    const now = await rect(page, '.mapp-mini-bar');
+    ok(mid.x + 60 >= now.x && mid.x + 60 <= now.r && mid.y + mid.h / 2 + 40 >= now.y - 2 && mid.y + mid.h / 2 + 40 <= now.b + 2,
+        `caught mid-way, it stays under the pointer ${JSON.stringify({ mid, now })}`);
+    await page.mouse.up();
+    await sleep(600);
+    await sits(page, 'after the catch'); await inside(page, 'after the catch');
+    await context.close();
+    const calm = await start('', { reduced: true });
+    await enter(calm.page);
+    await calm.page.click('[data-testid="rail-dm"]');
+    await win(calm.page).waitFor();
+    await win(calm.page).locator('.mapp-mini-picture').focus();
+    await calm.page.keyboard.press('ArrowUp');
+    ok(await win(calm.page).evaluate(e => getComputedStyle(e).transitionDuration === '0s'), 'reduced motion: no float');
+    await calm.context.close();
+});
+
 /** The X: each choice, as the one who runs the room and as a guest, alone and with others. */
 scene('choices', async () => {
     const cases = [

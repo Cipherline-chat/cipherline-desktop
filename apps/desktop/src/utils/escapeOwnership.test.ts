@@ -30,8 +30,6 @@ import { fileURLToPath } from 'node:url';
 const ALLOWLIST: Record<string, string> = {
     'components/apps/CommandComposer.tsx':
         'the composer\'s own onKeyDown (like the @mention list): Esc closes the / palette or the docked command form while the field has focus; no window listener',
-    'components/apps/AppDmPane.tsx':
-        'the DM composer\'s own onKeyDown (like CommandComposer): Esc leaves the app conversation only while its text field has focus; no window listener',
     'components/apps/BotDirectory.tsx':
         'the directory search field\'s own onKeyDown (like ChannelMessageSearch): Esc clears a non-empty query only while the field has focus, and swallows that press; the capture-phase stack still wins whenever a real layer is open',
     'utils/escapeStack.ts':

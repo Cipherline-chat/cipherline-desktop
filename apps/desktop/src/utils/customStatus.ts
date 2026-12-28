@@ -9,6 +9,7 @@
  */
 
 import { detailSummary } from './richPresenceText';
+import { shownGame } from './richPresence';
 import { isNameAllowed } from '@cipherline/shared';
 import type { FriendStatusEntry } from './userStatusModel';
 import { formatClock } from './a11y/timeFormat';
@@ -146,8 +147,7 @@ export function statusLineModel(
 ): StatusLineModel {
     const none: StatusLineModel = { kind: 'none', emoji: null, text: null, game: null, gameTooltip: null };
     if (!entry || entry.status === 'offline') return none;
-    const onMobile = !!entry.on_mobile;
-    const game = !onMobile && entry.current_game ? entry.current_game : null;
+    const game = shownGame(entry) || null;
     const custom = activeCustom(entry.custom_status_text, entry.custom_status_emoji, entry.custom_status_expires_at, now);
     // "Playing X — Ranked • Round 3 · Score 2 – 1" on hover, when the game shares Rich Presence lines.
     const rich = game ? detailSummary(entry.current_game_detail ?? null) : null;

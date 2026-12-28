@@ -70,9 +70,48 @@ impl KeyWatch {
     }
 }
 
+/// The left mouse button, one look at a time. A click can go down and up between two looks (a touchpad tap, injected
+/// input); `GetAsyncKeyState`'s "pressed since the last read" bit still shows it.
+#[derive(Debug, Default)]
+pub struct Button {
+    was_down: bool,
+    /// The last look was one tick ago, so the "since" bit is about now.
+    primed: bool,
+}
+
+impl Button {
+    /// True when the button was pressed since the last look.
+    pub fn look(&mut self, down: bool, since_last: bool) -> bool {
+        let pressed = !self.was_down && (down || (self.primed && since_last));
+        self.was_down = down;
+        self.primed = true;
+        pressed
+    }
+
+    /// No app is open: nothing carries over.
+    pub fn away(&mut self) {
+        *self = Self::default();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_click_counts_once() {
+        let mut b = Button::default();
+        assert!(!b.look(false, true), "a press from before anybody looked");
+        assert!(b.look(true, true));
+        assert!(!b.look(true, false), "held");
+        assert!(!b.look(false, false));
+        // Down and up between two looks.
+        assert!(b.look(false, true));
+        assert!(!b.look(false, false));
+        assert!(b.look(false, true), "and the next one");
+        b.away();
+        assert!(!b.look(false, true));
+    }
 
     const NONE: Held = Held {
         tab: false,

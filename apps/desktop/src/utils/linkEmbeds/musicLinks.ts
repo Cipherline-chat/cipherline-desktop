@@ -411,6 +411,7 @@ export function readPlayerMessage(provider: MusicRef['provider'], data: unknown)
     const o = d as Record<string, unknown>;
     if (provider === 'spotify') {
         const p = (o.payload && typeof o.payload === 'object' ? o.payload : {}) as Record<string, unknown>;
+        if (o.type === 'ready') return { ready: true };
         if (o.type === 'playback_started') return { playing: true };
         if (o.type !== 'playback_update' || typeof p.isPaused !== 'boolean') return null;
         return { playing: !p.isPaused, pos: secs(p.position), dur: secs(p.duration) };

@@ -54,7 +54,7 @@ pub fn production_csp() -> String {
         // wildcard). Registered link media is served from THIS origin (/__cl/media/<token>), so `img-src` /
         // `media-src` need no new origin: 'self' already covers it (Electron needs `clmedia:` only because its
         // media comes from a custom scheme).
-        "frame-src https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat http://clapp.localhost".into(),
+        "frame-src https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://player.vimeo.com https://streamable.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat http://clapp.localhost".into(),
         "frame-ancestors 'none'".into(),
         "base-uri 'self'".into(),
         "form-action 'self'".into(),

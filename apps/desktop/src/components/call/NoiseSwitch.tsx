@@ -8,6 +8,7 @@ import { computeTooltipPlacement, type TooltipPlacement } from '../cl/tooltipPla
 import { clAudioLatencyMs, clNativeStrongLatencyMs } from '../../utils/clAudioLatency';
 import { formatLatencyMs } from '../../utils/nsLatency';
 import { nsChoiceOf, pickNsChoice, NS_CHOICES, type NsChoice } from '../../utils/callNoiseSwitch';
+import { useViewWindow } from '../../contexts/ViewWindowContext';
 import { t } from '../../i18n';
 
 /**
@@ -29,6 +30,7 @@ export const NoiseSwitch: React.FC<{ voice?: VoiceSettingsHook }> = ({ voice }) 
     const btnRef = React.useRef<HTMLButtonElement>(null);
     const panelRef = React.useRef<HTMLDivElement>(null);
     const panelId = React.useId();
+    const view = useViewWindow(); // the app's window, or the call's own
 
     const current: NsChoice = voice ? nsChoiceOf(voice.settings) : 'off';
 
@@ -48,16 +50,16 @@ export const NoiseSwitch: React.FC<{ voice?: VoiceSettingsHook }> = ({ voice }) 
         setPlace(computeTooltipPlacement(
             { left: a.left, top: a.top, width: a.width, height: a.height },
             { width: p.width, height: p.height },
-            { width: window.innerWidth, height: window.innerHeight },
+            { width: view.innerWidth, height: view.innerHeight },
             { preferred: 'top', gap: 8 },
         ));
-    }, []);
+    }, [view]);
     React.useLayoutEffect(() => { if (open) position(); }, [open, position]);
     React.useEffect(() => {
         if (!open) return;
-        window.addEventListener('resize', position);
-        return () => window.removeEventListener('resize', position);
-    }, [open, position]);
+        view.addEventListener('resize', position);
+        return () => view.removeEventListener('resize', position);
+    }, [open, position, view]);
     // Opening puts focus on the level that is on, so arrows + Enter work straight away.
     React.useEffect(() => {
         if (open && place) panelRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
@@ -82,7 +84,7 @@ export const NoiseSwitch: React.FC<{ voice?: VoiceSettingsHook }> = ({ voice }) 
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         const btns = Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
-        const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+        const i = btns.indexOf(view.document.activeElement as HTMLButtonElement);
         const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
         btns[(i + step + btns.length) % btns.length]?.focus();
     };
@@ -141,7 +143,7 @@ export const NoiseSwitch: React.FC<{ voice?: VoiceSettingsHook }> = ({ voice }) 
                         ))}
                     </div>
                 </div>,
-                document.body,
+                view.document.body,
             )}
         </>
     );

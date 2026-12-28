@@ -306,7 +306,7 @@ describe('ChatPane / PinnedMessagesPanel wiring (source scan)', () => {
     });
 
     it('the pinned list clamps the text it hands to the browser', () => {
-        expect(pinned).toContain("previewSnippet(textContent ?? '')");
+        expect(pinned).toContain("text={previewSnippet(toPlainText(msg.content.text, { tokens: 'keep' }))}");
     });
 
     it('does not touch the cl/ primitives the website imports', () => {

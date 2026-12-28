@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
+import { useViewWindow } from '../contexts/ViewWindowContext';
 
 /**
  * Is the OS window itself fullscreen — the macOS green-button / Windows F11
@@ -28,15 +29,19 @@ import { useSyncExternalStore } from 'react';
 export const OS_WINDOW_FULLSCREEN_QUERY = '(display-mode: fullscreen)';
 
 export function useOsWindowFullscreen(): boolean {
-    return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+    const view = useViewWindow();
+    return useSyncExternalStore(
+        useCallback((onChange: () => void) => subscribe(view, onChange), [view]),
+        useCallback(() => getSnapshot(view), [view]),
+        getServerSnapshot,
+    );
 }
 
-const hasMatchMedia = () =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+const hasMatchMedia = (view: Window | undefined) => typeof view?.matchMedia === 'function';
 
-function subscribe(onChange: () => void): () => void {
-    if (!hasMatchMedia()) return () => { /* nothing to unsubscribe from */ };
-    const mql = window.matchMedia(OS_WINDOW_FULLSCREEN_QUERY);
+function subscribe(view: Window, onChange: () => void): () => void {
+    if (!hasMatchMedia(view)) return () => { /* nothing to unsubscribe from */ };
+    const mql = view.matchMedia(OS_WINDOW_FULLSCREEN_QUERY);
     // Safari < 14 only has the deprecated addListener form.
     if (typeof mql.addEventListener === 'function') {
         mql.addEventListener('change', onChange);
@@ -46,9 +51,9 @@ function subscribe(onChange: () => void): () => void {
     return () => mql.removeListener(onChange);
 }
 
-function getSnapshot(): boolean {
-    if (!hasMatchMedia()) return false;
-    return window.matchMedia(OS_WINDOW_FULLSCREEN_QUERY).matches;
+function getSnapshot(view: Window): boolean {
+    if (!hasMatchMedia(view)) return false;
+    return view.matchMedia(OS_WINDOW_FULLSCREEN_QUERY).matches;
 }
 
 /** No window during SSR / the vitest node environment — assume windowed. */

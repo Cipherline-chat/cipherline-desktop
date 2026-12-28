@@ -8,8 +8,10 @@ import { miniappsStore } from './store';
 import { miniappsHost } from './host';
 import { createNoticeInbox, type NoticeInbox, type NoticeShown } from './notify/notices';
 import { startReminderClock } from './notify/reminders';
-import { miniappsApi } from './api';
+import { miniappsApi, appIconFeed } from './api';
+import { setAppIconFeed } from './appIcons';
 import { onAppOff, onNews, onNotice as onNoticePush } from './runtime/wsBus';
+import { withdrawnText } from './ui/appErrText';
 import { useToast } from '../contexts/ToastContext';
 import { t } from '../i18n';
 import { appMarks, refreshAppMarks } from './marks/store';
@@ -27,6 +29,7 @@ import { joinAndOpenRoom, roomInviteOf } from './cards/roomStore';
 import { setStatusViewer } from './abilities/status/view';
 import { setMiniappsIdentity, registerAppChannelKeyEnsurer } from './runtime/records';
 import { MemberConsentHost } from './ui/consent';
+import { HostConsentHost } from './ui/hostConsent';
 import { AbilityAskHost } from './abilities/status/askHost';
 import { AccountSheetHost } from './abilities/account/AccountSheet';
 import { AppsErrorBoundary } from './ui/AppsErrorBoundary';
@@ -88,7 +91,7 @@ export const MiniappsRoot: React.FC<{
 }> = ({ token, userId, deviceId, onSent, openInstall, mentionLinks, ensureChannelKey, onNotice }) => {
     // Turned off while it was in the small window: that window is gone, so one sentence says why (contract §11.5).
     const toast = useToast();
-    useEffect(() => onAppOff(off => { if (off.inSmallWindow) toast.push({ kind: 'info', message: t('Cipherline turned this app off.') }); }), [toast]);
+    useEffect(() => onAppOff(off => { if (off.inSmallWindow) toast.push({ kind: 'info', message: off.releaseId ? withdrawnText() : t('Cipherline turned this app off.') }); }), [toast]);
     // App notifications (contract §17.1): look when told to, on start and when the network comes back.
     const usable = useMiniappsUsable(token);
     const inbox = useRef<NoticeInbox | null>(null);
@@ -156,6 +159,8 @@ export const MiniappsRoot: React.FC<{
         return () => { inbox.current = null; stopClock?.(); appMarks.reset(); offNews(); offPush(); offClick?.(); window.removeEventListener('online', online); };
     }, [userId]);
     useEffect(() => { if (usable.enabled && deviceId) void inbox.current?.refresh(true); }, [usable.enabled, deviceId, userId]);
+    // App pictures: the tiles ask through this (appIcons.ts).
+    useEffect(() => { setAppIconFeed(usable.enabled && token ? appIconFeed(token) : null); }, [usable.enabled, token]);
     useEffect(() => { if (usable.enabled && token) void refreshAppMarks(token); else if (!usable.enabled) appMarks.reset(); }, [usable.enabled, token, userId]);
 
     // §42: live cards read a helper's state as this member. Signing out or switching account drops what was read.
@@ -206,6 +211,7 @@ export const MiniappsRoot: React.FC<{
             <AppsErrorBoundary quiet><FilesHost /></AppsErrorBoundary>
             <AppsErrorBoundary quiet><LinkDialogHost /></AppsErrorBoundary>
             <AppsErrorBoundary quiet><MemberConsentHost /></AppsErrorBoundary>
+            <AppsErrorBoundary quiet><HostConsentHost /></AppsErrorBoundary>
             <AppsErrorBoundary quiet><AbilityAskHost /></AppsErrorBoundary>
             <AppsErrorBoundary quiet><AccountSheetHost token={token} userId={userId} /></AppsErrorBoundary>
             <AppsErrorBoundary quiet><MentionPickerHost /></AppsErrorBoundary>

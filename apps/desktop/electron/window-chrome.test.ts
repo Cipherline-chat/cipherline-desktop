@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { usesNativeCaptionOverlay, titleBarOverlayFor, TITLE_BAR_HEIGHT_PX } from './window-chrome';
+import { usesNativeCaptionOverlay, titleBarOverlayFor, callPopoutChromeFor, TITLE_BAR_HEIGHT_PX } from './window-chrome';
 import { BOOT_THEME_IDS, bootPalette } from './theme-boot';
 
 const main = readFileSync(resolve(__dirname, 'main.ts'), 'utf8');
@@ -46,6 +46,21 @@ describe('titleBarOverlayFor', () => {
     });
 });
 
+describe('callPopoutChromeFor', () => {
+    const colours = { color: 'black', symbolColor: 'white' };
+    it('macOS gets a native title bar: the traffic lights sit in it, and the system moves the window', () => {
+        expect(callPopoutChromeFor('darwin', colours)).toEqual({ frame: true, titleBarStyle: 'default' });
+    });
+    it.each(['win32', 'linux'])('%s stays frameless with the overlay buttons', (platform) => {
+        expect(callPopoutChromeFor(platform, colours)).toEqual({ frame: false, titleBarStyle: 'hidden', titleBarOverlay: { ...colours, height: 34 } });
+    });
+    it('main.ts uses it, and the pop-out host does not force the frame off', () => {
+        expect(main).toContain('...callPopoutChromeFor(process.platform,');
+        const host = readFileSync(resolve(__dirname, 'call-popout.ts'), 'utf8');
+        expect(host).toContain('frame: chrome.frame ?? false');
+    });
+});
+
 describe('main.ts wiring', () => {
     it('the main BrowserWindow takes its overlay from titleBarOverlayFor', () => {
         expect(main).toContain('titleBarOverlay: titleBarOverlayFor(process.platform, themeColors.titleBar),');
@@ -65,5 +80,13 @@ describe('main.ts wiring', () => {
     it('positive control: the pre-fix option would fail the wiring check', () => {
         const before = main.replace('titleBarOverlay: titleBarOverlayFor(process.platform, themeColors.titleBar),', "titleBarOverlay: process.platform === 'win32' ? {");
         expect(before).toMatch(/titleBarOverlay:\s*process\.platform === 'win32'/);
+    });
+});
+
+describe('the pop-out window can be moved', () => {
+    // Real mouse proof: harness/call-popout-run.mjs, step barClicks (draggedBy). `none` cut the whole bar out of the drag area.
+    it('the full screen view\'s own drag strip takes no part there', () => {
+        const css = readFileSync(resolve(__dirname, '../src/components/call/popout/CallPopout.css'), 'utf8');
+        expect(css).toContain('#call-fullscreen-root .drag-region { -webkit-app-region: initial; }');
     });
 });

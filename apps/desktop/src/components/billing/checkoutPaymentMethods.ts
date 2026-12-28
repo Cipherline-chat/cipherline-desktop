@@ -1,39 +1,37 @@
 /**
- * Which payment methods the DESKTOP checkout offers: card + Link, always.
+ * Which payment methods the desktop checkout offers, and how a confirm that leaves the page is finished.
  *
- * Why the client enforces this itself instead of trusting `payment_method_types`
- * from GET /billing/checkout-config: when that field is missing (an older API,
- * a `null` from a web-shaped response, an empty list) the Elements are created
- * with NO `paymentMethodTypes`, and Stripe falls back to the Dashboard's
- * automatic payment methods. That is how a "Bank" tab ended up on the desktop
- * checkout even though POST /billing/subscribe refuses everything but card and
- * Link for the desktop platform. The server stays the authority (it re-checks
- * the confirmation token's method type); this makes the UI unable to offer what
- * the server will refuse.
+ * Every method the Dashboard enables completes in the app: card, Link and Bank inside Stripe's frames (a bank's
+ * sign-in window is let through by the shell), Cash App as a QR code, and the ones that redirect (Amazon Pay,
+ * Klarna) in a payment window of the app's own. The app says so with `PAY_METHODS_HEADERS`, and the server then
+ * answers `payment_method_types: null` (no restriction). An older API ignores the header and answers card + Link,
+ * which is honoured: a form that offers more than the server's intent allows fails at the confirm.
  *
- * A server list is honoured only as a SUBSET of the allowed set (so the server
- * may narrow, e.g. to ['card'], but can never widen the desktop beyond what
- * Electron can complete).
+ * Apple Pay and Google Pay stay off: Stripe needs a registered https domain for them, and the app's page is
+ * http://127.0.0.1.
  */
 import type { StripePaymentElementOptions } from '@stripe/stripe-js';
 import { DESKTOP_PAYMENT_METHOD_TYPES } from '@cipherline/shared';
 
-export function desktopPaymentMethodTypes(fromServer: readonly string[] | null | undefined): string[] {
+/** Sent with every request that shapes or starts a payment (apps/api/src/common/pay-methods.ts). */
+export const PAY_METHODS_HEADERS = { 'X-Cipherline-Pay-Methods': 'all' } as const;
+
+/** Elements' `paymentMethodTypes`: nothing (the Dashboard decides) only when the server says `null`. */
+export function desktopPaymentMethodTypes(fromServer: readonly string[] | null | undefined): { paymentMethodTypes?: string[] } {
+    if (fromServer === null) return {};
     const allowed: readonly string[] = DESKTOP_PAYMENT_METHOD_TYPES;
     const subset = Array.isArray(fromServer) ? fromServer.filter((t) => allowed.includes(t)) : [];
-    return subset.length > 0 ? Array.from(new Set(subset)) : [...allowed];
+    return { paymentMethodTypes: subset.length > 0 ? Array.from(new Set(subset)) : [...allowed] };
 }
 
+/** Where Stripe sends a redirect method back. The shell closes its payment window here; the page is never loaded. */
+export const PAY_RETURN_URL = 'https://cipherline.chat/account?pay=return';
+
 /**
- * Payment Element options for the desktop checkout.
- *
- * - `tabs` layout, card first.
- * - Apple Pay / Google Pay off: they need a browser payment sheet Electron does
- *   not have, and Stripe would otherwise surface them wherever the platform
- *   claims support. (Same pinning the card-update modal uses.)
+ * Payment Element options for every desktop payment screen: the website's list, card first and open.
  */
 export const DESKTOP_PAYMENT_ELEMENT_OPTIONS: StripePaymentElementOptions = {
-    layout: 'tabs',
+    layout: { type: 'accordion', defaultCollapsed: false, radios: true, spacedAccordionItems: true, visibleAccordionItemsCount: 0 },
     paymentMethodOrder: ['card'],
     wallets: { applePay: 'never', googlePay: 'never' },
 };

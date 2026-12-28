@@ -887,7 +887,9 @@ jobs:
 
           ---
 
-          This release page carries **verification material only**. Installers are not published here: download them
+          **Windows installer:** the \`Cipherline-Setup-*.exe\` file below (the Rust app, signed by Cipherline LLC).
+
+          For macOS and Linux this release page carries verification material only: download those installers
           from [cipherline.chat](https://cipherline.chat) or let the app update itself.
 
           What is attached:
@@ -979,3 +981,16 @@ jobs:
           else
             gh release create "$TAG" assets/* --verify-tag --title "Cipherline Desktop $VERSION" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
           fi
+
+      # Windows ships from publish-next-feed.yml, which attaches its signed installer to the latest release.
+      # A new release becomes "latest", so bring the newest one along. Old releases keep their copy: package
+      # listings (winget) point at those URLs, so never delete them.
+      - name: Carry the Windows installer over from the previous release
+        if: env.PUBLISH == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREV=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 10 --json tagName -q '.[].tagName' | grep -vx "v$VERSION" | head -n1)
+          EXE=$(gh release view "$PREV" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '^Cipherline-Setup-.*\.exe$' | sort -V | tail -n1)
+          gh release download "$PREV" --repo "$GITHUB_REPOSITORY" --pattern "$EXE" --dir "$RUNNER_TEMP/win"
+          gh release upload "v$VERSION" "$RUNNER_TEMP/win/$EXE" --clobber --repo "$GITHUB_REPOSITORY"

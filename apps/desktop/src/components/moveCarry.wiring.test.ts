@@ -25,7 +25,7 @@ describe('Dashboard: the force_move flow snapshots live media before the old pan
     const flow = between(dash, 'runForceMove(ev, {', '}, [huddleForceMoveEvent]);');
 
     it('passes carryMedia, capturing for the destination call', () => {
-        expect(flow).toMatch(/carryMedia: e => \{ callMediaCarry\.capture\(e\.call_id, e\.call_name\); \}/);
+        expect(flow).toMatch(/carryMedia: e => \{ callMediaCarry\.capture\(e\.call_id, callTitleByIdRef\.current\(e\.call_id, e\.call_name\)\); \}/);
     });
 
     it('a carry that expires before the destination connects is not silent', () => {

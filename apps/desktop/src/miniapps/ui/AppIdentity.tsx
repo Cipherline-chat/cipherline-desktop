@@ -1,12 +1,13 @@
 /**
- * How an in-chat app looks in host UI: its tile (drawn by the HOST for first-party apps, so no app picture is ever
- * loaded into the renderer), its name and the APP tag (contract §4.3, §9.1; I10: no impersonation). Bots keep the
+ * How an in-chat app looks in host UI: its tile (drawn by the HOST for first-party apps; another app's own icon out of
+ * its signed release, see `appIcons.ts`), its name and the APP tag (contract §4.3, §9.1; I10: no impersonation). Bots keep the
  * BOT tag (components/apps/AppIdentity.tsx); apps get APP, in the violet the design renders use.
  */
 import React from 'react';
-import { AudioLines, CalendarDays, Clapperboard, ClipboardList, LayoutGrid, MessagesSquare, Monitor, ShieldCheck } from 'lucide-react';
+import { CalendarDays, Clapperboard, ClipboardList, LayoutGrid, MessagesSquare, Monitor, ShieldCheck } from 'lucide-react';
 import { useClTooltip } from '../../components/cl';
 import { t } from '../../i18n';
+import { useAppIcon } from '../appIcons';
 import { PartyBoxGlyph } from './PartyBoxGlyph';
 import { WordNoodleGlyph } from './WordNoodleGlyph';
 import { TableFlipGlyph } from './TableFlipGlyph';
@@ -19,7 +20,6 @@ const LOOKS: Record<string, Look> = {
     'cl.watchparty': { icon: Clapperboard, hue: 'watch' },
     'cl.calendar': { icon: CalendarDays, hue: 'calendar' },
     'cl.boardnight': { icon: TableFlipGlyph, hue: 'board' },
-    'cl.soundboard': { icon: AudioLines, hue: 'sound' },
     'cl.kiosk': { icon: Monitor, hue: 'web' },
     'cl.forum': { icon: MessagesSquare, hue: 'forum' },
     'cl.forms': { icon: ClipboardList, hue: 'forms' },
@@ -32,6 +32,7 @@ export const AppTile: React.FC<{ appId: string; name: string; size?: number; cla
     const look = LOOKS[appId];
     const Icon = look?.icon ?? LayoutGrid;
     const letter = (name.trim()[0] ?? '?').toUpperCase();
+    const own = useAppIcon(appId);
     return (
         <span
             className={`mapp-tile${className ? ` ${className}` : ''}`}
@@ -39,7 +40,9 @@ export const AppTile: React.FC<{ appId: string; name: string; size?: number; cla
             style={{ width: size, height: size, borderRadius: Math.round(size * 0.28) }}
             aria-hidden="true"
         >
-            {look ? <Icon size={Math.round(size * 0.6)} strokeWidth={2.2} aria-hidden /> : <span style={{ fontSize: Math.round(size * 0.55) }}>{letter}</span>}
+            {look ? <Icon size={Math.round(size * 0.6)} strokeWidth={2.2} aria-hidden />
+                : own ? <img src={own} alt="" draggable={false} style={{ width: size, height: size, borderRadius: 'inherit', objectFit: 'cover' }} />
+                : <span style={{ fontSize: Math.round(size * 0.55) }}>{letter}</span>}
         </span>
     );
 };

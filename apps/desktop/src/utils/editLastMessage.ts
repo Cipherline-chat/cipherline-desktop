@@ -70,6 +70,14 @@ export function findLastEditableOwnMessage<T extends EditableMessageLike>(
     return null;
 }
 
+/** My newest message of any kind (text, file, sticker, voice): ↑ only recalls a bot command while nothing was sent after it. */
+export function findLastOwnMessage<T extends EditableMessageLike>(messages: readonly T[] | null | undefined, ctx: OwnershipContext): T | null {
+    for (let i = (messages?.length ?? 0) - 1; i >= 0; i--) {
+        if (isOwnMessage(messages![i], ctx)) return messages![i];
+    }
+    return null;
+}
+
 export interface ArrowUpContext {
     /** Current composer value. */
     composerText: string;

@@ -47,6 +47,8 @@ export interface KeyShare { g: number; to_user_id: string; to_device_id: string;
 export interface BoxState {
     open: boolean; opens_at: number | null; closes_at: number | null; per_member: number; per_member_counts: 'all' | 'open'; max_total: number | null;
     mine: number; total: number | null; full: boolean; may_submit_action: boolean; latest_n: number;
+    /** This app can have no forms here at all (Cipherline has not reviewed it). Absent from an older API. */
+    unavailable?: 'not_reviewed';
 }
 
 const base = (installId: string) => apiUrl`/miniapps/installs/${installId}`;

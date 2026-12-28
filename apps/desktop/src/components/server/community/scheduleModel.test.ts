@@ -213,6 +213,13 @@ describe('errors', () => {
 });
 
 describe('blankSchedule', () => {
+    it('suggests a time the form accepts at every minute of an hour', () => {
+        for (let m = 0; m < 60; m++) {
+            const now = new Date(Date.UTC(2026, 6, 15, 14, m, 59));
+            const b = blankSchedule(now, CHI);
+            expect(scheduleProblems(b, now), `minute ${m}`).toEqual([]);
+        }
+    });
     it('starts an hour from now on the hour in the given zone', () => {
         const b = blankSchedule(new Date('2026-07-15T14:20:00Z'), CHI);
         expect(b).toMatchObject({ repeat: 'none', date: '2026-07-15', time: '10:00', tz: CHI });

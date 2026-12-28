@@ -5,8 +5,8 @@
  * "not a member's message" (read receipts, mention scans, replies, edits, reactions, key waits) leaves it alone. The
  * opened, verified body lives only in memory in appsClient; ChatPane draws the row with AppMessageRow.
  */
-import { appsUsable, ingestAppRows, parseAppRow, type AppRowRaw } from './appsClient';
-import { resolveNotification, type NotifMode } from '../notificationDecision';
+import { appRow, appsUsable, ingestAppRows, parseAppRow, subscribeApps, type AppRowRaw } from './appsClient';
+import { resolveNotification, type NotifDecision, type NotifMode } from '../notificationDecision';
 
 export const APP_ROW_KIND = 'app_row';
 
@@ -57,12 +57,11 @@ export function appRowMessage(channelId: string, raw: unknown): AppRowMessage | 
 }
 
 /**
- * Bot gap 12: a live bot / webhook post counts toward the channel's unread badge like a member's message, under the
- * same rules (utils/notificationDecision.resolveNotification): not when you are looking at it, not in a muted channel.
- * It is a MENTION (red badge) only when the bot's clear Declared block names you or says @everyone. Those ids are the
- * ones the server checked against the bot's permissions and that the opened body is reconciled against (a body that
- * disagrees is shown with its mentions dropped), so they cannot ping someone the post does not visibly mention.
- * Bot posts never sound or toast here (the phone wake already covers away-from-desk); that stays a member-message thing.
+ * A bot or webhook post is treated exactly like a member's message (owner, 2026-12-27: "bots are just another user"):
+ * the same unread badge, mention badge, sound and pop-up, under the same rules (decideChannelMessage /
+ * resolveNotification). Who it pings comes from the clear Declared block: the server checked those ids against the
+ * bot's permissions and the opened body is reconciled against them, so they cannot ping someone the post does not
+ * visibly mention. A silent post (suppress_notifications) makes no sound or pop-up, as a silent message does.
  */
 export function decideAppRowUnread(input: {
     declared: Record<string, unknown> | null | undefined;
@@ -70,21 +69,56 @@ export function decideAppRowUnread(input: {
     mode: NotifMode;
     windowFocused: boolean;
     isActiveConversation: boolean;
-}): { countsUnread: boolean; countsMention: boolean } {
+    /** The opened post's words, for the user's keywords. */
+    text?: string;
+    myRoleIds?: ReadonlySet<string>;
+    /** Channel, category or server mute: only your own @name still counts. */
+    muted?: boolean;
+    keywords?: string[];
+    suppressWhenActiveConv?: boolean;
+    dndActive?: boolean;
+    dndLetMentionsThrough?: boolean;
+}): NotifDecision {
     const d = input.declared ?? {};
     const me = (input.userId ?? '').toLowerCase();
-    const ids = Array.isArray(d.mention_user_ids) ? d.mention_user_ids.filter((x): x is string => typeof x === 'string') : [];
-    const directMention = d.suppress_notifications !== true && (d.mentions_everyone === true || (!!me && ids.some((x) => x.toLowerCase() === me)));
+    const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const silent = d.suppress_notifications === true;
+    const own = !silent && !!me && strings(d.mention_user_ids).some((x) => x.toLowerCase() === me);
+    const group = !silent && !input.muted && (d.mentions_everyone === true
+        || strings(d.mention_role_ids).some((r) => input.myRoleIds?.has(r.toLowerCase()) || input.myRoleIds?.has(r)));
     const r = resolveNotification({
-        text: '',
-        directMention,
-        keywords: [],
-        mode: input.mode,
+        text: input.text ?? '',
+        directMention: own || group,
+        groupPingOnly: group && !own,
+        keywords: input.muted ? [] : (input.keywords ?? []),
+        mode: input.muted ? 'none' : input.mode,
         windowFocused: input.windowFocused,
         isActiveConversation: input.isActiveConversation,
-        suppressWhenActiveConv: false,
-        dndActive: false,
-        dndLetMentionsThrough: false,
+        suppressWhenActiveConv: input.suppressWhenActiveConv ?? false,
+        dndActive: input.dndActive ?? false,
+        dndLetMentionsThrough: input.dndLetMentionsThrough ?? false,
     });
-    return { countsUnread: r.countsUnread, countsMention: r.countsMention };
+    return silent ? { ...r, playsSound: false, showsToast: false } : r;
+}
+
+/**
+ * The words of a live post once this device has opened it, for the pop-up and the keyword check: its content, else its
+ * first card's title or description. '' when it cannot be opened in time (the alert then carries no words).
+ * A bare `<@id>` / `<@&id>` is shown as "@…", never as a raw id.
+ */
+export function openedAppRowText(channelId: string, rowId: string, timeoutMs = 4000): Promise<string> {
+    const read = (): string | null => {
+        const view = appRow(channelId, rowId);
+        if (!view || view.state === 'opening') return null;
+        const b = view.body;
+        const card = b?.embeds[0];
+        return (b?.content || card?.title || card?.description || '').replace(/<@[&!]?[0-9a-f-]{8,}>/gi, '@…').slice(0, 500);
+    };
+    const now = read();
+    if (now !== null) return Promise.resolve(now);
+    return new Promise((resolve) => {
+        const done = (text: string) => { clearTimeout(timer); off(); resolve(text); };
+        const off = subscribeApps(() => { const t = read(); if (t !== null) done(t); });
+        const timer = setTimeout(() => done(''), timeoutMs);
+    });
 }

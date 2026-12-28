@@ -107,7 +107,7 @@ describe('rail box — overlay scrollbar CSS', () => {
         expect(r).toContain('left:0');
         expect(r).toContain('visibility:hidden');
         expect(noComments(r)).not.toContain('display:none');
-        expect(rule('.cl-rail-box')).toMatch(/border-radius:16px;overflow:hidden/);
+        expect(rule('.cl-rail-box')).toMatch(/border-radius:10px;overflow:hidden/);
         // the resting bar starts right inside the 1px inset border, no gap
         expect(rule('.cl-rail-sb-thumb::after')).toMatch(/left:1px;width:2px/);
     });

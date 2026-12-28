@@ -429,7 +429,9 @@ describe('the game', () => {
         expect(w.types()).toEqual(['init']);
         expect(el().classList.contains('is-game')).toBe(false);
         expect(host.querySelector('.lo-hint')!.textContent).toBe('Press Space to play');
-        expect(host.textContent).not.toMatch(/click/i);
+        // The tip below is a random line, and one of them says "Right-click ...".
+        const tip = host.querySelector('.lo-tip')?.textContent ?? '';
+        expect(host.textContent!.replace(tip, '')).not.toMatch(/click/i);
 
         const seen = vi.fn();
         document.addEventListener('keydown', seen);

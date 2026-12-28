@@ -94,6 +94,8 @@ const AppButton: React.FC<{ b: RenderButton; h: AppInteractHandlers }> = ({ b, h
 const AppSelect: React.FC<{ s: RenderSelect; h: AppInteractHandlers }> = ({ s, h }) => {
     const defaults = s.options.filter((o) => o.isDefault).map((o) => o.value);
     const [picked, setPicked] = useState<string[]>(defaults);
+    // What was last sent: a multi menu closed without Choose goes back to it, so nothing looks sent that was not.
+    const [sent, setSent] = useState<string[]>(defaults);
     const off = s.disabled || !h.onSelect || !!h.disabledReason;
     const reason = h.disabledReason;
     const placeholder = s.placeholder ?? t('Make a selection');
@@ -119,7 +121,6 @@ const AppSelect: React.FC<{ s: RenderSelect; h: AppInteractHandlers }> = ({ s, h
             />
         );
     } else {
-        const dirty = picked.join('\u0000') !== defaults.join('\u0000');
         control = (
             <span className="app-select-multi">
                 <ClFilterMenu
@@ -129,10 +130,9 @@ const AppSelect: React.FC<{ s: RenderSelect; h: AppInteractHandlers }> = ({ s, h
                     options={s.options.map((o) => ({ value: o.value, label: o.label }))}
                     value={picked}
                     onChange={(next: string[]) => setPicked(next.slice(0, s.max))}
+                    submit={{ label: t('Choose'), disabled: busy || picked.length < s.min, onSubmit: () => { setSent(picked); h.onSelect?.(s, picked); } }}
+                    onDismiss={() => setPicked(sent)}
                 />
-                {dirty && !off && (
-                    <ClButton size="sm" disabled={busy || picked.length < s.min} onClick={() => h.onSelect?.(s, picked)}>{t('Choose')}</ClButton>
-                )}
             </span>
         );
     }

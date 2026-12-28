@@ -18,7 +18,7 @@ export const identityAbility: DesktopAbility = {
         'identity.token': async (p) => {
             const host = p.for as string;
             if (d.manifest.kind !== 'connected' || !(d.manifest.domains ?? []).some((x) => Miniapps.appDomainMatches(host, x))) {
-                throw new MiniappError('MINIAPP_NOT_ALLOWED', 'that is not one of this app\'s approved websites');
+                throw new MiniappError('MINIAPP_NOT_ALLOWED', 'that is not one of this app\'s approved websites', 'not_here');
             }
             const ask = () => d.api.identityToken(d.token, d.view.installId, host);
             try {

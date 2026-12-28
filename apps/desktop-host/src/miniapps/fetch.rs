@@ -1,13 +1,16 @@
 //! Downloads a release into the cache (contract 3.3), Electron's `electron/miniapps/fetcher.ts`:
 //!   GET /v1/miniapps/releases/:release_id         → signed record
 //!   GET /v1/miniapps/bundles/:bundle_hash/:path   → one file
+//! A self-hosted release (the record has a `host_url`) takes its files from `${host_url}/:path` instead ([`Maker`]),
+//! and only once the member agreed to that hostname (docs/plans/apps/hosting.md section 2).
 //! The record's signature is checked BEFORE any file is requested; each file is size-capped by the signed list, then
 //! hash-checked by the cache. The HTTP client is injected ([`Fetch`]) so this runs in tests without a network.
 use super::floor::ReleaseFloor;
 use super::domains::{release_domains, unapproved};
-use super::errors::{err, HostError, HostResult, BAD_INPUT, BAD_RELEASE, DOMAINS_NOT_APPROVED, FETCH_FAILED, REVOKED, TOO_LARGE};
+use super::errors::{err, HostError, HostResult, BAD_INPUT, BAD_RELEASE, DOMAINS_NOT_APPROVED, FETCH_FAILED, HOST_CONSENT, REVOKED, TOO_LARGE};
 use super::release::{verify_record, Release, VerifyOptions};
 use super::store::AppCache;
+use super::maker::parse_host_url;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -26,6 +29,40 @@ pub struct Fetched {
 pub trait Fetch: Sync {
     #[allow(clippy::result_unit_err)] // a failed fetch has one meaning (network), the caller maps it to MINIAPP_FETCH_FAILED
     fn get(&self, url: &str, max: u64) -> Result<Fetched, ()>;
+}
+
+/// Asks for `url` while `first` runs (one wait instead of two), and hands that answer to the one later `get(url)`.
+pub struct Early<'a> {
+    inner: &'a dyn Fetch,
+    url: String,
+    answer: Mutex<Option<Result<Fetched, ()>>>,
+}
+
+impl<'a> Early<'a> {
+    pub fn new(inner: &'a dyn Fetch, release_id: &str, url: String, first: impl FnOnce()) -> Self {
+        let answer = if UUID_RE.is_match(release_id) {
+            std::thread::scope(|s| {
+                let h = s.spawn(|| inner.get(&url, RECORD_MAX_BYTES as u64));
+                first();
+                Some(h.join().unwrap_or(Err(())))
+            })
+        } else {
+            first();
+            None
+        };
+        Early { inner, url, answer: Mutex::new(answer) }
+    }
+}
+
+impl Fetch for Early<'_> {
+    fn get(&self, url: &str, max: u64) -> Result<Fetched, ()> {
+        if url == self.url {
+            if let Some(a) = self.answer.lock().unwrap_or_else(|p| p.into_inner()).take() {
+                return a;
+            }
+        }
+        self.inner.get(url, max)
+    }
 }
 
 /// The API exact origins a release may come from (Electron main.ts `allowedApiOrigins`).
@@ -57,6 +94,13 @@ pub fn ensure_release(release_id: &str, base: &str, f: &dyn Fetch, cache: &Mutex
     ensure_release_with(release_id, base, f, cache, o, None, &[], None)
 }
 
+/// What a self-hosted release is downloaded with: `fetch` sends nothing about the member ([`super::maker::MakerHttp`]),
+/// and `approved_host` is the hostname they agreed to for this install.
+pub struct Maker<'a> {
+    pub fetch: &'a dyn Fetch,
+    pub approved_host: Option<&'a str>,
+}
+
 /// [`ensure_release`] for a "Not reviewed" install (apps-store S5): with `developer_key` the record must verify against
 /// that pinned key ONLY (never the Cipherline keys), and every domain a connected app's signed manifest lists must be in
 /// `approved_domains` (what the server's admin approved). `floor` = the install this is for and what this device remembers
@@ -72,6 +116,22 @@ pub fn ensure_release_with(
     approved_domains: &[String],
     floor: Option<(&str, &Mutex<ReleaseFloor>)>,
 ) -> HostResult<Release> {
+    ensure_release_hosted(release_id, base, f, cache, o, developer_key, approved_domains, floor, None)
+}
+
+/// [`ensure_release_with`] that can also download a self-hosted release; without `maker` such a release is refused.
+#[allow(clippy::too_many_arguments)]
+pub fn ensure_release_hosted(
+    release_id: &str,
+    base: &str,
+    f: &dyn Fetch,
+    cache: &Mutex<AppCache>,
+    o: &VerifyOptions,
+    developer_key: Option<&str>,
+    approved_domains: &[String],
+    floor: Option<(&str, &Mutex<ReleaseFloor>)>,
+    maker: Option<Maker>,
+) -> HostResult<Release> {
     let dk: Vec<String> = developer_key.map(|k| vec![k.to_owned()]).unwrap_or_default();
     let o = &(if developer_key.is_some() { VerifyOptions { pubkeys: &dk, revoked: o.revoked, windows: o.windows, now_ms: o.now_ms } } else { VerifyOptions { pubkeys: o.pubkeys, revoked: o.revoked, windows: o.windows, now_ms: o.now_ms } });
     if !UUID_RE.is_match(release_id) {
@@ -81,7 +141,9 @@ pub fn ensure_release_with(
     if rec.body.len() > RECORD_MAX_BYTES {
         return Err(err(TOO_LARGE, "release record"));
     }
-    let json: Value = serde_json::from_slice(&rec.body).map_err(|_| err(BAD_RELEASE, "not JSON"))?;
+    let mut json: Value = serde_json::from_slice(&rec.body).map_err(|_| err(BAD_RELEASE, "not JSON"))?;
+    // `host_url` is not part of the signed record (the signed file hashes are what protect the bytes), so it is set aside.
+    let host_url = json.as_object_mut().and_then(|o| o.remove("host_url")).filter(|v| !v.is_null());
     let rel = verify_record(&json, o)?;
     if rel.release_id != release_id {
         return Err(err(BAD_RELEASE, "release id differs from the request"));
@@ -101,6 +163,20 @@ pub fn ensure_release_with(
     if let Some(cached) = lock(cache).open_with(&rel.bundle_hash, o, developer_key)? {
         return Ok(done(cached));
     }
+    let own = match &host_url {
+        None => None,
+        Some(v) => Some(v.as_str().and_then(parse_host_url).ok_or_else(|| err(BAD_RELEASE, "host_url"))?),
+    };
+    // Not one request to the maker's server before the member's yes. The message is the hostname to ask about.
+    let maker = match &own {
+        None => None,
+        Some(h) => {
+            if maker.as_ref().and_then(|m| m.approved_host) != Some(h.hostname.as_str()) {
+                return Err(err(HOST_CONSENT, h.hostname.clone()));
+            }
+            maker.map(|m| (m.fetch, h.base.as_str()))
+        }
+    };
 
     let queue = Mutex::new(rel.files.clone());
     let got: Mutex<HashMap<String, Vec<u8>>> = Mutex::new(HashMap::new());
@@ -113,7 +189,16 @@ pub fn ensure_release_with(
                 }
                 let Some(file) = queue.lock().unwrap().pop() else { return };
                 let path: Vec<String> = file.path.split('/').map(encode_segment).collect();
-                let r = get(f, &format!("{base}/bundles/{}/{}", rel.bundle_hash, path.join("/")), file.bytes).and_then(|r| {
+                let got_file = match maker {
+                    None => get(f, &format!("{base}/bundles/{}/{}", rel.bundle_hash, path.join("/")), file.bytes),
+                    // Only 200 counts; a maker's 410 is a failed fetch, not the server revoking the release.
+                    Some((mf, host)) => match mf.get(&format!("{host}/{}", path.join("/")), file.bytes) {
+                        Ok(r) if r.status == 200 => Ok(r),
+                        Ok(r) => Err(err(FETCH_FAILED, format!("status {}", r.status))),
+                        Err(()) => Err(err(FETCH_FAILED, "network")),
+                    },
+                };
+                let r = got_file.and_then(|r| {
                     if r.content_length.is_some_and(|n| n > file.bytes) || r.body.len() as u64 > file.bytes {
                         return Err(err(TOO_LARGE, format!("{} (signed {} bytes, got {}{})", file.path, file.bytes, r.body.len(), r.content_length.map(|n| format!(", length header {n}")).unwrap_or_default())));
                     }
@@ -226,6 +311,47 @@ mod tests {
             routes.insert(format!("{B}/bundles/{h}/{p}"), (200, b));
         }
         Fake { routes, calls: AtomicUsize::new(0) }
+    }
+
+    /// Electron's twin: `maker.test.ts`.
+    #[test]
+    fn a_self_hosted_release_is_downloaded_from_its_maker_only_after_the_yes() {
+        use crate::miniapps::errors::HOST_CONSENT;
+        const H: &str = "https://apps.example.org/a";
+        let (v, files) = signed(&key(1), &[("js/app.js", b"x=1")]);
+        let id = v["release_id"].as_str().unwrap().to_owned();
+        let record = |host: Value| {
+            let mut r = v.clone();
+            r["host_url"] = host;
+            (200, serde_json::to_vec(&r).unwrap())
+        };
+        let api = |host: Value| Fake { routes: HashMap::from([(format!("{B}/releases/{id}"), record(host))]), calls: AtomicUsize::new(0) };
+        let own = Fake { routes: files.iter().map(|(p, b)| (format!("{H}/{p}"), (200, b.clone()))).collect(), calls: AtomicUsize::new(0) };
+        let keys = pk(1);
+        let o = VerifyOptions { pubkeys: &keys, revoked: None, ..Default::default() };
+        let c = cache("maker");
+        let go = |f: &Fake, host: Option<&str>| ensure_release_hosted(&id, B, f, &c, &o, None, &[], None, Some(Maker { fetch: &own, approved_host: host }));
+        let f = api(H.into());
+        for wrong in [None, Some("other.example.org")] {
+            let e = go(&f, wrong).unwrap_err();
+            assert_eq!((e.code, e.message.as_str()), (HOST_CONSENT, "apps.example.org"));
+        }
+        assert_eq!(ensure_release(&id, B, &f, &c, &o).unwrap_err().code, HOST_CONSENT);
+        assert_eq!(go(&api("https://10.0.0.1".into()), Some("10.0.0.1")).unwrap_err().code, BAD_RELEASE);
+        assert_eq!(go(&api(5.into()), None).unwrap_err().code, BAD_RELEASE);
+        assert_eq!(own.calls.load(Ordering::SeqCst), 0, "nothing from the maker without the yes");
+        assert_eq!(go(&f, Some("apps.example.org")).unwrap().files.len(), 3);
+        assert_eq!(own.calls.load(Ordering::SeqCst), 3);
+        // cached: nothing to download, so no question
+        go(&f, None).unwrap();
+        assert_eq!(own.calls.load(Ordering::SeqCst), 3);
+        // `host_url: null` is a Cipherline release
+        let (mut plain, _) = setup("null", false);
+        let pid = plain.routes.keys().find(|k| k.contains("/releases/")).unwrap().clone();
+        let mut r: Value = serde_json::from_slice(&plain.routes[&pid].1).unwrap();
+        r["host_url"] = Value::Null;
+        plain.routes.insert(pid.clone(), (200, serde_json::to_vec(&r).unwrap()));
+        ensure_release(r["release_id"].as_str().unwrap(), B, &plain, &cache("null"), &o).unwrap();
     }
 
     #[test]

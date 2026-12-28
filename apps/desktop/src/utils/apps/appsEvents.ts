@@ -6,6 +6,8 @@ export const APPS_WS_EVENT = 'cipherline:apps-ws';
 
 export const APPS_WS_EVENTS: ReadonlySet<string> = new Set([
     'app:interaction_reply',
+    // A bot wants to post in a channel that has no drop box yet: publish one (Dashboard).
+    'channel:inbox_needed',
     'channel:app_message',
     'channel:app_message_update',
     'channel:app_message_delete',

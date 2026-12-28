@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { CornerUpLeft, X } from 'lucide-react';
 import { miniappsStore, useMiniapps, type StageApp } from '../store';
 import { openMiniapp } from '../cards/openMiniapp';
-import { AppTile } from '../ui/AppIdentity';
+import { AppTile, MiniAppTag } from '../ui/AppIdentity';
 import { miniappsApi, MiniappsApiError } from '../api';
 import { onInstallChanged } from '../runtime/wsBus';
 import { ClButton } from '../../components/cl';
@@ -17,8 +17,10 @@ import { ClModal } from '../../components/cl/ClModal';
 import { DialogBody, DialogFooter, DialogHeader, DialogText } from '../../components/dialog/DialogFrame';
 import { useEscape } from '../../hooks/useEscape';
 import { t } from '../../i18n';
+import { boxes, followPointer, KEEP_CLEAR, popups, roomNow, touches, visible } from './around';
+import { useGlide } from './glide';
 import { MINI_CHROME_H, MINI_W_DEFAULT, MINI_W_MAX, clampWidth, nudge, pictureHeight, placeBox, settle, type Box, type MiniPlace, type Room } from './geometry';
-import { appSize, appVideo, setMiniPicture } from './picture';
+import { appSize, appVideo, appVideoMin, setMiniPicture } from './picture';
 import { MINI_END_MS, MINI_REMIND_MS, needText, roomWord, type RoomWord } from './rules';
 import './mini.css';
 import { backWords, miniLabel } from './words';
@@ -28,45 +30,9 @@ import { EmojiText } from '../emoji/EmojiText';
 /** A playing video is never smaller than this across: its player stays at least 200 px high (YouTube's terms). */
 const VIDEO_W_MIN = 358;
 
-/** What the window never stands on: the message box, call controls, a ringing call, notices. */
-const KEEP_CLEAR = '.cl-composer, [data-testid="app-chat-off"], #call-controlbar-root > *, [data-over-panel]:not([data-over-panel="bar"]), [data-over-panel="bar"] > *, .cl-console, .anh-card, .rp-prompt, [data-mini-avoid] > *, .cl-web-card, .cl-media-consent';
-// The last two ask before a website or YouTube is contacted: their buttons must stay reachable.
-/** What it stands behind: menus and dialogs, also those that live lower in the page than the window. */
-const STAND_BEHIND = '[role="menu"], [role="dialog"], [aria-modal="true"], [role="listbox"], .ctxm, .mod.open';
-
-const boxes = (selector: string, keep: (el: Element, r: DOMRect) => boolean): Box[] => {
-    const out: Box[] = [];
-    for (const el of document.querySelectorAll(selector)) {
-        const r = el.getBoundingClientRect();
-        if (r.width < 8 || r.height < 8 || r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth || r.top >= window.innerHeight) continue;
-        if (!keep(el, r)) continue;
-        out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
-    }
-    return out;
-};
-
-const visible = (el: Element): boolean => (typeof el.checkVisibility === 'function' ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true);
-
-const popups = (): Box[] => boxes(STAND_BEHIND, (el, r) => {
-    // Settings is a place the window stays over, not a dialog; so is the window's own choice.
-    if (el.closest('.mapp-mini') || el.matches('.sd-root, .sd-veil') || !visible(el)) return false;
-    // A list that is part of a page (not a popup over it) does not count.
-    return el.getAttribute('role') !== 'listbox' || (r.height <= window.innerHeight * 0.6 && /absolute|fixed/.test(getComputedStyle(el).position));
-});
-
-const touches = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
-
-/** Below the window's own title bar. */
-function roomNow(): Room {
-    const bar = document.querySelector('.drag-region')?.getBoundingClientRect();
-    return {
-        width: window.innerWidth, height: window.innerHeight,
-        top: bar && bar.top <= 0 && bar.height < 80 ? Math.max(0, Math.round(bar.bottom)) : 0,
-        rtl: document.documentElement.dir === 'rtl',
-    };
-}
-
-const widthFor = (w: number, video: boolean, room: Room): number => (video ? Math.min(MINI_W_MAX, Math.max(VIDEO_W_MIN, clampWidth(w, room))) : clampWidth(w, room));
+const widthFor = (w: number, video: boolean, room: Room, min = VIDEO_W_MIN): number => (video ? Math.min(MINI_W_MAX, Math.max(min, clampWidth(w, room))) : clampWidth(w, room));
+/** A player with a smallest size of its own (Twitch) makes the window wider and its picture taller. */
+const videoMinW = (installId: string): number => Math.max(VIDEO_W_MIN, (appVideoMin(installId)?.width ?? 0) + 2);
 
 interface Layout { box: Box; picH: number; covered: boolean; rtl: boolean; video: boolean }
 const sameLayout = (a: Layout | null, b: Layout) => !!a && a.picH === b.picH && a.covered === b.covered && a.rtl === b.rtl && a.video === b.video
@@ -78,8 +44,8 @@ function useLayout(installId: string, place: MiniPlace): Layout | null {
     const measure = useCallback(() => {
         const room = roomNow();
         const video = appVideo(installId);
-        const w = widthFor(place.w, video, room);
-        const picH = video ? Math.ceil((w - 2) * 9 / 16) : pictureHeight(w, appSize(installId), room);
+        const w = widthFor(place.w, video, room, videoMinW(installId));
+        const picH = video ? Math.max(Math.ceil((w - 2) * 9 / 16), appVideoMin(installId)?.height ?? 0) : pictureHeight(w, appSize(installId), room);
         const size = { width: w, height: picH + MINI_CHROME_H };
         const over = popups();
         const clear = boxes(KEEP_CLEAR, el => visible(el));
@@ -105,7 +71,10 @@ const entry = (id: string): StageApp | null => {
 
 const nameOf = (id: string): string => {
     const s = miniappsStore.get();
-    return s.titles[id] ?? s.roomTitles[id] ?? s.views[id]?.name ?? '';
+    const view = s.views[id], name = view?.name ?? '', given = s.titles[id] ?? s.roomTitles[id];
+    // Cipherline's own apps name their window as they like. Another maker's app keeps its name in front.
+    if (!given || given === name) return name;
+    return view?.appId.startsWith('cl.') ? given : `${name} · ${given}`;
 };
 
 /**
@@ -181,6 +150,8 @@ const Shell: React.FC<{ token: string; installId: string; title: string }> = ({ 
     const layout = useLayout(installId, place);
     const [reminding, setReminding] = useState(0);
     const [asking, setAsking] = useState(false);
+    /** Let go (or sent by an arrow key): it floats to its place. Everything else that moves it does so at once. */
+    const { gliding, glide, stopGlide } = useGlide();
     const xRef = useRef<HTMLButtonElement>(null);
     /** A press that became a drag is not also a click. */
     const dragged = useRef(false);
@@ -204,46 +175,33 @@ const Shell: React.FC<{ token: string; installId: string; title: string }> = ({ 
     // The corner that points into the window: it grows away from the edge it stands on.
     const growsLeft = (rtl ? 1 - saved.x : saved.x) > 0.5;
     const growsUp = saved.y > 0.5;
-    const minW = video ? VIDEO_W_MIN : 200;
+    const minW = video ? videoMinW(installId) : 200;
 
-    /** Follows one pointer from press to release, with a mouse, a finger or a pen. */
     const track = (e: React.PointerEvent, move: (dx: number, dy: number) => void, done: (dx: number, dy: number) => void) => {
-        const el = e.currentTarget as HTMLElement, pointer = e.pointerId, x0 = e.clientX, y0 = e.clientY;
-        let going = false;
         dragged.current = false;
-        const onMove = (ev: PointerEvent) => {
-            if (ev.pointerId !== pointer) return;
-            const dx = ev.clientX - x0, dy = ev.clientY - y0;
-            if (!going && Math.hypot(dx, dy) < 6) return;
-            going = dragged.current = true;
-            move(dx, dy);
-        };
-        const onEnd = (ev: PointerEvent) => {
-            if (ev.pointerId !== pointer) return;
-            el.removeEventListener('pointermove', onMove);
-            el.removeEventListener('pointerup', onEnd);
-            el.removeEventListener('pointercancel', onEnd);
-            if (going) done(ev.clientX - x0, ev.clientY - y0);
-        };
-        try { el.setPointerCapture(pointer); } catch { /* the pointer is gone already */ }
-        el.addEventListener('pointermove', onMove);
-        el.addEventListener('pointerup', onEnd);
-        el.addEventListener('pointercancel', onEnd);
+        followPointer(e, (dx, dy) => { dragged.current = true; move(dx, dy); }, done);
     };
 
     const onDrag = (e: React.PointerEvent) => {
         if (e.button !== 0 || (e.target as HTMLElement).closest('[data-mini-button]')) return;
-        const from = { left: box.left, top: box.top };
-        track(e, (dx, dy) => setDragPlace({ left: from.left + dx, top: from.top + dy }), (dx, dy) => {
-            miniappsStore.setMiniPlace(settle({ left: from.left + dx, top: from.top + dy }, box, roomNow(), saved.w));
+        const win = (e.currentTarget as HTMLElement).closest('.mapp-mini')!;
+        // Read when the drag begins, not at the press: it may still be floating, and is taken from where it is.
+        let from: { left: number; top: number } | null = null;
+        const at = (dx: number, dy: number) => {
+            from ??= win.getBoundingClientRect();
+            return { left: from.left + dx, top: from.top + dy };
+        };
+        track(e, (dx, dy) => { setDragPlace(at(dx, dy)); stopGlide(); }, (dx, dy) => {
+            miniappsStore.setMiniPlace(settle(at(dx, dy), box, roomNow(), saved.w));
             setDragPlace(null);
+            glide();
         });
     };
     const onResize = (e: React.PointerEvent) => {
         if (e.button !== 0) return;
         e.stopPropagation();
         const from = box.width;
-        const wide = (dx: number) => widthFor(from + (growsLeft ? -dx : dx), video, roomNow());
+        const wide = (dx: number) => widthFor(from + (growsLeft ? -dx : dx), video, roomNow(), minW);
         track(e, (dx) => setWidth(wide(dx)), (dx) => { miniappsStore.setMiniPlace({ ...saved, w: wide(dx) }); setWidth(null); });
     };
     const onKey = (e: React.KeyboardEvent) => {
@@ -253,28 +211,30 @@ const Shell: React.FC<{ token: string; installId: string; title: string }> = ({ 
         e.preventDefault();
         e.stopPropagation();
         miniappsStore.setMiniPlace(next);
+        glide();
     };
     const onResizeKey = (e: React.KeyboardEvent) => {
         const step = e.key === 'ArrowLeft' ? (growsLeft ? 20 : -20) : e.key === 'ArrowRight' ? (growsLeft ? -20 : 20) : 0;
         e.stopPropagation();
         if (!step) return;
         e.preventDefault();
-        miniappsStore.setMiniPlace({ ...saved, w: widthFor(box.width + step, video, roomNow()) });
+        miniappsStore.setMiniPlace({ ...saved, w: widthFor(box.width + step, video, roomNow(), minW) });
     };
 
     // Like every slider with a default: a double-click puts it back.
-    const onResizeReset = () => { miniappsStore.setMiniPlace({ ...saved, w: widthFor(MINI_W_DEFAULT, video, roomNow()) }); setWidth(null); };
+    const onResizeReset = () => { miniappsStore.setMiniPlace({ ...saved, w: widthFor(MINI_W_DEFAULT, video, roomNow(), minW) }); setWidth(null); };
 
     const plain = Miniapps.plainEmojiText(title);
     const openLabel = t('Open {game}. Arrow keys move this window.', { game: plain });
     const backLabel = backWords(view.appId, view.name ?? plain);
     return (
         <div className={`mapp-mini${need ? ' mapp-mini--need' : ''}`} role="group" aria-label={miniLabel(view.appId, plain)}
-            style={{ left, top, width: box.width, height: box.height }} data-covered={(covered && !asking) || undefined} data-dragging={dragPlace ? '' : undefined}
+            style={{ left, top, width: box.width, height: box.height }} data-covered={(covered && !asking) || undefined} data-dragging={dragPlace ? '' : undefined} data-gliding={gliding && !dragPlace ? '' : undefined}
             onKeyDown={onKey}>
             <div className="mapp-mini-bar" onPointerDown={onDrag}>
                 <AppTile appId={view.appId} name={view.name ?? title} size={18} />
                 <span className="mapp-mini-name" title={plain}><EmojiText text={title} serverId={view.serverId} /></span>
+                {!view.appId.startsWith('cl.') && <MiniAppTag compact />}
                 <button ref={xRef} type="button" data-mini-button="" className="mapp-mini-x" aria-haspopup="dialog" aria-expanded={asking}
                     aria-label={t('Leave or close')} title={t('Leave or close')} onClick={() => setAsking(a => !a)}>
                     <X size={15} aria-hidden="true" />

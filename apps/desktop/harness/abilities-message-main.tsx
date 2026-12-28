@@ -14,6 +14,8 @@ import * as engine from '../src/theme/engine';
 import * as themes from '../src/theme/themes';
 import { ContextMenu, type ContextMenuItem } from '../src/components/primitives/ContextMenu';
 import { appsMenuItem, type MessageApp } from '../src/miniapps/abilities/message/menu';
+import { withBotRows } from '../src/components/apps/botContextMenu';
+import { ClConfirm } from '../src/components/cl';
 import { giveMessageToApp } from '../src/miniapps/abilities/message/give';
 import { HandOverSheetHost } from '../src/miniapps/abilities/message/HandOverSheet';
 import { RuleSheetHost } from '../src/miniapps/abilities/scoped/RuleSheet';
@@ -53,6 +55,7 @@ function give(app: MessageApp, action: string, label: string) {
 
 const Chat: React.FC = () => {
     const [at, setAt] = React.useState<{ x: number; y: number } | null>(null);
+    const [ask, setAsk] = React.useState<string | null>(null);
     const items: ContextMenuItem[] = [
         { icon: <SmilePlus />, label: 'Add reaction', onSelect: () => {} },
         { icon: <CornerUpLeft />, label: 'Reply', onSelect: () => {} },
@@ -63,7 +66,11 @@ const Chat: React.FC = () => {
         { divider: true },
         { icon: <Copy />, label: 'Copy Text', onSelect: () => {} },
         { icon: <LinkIcon />, label: 'Copy message link', onSelect: () => {} },
-        appsMenuItem(apps, give)!,
+        // ?bots=1: the bots' message commands under the mini apps' rows.
+        withBotRows(appsMenuItem(apps, give), q.get('bots') ? [
+            { label: 'Save for later', accessory: 'Helper', onSelect: () => setAsk('Helper') },
+            { label: 'Translate this message to En…', accessory: 'A very long bot n…', onSelect: () => setAsk('A very long bot name') },
+        ] : [])!,
         { divider: true },
         { icon: <Flag />, label: 'Report', onSelect: () => {} },
         { icon: <Trash2 />, label: 'Delete', onSelect: () => {}, danger: true },
@@ -73,6 +80,7 @@ const Chat: React.FC = () => {
             onContextMenu={(e) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }); }}>
             <p>Sam: Bring the cones on Friday. (right-click anywhere)</p>
             <button id="rule" type="button" onClick={() => void askRule({ app: 'Ability Check', title: 'Ability Check list', serverId: 's1', roleIds: ['r0', 'r2'], userIds: ['u2'], isNew: false }, {})}>rule window</button>
+            <ClConfirm open={!!ask} onClose={() => setAsk(null)} onConfirm={() => setAsk(null)} title={`Send this message to ${ask}?`} message="The bot will be able to read it." confirmLabel="Send" cancelLabel="Cancel" />
             {at && <ContextMenu anchor={at} items={items} onClose={() => setAt(null)} />}
         </div>
     );

@@ -10,12 +10,61 @@ import { useEffect, useSyncExternalStore } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
 import { SERVER_ROSTER_EVENT } from '../../utils/modEvents';
+import { miniappsHost } from '../host';
+import { askForAppKey, openRecord } from './records';
 
-export interface AppFace { userId: string; name: string; avatarId: string | null }
+/** `label`: the app's own words for them (`faces.set`), opened on this device. */
+export interface AppFace { userId: string; name: string; avatarId: string | null; label?: string }
 export interface AppFaces { people: readonly AppFace[]; count: number }
 
 /** Fired by presence.ts when this window starts or stops watching a session, or says a room's game is over. */
 export const WATCH_CHANGED_EVENT = 'cipherline:miniapp-watch';
+
+/** The record type of a face's label: a host type, so no app can write one into its own log. */
+export const FACE_LABEL_TYPE = 'cl.face';
+
+/** One sealed label as the server relays it, and what is needed to open it. */
+export interface SealedLabel { installId: string; channelId: string; userId: string; row: Record<string, unknown> & { session_id: string; author_user_id: string; client_event_id: string } }
+/** Words already opened, by client_event_id ('' = could not or would not open). */
+const words = new Map<string, string>();
+
+/** The words inside a label record, as plain text at most 60 long, or nothing. */
+export function labelWords(type: unknown, body: unknown): string {
+    const t = (body as { text?: unknown } | null)?.text;
+    if (type !== FACE_LABEL_TYPE || typeof t !== 'string') return '';
+    return t.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 60);
+}
+
+async function openLabel(token: string, l: SealedLabel): Promise<string | null> {
+    const host = miniappsHost();
+    if (!host) return null;
+    const scope = { token, host, installId: l.installId, channelId: l.channelId, sessionId: l.row.session_id };
+    let o = await openRecord(scope, { seq: 0, author: null, sealed: l.row });
+    if (!o.ok && o.reason === 'no_key') { await askForAppKey(l.channelId); o = await openRecord(scope, { seq: 0, author: null, sealed: l.row }); }
+    if (!o.ok) return o.reason === 'no_key' ? null : '';
+    return labelWords(o.type, o.body);
+}
+
+/** Opens the labels not seen yet and puts their words beside the faces already on screen. */
+async function openLabels(token: string, labels: SealedLabel[]): Promise<void> {
+    let changed = false;
+    for (const l of labels) {
+        const id = l.row.client_event_id;
+        let text = words.get(id);
+        if (text === undefined) {
+            const got = await openLabel(token, l).catch(() => null);
+            if (got === null) continue; // no key yet: tried again with the next answer
+            if (words.size > 500) words.clear();
+            words.set(id, got);
+            text = got;
+        }
+        const f = faces.get(l.installId);
+        if (!f) continue;
+        const people = f.people.map((p) => (p.userId === l.userId && (p.label ?? '') !== text ? { ...p, ...(text ? { label: text } : { label: undefined }) } : p));
+        if (people.some((p, i) => p !== f.people[i])) { faces.set(l.installId, { ...f, people }); changed = true; }
+    }
+    if (changed) emit();
+}
 
 const MIN_GAP_MS = 2_000;
 const RETRY_MS = 60_000;
@@ -44,28 +93,38 @@ export function facesChanged(serverId: string, spreadMs: number): void {
     for (const l of [...pushListeners]) l(serverId, spreadMs);
 }
 
+/** Every `miniapp:faces` push, whichever server it names (the server rail follows all of them). Returns the stop. */
+export function onFacesPush(l: (serverId: string, spreadMs: number) => void): () => void {
+    pushListeners.add(l);
+    return () => { pushListeners.delete(l); };
+}
+
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 
 /** The answer as far as it can be trusted: anything odd is left out. */
-export function parseFaces(raw: unknown): { apps: Map<string, AppFaces>; pollMs: number; cacheMs: number } {
+export function parseFaces(raw: unknown): { apps: Map<string, AppFaces>; labels: SealedLabel[]; pollMs: number; cacheMs: number } {
+    const labels: SealedLabel[] = [];
     const r = (raw ?? {}) as { apps?: unknown; poll_ms?: unknown; cache_ms?: unknown };
     const apps = new Map<string, AppFaces>();
     for (const a of Array.isArray(r.apps) ? r.apps.slice(0, 50) : []) {
-        const { install_id, people, count } = (a ?? {}) as { install_id?: unknown; people?: unknown; count?: unknown };
+        const { install_id, channel_id, people, count } = (a ?? {}) as { install_id?: unknown; channel_id?: unknown; people?: unknown; count?: unknown };
         if (!isText(install_id, 64) || !Array.isArray(people) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) continue;
         const shown = people.slice(0, 3).flatMap((p): AppFace[] => {
-            const { user_id, name, avatar_url } = (p ?? {}) as { user_id?: unknown; name?: unknown; avatar_url?: unknown };
+            const { user_id, name, avatar_url, label } = (p ?? {}) as { user_id?: unknown; name?: unknown; avatar_url?: unknown; label?: unknown };
             if (!isText(user_id, 64)) return [];
+            const row = label as SealedLabel['row'] | undefined;
+            // Sealed by the very person it sits beside, or it is not theirs.
+            if (row && isText(channel_id, 64) && isText(row.session_id, 64) && isText(row.client_event_id, 64) && row.author_user_id === user_id) labels.push({ installId: install_id, channelId: channel_id, userId: user_id, row });
             return [{ userId: user_id, name: typeof name === 'string' ? name.slice(0, 64) : '', avatarId: isText(avatar_url, 512) ? avatar_url : null }];
         });
         if (shown.length) apps.set(install_id, { people: shown, count: Math.max(count, shown.length) });
     }
     const ms = (v: unknown, min: number) => (typeof v === 'number' && v > 0 ? Math.min(Math.max(v, min), 600_000) : 0);
-    return { apps, pollMs: ms(r.poll_ms, 15_000), cacheMs: ms(r.cache_ms, 1_000) };
+    return { apps, labels, pollMs: ms(r.poll_ms, 15_000), cacheMs: ms(r.cache_ms, 1_000) };
 }
 
 const same = (a: AppFaces | undefined, b: AppFaces) => !!a && a.count === b.count && a.people.length === b.people.length
-    && a.people.every((p, i) => p.userId === b.people[i].userId && p.name === b.people[i].name && p.avatarId === b.people[i].avatarId);
+    && a.people.every((p, i) => p.userId === b.people[i].userId && p.name === b.people[i].name && p.avatarId === b.people[i].avatarId && p.label === b.people[i].label);
 
 function apply(serverId: string, apps: Map<string, AppFaces>): void {
     let changed = false;
@@ -76,7 +135,7 @@ function apply(serverId: string, apps: Map<string, AppFaces>): void {
 }
 
 /** For tests and account changes. */
-export function resetRoomFaces(): void { faces.clear(); byServer.clear(); unsupported = false; account = null; emit(); }
+export function resetRoomFaces(): void { faces.clear(); byServer.clear(); words.clear(); unsupported = false; account = null; emit(); }
 
 /** Keeps one server's faces up to date while it is on screen. Returns the stop. */
 export function followRoomFaces(serverId: string, token: string, userId: string = ''): () => void {
@@ -129,7 +188,11 @@ export function followRoomFaces(serverId: string, token: string, userId: string 
             const res = await axios.get(apiUrl`/miniapps/servers/${serverId}/here`, { headers: { Authorization: `Bearer ${token}` } });
             if (stopped) return;
             const got = parseFaces(res.data);
+            // Words already opened go straight back on, so a poll never blinks them off.
+            const known = new Map(got.labels.map((l) => [`${l.installId}/${l.userId}`, words.get(l.row.client_event_id)]));
+            for (const [id, f] of got.apps) got.apps.set(id, { ...f, people: f.people.map((p) => { const t = known.get(`${id}/${p.userId}`); return t ? { ...p, label: t } : p; }) });
             apply(serverId, got.apps);
+            void openLabels(token, got.labels);
             cacheMs = got.cacheMs || cacheMs;
             // 0: no app here has rooms. Not exactly in step with everybody else who asks.
             if (got.pollMs) soon(got.pollMs * (0.85 + Math.random() * 0.3));

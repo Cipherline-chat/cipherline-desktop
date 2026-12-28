@@ -44,15 +44,23 @@ export interface SettingsTabDeps {
 }
 
 /** The feature words this host announces (contract §12): all of them on the desktop. */
-export const settingsTabFeatures = (m: MiniappManifest): string[] => [
-    ...Miniapps.SETTINGS_TAB_METHODS,
+/** What the app reads (§5.4): each declared setting's default, with what an admin saved over it. */
+export const effectiveSettings = (m: MiniappManifest, saved: Record<string, boolean | number | string>): Record<string, boolean | number | string> =>
+    ({ ...Object.fromEntries((m.settings ?? []).map(s => [s.id, s.default])), ...saved });
+
+/** The two that only the app's own tab in App Settings can honour. */
+const PAGE_ONLY = new Set(['ui.unsaved', 'ui.ownSettings']);
+
+export const settingsTabFeatures = (m: MiniappManifest, surface?: 'settings'): string[] => [
+    ...Miniapps.SETTINGS_TAB_METHODS.filter((w) => surface === 'settings' || !PAGE_ONLY.has(w)),
     ...(m.capabilities.includes('chat.post_card') ? Miniapps.APP_LINK_METHODS : []),
 ];
 
 export function createSettingsTabHandlers(d: SettingsTabDeps): Record<string, Handler> {
     const manager = () => {
-        if (!d.me.can_manage) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage this app can do that');
+        if (!d.me.can_manage) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage this app can do that', 'no_action');
     };
+    const pageOnly = (m: string) => new MiniappError('MINIAPP_UNSUPPORTED', `${m} does nothing here: it is for the app's own tab in App Settings`, 'not_here');
     return {
         'settings.set': async p => {
             manager();
@@ -62,13 +70,13 @@ export function createSettingsTabHandlers(d: SettingsTabDeps): Record<string, Ha
             const merged = { ...d.settings(), ...values };
             await d.api.update(d.token, d.installId, { settings: merged });
             invalidateInstall(d.installId);
-            return { values: merged };
+            return { values: effectiveSettings(d.manifest, merged) };
         },
         'access.get': async () => { manager(); return d.loadAccess(); },
         'ui.openPermissions': async p => { manager(); d.openAppSettings('permissions', typeof p.action === 'string' ? p.action : undefined); },
         'ui.openSettings': async () => { manager(); d.openAppSettings('settings'); },
-        'ui.unsaved': async p => { manager(); d.setUnsaved?.(p.unsaved === true); },
-        'ui.ownSettings': async () => { manager(); d.ownSettings?.(); },
+        'ui.unsaved': async p => { manager(); if (!d.setUnsaved) throw pageOnly('ui.unsaved'); d.setUnsaved(p.unsaved === true); },
+        'ui.ownSettings': async () => { manager(); if (!d.ownSettings) throw pageOnly('ui.ownSettings'); d.ownSettings(); },
         'chat.copyLink': async p => {
             const problem = Miniapps.appLinkTitleProblem(p.title) ?? Miniapps.appLinkPayloadProblem(p.payload);
             if (problem) throw new MiniappError('MINIAPP_BAD_REQUEST', problem);

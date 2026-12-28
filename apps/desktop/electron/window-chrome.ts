@@ -47,3 +47,19 @@ export function titleBarOverlayFor(
     if (!usesNativeCaptionOverlay(platform)) return undefined;
     return { color: colours.color, symbolColor: colours.symbolColor, height: TITLE_BAR_HEIGHT_PX };
 }
+
+/**
+ * The title bar of the call pop-out window.
+ *
+ * macOS: an ordinary native one. Without it the traffic lights sat on top of the page's own strip (there is no
+ * `titleBarOverlay` there, so the page cannot know where they are and drew its text behind them), and the window could not
+ * be dragged by that strip. The system draws this bar above the page, so both are its job, as on Windows in Cipherline
+ * Next. Windows and Linux: as the app's own window, frameless with the overlay buttons.
+ */
+export function callPopoutChromeFor(
+    platform: string,
+    colours: TitleBarColours,
+): { frame: boolean; titleBarStyle: 'default' | 'hidden'; titleBarOverlay?: { color: string; symbolColor: string; height: number } } {
+    if (platform === 'darwin') return { frame: true, titleBarStyle: 'default' };
+    return { frame: false, titleBarStyle: 'hidden', titleBarOverlay: titleBarOverlayFor(platform, colours) };
+}

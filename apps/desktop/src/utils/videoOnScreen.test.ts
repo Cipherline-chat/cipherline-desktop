@@ -95,7 +95,7 @@ describe('wiring', () => {
 
     it('the inactivity poll treats watching as activity, before it decides to lock', () => {
         const src = read('hooks/useScreenLock.ts');
-        const watch = src.indexOf('if (isWatchingVideo(document)) lastActiveAt = Date.now();');
+        const watch = src.indexOf('if (viewWindows().some(w => isWatchingVideo(w.document))) lastActiveAt = Date.now();');
         expect(watch).toBeGreaterThan(-1);
         expect(watch).toBeLessThan(src.indexOf('if (Date.now() - lastActiveAt >= thresholdMs) lockNow();'));
     });

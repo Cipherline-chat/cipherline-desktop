@@ -49,6 +49,13 @@ export function liveCallTitle(
     return callDisplayName(storedName, participantIds.map(gameOf), setting);
 }
 
+/** The title of a running server call, for every place outside the server's own panel that names it. */
+export type CallTitleOf = (channel: { call_naming?: unknown } | null | undefined, storedName: string, participantIds: readonly string[]) => string;
+
+/** A channel we cannot see (a guest's call) may forbid game titles, so its call keeps the stored name. */
+export const callTitler = (gameOf: (userId: string) => string | null | undefined): CallTitleOf =>
+    (channel, storedName, participantIds) => (channel ? liveCallTitle(storedName, participantIds, callNamingOf(channel), gameOf) : storedName);
+
 /** UX mirror of the server's rename rule — whether to offer "Rename". */
 export function canRenameHuddleCall(
     setting: CallNamingSettings,

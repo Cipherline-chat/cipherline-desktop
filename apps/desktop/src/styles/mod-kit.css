@@ -7,7 +7,9 @@
 
 /* ── Anchored menu (portaled to <body>) ─────────────────────────────────────── */
 .mk-menu{
-  box-sizing:border-box;display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  box-sizing:border-box;display:flex;flex-direction:column;min-width:0;
+  /* The menu itself scrolls when its rows outgrow maxHeight (lists with their own .mk-scroll shrink instead). */
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
   background:var(--cl-deep);border:1px solid var(--cl-border);border-radius:14px;
   box-shadow:var(--cl-shadow-menu, 0 14px 34px rgb(var(--cl-shade-rgb) / .5));color:var(--cl-text);
   font-family:var(--cl-font-body, 'Nunito', sans-serif);

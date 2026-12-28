@@ -47,6 +47,8 @@ interface Props {
     spawnedAt?: string;
     /** Max participants for this Huddle — shows "X/Y" when set. */
     memberLimit?: number | null;
+    /** People only, for the "X/Y" of a member limit (bots are listed but take no seat). */
+    seatsTaken?: number;
     onJoin: () => void;
     onLeave: () => void;
     onContextMenu?: (e: React.MouseEvent) => void;
@@ -68,7 +70,7 @@ const formatDuration = (startIso: string): string => {
 
 export const HuddleCallCard: React.FC<Props> = ({
     callId, name, participants, isMine, canRename, startedByMe, endsNote, canConnect,
-    token, spawnedAt, memberLimit, onJoin, onContextMenu, onMoreClick,
+    token, spawnedAt, memberLimit, seatsTaken, onJoin, onContextMenu, onMoreClick,
 }) => {
     const showJoinHint = !isMine && canConnect;
     const visible = participants.slice(0, MAX_AVATARS);
@@ -113,7 +115,7 @@ export const HuddleCallCard: React.FC<Props> = ({
                     {name}
                 </div>
                 <div className="text-[10px] text-cl-faint truncate">
-                    {(memberLimit != null ? ((startedByMe ?? canRename) ? t('{count}/{memberLimit} in call · you started this', { count: participants.length, memberLimit }) : t('{count}/{memberLimit} in call', { count: participants.length, memberLimit })) : ((startedByMe ?? canRename) ? t('{count} in call · you started this', { count: participants.length }) : t('{count} in call', { count: participants.length })))}
+                    {(memberLimit != null ? ((startedByMe ?? canRename) ? t('{count}/{memberLimit} in call · you started this', { count: seatsTaken ?? participants.length, memberLimit }) : t('{count}/{memberLimit} in call', { count: seatsTaken ?? participants.length, memberLimit })) : ((startedByMe ?? canRename) ? t('{count} in call · you started this', { count: participants.length }) : t('{count} in call', { count: participants.length })))}
                 </div>
                 {endsNote && (
                     // A quiet, always-visible line (not only a hover tooltip) so it is

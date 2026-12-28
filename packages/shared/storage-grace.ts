@@ -88,6 +88,9 @@ export interface ServerStoragePruneSummary {
      *  14-day cleanup once nothing references them. */
     files_deleted: number;
     file_bytes: number;
+    /** `boost` trims only: apps whose data was cleared, and how many bytes. */
+    apps_cleared?: number;
+    app_bytes?: number;
     usage_before_bytes: number;
     usage_after_bytes: number;
     limit_bytes: number;
@@ -114,6 +117,11 @@ export interface ServerStorageStatus {
     server_id: string;
     audience: ServerStorageAudience;
     state: ServerStorageGraceState;
+    /**
+     * Why: `plan` = the owner is on the free plan (60 days; emojis, then saves, pinned included). `boost` = the server
+     * lost boosts (30 days; apps and unpinned saves first, pinned never). Absent on older servers = `plan`.
+     */
+    cause?: 'plan' | 'boost';
     /** Current saved-storage use. null for the `member` audience. */
     usage_bytes: number | null;
     /** The quota that applies right now (owner's plan). null for `member`. */

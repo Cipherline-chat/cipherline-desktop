@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { useOpenProfile, type ProfileAnchor } from '../contexts/ProfileOpenContext';
+import { botOf } from '../utils/apps/botPeople';
 import { welcomeLineParts, type WelcomeKind } from '../utils/welcomeLines';
 import '../styles/member-welcome.css';
 
@@ -57,7 +58,7 @@ export const MemberWelcomeRow: React.FC<MemberWelcomeRowProps> = ({
     const openProfile = useOpenProfile();
     const gone = !userId;
     const { before, after } = welcomeLineParts(rowId, kind, gone);
-    const canOpen = !gone && !!(onOpenProfile || openProfile);
+    const canOpen = !gone && !botOf(userId) && !!(onOpenProfile || openProfile);
     const open = (e: React.MouseEvent) => {
         if (!canOpen || e.button !== 0) return;
         // Dragging to select the line ends in a click on the card: that is a selection, not "open the profile".

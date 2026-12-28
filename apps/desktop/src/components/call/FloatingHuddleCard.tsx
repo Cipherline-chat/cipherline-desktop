@@ -388,7 +388,7 @@ export const FloatingHuddleCard: React.FC<Props> = ({
                 {/* Same join / leave rows as the server panel's list (presenceMotion). */}
                 <PresenceRoster
                     ids={participantIds}
-                    rowClassName="w-full"
+                    rowClassName="w-full cl-memberrow"
                     renderRow={(uid) => {
                     const isMe = uid === userId;
                     const friend = friendNameMap[uid];

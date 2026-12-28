@@ -74,7 +74,7 @@ export function giftCardKind(s: GiftFetchState): GiftCardKind {
 
 /** "Pro until Dec 17, 2026" / "$5.00 off your renewals" / null when the server sent neither. */
 export function redeemedOutcomeLine(
-    v: Pick<GiftView, 'grant_end' | 'credit_amount' | 'currency' | 'redemption_kind'>,
+    v: Pick<GiftView, 'grant_end' | 'credit_amount' | 'currency' | 'redemption_kind' | 'plan'>,
     fallbackCurrency = 'usd',
 ): string | null {
     if (v.redemption_kind === 'credit' || (v.redemption_kind == null && v.credit_amount != null && !v.grant_end)) {
@@ -82,7 +82,8 @@ export function redeemedOutcomeLine(
         return i18n.t('Added as credit to your renewals');
     }
     const until = formatBillingDate(v.grant_end);
-    return until ? i18n.t('Pro until {until}', { until }) : null;
+    if (!until) return null;
+    return v.plan === 'plus' ? i18n.t('Ultra until {until}', { until }) : i18n.t('Pro until {until}', { until });
 }
 
 export interface GiftCardCopy {
@@ -110,7 +111,9 @@ const clean = (s: string | null | undefined): string | null => {
 
 export function giftCardCopy(kind: GiftCardKind, view: GiftView | null, names: GiftCardNames): GiftCardCopy {
     const length = view ? giftLengthLabel(view.months) : null;
-    const eyebrow = length ? i18n.t('Gift · {length} of Pro', { length }) : i18n.t('Gift');
+    const ultra = view?.plan === 'plus';
+    const eyebrow = !length ? i18n.t('Gift')
+        : ultra ? i18n.t('Ultra gift · {length}', { length }) : i18n.t('Gift · {length} of Pro', { length });
     const buyer = clean(names.otherName) ?? clean(names.senderName) ?? 'A friend';
     const recipient = clean(names.otherName);
     switch (kind) {
@@ -121,7 +124,9 @@ export function giftCardCopy(kind: GiftCardKind, view: GiftView | null, names: G
         case 'unavailable':
             return { eyebrow: 'Gift', title: 'This gift isn’t available', detail: null, muted: true };
         case 'unopened':
-            return { eyebrow, title: `${buyer} sent you Cipherline Pro`, detail: 'Open it to add it to your account.', muted: false };
+            return ultra
+                ? { eyebrow, title: i18n.t('{buyer} sent you Cipherline Ultra', { buyer }), detail: i18n.t('The best Cipherline has. Open it.'), muted: false }
+                : { eyebrow, title: `${buyer} sent you Cipherline Pro`, detail: 'Open it to add it to your account.', muted: false };
         case 'opened': {
             const line = view ? redeemedOutcomeLine(view) : null;
             return { eyebrow, title: 'Accepted', detail: line ?? `From ${buyer}`, muted: false };
@@ -221,17 +226,19 @@ export interface GiftOffer {
     months: GiftMonths;
     amount: number;
     currency: string;
+    /** 'plus' for an Ultra gift; absent for Pro. */
+    plan?: 'plus';
 }
 
 /** The lengths actually on sale, 1 month first. A length the server could not
  *  price (amount/currency null) or does not sell is left out. */
-export function giftOffers(cfg: Pick<GiftConfig, 'offers'> | null | undefined): GiftOffer[] {
+export function giftOffers(cfg: Pick<GiftConfig, 'offers' | 'plus_offers'> | null | undefined, plan: 'pro' | 'plus' = 'pro'): GiftOffer[] {
     const out: GiftOffer[] = [];
-    for (const o of cfg?.offers ?? []) {
+    for (const o of (plan === 'plus' ? cfg?.plus_offers : cfg?.offers) ?? []) {
         if (!o || !(GIFT_MONTH_OPTIONS as readonly number[]).includes(o.months)) continue;
         if (typeof o.amount !== 'number' || !Number.isFinite(o.amount) || o.amount <= 0 || !o.currency) continue;
         if (out.some((x) => x.months === o.months)) continue;
-        out.push({ months: o.months, amount: o.amount, currency: o.currency.toLowerCase() });
+        out.push({ months: o.months, amount: o.amount, currency: o.currency.toLowerCase(), ...(plan === 'plus' ? { plan } : {}) });
     }
     return out.sort((a, b) => a.months - b.months);
 }
@@ -256,8 +263,8 @@ export function giftFinePrint(recipientName: string | null | undefined): string 
 }
 
 /** "Cipherline Pro · 12 months". */
-export function giftProductLine(months: number): string {
-    return `Cipherline Pro · ${giftLengthLabel(months)}`;
+export function giftProductLine(months: number, plan?: 'pro' | 'plus'): string {
+    return (plan === 'plus' ? i18n.t('Cipherline Ultra · {giftLengthLabel}', { giftLengthLabel: giftLengthLabel(months) }) : i18n.t('Cipherline Pro · {giftLengthLabel}', { giftLengthLabel: giftLengthLabel(months) }));
 }
 
 /** Display name for a friend row: what the client knows, else the username. */

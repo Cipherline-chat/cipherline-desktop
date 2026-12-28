@@ -32,7 +32,7 @@ export function capabilityRows(caps: readonly Capability[], app: string): Consen
         'members.names': () => ({ id: 'members.names', label: t('Show the names and pictures of people using it'), hint: t('{app} gets a stand-in id for each person, different in every server, and their display name. Never their account.', { app }) }),
         'chat.post_card': () => ({ id: 'chat.post_card', label: t('Post cards in its channel when someone clicks in it'), hint: t('A card is an ordinary encrypted message from the person who clicked, marked "via {app}".', { app }) }),
         'call.sound': () => ({ id: 'call.sound', label: t('Play sounds into a call you are in'), hint: t('Only after you press in the app, and only in calls of this server unless Cipherline made the app. It plays on its own track that others can mute.') }),
-        'media.youtube': () => ({ id: 'media.youtube', label: t('Play YouTube videos'), hint: t('Each person is asked once before a video loads, because YouTube sees their IP address.') }),
+        'media.youtube': () => ({ id: 'media.youtube', label: t('Play videos from other sites'), hint: t('YouTube, Twitch, Vimeo and more. Each person is asked once per site before a video loads, because the site sees their IP address.') }),
         'web.page': () => ({ id: 'web.page', label: t('Show websites an admin picks'), hint: t('Each person is asked once for each website, because it sees their IP address. No signing in and no downloads; adult and harmful websites are refused.') }),
         'ui.fullscreen': () => ({ id: 'ui.fullscreen', label: t('Fill the window when someone asks it to'), hint: t('Only right after a click inside it. Esc always leaves, and the APP badge stays in the corner.') }),
         'mentions': () => ({ id: 'mentions', label: t('Show channels and people you pick as mentions'), hint: t('{app} only gets the ones you choose in a Cipherline window. Cipherline fills in the names on your device, and only for channels you can see.', { app }) }),
@@ -184,8 +184,8 @@ export function requestMemberConsent(installId: string, appId: string, app: stri
 
 const MEMBER_CONSENT_TEXT: Record<string, (app: string) => { title: string; body: string; yes: string }> = {
     'media.youtube': (app) => ({
-        title: t('Play YouTube videos in {app}?', { app }),
-        body: t('{app} plays videos from YouTube. YouTube sees your IP address when a video loads.', { app }),
+        title: t('Play videos in {app}?', { app }),
+        body: t('{app} plays videos from sites such as YouTube and Twitch. A site sees your IP address when its video loads.', { app }),
         yes: t('Play videos'),
     }),
     'email': (app) => ({

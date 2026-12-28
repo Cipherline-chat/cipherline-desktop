@@ -1,27 +1,50 @@
 /**
- * ServerContextPanel — the right-hand panel of a server: search, pinned messages and the member list (grouped by hoisted
- * role, then online and offline). It can be closed at any time, also during a call.
+ * ServerContextPanel — right-hand panel shown when viewing a server channel.
  *
- * With `section="calls"` it is the HOST of the calls in the channel list (owner 2026-12-24: calls are rows of that list).
- * It then draws no panel: it wraps the list (`children`), hands the call rows their data and actions through
- * calls/callsListContext.ts, and owns their menus and dialogs. One component for both because a person in a call and a
- * person in the member list have the same menu, the same moderation actions and the same dialogs.
+ * Layout (top → bottom):
+ *   1. Channel info header (name, topic, server name)
+ *   2. Voice Channels section — shows every voice channel; if participants are
+ *      present they're listed inline with avatar + status (always visible, even
+ *      if you're not in the channel yourself).
+ *   3. Members list — grouped ONLINE / OFFLINE, with real avatars, status dots,
+ *      and a context menu matching the group-chat member panel exactly.
  */
 
-import { realGame } from '../../utils/richPresence';
+import { realGame, shownGame } from '../../utils/richPresence';
 import secureLocalStore from '../../utils/secureLocalStore';
 import { getGroupRowPosition, getGroupRowRoundingClass, type GroupRowPosition } from '../../utils/hoistedGroupRow';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import axios from 'axios';
-import { Volume2, MoreVertical, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Pencil, Crown, Shield, VolumeX, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
+import { Minus, Volume2, MoreVertical, ChevronDown, ChevronRight, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Folder, Plus, Pencil, Trash2, Crown, Shield, VolumeX, Lock, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
 import {
     annotationStore, ownedGrantTracks, selectCanGrantAnnotation, selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
-import type { ChannelInfo, HuddleCallInfo, ServerInfo } from '../../hooks/useServers';
-import { parseMoveDropTarget, type ParsedParticipantDrag } from './moveDrag';
+import { AnnotationGrantBadge } from '../call/AnnotationGrantBadge';
+import {
+    DndContext, DragOverlay, PointerSensor, KeyboardSensor,
+    useSensor, useSensors, useDraggable, useDroppable,
+    type DragEndEvent, type DragOverEvent, type DragStartEvent,
+} from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { ChannelInfo, HuddleCallInfo, CategoryInfo, ServerInfo, DividerInfo } from '../../hooks/useServers';
+import { dividerAriaLabel, type TreeLeaf } from './channelTree';
+import { DividerHitArea } from './ChannelDividerRow';
+import { DividerFormDialog } from './DividerFormDialog';
+import { SortableCallsDivider, CallsTopDropzone, CALLS_TOP_END_ID } from './callsDividers';
+import { useCallsDividers } from './useCallsDividers';
+import { useCallsReorder } from './useCallsReorder';
+import { callsChannelKey, callsDividerKey, callsLeafKey, endOfCallsContainer, CALLS_CATEGORY_PREFIX, CALLS_CHANNEL_PREFIX, CALLS_DIVIDER_PREFIX, type CallsGroup } from './callsSplit';
+import { TooFarRowMark } from '../../miniapps/abilities/proximity/ui';
+import {
+    PT_PREFIX, CALL_DROP_PREFIX, HUDDLE_DROP_PREFIX,
+    parseParticipantDragId, parseMoveDropTarget,
+    type ParsedParticipantDrag,
+} from './moveDrag';
 import { API_BASE } from '../../constants';
 import { apiUrl } from '../../utils/apiPath';
+import { revealChannelRow } from '../../utils/channelRefs';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { HoverPlayRow } from './HoverPlayRow';
 import { StatusIcon } from '../StatusPicker';
@@ -31,13 +54,23 @@ import { StatusLine } from '../StatusLine';
 import { useServerBots } from '../apps/useApps';
 import { AppAvatar, AppTag, BotStatusLine } from '../apps/AppIdentity';
 import { appIconSource } from '../apps/useAppImage';
-import { AppProfilePopover } from '../apps/AppProfilePopover';
-import type { ServerBot } from '../../utils/apps/serverBots';
+import { ReportBotProfileDialog } from '../apps/ReportBotProfileDialog';
 import { STATUS_CONFIG, type UserStatus, type FriendStatusEntry } from '../../hooks/useUserStatus';
 import { resolvePresence } from '../../utils/presenceState';
 import { useContextMenu } from '../../hooks/useContextMenu';
+import { useChannelMutes } from '../../contexts/ChannelMuteContext';
+import { buildMuteItems, MutedGlyph } from './muteMenu';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
+import { ChannelIconRenderer } from './ChannelIconPicker';
+import { HuddleButton } from './HuddleButton';
+import { HuddleCallCard } from './HuddleCallCard';
 import { ChannelMessageSearch, type SearchableMessage } from './ChannelMessageSearch';
+import { CategoryFormDialog } from './CategoryFormDialog';
+import { CategoryDeleteDialog } from './CategoryDeleteDialog';
+import { categoryDeleteConfirm, categoryContents, expectedCounts, type CategoryContents } from './categoryDelete';
+import { CategoryHeading } from './CategoryHeading';
+import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS, CATEGORY_LABEL_CLASS, CATEGORY_LABEL_STYLE } from './categoryHeadingStyle';
+import { ChannelSettingsDialog, type ChannelOptimism } from './ChannelSettingsDialog';
 import { ConfirmDialog, type ConfirmOptions } from '../primitives/ConfirmDialog';
 import { RenameCallDialog, NicknameDialog } from './ServerTextPromptDialogs';
 import { callNameDraftError, cleanCallName } from '../../utils/callName';
@@ -47,16 +80,23 @@ import {
     canOfferDisconnect, disconnectConfirmCopy, disconnectErrorToast, hasManageCallMembers, hasModerateCallMedia,
     requestDisconnect, type DisconnectTarget,
 } from '../../utils/callMemberDisconnect';
+import { BotPopoverMenu } from '../call/BotVoice';
+import { botVoiceIdentity } from '../../utils/botVoice/botVoiceKeys';
+import { useBotMuted, writeBotMuted } from '../../utils/botVoice/botMute';
+import { moderateVoiceBot } from '../../utils/apps/appsClient';
+import { botOf, canOfferBotMessage, messageIfBot } from '../../utils/apps/botPeople';
 import { Permissions, hasPermission } from '@cipherline/shared';
 import { getHighestRoleColor, getTopHoistedRole, readableNameColor } from '../../utils/roleColor';
 import { buildMemberRoleDecor, roleNameStyle } from '../../utils/roleStyle';
 import { RoleIconBadge } from './roles/RoleIconBadge';
 import { useTheme } from '../../theme/engine';
 import { useCallContextSafe, useCallTelemetrySafe } from '../../contexts/CallContext';
+import { SpeakingRing } from '../call/SpeakingRing';
 import { getEntrancePrefs, setEntranceMuted } from '../../utils/entrancePrefs';
 import { PopoverMenu, calcPopoverPos } from '../call/PopoverMenu';
 import { usePersistentVolume, usePersistentNsEnabled } from '../call/VideoTile';
-import { getCallMedia, huddleCallMediaKey } from '../../utils/callMediaPresence';
+import { ParticipantStatusIcons } from './ParticipantStatusIcons';
+import { getCallMedia, huddleCallMediaKey, voiceChannelMediaKey } from '../../utils/callMediaPresence';
 import {
     fetchServerVoiceModeration, formatTimeLeft, getServerVoiceModeration, removeServerVoiceModeration,
     removeVoiceModerationLabel, useServerVoiceModerationFeed, useServerVoiceModerationVersion,
@@ -64,13 +104,14 @@ import {
 } from '../../utils/serverVoiceModeration';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import ReactDOM from 'react-dom';
-import { ClSearch } from '../cl';
+import { PingReadout } from '../call/PingReadout';
+import { ClButton, ClSearch } from '../cl';
 import { FlatIconBtn } from '../primitives/HoverActions';
 import { writeToClipboard } from '../../utils/clipboard';
 import { useToast } from '../../contexts/ToastContext';
 import { canOfferFriendGatedAction } from '../../utils/friendGatedActions';
 import { isHuddleAtCallLimit } from '../../utils/huddleCallLimit';
-import { callNamingOf, canRenameHuddleCall, liveCallTitle } from '../../utils/callNaming';
+import { callNamingOf, canRenameHuddleCall, liveCallTitle, type CallNamingSettings } from '../../utils/callNaming';
 import { nudges } from '../../utils/firstWeekNudgeStore';
 import { refreshRoster, type RosterMember, type RosterRole } from '../../utils/serverRosterCache';
 import { useServerRoster } from '../../hooks/useServerRoster';
@@ -88,18 +129,183 @@ import {
 } from '../../utils/memberGroupCollapse';
 import { MemberGroupSection } from './MemberGroupSection';
 import { canStartCallsIn, isJoinOnlyIn } from '../../utils/startCallsGate';
+import { endsWhenNotice } from '../../utils/endCallOnLeave';
 import { requestMoment } from '../../utils/moments';
 import { buildModerationMenuItems } from './moderate/moderationMenu';
 import { listMoveDestinations } from '../../utils/callMoveDestinations';
 import { noteGuestMove } from '../../utils/guestCallKey';
+import { PresenceRoster } from '../call/presenceMotion';
+import { CALL_CARD_ENTER, CALL_CARD_EXIT } from '../call/presenceVariants';
 import { VOICE_JOIN_DENIED_MESSAGE } from '../../utils/voiceJoinGate';
-import type { ParticipantMeta } from '../../utils/participantMetadata';
-import {
-    CallsActionsContext, CallsCooldownContext, CallsDataContext, CallsLiveContext, CallsSummaryContext,
-    type CallsListActions, type CallsListData, type CallsLive, type CallSummaries, type MenuAt,
-} from './calls/callsListContext';
-import { keepIfSame, summarizeCalls } from './calls/callsListModel';
 import * as i18n from '../../i18n';
+import { useBotContextMenu, withBotRows } from '../apps/botContextMenu';
+
+// ── Sortable wrappers for Huddle DnD ────────────────────────────────────────
+
+function HuddleDropIndicator({ position = 'top' }: { position?: 'top' | 'bottom' }) {
+    const posClass = position === 'top' ? 'top-0 -translate-y-1/2' : 'bottom-0 translate-y-1/2';
+    return (
+        <div className={`absolute ${posClass} left-1 right-1 z-30 pointer-events-none flex items-center`}>
+            <div className="w-2 h-2 rounded-full bg-cl-lume shrink-0 -ml-1" />
+            <div className="flex-1 h-0.5 bg-cl-lume rounded-r-full" />
+        </div>
+    );
+}
+
+/** Entire huddle card is draggable — no grip button. */
+function SortableHuddleItem({ huddle, disabled, isDragging, dropLine, children }: {
+    huddle: ChannelInfo;
+    disabled: boolean;
+    isDragging: boolean;
+    dropLine: 'top' | 'bottom' | null;
+    children: React.ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
+        id: `hd:${huddle.channel_id}`,
+        disabled,
+    });
+    return (
+        <div
+            ref={setNodeRef}
+            style={{ transform: CSS.Transform.toString(transform), transition }}
+            className="relative"
+            /* Target for a clicked #channel link (utils/channelRefs.revealChannelRow). */
+            data-channel-id={huddle.channel_id}
+            {...(disabled ? {} : { ...attributes, ...listeners })}
+        >
+            {dropLine === 'top' && <HuddleDropIndicator position="top" />}
+            <div style={{ opacity: isDragging ? 0.35 : 1 }} className={disabled ? '' : 'touch-none select-none'}>
+                {children}
+            </div>
+            {dropLine === 'bottom' && <HuddleDropIndicator position="bottom" />}
+        </div>
+    );
+}
+
+// ── Force-move drag-and-drop (MANAGE_CALL_MEMBERS) ─────────────────────────────────
+//
+// Drag a participant out of one call and drop them on another. These share the
+// huddle-reorder DndContext below rather than nesting a second one, and are
+// told apart by an id prefix — the same convention the reorder code already
+// uses for `hd:` / `hcat:`:
+//
+//   pt:{callId}:{userId}  draggable — a participant row
+//   call:{callId}         droppable — an existing call
+//   hud:{huddleId}        droppable — a Calls channel with no active call
+//
+/** Wraps a participant row so it can be picked up and carried to another call.
+ *  `disabled` covers both "you lack MANAGE_CALL_MEMBERS" and "this row is you"
+ *  (dragging yourself is handled by the caller as an ordinary join).
+ *
+ *  pointerdown is stopped at this level so the enclosing SortableHuddleItem —
+ *  whose whole card is its own drag activator — never starts a huddle reorder
+ *  from a pointer-down that began on a participant. This is dnd-kit's
+ *  documented approach for nested draggables and keeps the huddle's existing
+ *  grab-anywhere behaviour intact for managers. */
+function DraggableParticipant({ callId, userId, name, disabled, onOpen, children }: {
+    callId: string;
+    userId: string;
+    /** What a screen reader calls the row. */
+    name: string;
+    disabled: boolean;
+    /** Enter (and Space, where Space does not pick the row up): the same as a click. */
+    onOpen: (at: { x: number; y: number }) => void;
+    children: React.ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+        id: `${PT_PREFIX}${callId}:${userId}`,
+        disabled,
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
+    const { onPointerDown, onKeyDown: dragKey, ...restListeners } = (disabled ? {} : listeners ?? {}) as Record<string, any>;
+    return (
+        <div
+            ref={setNodeRef}
+            {...(disabled ? {} : attributes)}
+            {...restListeners}
+            role="button"
+            tabIndex={0}
+            aria-label={name}
+            onPointerDown={disabled ? undefined : (e: React.PointerEvent) => { e.stopPropagation(); onPointerDown?.(e); }}
+            onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                if (e.key === 'Enter' || (e.key === ' ' && disabled)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpen({ x: r.left + 24, y: r.bottom });
+                } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                    // The menu lives on the row inside: hand it the same event a right-click makes.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.currentTarget.firstElementChild?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 24, clientY: r.bottom }));
+                } else dragKey?.(e);
+            }}
+            className={`outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cl-lume/60${disabled ? '' : ` cl-move-src${isDragging ? ' is-dragging' : ''}`}`}
+        >
+            {children}
+        </div>
+    );
+}
+
+/** Drop zone around a call (or an empty Calls channel). `eligible` is false
+ *  for the participant's own current call and while nothing is being dragged,
+ *  which keeps the highlight off targets that would be a no-op. */
+function MoveDropZone({ id, eligible, children }: {
+    id: string;
+    eligible: boolean;
+    children: React.ReactNode;
+}) {
+    const { setNodeRef, isOver } = useDroppable({ id, disabled: !eligible });
+    return (
+        <div
+            ref={setNodeRef}
+            className={eligible ? `cl-move-dst${isOver ? ' is-over' : ''}` : undefined}
+        >
+            {children}
+            {eligible && isOver && (
+                <div className="cl-move-hint" aria-hidden>
+                    <PhoneCall className="w-3.5 h-3.5" />
+                    <span>{i18n.t('Move here')}</span>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Huddle category section — header row is the drag activator. */
+function SortableHuddleCatSection({ catId, disabled, isDragging, dropLine, children }: {
+    catId: string;
+    disabled: boolean;
+    isDragging: boolean;
+    dropLine: 'top' | 'bottom' | null;
+    children: (
+        setHeaderRef: (el: HTMLElement | null) => void,
+        headerDragProps: React.HTMLAttributes<HTMLElement>,
+    ) => React.ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({
+        id: `${CALLS_CATEGORY_PREFIX}${catId}`,
+        // A heading that cannot be moved from here still takes the calls dropped on it.
+        disabled: { draggable: disabled, droppable: false },
+    });
+    return (
+        <div
+            ref={setNodeRef}
+            style={{ transform: CSS.Transform.toString(transform), transition }}
+            className="relative"
+        >
+            {dropLine === 'top' && <HuddleDropIndicator position="top" />}
+            <div style={{ opacity: isDragging ? 0.35 : 1 }}>
+                {children(
+                    setActivatorNodeRef as (el: HTMLElement | null) => void,
+                    disabled ? {} : { ...attributes, ...listeners } as React.HTMLAttributes<HTMLElement>,
+                )}
+            </div>
+            {dropLine === 'bottom' && <HuddleDropIndicator position="bottom" />}
+        </div>
+    );
+}
 
 type ServerMember = RosterMember;
 type RoleInfo = RosterRole;
@@ -142,7 +348,7 @@ interface Props {
     myCustom?: { text: string; emoji: string; expiresAt: string | null };
 
     // Social graph
-    globalFriends: { accepted: Array<{ user_id: string; username: string; avatar_url?: string }> } | null;
+    globalFriends: { accepted: Array<{ user_id: string; username: string; avatar_url?: string }>; bots?: Array<{ user_id: string }> } | null;
     conversations: Array<{ conversation_id: string; type: string; other_user_id?: string }>;
     sentFriendRequests: Set<string>;
     setSentFriendRequests: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -163,6 +369,8 @@ interface Props {
      * every other row's padlock is omitted rather than guessed.
      */
     myCallEncryptionState?: 'connecting' | 'connected' | 'mixed' | null;
+    /** All categories for this server. Right panel filters to kind='huddle'. */
+    categories?: CategoryInfo[];
     /** Decrypted messages for the active text channel. Empty in voice mode. */
     searchableMessages?: SearchableMessage[];
 
@@ -205,6 +413,13 @@ interface Props {
     onSearchOlder?: () => Promise<'loaded' | 'none'>;
     /** Called after any category/channel mutation so Dashboard can reload. */
     onChannelsChanged?: () => void;
+    /** Every divider of this server (text list AND Calls panel); this panel draws the `calls` ones. */
+    dividers?: DividerInfo[];
+    /** Apply a change to the parent's divider state at once (optimistic). */
+    onApplyDividers?: (update: (list: DividerInfo[]) => DividerInfo[]) => void;
+    /** Apply a change to this server's channel list in the parent's state at
+     *  once, without a refetch (optimistic create / edit / delete). */
+    onApplyChannels?: (update: (list: ChannelInfo[]) => ChannelInfo[]) => void;
     /**
      * Called whenever the member→role-color map changes so siblings (ChatPane,
      * CallPane) can colour sender / participant names without fetching roles
@@ -253,21 +468,26 @@ interface Props {
     /** Called whenever the user types in the pinned-search input. */
     onPinnedSearchChange?: (q: string) => void;
     /**
-     * 'members' (default): the right-hand panel. 'calls': the host around the channel list, see the top of this file.
+     * Which part of the panel this instance draws (collapsible panel, owner
+     * 2026-12-12). Calls now live at the bottom of the channel list, like the
+     * phone apps: `ServerCallsSection` renders this component with 'calls'
+     * there, and the right-hand panel renders it with 'members' (search,
+     * pinned messages, members). 'all' is the old combined panel.
+     *
+     * One component rather than two because the Calls rows and the member
+     * list share their menus, moderation actions and dialogs (a participant's
+     * right-click IS the member menu plus the call actions); splitting the
+     * state would mean keeping two copies of it in step.
      */
-    section?: 'members' | 'calls';
-    /** The channel list, for the 'calls' host. */
-    children?: React.ReactNode;
+    section?: 'all' | 'calls' | 'members';
+    /** A chat window beside an app has the lower part of the panel (miniapps/panelChat.ts): the call you are in comes first, and the search box gives its room (the chat's header has it). */
+    aboveChat?: boolean;
 }
 
 export type ServerContextPanelProps = Props;
 
-/** Copies the call's per-person flags into a ref. Its own component, so the ref follows them without the host re-rendering. */
-const TelemetryInto: React.FC<{ target: React.RefObject<Record<string, ParticipantMeta>> }> = ({ target }) => {
-    const meta = useCallTelemetrySafe()?.participantMetadata;
-    useEffect(() => { target.current = meta ?? {}; }, [meta, target]);
-    return null;
-};
+/** One list for "none given": the rows follow the props by identity (useCallsReorder), a new one per draw would never settle. */
+const NO_CATEGORIES: CategoryInfo[] = [];
 
 export const ServerContextPanel: React.FC<Props> = ({
     server,
@@ -304,6 +524,11 @@ export const ServerContextPanel: React.FC<Props> = ({
     onJumpToMessage,
     onSearchOlder,
     callCooldownSecs = 0,
+    categories = NO_CATEGORIES,
+    onChannelsChanged,
+    dividers: serverDividers,
+    onApplyDividers,
+    onApplyChannels,
     onMemberRoleColorsChange,
     onMemberAvatarMapChange,
     onMemberNicknamesChange,
@@ -314,10 +539,11 @@ export const ServerContextPanel: React.FC<Props> = ({
     onClosePinnedPanel,
     pinnedSearchQuery = '',
     onPinnedSearchChange,
-    section = 'members',
-    children,
+    section = 'all',
+    aboveChat = false,
 }) => {
-    const isCallsHost = section === 'calls';
+    const showCallsPart = section !== 'members';
+    const showMembersPart = section !== 'calls';
     // The roster lives in utils/serverRosterCache (stale-while-revalidate, LRU
     // over servers), not in this component: a server switch or a roster event
     // used to throw it away and put the whole list behind a spinner. Reading it
@@ -337,8 +563,7 @@ export const ServerContextPanel: React.FC<Props> = ({
         [allChannels, channel],
     );
     const memberFilter = useChannelMemberFilter(server.server_id, liveChannel, token);
-    // The calls host draws no member list, so it does not sort one on every presence change.
-    const listMembers = useMemo(() => (isCallsHost ? EMPTY_MEMBERS : filterMembers(members, memberFilter)), [isCallsHost, members, memberFilter]);
+    const listMembers = useMemo(() => filterMembers(members, memberFilter), [members, memberFilter]);
     const toast = useToast();
 
     /** Returns true if the current user has CONNECT permission on a given channel.
@@ -405,6 +630,13 @@ export const ServerContextPanel: React.FC<Props> = ({
     // The member LIST additionally waits for a never-seen restricted channel's
     // viewer set, so it never paints all N members and then shrinks to two.
     const listLoading = loading || memberFilter.kind === 'loading';
+    const [voiceCollapsed, setVoiceCollapsed] = useState(false);
+    /** The whole Calls block in the channel list (section 'calls'); collapsed
+     *  still shows the channel you are in, like the phone apps. */
+    const [callsBlockCollapsed, setCallsBlockCollapsed] = useState(false);
+    /** Per-huddle expand state for the active-calls list under each button.
+     *  Auto-expands when there are calls; user can manually collapse. */
+    const [huddleExpanded, setHuddleExpanded] = useState<Record<string, boolean>>({});
     /** Rename-call dialog (replaces the old native window.prompt). */
     const [renameCall, setRenameCall] = useState<{ callId: string; name: string } | null>(null);
     const [renameDraft, setRenameDraft] = useState('');
@@ -431,8 +663,22 @@ export const ServerContextPanel: React.FC<Props> = ({
         }
         setRenameCall(null);
     };
+    /** Per-huddle-category collapse state. */
+    const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
+    /** Category form dialog state (right panel creates huddle categories). */
+    const [categoryDialog, setCategoryDialog] = useState<
+        | { mode: 'create' }
+        | { mode: 'edit'; category: CategoryInfo }
+        | null
+    >(null);
+    /** Huddle create dialog. `defaultCategoryId` is pre-filled when created from a category + button. */
+    const [createHuddleSettings, setCreateHuddleSettings] = useState<{ defaultCategoryId: string | null } | null>(null);
+    /** Huddle being edited/viewed. The dialog manages its own internal tab state. */
+    const [huddleSettings, setHuddleSettings] = useState<ChannelInfo | null>(null);
     /** Pending destructive action awaiting styled confirmation. */
     const [pendingConfirm, setPendingConfirm] = useState<ConfirmOptions | null>(null);
+    /** The two-choice Calls-category delete (CategoryDeleteDialog). */
+    const [categoryDelete, setCategoryDelete] = useState<{ cat: CategoryInfo; parent: string | null; contents: CategoryContents } | null>(null);
     /** Kick / ban awaiting confirmation (its own dialog — it names the server and explains the consequence). */
     const [memberAction, setMemberAction] = useState<{
         action: ModAction; userId: string; displayName: string; avatarUrl: string | null;
@@ -480,11 +726,21 @@ export const ServerContextPanel: React.FC<Props> = ({
     // Member context menu — single hook owns one menu, items rebuilt per row.
     const memberMenu = useContextMenu();
     const rolePicker = useRolePicker();
-    const openMemberMenu = (e: MenuAt, m: ServerMember, displayName: string) => {
+    // Bots' user commands ("Apps"), run in the text channel on screen.
+    const { userRows: botUserRows } = useBotContextMenu(server.server_id, channel.kind === 'text' ? channel.channel_id : null);
+    const openMemberMenu = (e: React.MouseEvent, m: ServerMember, displayName: string) => {
         memberMenu.open(e, buildMemberMenu(m, displayName), displayName);
     };
-    // Right-click on one call of a room that runs several.
-    const callMenu = useContextMenu();
+    // Voice-channel-row context menu (right-click on a voice channel name).
+    const voiceMenu = useContextMenu();
+    // Mute (utils/channelMute.ts) for Calls channels, voice channels and categories.
+    const mute = useChannelMutes();
+    // Huddle / call right-click menu.
+    const huddleMenu = useContextMenu();
+    // Category header right-click menu.
+    const catMenu = useContextMenu();
+    // Blank-space right-click → create huddle / create category.
+    const createMenu = useContextMenu();
 
     // canManage: true when the caller has MANAGE_CHANNELS (or ADMINISTRATOR,
     // which is implied by ALL_PERMISSIONS). Owners always have ALL_PERMISSIONS
@@ -511,6 +767,15 @@ export const ServerContextPanel: React.FC<Props> = ({
      *  enforces that the moved member has CONNECT on the destination, so this
      *  can't be used to pull someone into a call their roles forbid. */
     const canMoveMembers = !!userId && hasManageCallMembers(myPermissions);
+
+    /** Disconnect / server mute a speaking bot. Its own route; a refusal is explained like a member's. */
+    const moderateBot = React.useCallback(async (callId: string, botUserId: string, action: 'remove' | 'voice_off') => {
+        try {
+            await moderateVoiceBot(callId, botUserId, action);
+        } catch (err) {
+            toast.push(disconnectErrorToast(err));
+        }
+    }, [toast]);
 
     /** Server-side track-mute helper for the participant context menu. Pairs
      *  with `serverCallMute` on the API; uses the participant's call/room name
@@ -545,7 +810,7 @@ export const ServerContextPanel: React.FC<Props> = ({
         // One poller per server view: the instance that draws the calls (always
         // on screen in the server view). The store is shared, so the member
         // menus in the right panel read the same entries.
-        enabled: canServerMute && !!token && isCallsHost,
+        enabled: canServerMute && !!token && showCallsPart,
         load: () => fetchServerVoiceModeration(axios, API_BASE, token!, server.server_id),
     });
 
@@ -567,6 +832,15 @@ export const ServerContextPanel: React.FC<Props> = ({
     const buildVoiceModerationItems = React.useCallback(
         (uid: string): import('../primitives/ContextMenu').ContextMenuItem[] => {
             if (!canServerMute || uid === userId) return [];
+            // A bot in a call: its token only speaks, so server mute takes it out of this call. Offered from inside the
+            // call, where the line to lift it is.
+            const botCall = botCallOf(huddleCalls, uid);
+            if (botCall) {
+                return botCall.call_id !== activeHuddleCallId ? [] : [
+                    { divider: true },
+                    { icon: <MicOff />, label: i18n.t('Server Mute{value}', { value: '' }), onSelect: () => void moderateBot(botCall.call_id, uid, 'voice_off') },
+                ];
+            }
             const t = getServerVoiceModeration(server.server_id, uid);
             const call = Object.values(huddleCalls).flat().find(c => c.participants.includes(uid));
             const pres = call ? getCallMedia(huddleCallMediaKey(call.call_id), uid) : null;
@@ -601,12 +875,22 @@ export const ServerContextPanel: React.FC<Props> = ({
             }
             return items.length ? [{ divider: true }, ...items] : [];
         },
-        [canServerMute, userId, server.server_id, huddleCalls, serverMuteCallParticipant, removeVoiceModeration],
+        [canServerMute, userId, server.server_id, huddleCalls, serverMuteCallParticipant, removeVoiceModeration, activeHuddleCallId, moderateBot],
     );
 
-    /** The call's per-person flags (server mutes and the like), read when a menu opens. Written by <TelemetryInto>: this
-     *  component must not subscribe to them, it wraps the whole channel list. */
-    const participantMetaRef = useRef<Record<string, ParticipantMeta>>({});
+    // Track states published by SidebarConference into shared CallContext.
+    // Declared here (not further down) because buildCallParticipantMenu and
+    // the JSX for huddle rows below both depend on participantMetadata —
+    // useCallback evaluates its deps array during render, so the binding has
+    // to exist by then or we hit "Cannot access X before initialization".
+    const callCtx = useCallContextSafe();
+    // High-freq telemetry (speaking flags at 30 Hz, stats at 3 s) lives in a
+    // separate context so only this component (which actually renders them) is
+    // the one re-rendering at that cadence, not low-freq siblings.
+    const callTelemetry = useCallTelemetrySafe();
+    const participantTrackStates = callTelemetry?.participantTrackStates ?? {};
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- falls back to a fresh {} only when no call telemetry is available (no call in progress); with telemetry the reference is stable
+    const participantMetadata = callTelemetry?.participantMetadata ?? {};
 
     // Context menu instance for participants in active calls (voice channels +
     // huddles). Used when the local user is NOT in the participant's call —
@@ -625,6 +909,14 @@ export const ServerContextPanel: React.FC<Props> = ({
         roomName: string;
         pos: { top: number; left: number };
     } | null>(null);
+    /** A bot's row in my own call: the menu its card in the call has. */
+    const [botRowPopover, setBotRowPopover] = useState<{ uid: string; displayName: string; callId: string; pos: { top: number; left: number } } | null>(null);
+    React.useEffect(() => {
+        if (!botRowPopover) return;
+        const close = () => setBotRowPopover(null);
+        window.addEventListener('close-all-popovers', close);
+        return () => window.removeEventListener('close-all-popovers', close);
+    }, [botRowPopover]);
     // Outside-click + global close-all-popovers dismissal for the popover.
     React.useEffect(() => {
         if (!participantPopover) return;
@@ -745,13 +1037,14 @@ export const ServerContextPanel: React.FC<Props> = ({
      *  call of this server. Asks "Disconnect <name> from the call?" first. */
     const buildDisconnectItems = React.useCallback(
         (uid: string, displayName: string): import('../primitives/ContextMenu').ContextMenuItem[] => {
-            const huddleCall = Object.values(huddleCalls).flat().find(c => c.participants.includes(uid));
+            const botCall = botCallOf(huddleCalls, uid);
+            const huddleCall = botCall ?? Object.values(huddleCalls).flat().find(c => c.participants.includes(uid));
             const voiceChannelId = huddleCall
                 ? undefined
                 : Object.entries(voiceParticipants).find(([chId, ids]) =>
                     ids.includes(uid) && allChannels.some(c => c.channel_id === chId && c.kind === 'voice'))?.[0];
             const target: DisconnectTarget | null = huddleCall
-                ? { kind: 'huddle', callId: huddleCall.call_id }
+                ? { kind: botCall ? 'bot' : 'huddle', callId: huddleCall.call_id }
                 : voiceChannelId ? { kind: 'voice', channelId: voiceChannelId } : null;
             if (!target || !canOfferDisconnect({
                 canManageCallMembers: canMoveMembers, targetUserId: uid, selfUserId: userId, targetInCall: true,
@@ -770,12 +1063,15 @@ export const ServerContextPanel: React.FC<Props> = ({
 
     const buildCallParticipantMenu = React.useCallback(
         (uid: string, roomName: string | null, displayName: string) => {
-            const items: import('../primitives/ContextMenu').ContextMenuItem[] = [
+            const items: import('../primitives/ContextMenu').ContextMenuItem[] = botOf(uid) ? [] : [
                 {
                     icon: <User />, label: i18n.t('View Profile'),
                     onSelect: () => onOpenProfile(uid, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { roleIds: [], roles: [], serverId: server.server_id }),
                 },
             ];
+            if (botOf(uid) && canOfferBotMessage()) {
+                items.push({ icon: <MessageSquare />, label: i18n.t('Message'), onSelect: () => { messageIfBot(uid); } });
+            }
             if (uid !== userId) {
                 const entranceMuted = getEntrancePrefs().muted.includes(uid);
                 items.push({
@@ -789,7 +1085,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             // Server-side moderation block — only when caller has MODERATE_CALL_MEDIA
             // and is not acting on themselves, and we have a room to target.
             if (canServerMute && uid !== userId && roomName) {
-                const meta = participantMetaRef.current[uid];
+                const meta = participantMetadata[uid];
                 // Live LiveKit state when we are in their call; otherwise the server's
                 // presence overlay / the moderator list (mute + deafen persist).
                 const t = getServerVoiceModeration(server.server_id, uid);
@@ -870,6 +1166,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                     onSelect: () => onReport(uid, displayName),
                 });
             }
+            const apps = withBotRows(null, botUserRows(uid, displayName));
+            if (apps) items.push({ divider: true }, apps);
             // Copy User ID — always available, useful for support/debugging.
             items.push({ divider: true });
             items.push({
@@ -878,9 +1176,83 @@ export const ServerContextPanel: React.FC<Props> = ({
             });
             return items;
         },
-        [canServerMute, userId, onOpenProfile, server.server_id, server.owner_user_id, myPermissions, members, onOpenModHistory, setMemberAction, serverMuteCallParticipant, onReport, buildMoveToSubmenu, buildDisconnectItems, toast],
+        [canServerMute, userId, onOpenProfile, server.server_id, server.owner_user_id, myPermissions, members, onOpenModHistory, setMemberAction, serverMuteCallParticipant, participantMetadata, onReport, buildMoveToSubmenu, buildDisconnectItems, toast, botUserRows],
     );
 
+
+    // ── The server's calls: rows, groups, and dragging them (useCallsReorder) ──
+    const callsDiv = useCallsDividers({
+        serverId: server.server_id, token, dividers: serverDividers, onApplyDividers, onChanged: onChannelsChanged, toast,
+    });
+    const callsList = useCallsReorder({
+        serverId: server.server_id, token, channels: allChannels, categories, dividers: callsDiv, canManage,
+        onApplyChannels, onApplyDividers, onChanged: onChannelsChanged, toast,
+    });
+    const localHuddles = useMemo(() => callsList.rows.channels.filter(c => c.kind === 'huddle'), [callsList.rows]);
+    /** Add / edit a Calls divider (null container = the top of the Calls list). */
+    const [dividerDialog, setDividerDialog] = useState<
+        | { mode: 'create'; container: string | null }
+        | { mode: 'edit'; divider: DividerInfo }
+        | null
+    >(null);
+
+    const huddleSensors = useSensors(
+        useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+        // Keyboard drag (space to lift, arrows to move, space to drop) so the
+        // gesture isn't pointer-only. The "Move to…" context submenu is the
+        // primary non-pointer path; this is the belt-and-braces one.
+        useSensor(KeyboardSensor),
+    );
+
+    function onHuddleDragStart({ active }: DragStartEvent) {
+        const pt = parseParticipantDragId(active.id as string);
+        if (pt) setMovingParticipant(pt); // a move — none of the reorder bookkeeping applies
+        else callsList.start(active.id as string);
+    }
+
+    function onHuddleDragOver({ active, over }: DragOverEvent) {
+        if (parseParticipantDragId(active.id as string)) return; // move drags need no reflow
+        callsList.over(active.id as string, over ? (over.id as string) : null);
+    }
+
+    function onHuddleDragCancel() {
+        setMovingParticipant(null);
+        callsList.cancel();
+    }
+
+    function onHuddleDragEnd({ active, over }: DragEndEvent) {
+        // ── Force-move: dropped a participant on a call / Calls channel ──
+        const pt = parseParticipantDragId(active.id as string);
+        if (pt) {
+            setMovingParticipant(null);
+            if (!over) return;
+            const dest = parseMoveDropTarget(over.id as string, pt.callId);
+            if (!dest) return;
+            // Dragging your OWN row is just a fast way to switch calls — no
+            // permission needed, and it must go through the ordinary join so
+            // the leave/spawn bookkeeping and the "switch calls?" prompt all
+            // behave exactly as if the row had been clicked.
+            if (pt.userId === userId) {
+                if (dest.kind === 'call') {
+                    const target = Object.values(huddleCalls).flat().find(c => c.call_id === dest.callId);
+                    onJoinExistingHuddleCall?.(dest.callId, target?.name ?? 'Call');
+                } else {
+                    const hd = localHuddles.find(h => h.channel_id === dest.huddleId);
+                    if (hd && canStartCalls(hd.channel_id)) onSpawnHuddleCall?.(hd);
+                }
+                return;
+            }
+            if (!canMoveMembers) return;
+            // Moving someone onto an EMPTY Calls channel spawns a call there
+            // with us as spawner — the server refuses it without START_CALLS.
+            if (dest.kind === 'huddle' && !canStartCalls(dest.huddleId)) return;
+            void commitMove(pt.userId, dest);
+            return;
+        }
+        callsList.drop(active.id as string, over ? (over.id as string) : null);
+    }
+
+    // (Member-menu dismissal lives inside useContextMenu — no extra wiring.)
 
     // `force` = a mutation just happened (nickname, role toggle, kick, ban, a
     // roster-changed event), so a copy that is merely recent is not good enough.
@@ -938,19 +1310,100 @@ export const ServerContextPanel: React.FC<Props> = ({
     const liveStatus = (m: ServerMember): UserStatus => livePresence(m).status;
     // 9.5.f: which members are bots (server app list; empty / null while bots are off here).
     const serverBots = useServerBots(server.server_id);
-    const [botCard, setBotCard] = useState<{ bot: ServerBot; anchor: HTMLElement } | null>(null);
+    const [botReport, setBotReport] = useState<{ userId: string; name: string } | null>(null);
     const liveOnMobile = (m: ServerMember): boolean => livePresence(m).onMobile;
 
-    // Games are a desktop signal — none while only on a phone.
+    // Games are a desktop signal — none while only on a phone (an app's status can come from one).
     const liveGame = (m: ServerMember) =>
         m.user_id === userId
             ? myCurrentGame
-            : (liveOnMobile(m) ? null : (friendStatuses[m.user_id]?.current_game ?? null));
+            : shownGame({ ...friendStatuses[m.user_id], on_mobile: liveOnMobile(m) });
 
+    // Build lookup map for voice participant info
     const memberMap = useMemo(() => new Map(members.map(m => [m.user_id, m])), [members]);
 
+    // (callCtx + participantTrackStates + participantMetadata moved to the top
+    // of the component — see the block above the canServerMute helper. They
+    // were declared here originally, but the buildCallParticipantMenu
+    // useCallback (declared higher up) reads `participantMetadata` in its
+    // deps array, which is evaluated during render BEFORE this line ran —
+    // hit TDZ as "Cannot access participantMetadata before initialization".)
+
+    // Voice channels with participants
+    const voiceChannels = useMemo(() => allChannels.filter(c => c.kind === 'voice'), [allChannels]);
+    // The block's own "Calls" header says the same as a lone call category named Calls right under it (Pruva
+    // 2026-12-20: "CALLS" twice in the channel list). Then the category's heading is the only one.
+    const callsHeaderRepeats = callsList.groups.length === 1 && !!callsList.groups[0].category && voiceChannels.length === 0
+        && callsList.groups[0].category.name.trim().toLocaleLowerCase() === i18n.t('Calls').toLocaleLowerCase();
+    // Calls block folded (channel list only): keep the channel you are in on
+    // screen, the Calls channel holding your call or the voice channel you
+    // are connected to, and nothing else.
+    const callsBlockFolded = section === 'calls' && callsBlockCollapsed && !callsHeaderRepeats;
+    const shownVoiceChannels = callsBlockFolded
+        ? voiceChannels.filter(vc => vc.channel_id === activeVoiceChannelId)
+        : voiceChannels;
+    const myCallsChannel = activeHuddleCallId
+        ? localHuddles.find(h => (huddleCalls[h.channel_id] ?? []).some(c => c.call_id === activeHuddleCallId)) ?? null
+        : null;
+
+    // Above a chat window the panel is low: the call you are in is drawn first, and once.
+    const leadCall = aboveChat ? myCallsChannel : null;
+    const drawnGroups = !leadCall ? callsList.groups : callsList.groups.flatMap(g => {
+        const items = g.items.filter(l => l.kind !== 'channel' || l.id !== leadCall.channel_id);
+        return items.length === g.items.length ? [g] : items.length ? [{ ...g, items }] : [];
+    });
+
+    const buildCallsDividerMenu = (d: DividerInfo): ContextMenuItem[] => (canManage && !d.divider_id.startsWith('pending:') ? [
+        { icon: <Pencil />, label: i18n.t('Edit Divider'), onSelect: () => setDividerDialog({ mode: 'edit', divider: d }) },
+        {
+            icon: <Trash2 />, label: i18n.t('Delete Divider'), danger: true,
+            onSelect: () => setPendingConfirm({
+                title: d.label ? i18n.t('Delete the "{dLabel}" divider?', { dLabel: d.label }) : i18n.t('Delete this divider?'),
+                message: i18n.t('Only the divider goes; Calls channels stay where they are.'),
+                confirmLabel: i18n.t('Delete'),
+                onConfirm: () => callsDiv.remove(d),
+            }),
+        },
+    ] : []);
+    const renderCallsDivider = (d: DividerInfo) => {
+        const pending = d.divider_id.startsWith('pending:');
+        const menu = buildCallsDividerMenu(d);
+        return (
+            <DividerHitArea
+                divider={d}
+                interactive={canManage}
+                pending={pending}
+                ariaLabel={dividerAriaLabel(d)}
+                tabIndex={canManage && !pending ? 0 : undefined}
+                onContextMenu={menu.length ? (e) => { e.stopPropagation(); catMenu.open(e, menu, d.label ? `Divider · ${d.label}` : 'Divider'); } : undefined}
+                onDoubleClick={canManage && !pending ? () => setDividerDialog({ mode: 'edit', divider: d }) : undefined}
+                onKeyDown={canManage && !pending ? (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); setDividerDialog({ mode: 'edit', divider: d }); }
+                } : undefined}
+            />
+        );
+    };
     // Search bar visible only in text-channel mode (no point in voice/huddle).
     const showSearch = channel.kind === 'text';
+
+    // Auto-expand any Huddle that has active calls.
+    // If the user manually collapsed a Huddle and a new call arrives, clear
+    // the override so the ?? default (calls.length > 0 → true) kicks in again.
+    useEffect(() => {
+        setHuddleExpanded(prev => {
+            let changed = false;
+            const next = { ...prev };
+            for (const h of localHuddles) {
+                const hasCalls = (huddleCalls[h.channel_id]?.length ?? 0) > 0;
+                if (hasCalls && prev[h.channel_id] === false) {
+                    // Clear the explicit-false override so ?? true takes over
+                    delete next[h.channel_id];
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+    }, [huddleCalls, localHuddles]);
 
     // ── Hoisted-role grouping ───────────────────────────────────────────────
     // ONLINE members are grouped by their highest-position hoisted role
@@ -1033,7 +1486,9 @@ export const ServerContextPanel: React.FC<Props> = ({
     // friend / pending state is always current.
     const buildMemberMenu = (m: ServerMember, displayName: string) => {
         const isSelf = m.user_id === userId;
-        const isFriend = !!globalFriends?.accepted.some(f => f.user_id === m.user_id);
+        const isFriend = !!globalFriends?.accepted.some(f => f.user_id === m.user_id) || !!globalFriends?.bots?.some(f => f.user_id === m.user_id);
+        // A bot is messaged in its own DM, friend or not, and cannot be rung or invited.
+        const isBot = !!botOf(m.user_id);
         const isIgnored = ignoredUsers.has(m.user_id);
 
         // Role ids as every surface shows them: an in-flight toggle from the
@@ -1054,13 +1509,16 @@ export const ServerContextPanel: React.FC<Props> = ({
         // the isFriend/pending/blocked branch a few lines down, which
         // already got this right for Add Friend / Remove Friend; Message,
         // Start a Call and Invite to Server previously did not.
-        const canFriendGatedDm = canOfferFriendGatedAction(isSelf ? 'self' : isFriend ? 'friend' : 'stranger');
+        const canFriendGatedDm = !isBot && canOfferFriendGatedAction(isSelf ? 'self' : isFriend ? 'friend' : 'stranger');
         const inviteSubItems = canFriendGatedDm && onBuildInviteToServerItems
             ? onBuildInviteToServerItems(m.user_id)
             : null;
 
         const items: ContextMenuItem[] = [
-            { icon: <User />, label: i18n.t('View Profile'), onSelect: () => onOpenProfile(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { ...roleCtx, serverId: server.server_id, currentNickname: m.nickname ?? null, canSetNickname: m.user_id === userId ? canChangeOwnNick : canManageNick }) },
+            ...(isBot ? [] : [{ icon: <User />, label: i18n.t('View Profile'), onSelect: () => onOpenProfile(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { ...roleCtx, serverId: server.server_id, currentNickname: m.nickname ?? null, canSetNickname: m.user_id === userId ? canChangeOwnNick : canManageNick }) }]),
+            ...(!isSelf && isBot && canOfferBotMessage() ? [
+                { icon: <MessageSquare />, label: i18n.t('Message'), onSelect: () => { messageIfBot(m.user_id); } },
+            ] : []),
             ...(!isSelf && canFriendGatedDm ? [
                 {
                     icon: <MessageSquare />, label: i18n.t('Message'),
@@ -1107,9 +1565,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                 // user ("this person is a problem") with different outcomes:
                 // Block is local and private, Report goes to moderation.
                 ...(onReport ? [{
-                    icon: <Flag />, label: i18n.t('Report User'), danger: true,
+                    icon: <Flag />, label: isBot ? i18n.t('Report bot') : i18n.t('Report User'), danger: true,
                     onSelect: () => onReport(m.user_id, displayName),
                 }] : []),
+                ...(isBot ? [{ icon: <Flag />, label: i18n.t('Report profile'), danger: true, onSelect: () => setBotReport({ userId: m.user_id, name: displayName }) }] : []),
             ] : []),
             // ── Roles section ───────────────────────────────────────────
             // Managers get "Roles ▸": the shared role picker as a hover flyout.
@@ -1166,6 +1625,8 @@ export const ServerContextPanel: React.FC<Props> = ({
         items.push(...buildMoveToSubmenu(m.user_id));
         items.push(...buildDisconnectItems(m.user_id, displayName));
         items.push(...buildVoiceModerationItems(m.user_id));
+        const apps = withBotRows(null, botUserRows(m.user_id, displayName));
+        if (apps) items.push({ divider: true }, apps);
         return items;
     };
 
@@ -1209,10 +1670,10 @@ export const ServerContextPanel: React.FC<Props> = ({
         return (
             <HoverPlayRow
                 key={m.user_id}
-                className={`flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/[0.04] [--status-backing:var(--cl-abyss)] hover:[--status-backing:color-mix(in_srgb,var(--cl-abyss),rgb(var(--cl-bright-rgb))_4%)] transition-colors relative group cursor-pointer ${groupClasses}`}
+                className={`flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/[0.04] [--status-backing:var(--cl-abyss)] hover:[--status-backing:color-mix(in_srgb,var(--cl-abyss),rgb(var(--cl-bright-rgb))_4%)] transition-colors relative group ${bot ? 'cursor-default' : 'cursor-pointer'} ${groupClasses}`}
                 onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
-                    if (bot) { setBotCard({ bot, anchor: e.currentTarget as HTMLElement }); return; }
+                    if (bot) return; // bots have no profile
                     onOpenProfile(m.user_id, { x: e.clientX, y: e.clientY }, {
                         roleIds: m.role_ids ?? [],
                         roles: serverRoles.filter(r => !r.is_everyone),
@@ -1324,257 +1785,614 @@ export const ServerContextPanel: React.FC<Props> = ({
         );
     };
 
-    // ── The calls of the channel list (section 'calls') ─────────────────────
-    //
-    // This instance draws nothing of its own: it wraps the server's channel list (`children`) and gives the call rows in it
-    // their data and their actions (calls/callsListContext.ts), plus the menus and dialogs below. The rows' menus are the
-    // member menu of this file, which is why the host lives here and not in a file of its own.
-    //
-    // A call's title: while at least half the people in it play the same game, the game takes the title over (never the
-    // stored name). The channel's "Call names" setting decides; rule in @cipherline/shared/call-naming.ts.
-    const callTitlesRef = useRef<Record<string, string>>({});
-    const callTitles = useMemo(() => {
-        if (!isCallsHost) return callTitlesRef.current;
-        const next: Record<string, string> = {};
-        for (const ch of allChannels) {
-            if (ch.kind !== 'huddle') continue;
-            const naming = callNamingOf(ch);
-            for (const c of huddleCalls[ch.channel_id] ?? []) {
-                next[c.call_id] = liveCallTitle(c.name, c.participants, naming, uid => (uid === userId ? myCurrentGame : realGame(friendStatuses[uid])));
+    // ── Huddle channel delete ───────────────────────────────────────────────
+    // Optimistic: gone from the list at once; restored with a toast if the
+    // server refuses (a 404 means it is already gone, which is success).
+    const deleteHuddleApi = async (h: ChannelInfo) => {
+        if (!token) return;
+        onApplyChannels?.(list => list.filter(c => c.channel_id !== h.channel_id));
+        try {
+            await axios.delete(apiUrl`/servers/${server.server_id}/channels/${h.channel_id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+        } catch (e) {
+            if (!(axios.isAxiosError(e) && e.response?.status === 404)) {
+                console.error('[ServerContextPanel] delete huddle:', e);
+                onApplyChannels?.(list => (list.some(c => c.channel_id === h.channel_id) ? list : [...list, h]));
+                toast.push({ kind: 'error', message: i18n.t('Couldn\'t delete {hName}. It\'s back in the list.', { hName: h.name }) });
+                return;
             }
         }
-        // Presence changes many times a minute; the titles hardly ever do.
-        return (callTitlesRef.current = keepIfSame(callTitlesRef.current, next));
-    }, [isCallsHost, allChannels, huddleCalls, userId, myCurrentGame, friendStatuses]);
-    const summaryRef = useRef<CallSummaries>({});
-    const callSummaries = useMemo(
-        () => (summaryRef.current = isCallsHost ? summarizeCalls(summaryRef.current, allChannels, huddleCalls, voiceParticipants, activeHuddleCallId, activeVoiceChannelId) : summaryRef.current),
-        [isCallsHost, allChannels, huddleCalls, voiceParticipants, activeHuddleCallId, activeVoiceChannelId],
-    );
-    const cooling = callCooldownSecs > 0;
-    const callsLive = useMemo<CallsLive>(() => ({ calls: huddleCalls, voice: voiceParticipants, titles: callTitles }), [huddleCalls, voiceParticipants, callTitles]);
-    const callsData = useMemo<CallsListData>(() => ({
-        serverId: server.server_id, token, userId,
-        myCallId: activeHuddleCallId, myVoiceChannelId: activeVoiceChannelId,
-        encryption: myCallEncryptionState, members: memberMap, roleColors: memberRoleColors, roleDecor: memberRoleDecor,
-        canManage, canMoveMembers, cooling, canConnect, canStart: canStartCalls, isJoinOnly: isJoinOnlyChannel,
-        moving: movingParticipant, landedCallId,
-    }), [server.server_id, token, userId, activeHuddleCallId, activeVoiceChannelId, myCallEncryptionState,
-        memberMap, memberRoleColors, memberRoleDecor, canManage, canMoveMembers, cooling, canConnect, canStartCalls, isJoinOnlyChannel, movingParticipant, landedCallId]);
+        onChannelsChanged?.();
+    };
 
-    const canStartNewCall = (ch: ChannelInfo) => !cooling && canConnect(ch.channel_id) && canStartCalls(ch.channel_id)
-        && !isHuddleAtCallLimit((huddleCalls[ch.channel_id] ?? []).length, ch.max_calls);
-    /** Leave or join, rename (the starter or Manage Channels, narrowed by the channel's "Call names"), copy the id. */
-    const callItems = (ch: ChannelInfo, c: HuddleCallInfo): ContextMenuItem[] => {
-        const mine = activeHuddleCallId === c.call_id;
-        const canRename = canRenameHuddleCall(callNamingOf(ch), { isStarter: c.spawner_user_id === userId, canManageChannels: canManage });
-        return [
-            ...(mine
-                ? [{ icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }]
-                : !cooling && canConnect(ch.channel_id) ? [{ icon: <PhoneCall />, label: i18n.t('Join call'), onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) }] : []),
-            ...(canRename ? [{ icon: <Edit3 />, label: i18n.t('Rename Call'), onSelect: () => { setRenameDraft(c.name); setRenameCall({ callId: c.call_id, name: c.name }); } }] : []),
-            { icon: <LinkIcon />, label: i18n.t('Copy Call ID'), onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
-        ];
+    // Optimistic create / edit for the Calls-channel dialogs. Calls channels
+    // have no placeholder row (the dialog just closes and the row appears when
+    // the server answers); edits show immediately and roll back on refusal.
+    const huddleOptimism: ChannelOptimism = {
+        addPending: () => { /* no placeholder for Calls channels */ },
+        settle: (_tempId, saved) => onApplyChannels?.(list => (list.some(c => c.channel_id === saved.channel_id)
+            ? list.map(c => (c.channel_id === saved.channel_id ? { ...c, ...saved } : c))
+            : [...list, saved])),
+        dropPending: () => { /* nothing was added */ },
+        patch: (channelId, patch) => onApplyChannels?.(list => list.map(c => (c.channel_id === channelId ? { ...c, ...patch } : c))),
+        committed: () => onChannelsChanged?.(),
+        fail: (message) => toast.push({ kind: 'error', message }),
     };
-    const callActionsNow: CallsListActions = {
-        start: (ch) => { if (canStartNewCall(ch)) onSpawnHuddleCall?.(ch); },
-        join: (_ch, c) => onJoinExistingHuddleCall?.(c.call_id, c.name),
-        toggleVoice: (ch) => {
-            if (canConnect(ch.channel_id)) onJoinVoiceChannel?.(ch);
-            else toast.push({ kind: 'error', message: i18n.tDynamic(VOICE_JOIN_DENIED_MESSAGE) });
-        },
-        explain: (message) => toast.push({ kind: 'error', message }),
-        callMenu: (at, ch, c) => callMenu.open(at, callItems(ch, c), callTitles[c.call_id] ?? c.name),
-        openPerson: (uid, pos) => onOpenProfile(uid, pos, { roleIds: [], roles: [], serverId: server.server_id }),
-        personMenu: (at, row, p) => {
-            // In the same call: the volume card (volume, mute for me, noise suppression, hide video / share, moderation).
-            // Otherwise the full member menu, as in the member list; the short call menu while the member is not loaded.
-            if (p.inMyCall && p.uid !== userId && p.roomName) {
-                window.dispatchEvent(new Event('close-all-popovers'));
-                setParticipantPopover({ uid: p.uid, displayName: p.name, roomName: p.roomName, pos: calcPopoverPos(row.getBoundingClientRect()) });
-                return;
-            }
-            const m = p.callId ? memberMap.get(p.uid) : undefined;
-            if (m) openMemberMenu(at, m, p.name);
-            else callParticipantMenu.open(at, buildCallParticipantMenu(p.uid, p.roomName, p.name), p.name);
-        },
-        channelMenuItems: (ch) => {
-            if (ch.kind === 'voice') {
-                const mine = activeVoiceChannelId === ch.channel_id;
-                return canConnect(ch.channel_id) ? [{ icon: mine ? <LogOut /> : <Volume2 />, label: mine ? i18n.t('Disconnect') : i18n.t('Join Voice'), onSelect: () => onJoinVoiceChannel?.(ch) }] : [];
-            }
-            const calls = huddleCalls[ch.channel_id] ?? [];
-            const mine = calls.find(c => c.call_id === activeHuddleCallId);
-            return [
-                ...(calls.length === 1 ? callItems(ch, calls[0]) : mine ? [{ icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }] : []),
-                ...(canStartNewCall(ch) ? [{ icon: <Radio />, label: i18n.t('Start a new call'), onSelect: () => onSpawnHuddleCall?.(ch) }]
-                    // Greyed out, not missing, so it reads as "not allowed here".
-                    : isJoinOnlyChannel(ch.channel_id) ? [{ icon: <Radio />, label: i18n.t('Start a new call (you don\'t have permission)'), onSelect: () => {}, disabled: true }] : []),
-            ];
-        },
-        personDragStart: setMovingParticipant,
-        personDragEnd: (pt, overId) => {
-            setMovingParticipant(null);
-            const dest = overId ? parseMoveDropTarget(overId, pt.callId) : null;
-            if (!dest) return;
-            // Your OWN row is just a quick way to switch calls: the ordinary join, so the "switch calls?" question and the
-            // leave / start bookkeeping are the same as for a click.
-            if (pt.userId === userId) {
-                if (dest.kind === 'call') {
-                    const target = Object.values(huddleCalls).flat().find(c => c.call_id === dest.callId);
-                    onJoinExistingHuddleCall?.(dest.callId, target?.name ?? 'Call');
-                } else {
-                    const ch = allChannels.find(c => c.channel_id === dest.huddleId);
-                    if (ch && canStartCalls(ch.channel_id)) onSpawnHuddleCall?.(ch);
-                }
-                return;
-            }
-            if (!canMoveMembers) return;
-            // Somebody else onto an EMPTY call channel starts a call there in our name: refused without START_CALLS.
-            if (dest.kind === 'huddle' && !canStartCalls(dest.huddleId)) return;
-            void commitMove(pt.userId, dest);
-        },
+
+    // ── Per-huddle category delete ──────────────────────────────────────────
+    const deleteCategoryApi = async (cat: CategoryInfo) => {
+        if (!token) return;
+        await axios.delete(apiUrl`/servers/${server.server_id}/categories/${cat.category_id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        onChannelsChanged?.();
     };
-    // The rows get ONE actions object for the life of the list (they are memoised on it); each function runs the newest closure.
-    const callActionsRef = useRef(callActionsNow);
-    useEffect(() => { callActionsRef.current = callActionsNow; });
-    const [callActions] = useState<CallsListActions>(() => ({
-        start: (...a) => callActionsRef.current.start(...a),
-        join: (...a) => callActionsRef.current.join(...a),
-        toggleVoice: (...a) => callActionsRef.current.toggleVoice(...a),
-        explain: (...a) => callActionsRef.current.explain(...a),
-        callMenu: (...a) => callActionsRef.current.callMenu(...a),
-        openPerson: (...a) => callActionsRef.current.openPerson(...a),
-        personMenu: (...a) => callActionsRef.current.personMenu(...a),
-        channelMenuItems: (...a) => callActionsRef.current.channelMenuItems(...a),
-        personDragStart: (...a) => callActionsRef.current.personDragStart(...a),
-        personDragEnd: (...a) => callActionsRef.current.personDragEnd(...a),
-    }));
+
+    /** The category AND everything in it - one server transaction, never a
+     *  channel-by-channel loop. A refusal deletes nothing; show its message. */
+    const deleteCategoryWithContentsApi = async (cat: CategoryInfo, contents: CategoryContents) => {
+        if (!token) return;
+        try {
+            await axios.post(
+                apiUrl`/servers/${server.server_id}/categories/${cat.category_id}/delete-with-contents`,
+                expectedCounts(contents),
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+        } catch (e) {
+            console.error('[ServerContextPanel] delete category with contents:', e);
+            const msg = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : i18n.t('Couldn\'t delete ‘{catName}’.', { catName: cat.name }) });
+        }
+        onChannelsChanged?.();
+    };
+
+    /** Open the two-choice delete for a category drawn here (menu + edit dialog). Counts everything in it, not only its calls. */
+    const requestDeleteCategory = (cat: CategoryInfo) => {
+        setCategoryDelete({
+            cat,
+            parent: callsList.groups.find(g => g.container === cat.category_id)?.parent?.name ?? null,
+            contents: categoryContents(cat.category_id, {
+                categories: callsList.rows.categories, channels: callsList.rows.channels, dividers: callsList.rows.dividers,
+            }),
+        });
+    };
+
+    /** The heading's menu. A text category with a call in it (`guest`) belongs to the channel list: here it gets calls, not dividers or deletion. */
+    const buildCatMenu = (g: CallsGroup, cat: CategoryInfo) => [
+        ...buildMuteItems(mute, cat.category_id, 'Category'),
+        ...(canManage ? [
+            {
+                icon: <Plus />, label: i18n.t('Create Calls channel here'),
+                onSelect: () => setCreateHuddleSettings({ defaultCategoryId: cat.category_id }),
+            },
+            ...(g.guest ? [] : [{
+                icon: <Minus />, label: i18n.t('Add Divider Here'),
+                onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }),
+            }]),
+            { divider: true as const },
+            {
+                icon: <Pencil />, label: g.parent ? i18n.t('Edit Sub-category') : i18n.t('Edit Category'),
+                onSelect: () => setCategoryDialog({ mode: 'edit', category: cat }),
+            },
+            // Two choices (CategoryDeleteDialog). The old confirm here said
+            // every Calls channel inside would be deleted - the plain delete
+            // never did that; it moves them out of the category.
+            ...(g.guest ? [] : [{
+                icon: <Trash2 />, label: g.parent ? i18n.t('Delete Sub-category') : i18n.t('Delete Category'), danger: true as const,
+                onSelect: () => requestDeleteCategory(cat),
+            }]),
+        ] : []),
+    ];
+
+    // ── Dynamic call display name ────────────────────────────────────────────
+    // The game being played can take over a call's TITLE (never its stored
+    // name — nothing is sent to the server for it): when at least half the
+    // participants play the same game, the most-played one (ties: first
+    // found). Whether that happens, and how, is the Calls channel's "Call
+    // names" setting — replace the name (default), show it after the name,
+    // or never (incl. "Never change call names"). Rule + setting live in
+    // @cipherline/shared/call-naming.ts; see utils/callNaming.ts.
+    //
+    // Reactively recalculates whenever friendStatuses / myCurrentGame change
+    // so the card title updates live as people start/stop games or join/leave.
+    const computeCallDisplayName = React.useCallback(
+        (participantIds: string[], defaultName: string, setting: CallNamingSettings): string =>
+            liveCallTitle(defaultName, participantIds, setting, uid => (uid === userId
+                ? myCurrentGame
+                : realGame(friendStatuses[uid]))),
+        [userId, myCurrentGame, friendStatuses],
+    );
+
+    // Helper: render a HuddleButton + its call cards.
+    const renderHuddle = (h: ChannelInfo) => {
+        const calls = huddleCalls[h.channel_id] ?? [];
+        // Preserve spawn order — oldest first (stable arrival order from server).
+        const sortedCalls = [...calls].sort(
+            (a, b) => new Date(a.spawned_at).getTime() - new Date(b.spawned_at).getTime()
+        );
+        // Voice bots are listed apart from people; the line counts them too, like the call itself does.
+        const aggregateParticipants = calls.reduce((sum, c) => sum + c.participants.length + (c.bots?.length ?? 0), 0);
+        const expanded = huddleExpanded[h.channel_id] ?? (calls.length > 0);
+        const isActiveForMe = calls.some(c => c.call_id === activeHuddleCallId);
+        // Gate on both cooldown (rate-limit) AND channel CONNECT permission.
+        const hCanJoin = canConnect(h.channel_id);
+        // Mirrors HuddlesService.spawnCall's server-enforced cap ("This Calls
+        // channel has reached its call limit of N") — `calls` is the same
+        // live, event-driven `huddleCalls` state the row already renders
+        // "X/Y calls" from, so this needs no extra fetch or poll. UX mirror
+        // only: the server remains the authority and still refuses the spawn
+        // independently.
+        const hAtCallLimit = isHuddleAtCallLimit(calls.length, h.max_calls);
+        // Same gate the "+" button applies via `canConnect` (passed to
+        // HuddleButton below) — the right-click "Start a new call" item used
+        // to skip the cooldown check, so it stayed clickable while the "+"
+        // button was disabled for it.
+        // START_CALLS: may start a NEW call here. Joining the running calls
+        // listed under the row needs only hCanJoin — a join-only member gets
+        // a disabled "+" with a tooltip instead (HuddleButton `canStart`).
+        const hCanStart = canStartCalls(h.channel_id);
+        const hJoinOnly = isJoinOnlyChannel(h.channel_id);
+        const canStartNewCall = callCooldownSecs === 0 && hCanJoin && hCanStart && !hAtCallLimit;
+        // This channel's "Call names" setting — game titles + who may rename.
+        const hNaming = callNamingOf(h);
+        return (
+            // Dropping onto a Calls channel that has no live call spawns one
+            // and puts them in it. Only eligible while empty — once there are
+            // calls, the per-call drop zones own the gesture, and a second
+            // overlapping target would make the hit-testing ambiguous.
+            <MoveDropZone
+                id={`${HUDDLE_DROP_PREFIX}${h.channel_id}`}
+                eligible={!!movingParticipant && calls.length === 0 && hCanStart}
+            >
+            <HuddleButton
+                key={h.channel_id}
+                name={h.name}
+                muted={mute.isMuted(h.channel_id) || mute.isMuted(h.parent_category_id) || mute.isMuted(server.server_id)}
+                iconName={h.icon_name ?? null}
+                iconEmoji={h.icon_emoji ?? null}
+                activeParticipantCount={aggregateParticipants}
+                activeCallCount={calls.length}
+                maxCalls={h.max_calls}
+                canConnect={callCooldownSecs === 0 && hCanJoin}
+                canStart={hCanStart}
+                atCallLimit={hAtCallLimit}
+                cooldownSecs={callCooldownSecs > 0 ? callCooldownSecs : undefined}
+                isActiveForMe={isActiveForMe}
+                // Only my own active call's row may show a padlock/spinner —
+                // this device has no way to know another live call's key
+                // state (see the Props comment on myCallEncryptionState).
+                encryptionState={isActiveForMe ? myCallEncryptionState : null}
+                expanded={expanded}
+                onToggleExpanded={() => setHuddleExpanded(prev => ({ ...prev, [h.channel_id]: !expanded }))}
+                onSpawn={() => { if (canStartNewCall) onSpawnHuddleCall?.(h); }}
+                onContextMenu={(e) => huddleMenu.open(e, [
+                    ...buildMuteItems(mute, h.channel_id, 'Channel'),
+                    ...(canStartNewCall ? [{
+                        icon: <Radio />, label: i18n.t('Start a new call'),
+                        onSelect: () => onSpawnHuddleCall?.(h),
+                    }] : []),
+                    // Join-only: show the action greyed out rather than
+                    // silently missing, so it reads as "not allowed here".
+                    ...(!canStartNewCall && hJoinOnly ? [{
+                        icon: <Radio />, label: i18n.t('Start a new call (you don\'t have permission)'),
+                        onSelect: () => {}, disabled: true,
+                    }] : []),
+                    ...((canStartNewCall || hJoinOnly) && canManage ? [{ divider: true as const }] : []),
+                    ...(canManage ? [
+                        {
+                            icon: <Pencil />, label: i18n.t('Edit Calls channel'),
+                            onSelect: () => setHuddleSettings(h),
+                        },
+                        {
+                            icon: <Trash2 />, label: i18n.t('Delete Calls channel'), danger: true as const,
+                            onSelect: () => setPendingConfirm({
+                                title: i18n.t('Delete "{hName}"?', { hName: h.name }),
+                                message: i18n.t('This channel will be permanently removed.'),
+                                confirmLabel: i18n.t('Delete'),
+                                onConfirm: () => { void deleteHuddleApi(h); },
+                            }),
+                        },
+                        { divider: true as const },
+                    ] : []),
+                    {
+                        icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
+                        onSelect: () => writeToClipboard(h.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
+                    },
+                ], h.name)}
+            >
+                <AnimatePresence initial={false} mode="popLayout">
+                {sortedCalls.map(c => {
+                    const isMine = activeHuddleCallId === c.call_id;
+                    // Match the API contract (`huddles.service.ts → renameCall`):
+                    // the spawner may rename their own call and MANAGE_CHANNELS
+                    // (or ADMINISTRATOR via canManage) any — narrowed by the
+                    // channel's "Call names" setting (locked: nobody; starters
+                    // off: managers only). UX mirror; the server decides.
+                    const startedByMe = c.spawner_user_id === userId;
+                    const canRename = canRenameHuddleCall(hNaming, { isStarter: startedByMe, canManageChannels: canManage });
+                    // People, then speaking bots: a bot is listed like anyone else.
+                    const rosterIds = [...c.participants, ...(c.bots ?? [])];
+                    const participantsLite = rosterIds.map(uid => {
+                        const m = memberMap.get(uid);
+                        return {
+                            user_id: uid,
+                            nickname: m?.nickname ?? null,
+                            username: m?.username,
+                            avatar_url: m?.avatar_url ?? null,
+                        };
+                    });
+                    // "End call when the starter leaves" is a CHANNEL setting (Calls channel
+                    // settings -> Call behavior). Here it is only a quiet line on the card for
+                    // everyone who can see the call; the server decides when a call ends.
+                    const creatorMember = memberMap.get(c.spawner_user_id);
+                    const endsNote = endsWhenNotice(c, h, userId, creatorMember?.nickname || creatorMember?.username);
+                    return (
+                        <motion.div
+                            // render_key: a call this client started is drawn
+                            // client-side from the click (utils/joinView.ts) and
+                            // keeps that card's key once it is the server's call,
+                            // so it never remounts / re-animates at the hand-over.
+                            key={c.render_key ?? c.call_id}
+                            className={landedCallId === c.call_id ? 'cl-move-landed rounded-xl' : undefined}
+                            initial={{ opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0, transition: CALL_CARD_ENTER }}
+                            exit={{ opacity: 0, y: -6, transition: CALL_CARD_EXIT }}
+                        >
+                        <MoveDropZone
+                            id={`${CALL_DROP_PREFIX}${c.call_id}`}
+                            eligible={!!movingParticipant && movingParticipant.callId !== c.call_id}
+                        >
+                            {/* When participants exist, pull HuddleCallCard *inside* the
+                                shared gray container so the call card's rounded-lg bottom
+                                corners show the container's bg instead of leaving transparent
+                                corner gaps between the call card and participant rows.
+                                When isMine, #call-sidebar-root in pane4El is CSS-hidden so
+                                participants don't appear at the top of the panel; the live
+                                audio/video engine keeps running inside the hidden
+                                SidebarConference — only the visual list moves here. */}
+                            {c.participants.length > 0 ? (
+                                <div className={isMine ? '' : 'rounded-t-lg rounded-b-xl overflow-hidden bg-white/[0.04] border-x border-b border-white/[0.07]'}>
+                                    <HuddleCallCard
+                                        callId={c.call_id}
+                                        name={computeCallDisplayName(c.participants, c.name, hNaming)}
+                                        participants={participantsLite}
+                                        seatsTaken={c.participants.length}
+                                        isMine={isMine}
+                                        canRename={canRename}
+                                        startedByMe={startedByMe}
+                                        endsNote={endsNote}
+                                        canConnect={callCooldownSecs === 0 && hCanJoin}
+                                        token={token}
+                                        spawnedAt={c.spawned_at}
+                                        memberLimit={h.member_limit}
+                                        onJoin={() => onJoinExistingHuddleCall?.(c.call_id, c.name)}
+                                        onLeave={() => onLeaveHuddleCall?.()}
+                                        onContextMenu={(e) => huddleMenu.open(e, [
+                                            isMine
+                                                ? { icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }
+                                                : { icon: <PhoneCall />, label: i18n.t('Join call'), onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
+                                            ...(canRename ? [{
+                                                icon: <Edit3 />, label: i18n.t('Rename'),
+                                                onSelect: () => { setRenameDraft(c.name); setRenameCall({ callId: c.call_id, name: c.name }); },
+                                            }] : []),
+                                            { icon: <LinkIcon />, label: i18n.t('Copy Call ID'), onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
+                                        ], c.name)}
+                                    />
+                                    <div className="flex flex-col w-full">
+                                        {/* Join / leave animate per person (components/call/presenceMotion):
+                                            a mid-call join grows in like the card did on the first join,
+                                            a leave collapses out as a short ghost. The card itself still
+                                            owns first-join / last-leave (AnimatePresence above). */}
+                                        <PresenceRoster
+                                            ids={rosterIds}
+                                            rowClassName="w-full cl-memberrow"
+                                            renderRow={(uid) => {
+                                            const m = memberMap.get(uid);
+                                            const displayName = m?.nickname || m?.username || 'Unknown User';
+                                            const isMe = uid === userId;
+                                            // (The second half covers the short leave animation, after the id has gone.)
+                                            const isBot = (c.bots?.includes(uid) ?? false) || (!c.participants.includes(uid) && !!serverBots?.has(uid.toLowerCase()));
+                                            // A bot speaks in the call under its own connection, not its user id.
+                                            const mediaId = isBot ? botVoiceIdentity(uid) : uid;
+                                            const roleColor = memberRoleColors[uid] ?? null;
+                                            const callSecondary = memberRoleDecor[uid]?.secondary;
+                                            const callNs = callSecondary ? roleNameStyle(roleColor, callSecondary, 'rgb(var(--cl-bright-rgb) / 0.8)') : null;
+                                            return (
+                                                <DraggableParticipant
+                                                    key={uid}
+                                                    callId={c.call_id}
+                                                    userId={uid}
+                                                    // You can always drag yourself (it's just a quick
+                                                    // way to switch calls); dragging anyone else needs
+                                                    // MANAGE_CALL_MEMBERS.
+                                                    disabled={isBot || (!canMoveMembers && !isMe)}
+                                                    name={isMe ? i18n.t('{displayName} (you)', { displayName }) : displayName}
+                                                    onOpen={(at) => { if (!isBot) onOpenProfile(uid, at, { roleIds: [], roles: [], serverId: server.server_id }); }}
+                                                >
+                                                <HoverPlayRow
+                                                    className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/[0.04] transition-colors w-full cursor-pointer relative isolate"
+                                                    onClick={(e) => { if (!isBot) onOpenProfile(uid, { x: e.clientX, y: e.clientY }, { roleIds: [], roles: [], serverId: server.server_id }); }}
+                                                    onContextMenu={(e) => {
+                                                        e.preventDefault();
+                                                        // MUST stop propagation here — the participant row is a
+                                                        // descendant of HuddleButton's DOM, which has its own
+                                                        // onContextMenu that calls huddleMenu.open() and dispatches
+                                                        // 'close-all-popovers'. Without stopPropagation the
+                                                        // contextmenu event bubbles up to HuddleButton, which
+                                                        // immediately closes the participant popover we just opened.
+                                                        e.stopPropagation();
+                                                        if (isBot && activeHuddleCallId === c.call_id) {
+                                                            window.dispatchEvent(new Event('close-all-popovers'));
+                                                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                                            setBotRowPopover({ uid, displayName, callId: c.call_id, pos: calcPopoverPos(rect) });
+                                                            return;
+                                                        }
+                                                        // In the same huddle call → open the rich PopoverMenu
+                                                        // (volume, mute, NS, hide video/SS, view profile, server
+                                                        // moderation block). Outside the call → fall back to the
+                                                        // compact ContextMenu (no local controls would do anything).
+                                                        if (activeHuddleCallId === c.call_id && uid !== userId) {
+                                                            window.dispatchEvent(new Event('close-all-popovers'));
+                                                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                                            setParticipantPopover({
+                                                                uid,
+                                                                displayName,
+                                                                roomName: c.call_id,
+                                                                pos: calcPopoverPos(rect),
+                                                            });
+                                                        } else {
+                                                            // Not in the call — show the full member menu (same as
+                                                            // right-clicking their row in the members list) so all
+                                                            // moderation, friend, and role actions are accessible.
+                                                            // Fall back to the compact call menu only if the member
+                                                            // record hasn't loaded yet.
+                                                            if (m) {
+                                                                openMemberMenu(e, m, displayName);
+                                                            } else {
+                                                                callParticipantMenu.open(
+                                                                    e,
+                                                                    buildCallParticipantMenu(uid, c.call_id, displayName),
+                                                                    displayName,
+                                                                );
+                                                            }
+                                                        }
+                                                    }}
+                                                >
+                                                    {(playing) => (<>
+                                                    {/* Speaking ring subscribes per identity (SpeakingRing) so a
+                                                        speaking flip doesn't re-render this whole panel. */}
+                                                    <SpeakingRing
+                                                        uid={mediaId}
+                                                        className="w-8 h-8 rounded-full overflow-hidden bg-cl-surface flex items-center justify-center shrink-0"
+                                                        glow={6}
+                                                        glowAlpha={0.5}
+                                                        idleClassName="ring-1 ring-white/10"
+                                                    >
+                                                        {(speaking) => (
+                                                            <EncryptedAvatar
+                                                                attachmentId={m?.avatar_url ?? null}
+                                                                userId={uid}
+                                                                token={token}
+                                                                fallbackSize={13}
+                                                                bypassFriendGate
+                                                                playing={playing}
+                                                                speaking={speaking}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        )}
+                                                    </SpeakingRing>
+                                                    <span
+                                                        className={`flex-1 text-[13px] truncate ${callNs?.className ?? ''}`}
+                                                        style={callNs ? callNs.style : { color: readableNameColor(roleColor) ?? 'rgb(var(--cl-bright-rgb) / 0.8)' }}
+                                                    >
+                                                        {(isMe ? i18n.t('{displayName} (you)', { displayName }) : i18n.t('{displayName}', { displayName }))}
+                                                    </span>
+                                                    {isBot && <span className="shrink-0 inline-flex"><AppTag kind="app" verified={serverBots?.get(uid.toLowerCase())?.verified} /></span>}
+                                                    {isBot && <BotRowMutedMark botUserId={uid} />}
+                                                    <AnnotationGrantBadge identity={uid} size={12} />
+                                                    {activeHuddleCallId === c.call_id && !isBot && <TooFarRowMark identity={uid} />}
+                                                    {/* Ping + signal bars — local user only */}
+                                                    {isMe && <PingReadout stats={callTelemetry?.callStats} />}
+                                                    {/* Camera / screen-share (+ in-call mute/deafen/moderation)
+                                                        badges. In this call → live LiveKit state; not in it →
+                                                        server presence (call:media_state), so people outside the
+                                                        call see the same icons. See ParticipantStatusIcons. */}
+                                                    <ParticipantStatusIcons
+                                                        userId={uid}
+                                                        inThisCall={activeHuddleCallId === c.call_id}
+                                                        mediaKey={huddleCallMediaKey(c.call_id)}
+                                                        track={participantTrackStates[uid]}
+                                                        meta={participantMetadata[uid]}
+                                                        localMuted={callCtx?.localMutedIds.has(uid) ?? false}
+                                                        videoHidden={callCtx?.hiddenVideoIds.has(uid) ?? false}
+                                                        screenHidden={callCtx?.hiddenScreenShareIds.has(uid) ?? false}
+                                                        iconClass="w-3.5 h-3.5"
+                                                        serverId={server.server_id}
+                                                    />
+                                                    </>)}
+                                                </HoverPlayRow>
+                                                </DraggableParticipant>
+                                            );
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            ) : (
+                                <HuddleCallCard
+                                    callId={c.call_id}
+                                    name={computeCallDisplayName(c.participants, c.name, hNaming)}
+                                    participants={participantsLite}
+                                    isMine={isMine}
+                                    canRename={canRename}
+                                    startedByMe={startedByMe}
+                                    endsNote={endsNote}
+                                    canConnect={callCooldownSecs === 0 && hCanJoin}
+                                    token={token}
+                                    spawnedAt={c.spawned_at}
+                                    memberLimit={h.member_limit}
+                                    onJoin={() => onJoinExistingHuddleCall?.(c.call_id, c.name)}
+                                    onLeave={() => onLeaveHuddleCall?.()}
+                                    onContextMenu={(e) => huddleMenu.open(e, [
+                                        isMine
+                                            ? { icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }
+                                            : { icon: <PhoneCall />, label: i18n.t('Join call'), onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
+                                        ...(canRename ? [{
+                                            icon: <Edit3 />, label: i18n.t('Rename'),
+                                            onSelect: () => { setRenameDraft(c.name); setRenameCall({ callId: c.call_id, name: c.name }); },
+                                        }] : []),
+                                        { icon: <LinkIcon />, label: i18n.t('Copy Call ID'), onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
+                                    ], c.name)}
+                                />
+                            )}
+                        </MoveDropZone>
+                        </motion.div>
+                    );
+                })}
+                </AnimatePresence>
+            </HuddleButton>
+            </MoveDropZone>
+        );
+    };
+
+    const callsHeadKeys = drawnGroups.flatMap(g => (g.container ? [`${CALLS_CATEGORY_PREFIX}${g.container}`] : []));
+
+    /** The calls and dividers of one group, draggable. */
+    const renderCallsRows = (items: TreeLeaf[]) => {
+        const keys = items.map(callsLeafKey);
+        return (
+            <SortableContext items={keys} strategy={verticalListSortingStrategy}>
+                {items.map((leaf, i) => {
+                    const key = keys[i];
+                    const line = callsList.dropLine(key, keys);
+                    return leaf.kind === 'divider' ? (
+                        <SortableCallsDivider
+                            key={key}
+                            id={leaf.id}
+                            disabled={!canManage || leaf.id.startsWith('pending:')}
+                            isDragging={callsList.activeId === key}
+                            dropLine={line && <HuddleDropIndicator position={line} />}
+                        >
+                            {renderCallsDivider(leaf.divider)}
+                        </SortableCallsDivider>
+                    ) : (
+                        <SortableHuddleItem key={key} huddle={leaf.channel} disabled={!canManage} isDragging={callsList.activeId === key} dropLine={line}>
+                            {renderHuddle(leaf.channel)}
+                        </SortableHuddleItem>
+                    );
+                })}
+            </SortableContext>
+        );
+    };
+
+    /** A category (or sub-category) that holds calls: its heading and the calls under it. */
+    const renderCallsCategory = (g: CallsGroup, cat: CategoryInfo) => {
+        const collapsed = !!collapsedCats[cat.category_id];
+        const toggle = () => setCollapsedCats(prev => ({ ...prev, [cat.category_id]: !prev[cat.category_id] }));
+        const menu = buildCatMenu(g, cat);
+        const key = `${CALLS_CATEGORY_PREFIX}${cat.category_id}`;
+        // Text categories and sub-categories have their place in the channel list; only a Calls category is moved here.
+        const movable = canManage && cat.kind === 'huddle' && !g.parent;
+        const named = g.parent ? { ...cat, name: `${g.parent.name} / ${cat.name}` } : cat;
+        // Folded, it still shows the call you are in.
+        const shown = collapsed ? g.items.filter(l => l.kind === 'channel' && (huddleCalls[l.id] ?? []).some(c => c.call_id === activeHuddleCallId)) : g.items;
+        return (
+            <SortableHuddleCatSection
+                key={g.key}
+                catId={cat.category_id}
+                disabled={!movable}
+                isDragging={callsList.activeId === key}
+                dropLine={callsList.dropLine(key, callsHeadKeys)}
+            >
+                {(setHeaderRef, headerDragProps) => (
+                    <div>
+                        {/* Entire header row is the drag activator */}
+                        <div
+                            ref={movable ? setHeaderRef : undefined}
+                            {...(movable ? headerDragProps : {})}
+                            role="button"
+                            tabIndex={0}
+                            aria-expanded={!collapsed}
+                            aria-label={(categoryDividerLook(cat) ? i18n.t('{catName}, divider category', { catName: named.name }) : i18n.t('{catName}, category', { catName: named.name }))}
+                            className={`group flex items-center gap-1.5 mb-1.5 px-1 w-full ${canManage ? 'min-h-[22px]' : ''} rounded outline-none focus-visible:ring-1 focus-visible:ring-cl-lume/60 hover:bg-transparent transition-colors ${movable ? 'cursor-grab active:cursor-grabbing select-none touch-none' : 'cursor-pointer'}`}
+                            onClick={toggle}
+                            onKeyDown={(e) => {
+                                // Keys on the header's own buttons belong to them.
+                                if (e.target !== e.currentTarget) return;
+                                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+                            }}
+                            onContextMenu={(e) => {
+                                e.stopPropagation();
+                                if (menu.length > 0) catMenu.open(e, menu, named.name);
+                            }}
+                        >
+                            {/* Same heading as the text list: the bold top-level
+                                label, or the divider of a divider category. */}
+                            <CategoryHeading
+                                category={named}
+                                collapsed={collapsed}
+                                iconSize={15}
+                                fallbackIcon={<Radio size={15} className="text-cl-muted group-hover:text-cl-text transition-colors shrink-0" />}
+                                muted={mute.isMuted(cat.category_id)}
+                            />
+                            {canManage && (
+                                <div className={`${CATEGORY_HEADER_ACTIONS_CLASS} items-center gap-0.5 shrink-0`}>
+                                    <FlatIconBtn
+                                        title={i18n.t('Add to this category')}
+                                        aria-label={i18n.t('Add to this category')}
+                                        aria-haspopup="menu"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            const r = e.currentTarget.getBoundingClientRect();
+                                            catMenu.open({ clientX: r.left, clientY: r.bottom + 2 }, [
+                                                { icon: <Plus />, label: i18n.t('Create Calls Channel'), onSelect: () => setCreateHuddleSettings({ defaultCategoryId: cat.category_id }) },
+                                                ...(g.guest ? [] : [{ icon: <Minus />, label: i18n.t('Add Divider'), onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }) }]),
+                                            ], named.name);
+                                        }}
+                                    >
+                                        <Plus />
+                                    </FlatIconBtn>
+                                    <FlatIconBtn
+                                        title={i18n.t('Category options')}
+                                        aria-label={i18n.t('Category options')}
+                                        onClick={(e) => { e.stopPropagation(); if (menu.length > 0) catMenu.open(e, menu, named.name); }}
+                                    >
+                                        <MoreVertical />
+                                    </FlatIconBtn>
+                                </div>
+                            )}
+                        </div>
+                        {(!collapsed || shown.length > 0) && (
+                            <div className="space-y-1.5">
+                                {collapsed ? shown.map(l => (l.kind === 'channel' ? <React.Fragment key={l.key}>{renderHuddle(l.channel)}</React.Fragment> : null)) : renderCallsRows(shown)}
+                                {!collapsed && shown.length === 0 && (
+                                    <p className="text-[11px] text-cl-faint px-1 py-1">{canManage ? i18n.t('No calls yet. Click + to add one.') : i18n.t('No calls yet.')}</p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </SortableHuddleCatSection>
+        );
+    };
 
     // ── Render ───────────────────────────────────────────────────────────────
-    // Menus and dialogs, the same for both sections. All of them portal to document.body.
-    const dialogs = (
-        <>
-            {/* Rename-call dialog — kit modal, not the old native window.prompt. */}
-            <RenameCallDialog
-                open={!!renameCall}
-                draft={renameDraft}
-                onDraftChange={v => { setRenameDraft(v); setRenameServerError(null); }}
-                onSubmit={commitRenameCall}
-                onClose={() => { setRenameCall(null); setRenameServerError(null); }}
-                error={renameServerError}
-            />
-
-            {/* Nickname change dialog — kit modal; raised above the profile modal it opens from. */}
-            <NicknameDialog
-                open={!!nicknameDialog}
-                isSelf={nicknameDialog?.userId === userId}
-                displayName={nicknameDialog?.displayName ?? ''}
-                value={nicknameInput}
-                onChange={setNicknameInput}
-                error={nicknameError}
-                saving={nicknameSaving}
-                onSubmit={() => { if (nicknameDialog) void saveNickname(nicknameDialog.userId, nicknameInput); }}
-                onClose={() => setNicknameDialog(null)}
-                overlayStyle={{ zIndex: 10020 }}
-            />
-
-            {memberAction && (
-                <ModerateMemberDialog
-                    action={memberAction.action}
-                    serverId={server.server_id}
-                    serverName={server.name}
-                    memberId={memberAction.userId}
-                    memberName={memberAction.displayName}
-                    avatarUrl={memberAction.avatarUrl}
-                    token={token}
-                    myPermissions={myPermissions}
-                    isOwner={server.owner_user_id === userId}
-                    onDone={(r) => {
-                        loadMembers();
-                        // Moment after a successful ban: your first ever (ledger: once). The fact only, never who.
-                        if (r.action === 'ban') requestMoment('first-ban');
-                    }}
-                    onOpenHistory={onOpenModHistory}
-                    onClose={() => setMemberAction(null)}
-                />
-            )}
-            {/* Styled confirmation (disconnect somebody) instead of window.confirm(). */}
-            {pendingConfirm && (
-                <ConfirmDialog
-                    {...pendingConfirm}
-                    onConfirm={() => { pendingConfirm.onConfirm(); setPendingConfirm(null); }}
-                    onCancel={() => setPendingConfirm(null)}
-                />
-            )}
-
-            {/* Context menus — all portal to document.body, never clipped by
-                panel overflow or stacking contexts. */}
-            {memberMenu.menu}
-            {callMenu.menu}
-            {callParticipantMenu.menu}
-            {/* Rich call-participant popover — opened from the right-click handler
-                on huddle/voice rows when the local user is in the same call as
-                the target. Wraps PopoverMenu with the local-control state pulled
-                from CallContext + per-uid persistent hooks. */}
-            {participantPopover && (
-                <HuddleParticipantPopover
-                    uid={participantPopover.uid}
-                    displayName={participantPopover.displayName}
-                    roomName={participantPopover.roomName}
-                    pos={participantPopover.pos}
-                    canServerMute={canServerMute}
-                    selfUserId={userId ?? ''}
-                    onClose={() => setParticipantPopover(null)}
-                    onOpenProfile={onOpenProfile}
-                    serverId={server.server_id}
-                    onServerMuteAction={serverMuteCallParticipant}
-                />
-            )}
-            {/* 9.5.f: a bot's card (status line, bio, report) from the member list. */}
-            {botCard && (
-                <AppProfilePopover
-                    appId={botCard.bot.appId}
-                    name={botCard.bot.name}
-                    verified={botCard.bot.verified}
-                    icon={botCard.bot.icon}
-                    status={botCard.bot.status}
-                    description={botCard.bot.bio}
-                    botUserId={botCard.bot.botUserId}
-                    anchor={botCard.anchor}
-                    onClose={() => setBotCard(null)}
-                />
-            )}
-        </>
-    );
-
-    if (isCallsHost) {
-        return (
-            <CallsDataContext.Provider value={callsData}>
-                <CallsActionsContext.Provider value={callActions}>
-                    <CallsCooldownContext.Provider value={callCooldownSecs}>
-                        <CallsSummaryContext.Provider value={callSummaries}>
-                            <CallsLiveContext.Provider value={callsLive}>
-                                {children}
-                                <TelemetryInto target={participantMetaRef} />
-                                {dialogs}
-                            </CallsLiveContext.Provider>
-                        </CallsSummaryContext.Provider>
-                    </CallsCooldownContext.Provider>
-                </CallsActionsContext.Provider>
-            </CallsDataContext.Provider>
-        );
-    }
-
-    // The panel itself: search, pinned messages, members. The call's own surfaces (#call-sidebar-root, #call-video-root,
-    // #call-controlbar-root) belong to Dashboard, so they outlive this panel.
+    //
+    // The panel shows the channel header, voice-channel rows (with participants),
+    // huddle sections, and the member list.
+    //
+    // #call-sidebar-root, #call-video-root, and #call-controlbar-root are all owned
+    // by Dashboard's pane4El so they survive navigation away from this panel without
+    // remounting the LiveKit component tree. The isMine branch above renders nothing
+    // in place of the old inline portal target — SidebarConference's participant rows
+    // always appear in pane4El now.
     return (
         <div className="flex flex-col">
 
             {/* Search bar — always first so it stays above the pinned panel
                 regardless of call state or panel visibility. Text-channel mode
                 only; voice/huddle channels have no message history to search. */}
-            {showSearch && (
+            {showMembersPart && showSearch && (!aboveChat || showPinnedPanel) && (
                 /* 8px gutter on ALL FOUR sides — same rhythm as the DM panel, whose
                    search row is `px-2 py-2`, so the field lands in the same place in
                    both panels. This was `pt-3 pb-2`: 12px above against 8px below,
@@ -1630,7 +2448,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 AnimatePresence drives the open/close height animation so the
                 content below smoothly makes room rather than snapping. */}
             <AnimatePresence>
-            {showPinnedPanel && (
+            {showMembersPart && showPinnedPanel && (
                 <motion.div
                     key="pinned-panel"
                     initial={{ height: 0, opacity: 0 }}
@@ -1659,8 +2477,320 @@ export const ServerContextPanel: React.FC<Props> = ({
             )}
             </AnimatePresence>
 
-            <div className={`px-2 pb-3 space-y-4 ${showSearch ? 'pt-1' : 'pt-3'}`}>
+            {/* Scrollable content — right-click blank area → create huddle / category.
+                Always rendered so call video, voice/huddle rows, and the member list
+                remain visible regardless of pinned panel state. */}
+            <div
+                className={section === 'calls'
+                    // Inside the channel list, which has its own px-2 gutter.
+                    ? 'pt-4 pb-2'
+                    : `px-2 pb-3 space-y-4 ${showSearch && !aboveChat ? 'pt-1' : 'pt-3'}`}
+                data-testid={section === 'calls' ? 'server-calls-block' : undefined}
+                data-above-chat={aboveChat ? '' : undefined}
+                onContextMenu={(e) => {
+                    if (!showCallsPart) return;
+                    // Inside the channel list: never also open the list's own
+                    // "Create Channel" menu behind this one.
+                    e.stopPropagation();
+                    if (!canManage) return;
+                    // Huddles must always live under a category — create from the
+                    // category's + button or right-click menu. Blank-space only
+                    // offers creating a new Huddle Category.
+                    createMenu.open(e, [
+                        {
+                            icon: <Folder />, label: i18n.t('Create Calls Category'),
+                            onSelect: () => setCategoryDialog({ mode: 'create' }),
+                        },
+                        {
+                            icon: <Minus />, label: i18n.t('Add Divider'),
+                            onSelect: () => setDividerDialog({ mode: 'create', container: null }),
+                        },
+                    ]);
+                }}
+            >
 
+                {showCallsPart && (<div className={section === 'calls' ? 'space-y-3' : 'space-y-4'}>
+                {/* ── The Calls block header (channel list only) — the phone's one
+                    "Calls" block closing the list. Collapsed, it still shows the
+                    channel you are in (ServersView.swift callsCollapsed). ── */}
+                {section === 'calls' && !callsHeaderRepeats && (
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={!callsBlockCollapsed}
+                        aria-label={i18n.t('Calls, category')}
+                        data-testid="server-calls-header"
+                        className="group flex items-center gap-2 w-full px-2 py-px min-h-[18px] rounded cursor-pointer select-none transition-colors outline-none hover:bg-cl-raise/40 focus-visible:ring-1 focus-visible:ring-cl-lume/60"
+                        onClick={() => setCallsBlockCollapsed(v => !v)}
+                        onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCallsBlockCollapsed(v => !v); }
+                        }}
+                    >
+                        <span className="shrink-0 text-cl-faint group-hover:text-cl-text transition-colors w-4 h-4 flex items-center justify-center">
+                            {callsBlockCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+                        </span>
+                        <Volume2 size={13} className="shrink-0 text-cl-muted group-hover:text-cl-text transition-colors" />
+                        <span className={CATEGORY_LABEL_CLASS} style={CATEGORY_LABEL_STYLE}>{i18n.t('Calls')}</span>
+                    </div>
+                )}
+                {/* ── Huddles (Phase M) — DnD-sortable categories + huddles ─ */}
+                <DndContext
+                    sensors={huddleSensors}
+                    onDragStart={onHuddleDragStart}
+                    onDragOver={onHuddleDragOver}
+                    onDragEnd={onHuddleDragEnd}
+                    onDragCancel={onHuddleDragCancel}
+                >
+                    {callsBlockFolded ? (
+                        // Folded Calls block: only the Calls channel holding your call.
+                        myCallsChannel ? <div className="space-y-1.5">{renderHuddle(myCallsChannel)}</div> : null
+                    ) : (<>
+                    {leadCall && <div data-call-roster="">{renderHuddle(leadCall)}</div>}
+                    <SortableContext items={callsHeadKeys} strategy={verticalListSortingStrategy}>
+                        {drawnGroups.map(g => (g.category ? renderCallsCategory(g, g.category) : (
+                            // Under no category: loose calls and dividers.
+                            <div key={g.key} className="space-y-1.5">{renderCallsRows(g.items)}</div>
+                        )))}
+                    </SortableContext>
+
+                    {canManage && (
+                        <CallsTopDropzone
+                            dragActive={!!callsList.activeId?.startsWith(CALLS_DIVIDER_PREFIX)}
+                            overHere={callsList.overId === CALLS_TOP_END_ID}
+                        />
+                    )}
+                    </>)}
+
+                    <DragOverlay dropAnimation={null}>
+                        {callsList.activeId?.startsWith(CALLS_CHANNEL_PREFIX) && (() => {
+                            const h = localHuddles.find(x => callsChannelKey(x.channel_id) === callsList.activeId);
+                            return h ? (
+                                <div className="opacity-75 pointer-events-none shadow-2xl text-[13px] font-semibold text-cl-muted bg-cl-deep rounded-xl border border-white/[0.1] px-3 py-2">
+                                    {h.name}
+                                </div>
+                            ) : null;
+                        })()}
+                        {callsList.activeId?.startsWith(CALLS_DIVIDER_PREFIX) && (() => {
+                            const d = callsList.rows.dividers.find(x => callsDividerKey(x.divider_id) === callsList.activeId);
+                            return d ? (
+                                <div className="opacity-80 pointer-events-none shadow-2xl bg-cl-deep rounded-md border border-white/[0.1]">
+                                    <DividerHitArea divider={d} interactive={false} ariaLabel={dividerAriaLabel(d)} />
+                                </div>
+                            ) : null;
+                        })()}
+                        {callsList.activeId?.startsWith(CALLS_CATEGORY_PREFIX) && (() => {
+                            const cat = callsList.rows.categories.find(x => `${CALLS_CATEGORY_PREFIX}${x.category_id}` === callsList.activeId);
+                            return cat ? (
+                                <div className="opacity-75 pointer-events-none shadow-2xl text-[13px] font-semibold text-cl-muted bg-cl-deep rounded px-2 py-1">
+                                    {cat.name}
+                                </div>
+                            ) : null;
+                        })()}
+                        {movingParticipant && (() => {
+                            const m = memberMap.get(movingParticipant.userId);
+                            const moveSecondary = memberRoleDecor[movingParticipant.userId]?.secondary;
+                            const moveNs = moveSecondary ? roleNameStyle(memberRoleColors[movingParticipant.userId], moveSecondary, 'var(--cl-text)') : null;
+                            const name = m?.nickname || m?.username || 'Unknown User';
+                            return (
+                                <div className="cl-move-chip">
+                                    <div className="cl-move-chip-av">
+                                        <EncryptedAvatar
+                                            attachmentId={m?.avatar_url ?? null}
+                                            userId={movingParticipant.userId}
+                                            token={token}
+                                            fallbackSize={13}
+                                            bypassFriendGate
+                                            disableClickProfile
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
+                                    <span
+                                        className={`cl-move-chip-name ${moveNs?.className ?? ''}`}
+                                        style={moveNs ? moveNs.style : { color: readableNameColor(memberRoleColors[movingParticipant.userId]) ?? 'var(--cl-text)' }}
+                                    >
+                                        {name}
+                                    </span>
+                                </div>
+                            );
+                        })()}
+                    </DragOverlay>
+                </DndContext>
+
+                {/* ── Voice Channels ─────────────────────────────────────── */}
+                {shownVoiceChannels.length > 0 && (
+                    <div>
+                        <ClButton
+                            variant="ghost"
+                            fullWidth
+                            row
+                            onClick={() => setVoiceCollapsed(v => !v)}
+                            className="mb-1.5 group"
+                        >
+                            {voiceCollapsed
+                                ? <ChevronRight size={11} className="text-cl-faint group-hover:text-cl-muted transition-colors shrink-0" />
+                                : <ChevronDown size={11} className="text-cl-faint group-hover:text-cl-muted transition-colors shrink-0" />
+                            }
+                            <Volume2 size={11} className="text-cl-faint group-hover:text-cl-muted transition-colors shrink-0" />
+                            <h4 className="text-[11px] font-mono font-semibold uppercase tracking-widest text-cl-faint group-hover:text-cl-muted transition-colors">
+                                {i18n.t('Voice Channels')}</h4>
+                        </ClButton>
+                        {!voiceCollapsed && <div className="space-y-1">
+                            {shownVoiceChannels.map(vc => {
+                                const participants = voiceParticipants[vc.channel_id] ?? [];
+                                const isActive = participants.length > 0;
+                                const isMine = activeVoiceChannelId === vc.channel_id;
+                                // Gate join actions by CONNECT permission resolved per-channel.
+                                const vcCanJoin = canConnect(vc.channel_id);
+                                return (
+                                    /* Outer card — rounded-xl overflow-hidden is the ONLY
+                                       source of corner rounding. Every row inside is straight;
+                                       the clip handles the top-left/top-right/bottom-left/
+                                       bottom-right curves automatically regardless of how many
+                                       participants are in the channel. */
+                                    <div key={vc.channel_id} className="rounded-xl overflow-hidden" data-channel-id={vc.channel_id}>
+                                        {/* Channel name row */}
+                                        <div
+                                            className={`flex items-center gap-2 px-2 py-1.5 transition-colors group
+                                                ${vcCanJoin
+                                                    ? 'cursor-pointer hover:bg-white/[0.04]'
+                                                    : 'cursor-not-allowed opacity-40 select-none'
+                                                }
+                                                ${isMine ? 'bg-green-500/[0.08]' : isActive ? 'bg-green-500/[0.04]' : ''}
+                                            `}
+                                            onClick={() => { if (vcCanJoin) onJoinVoiceChannel?.(vc); else toast.push({ kind: 'error', message: i18n.tDynamic(VOICE_JOIN_DENIED_MESSAGE) }); }}
+                                            onContextMenu={(e) => voiceMenu.open(e, [
+                                                ...buildMuteItems(mute, vc.channel_id, 'Channel'),
+                                                ...(vcCanJoin ? [{
+                                                    icon: isMine ? <LogOut /> : <Volume2 />,
+                                                    label: isMine ? i18n.t('Disconnect') : i18n.t('Join Voice'),
+                                                    onSelect: () => onJoinVoiceChannel?.(vc),
+                                                }] : []),
+                                                {
+                                                    icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
+                                                    onSelect: () => writeToClipboard(vc.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
+                                                },
+                                            ], `🔊 ${vc.name}`)}
+                                            title={
+                                                !vcCanJoin ? i18n.t('You don\'t have permission to connect to this channel')
+                                                : isMine ? i18n.t('You are connected')
+                                                : i18n.t('Click to join')
+                                            }
+                                        >
+                                            {vc.icon_name ? (
+                                                <ChannelIconRenderer name={vc.icon_name} size={12}
+                                                    className={isMine ? 'text-green-400 shrink-0' : isActive ? 'text-green-400/70 shrink-0' : 'text-cl-faint group-hover:text-cl-faint shrink-0'} />
+                                            ) : vc.icon_emoji ? (
+                                                <span className="text-[14px] leading-none shrink-0 w-3 text-center">{vc.icon_emoji}</span>
+                                            ) : (
+                                                <Volume2 size={12} className={isMine ? 'text-green-400' : isActive ? 'text-green-400/70' : 'text-cl-faint group-hover:text-cl-faint'} />
+                                            )}
+                                            <span className={`flex-1 text-[12px] font-medium truncate ${isMine ? 'text-green-300' : isActive ? 'text-green-300/80' : 'text-cl-faint group-hover:text-cl-muted'}`}>
+                                                {vc.name}
+                                            </span>
+                                            {(mute.isMuted(vc.channel_id) || mute.isMuted(vc.parent_category_id) || mute.isMuted(server.server_id)) && <MutedGlyph size={11} />}
+                                            {isMine ? (
+                                                <span className="text-[10px] text-green-400 shrink-0 font-semibold">{i18n.t('● Live')}</span>
+                                            ) : isActive ? (
+                                                <span className="text-[10px] text-green-400/60 shrink-0">
+                                                    {participants.length}
+                                                </span>
+                                            ) : vcCanJoin ? (
+                                                <span className="text-[10px] text-cl-faint group-hover:text-cl-faint shrink-0 transition-colors">{i18n.t('Join')}</span>
+                                            ) : (
+                                                <Lock size={10} className="text-cl-faint shrink-0" />
+                                            )}
+                                        </div>
+                                        {/* Participants — simple WS-state row list.
+                                            SidebarConference participant rows are portaled
+                                            into the persistent #call-sidebar-root in
+                                            Dashboard's aside, not here. */}
+                                        {/* Always mounted while not in this channel (not only when
+                                            someone is in it), so the FIRST person joining animates in
+                                            the same way a mid-call join does, and the last one leaving
+                                            collapses out as a ghost instead of vanishing. */}
+                                        {!isMine && (
+                                            <div>
+                                                <PresenceRoster
+                                                    ids={participants}
+                                                    rowClassName="w-full"
+                                                    renderRow={(uid) => {
+                                                        const pm = memberMap.get(uid);
+                                                        const pName = pm?.nickname ?? pm?.username ?? 'Unknown User';
+                                                        const pStatus = liveStatus(pm ?? { user_id: uid } as ServerMember);
+                                                        const pOnMobile = liveOnMobile(pm ?? { user_id: uid } as ServerMember);
+                                                        return (
+                                                            <HoverPlayRow
+                                                                key={uid}
+                                                                className="flex items-center gap-2 px-2 py-1.5 hover:bg-white/[0.03] transition-colors cursor-pointer group relative isolate"
+                                                                onClick={(e) => onOpenProfile(uid, { x: e.clientX, y: e.clientY })}
+                                                                onContextMenu={(e) => callParticipantMenu.open(
+                                                                    e,
+                                                                    buildCallParticipantMenu(uid, vc.active_call_session_id, pName),
+                                                                    pName,
+                                                                )}
+                                                            >
+                                                                {(playing) => (<>
+                                                                <div className="relative w-8 h-8 shrink-0">
+                                                                    <SpeakingRing
+                                                                        uid={uid}
+                                                                        className="w-full h-full rounded-full overflow-hidden"
+                                                                        glow={6}
+                                                        glowAlpha={0.5}
+                                                                    >
+                                                                        {(speaking) => (
+                                                                            <EncryptedAvatar
+                                                                                attachmentId={pm?.avatar_url ?? null}
+                                                                                userId={uid}
+                                                                                token={token}
+                                                                                className="w-full h-full"
+                                                                                fallbackSize={13}
+                                                                                bypassFriendGate
+                                                                                playing={playing}
+                                                                                speaking={speaking}
+                                                                            />
+                                                                        )}
+                                                                    </SpeakingRing>
+                                                                    <span className="absolute bottom-[-1px] right-[-2px] border border-[color:var(--status-backing,var(--cl-abyss))] [--status-backing:var(--cl-abyss)] rounded-full">
+                                                                        <StatusIcon status={pStatus} currentGame={null} onMobile={pOnMobile} size={7} />
+                                                                    </span>
+                                                                </div>
+                                                                <span className="text-[13px] font-medium text-cl-muted truncate flex-1 group-hover:text-white/80 transition-colors">{pName}</span>
+                                                                <AnnotationGrantBadge identity={uid} size={12} />
+                                                                {/* Status badges. These rows only render for a voice channel
+                                                                    the viewer is NOT in (`!isMine` above), so camera /
+                                                                    screen share come from server presence
+                                                                    (call:media_state); see ParticipantStatusIcons. */}
+                                                                <ParticipantStatusIcons
+                                                                    userId={uid}
+                                                                    inThisCall={isMine}
+                                                                    mediaKey={voiceChannelMediaKey(vc.channel_id)}
+                                                                    track={participantTrackStates[uid]}
+                                                                    meta={participantMetadata[uid]}
+                                                                    localMuted={callCtx?.localMutedIds.has(uid) ?? false}
+                                                                    videoHidden={callCtx?.hiddenVideoIds.has(uid) ?? false}
+                                                                    screenHidden={callCtx?.hiddenScreenShareIds.has(uid) ?? false}
+                                                                    iconClass="w-3 h-3"
+                                                                    serverId={server.server_id}
+                                                                />
+                                                                </>)}
+                                                            </HoverPlayRow>
+                                                        );
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>}
+                    </div>
+                )}
+
+                </div>)}
+
+                {/* ── Members ────────────────────────────────────────────── */}
+                {showMembersPart && (
                 <div className="space-y-3">
                     {listLoading ? (
                         <div className="flex justify-center py-6">
@@ -1743,14 +2873,263 @@ export const ServerContextPanel: React.FC<Props> = ({
                         </div>
                     )}
                 </div>
+                )}
             </div>
 
-            {dialogs}
+            {/* Rename-call dialog — kit modal, not the old native window.prompt. */}
+            <RenameCallDialog
+                open={!!renameCall}
+                draft={renameDraft}
+                onDraftChange={v => { setRenameDraft(v); setRenameServerError(null); }}
+                onSubmit={commitRenameCall}
+                onClose={() => { setRenameCall(null); setRenameServerError(null); }}
+                error={renameServerError}
+            />
+
+            {/* Huddle create dialog — right-click blank space / category + button. */}
+            {createHuddleSettings && (
+                <ChannelSettingsDialog
+                    serverId={server.server_id}
+                    token={token}
+                    defaultKind="huddle"
+                    defaultCategoryId={createHuddleSettings.defaultCategoryId}
+                    categories={categories}
+                    canManage={canManage}
+                    ownerUserId={server.owner_user_id}
+                    currentUserId={userId}
+                    myPermissions={myPermissions}
+                    channels={allChannels}
+                    onClose={() => setCreateHuddleSettings(null)}
+                    onSaved={() => { setCreateHuddleSettings(null); onChannelsChanged?.(); }}
+                    onCreatedKeepOpen={() => onChannelsChanged?.()}
+                    // Create another unchecked: select the new Calls channel (scroll +
+                    // flash its row, expanded). Never joins a call - that stays deliberate.
+                    onNavigateToCreated={(ch) => {
+                        setHuddleExpanded(prev => ({ ...prev, [ch.channel_id]: true }));
+                        requestAnimationFrame(() => requestAnimationFrame(() => { revealChannelRow(ch.channel_id, document); }));
+                    }}
+                    optimism={onApplyChannels ? huddleOptimism : undefined}
+                />
+            )}
+
+            {/* Edit huddle dialog (unified: overview + permissions tabs). */}
+            {huddleSettings && (
+                <ChannelSettingsDialog
+                    serverId={server.server_id}
+                    token={token}
+                    channel={huddleSettings}
+                    categories={categories}
+                    canManage={canManage}
+                    ownerUserId={server.owner_user_id}
+                    currentUserId={userId}
+                    myPermissions={myPermissions}
+                    channels={allChannels}
+                    onClose={() => setHuddleSettings(null)}
+                    onSaved={() => { setHuddleSettings(null); onChannelsChanged?.(); }}
+                    onDelete={canManage ? (ch) => { setHuddleSettings(null); void deleteHuddleApi(ch); } : undefined}
+                    optimism={onApplyChannels ? huddleOptimism : undefined}
+                />
+            )}
+
+            {/* Category form — right panel creates huddle categories only. */}
+            {categoryDialog && (
+                <CategoryFormDialog
+                    serverId={server.server_id}
+                    token={token}
+                    category={categoryDialog.mode === 'edit' ? categoryDialog.category : null}
+                    kind={categoryDialog.mode === 'edit' ? categoryDialog.category.kind : 'huddle'}
+                    ownerUserId={server.owner_user_id}
+                    currentUserId={userId}
+                    myPermissions={myPermissions}
+                    categories={categories}
+                    channels={allChannels}
+                    onClose={() => setCategoryDialog(null)}
+                    onSaved={() => { setCategoryDialog(null); onChannelsChanged?.(); }}
+                    // A text category with a call in it is deleted where it lives, in the channel list.
+                    onDelete={canManage && !callsList.groups.some(g => g.guest && categoryDialog.mode === 'edit' && g.container === categoryDialog.category.category_id) ? (cat) => requestDeleteCategory(cat) : undefined}
+                />
+            )}
+
+            {/* Nickname change dialog — kit modal; raised above the profile modal it opens from. */}
+            <NicknameDialog
+                open={!!nicknameDialog}
+                isSelf={nicknameDialog?.userId === userId}
+                displayName={nicknameDialog?.displayName ?? ''}
+                value={nicknameInput}
+                onChange={setNicknameInput}
+                error={nicknameError}
+                saving={nicknameSaving}
+                onSubmit={() => { if (nicknameDialog) void saveNickname(nicknameDialog.userId, nicknameInput); }}
+                onClose={() => setNicknameDialog(null)}
+                overlayStyle={{ zIndex: 10020 }}
+            />
+
+            {memberAction && (
+                <ModerateMemberDialog
+                    action={memberAction.action}
+                    serverId={server.server_id}
+                    serverName={server.name}
+                    memberId={memberAction.userId}
+                    memberName={memberAction.displayName}
+                    avatarUrl={memberAction.avatarUrl}
+                    token={token}
+                    myPermissions={myPermissions}
+                    isOwner={server.owner_user_id === userId}
+                    onDone={(r) => {
+                        loadMembers();
+                        // Moment after a successful ban: your first ever (ledger: once). The fact only, never who.
+                        if (r.action === 'ban') requestMoment('first-ban');
+                    }}
+                    onOpenHistory={onOpenModHistory}
+                    onClose={() => setMemberAction(null)}
+                />
+            )}
+            {/* Styled confirmation dialog — replaces window.confirm() for
+                destructive actions (delete huddle, delete category). */}
+            {categoryDelete && (
+                <CategoryDeleteDialog
+                    name={categoryDelete.cat.name}
+                    isSub={!!categoryDelete.parent}
+                    panel="calls"
+                    only={categoryDeleteConfirm({
+                        name: categoryDelete.cat.name, isSub: !!categoryDelete.parent, parentName: categoryDelete.parent,
+                        hasSubcategories: false, isPrivate: null, ...(categoryDelete.parent ? {} : { panel: 'calls' as const }),
+                    })}
+                    contents={categoryDelete.contents}
+                    onCancel={() => setCategoryDelete(null)}
+                    onConfirm={(choice) => {
+                        const { cat, contents } = categoryDelete;
+                        setCategoryDelete(null);
+                        if (choice === 'everything') void deleteCategoryWithContentsApi(cat, contents);
+                        else void deleteCategoryApi(cat).catch(e => {
+                            console.error('[ServerContextPanel] delete huddle category:', e);
+                            const msg = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+                            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : i18n.t('Couldn\'t delete ‘{catName}’.', { catName: cat.name }) });
+                        });
+                    }}
+                />
+            )}
+
+            {callsList.moveAsk && (
+                <ConfirmDialog
+                    title={callsList.moveAsk.title}
+                    message={callsList.moveAsk.lines.map(l => <div key={l}>{l}</div>)}
+                    confirmLabel={i18n.t('Move it')}
+                    tone="default"
+                    icon={<Volume2 size={18} strokeWidth={2.2} />}
+                    onConfirm={callsList.moveAsk.confirm}
+                    onCancel={callsList.moveAsk.cancel}
+                />
+            )}
+
+            {pendingConfirm && (
+                <ConfirmDialog
+                    {...pendingConfirm}
+                    onConfirm={() => { pendingConfirm.onConfirm(); setPendingConfirm(null); }}
+                    onCancel={() => setPendingConfirm(null)}
+                />
+            )}
+
+            {/* Context menus — all portal to document.body, never clipped by
+                panel overflow or stacking contexts. */}
+            {memberMenu.menu}
+            {voiceMenu.menu}
+            {dividerDialog && (
+                <DividerFormDialog
+                    divider={dividerDialog.mode === 'edit' ? dividerDialog.divider : null}
+                    containerName={(() => {
+                        const id = dividerDialog.mode === 'create' ? dividerDialog.container : dividerDialog.divider.parent_category_id;
+                        return id ? (categories.find(c => c.category_id === id)?.name ?? null) : null;
+                    })()}
+                    onClose={() => setDividerDialog(null)}
+                    onSubmit={(v) => {
+                        if (dividerDialog.mode === 'create') callsDiv.create(dividerDialog.container, v, endOfCallsContainer(callsList.rows, dividerDialog.container));
+                        else callsDiv.update(dividerDialog.divider, v);
+                    }}
+                    onDelete={dividerDialog.mode === 'edit' ? () => callsDiv.remove(dividerDialog.divider) : undefined}
+                />
+            )}
+            {huddleMenu.menu}
+            {catMenu.menu}
+            {createMenu.menu}
+            {callParticipantMenu.menu}
+            {/* Rich call-participant popover — opened from the right-click handler
+                on huddle/voice rows when the local user is in the same call as
+                the target. Wraps PopoverMenu with the local-control state pulled
+                from CallContext + per-uid persistent hooks. */}
+            {botRowPopover && (
+                <BotRowPopover
+                    {...botRowPopover}
+                    canRemove={canMoveMembers}
+                    canVoice={canServerMute}
+                    onModerate={moderateBot}
+                    onClose={() => setBotRowPopover(null)}
+                />
+            )}
+            {participantPopover && (
+                <HuddleParticipantPopover
+                    uid={participantPopover.uid}
+                    displayName={participantPopover.displayName}
+                    roomName={participantPopover.roomName}
+                    pos={participantPopover.pos}
+                    canServerMute={canServerMute}
+                    selfUserId={userId ?? ''}
+                    onClose={() => setParticipantPopover(null)}
+                    onOpenProfile={onOpenProfile}
+                    serverId={server.server_id}
+                    onServerMuteAction={serverMuteCallParticipant}
+                />
+            )}
+            {botReport && (
+                <ReportBotProfileDialog botUserId={botReport.userId} botName={botReport.name} onClose={() => setBotReport(null)} />
+            )}
         </div>
     );
 };
 
 export default ServerContextPanel;
+
+/** The call a speaking bot is listed in, if any. */
+function botCallOf(calls: Record<string, HuddleCallInfo[]>, uid: string): HuddleCallInfo | undefined {
+    return Object.values(calls).flat().find(c => c.bots?.includes(uid.toLowerCase()));
+}
+
+/** "Muted for me" on a bot's row. */
+const BotRowMutedMark: React.FC<{ botUserId: string }> = ({ botUserId }) =>
+    useBotMuted(botUserId.toLowerCase()) ? <VolumeX className="w-3.5 h-3.5 shrink-0 text-cl-faint" aria-label={i18n.t('Muted')} /> : null;
+
+const BotRowPopover: React.FC<{
+    uid: string;
+    displayName: string;
+    callId: string;
+    pos: { top: number; left: number };
+    canRemove: boolean;
+    canVoice: boolean;
+    onModerate: (callId: string, botUserId: string, action: 'remove' | 'voice_off') => Promise<void>;
+    onClose: () => void;
+}> = ({ uid, displayName, callId, pos, canRemove, canVoice, onModerate, onClose }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    const bot = uid.toLowerCase();
+    const [volume, setVolume] = usePersistentVolume(botVoiceIdentity(uid), 'mic');
+    const muted = useBotMuted(bot);
+    useDismissOnOutsideClick(ref, true, onClose);
+    return ReactDOM.createPortal(
+        <BotPopoverMenu
+            bot={{
+                botUserId: bot, appId: bot, name: displayName, muted,
+                config: { callId, channelId: '', serverId: '', canHandoff: false, canRemove, canVoice },
+                setMuted: (m) => writeBotMuted(bot, m),
+                moderate: (action) => onModerate(callId, bot, action),
+            }}
+            volume={volume}
+            onVolumeChange={setVolume}
+            popoverRef={ref}
+            style={pos}
+            onClose={onClose}
+        />,
+        document.body,
+    );
+};
 
 // ── HuddleParticipantPopover ─────────────────────────────────────────────────
 // Renders PopoverMenu (the same component used by in-call ParticipantCard /

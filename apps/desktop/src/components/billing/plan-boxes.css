@@ -1,0 +1,53 @@
+/* The two plan boxes (PlanBoxes.tsx). Ultra's violet and pink are its gem's own brand colours. */
+.plan-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.plan-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-surface);
+  text-align: left;
+}
+.plan-box--plus {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--cl-surface), var(--cl-surface)) padding-box,
+    linear-gradient(135deg, #A78BFA, #EC4899 55%, #67E8F9) border-box;
+  box-shadow: 0 10px 34px rgba(139, 92, 246, 0.22);
+}
+.plan-box-head { display: flex; align-items: center; gap: 12px; }
+.plan-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.plan-mark svg.lucide { display: block; }
+.plan-mark > svg:not(.lucide) { width: 100%; height: 100%; }
+.plan-mark--pro {
+  border-radius: 14px;
+  color: var(--cl-glow-text, var(--cl-glow));
+  background: rgb(var(--cl-glow-rgb, 255 201 77) / 0.14);
+  border: 1px solid rgb(var(--cl-glow-rgb, 255 201 77) / 0.35);
+}
+.plan-box-title { min-width: 0; }
+/* Two classes: the kit's `.mcard p/h4` rules must not restyle these. */
+.plan-box .plan-box-title h4 { margin: 0; font: 600 19px/1.2 var(--cl-font-display); color: var(--cl-text); }
+.plan-box-price { font-size: 15px; font-weight: 800; line-height: 1.3; color: var(--cl-lume-text, var(--cl-lume)); }
+.plan-box-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cl-glow-text, var(--cl-glow));
+  background: rgb(var(--cl-glow-rgb, 255 201 77) / 0.12);
+}
+.plan-box-intro { font-size: 12.5px; font-weight: 800; color: var(--cl-text); }
+.plan-box .plan-box-perks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; flex: 1 1 auto; }
+.plan-box-perks li { display: flex; align-items: flex-start; gap: 8px; }
+.plan-box-perks li > svg { flex: none; margin-top: 2px; color: var(--cl-lume-text, var(--cl-lume)); }
+.plan-box--plus .plan-box-perks li > svg { color: #A78BFA; }
+.plan-box-perk { display: block; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--cl-text); }
+.plan-box-detail { display: block; font-size: 12px; line-height: 1.3; color: var(--cl-muted); }
+
+.plan-box-yearly { font-size: 12.5px; font-weight: 600; color: var(--cl-muted); }

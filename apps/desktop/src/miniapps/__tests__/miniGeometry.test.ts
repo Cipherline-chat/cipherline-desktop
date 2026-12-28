@@ -1,6 +1,7 @@
 /** Where the small window stands. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PLACE, MARGIN, clampWidth, fitInto, nudge, parsePlace, pictureHeight, placeBox, settle, type Box, type Room } from '../mini/geometry';
+import { KEEP_CLEAR } from '../mini/around';
 
 const room: Room = { width: 1000, height: 720, top: 32, rtl: false };
 const size = { width: 260, height: 300 };
@@ -18,6 +19,16 @@ describe('the small window\'s place', () => {
         expect(hit(b, composer) || hit(b, call)).toBe(false);
         expect(b.left).toBeGreaterThanOrEqual(MARGIN);
         expect(b.top).toBeGreaterThanOrEqual(room.top);
+    });
+    it('moves off the "New unreads" button at the bottom of the channel list, so "Back to …" stays pressable', () => {
+        expect(KEEP_CLEAR.split(', ')).toContain('.cl-unread-pill');
+        for (const [width, height] of [[1000, 720], [1366, 768], [1920, 1080]]) {
+            const here: Room = { width, height, top: 32, rtl: false };
+            const pill = { left: 110, top: height - 96, width: 104, height: 28 };
+            const at = placeBox({ x: 0, y: 1, w: 260 }, size, here, [pill]);
+            expect(hit(at, pill)).toBe(false);
+            expect(at.left).toBe(MARGIN);
+        }
     });
     it('stays inside the window at any size', () => {
         for (const [width, height] of [[1920, 1080], [1366, 768], [1000, 720]]) {

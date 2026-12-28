@@ -1,4 +1,6 @@
 import { CipherlineVoiceProcessor, type VoiceProcessorCallbacks, RNNOISE_SAMPLE_RATE } from './voiceProcessor';
+import { getCallStereo } from './planMedia';
+import { isMultiChannel, MicChannelProcessor } from './micChannels';
 import type { VoiceSettings } from '../hooks/useVoiceSettings';
 import { registerCtxForUnlock } from './audioUnlock';
 import { voiceChainNeedsProcessor } from './voiceChain';
@@ -212,9 +214,19 @@ async function reconcile(): Promise<void> {
     const settings = latestSettings;
     if (!b || !settings) return;
     const attached = b.track.getProcessor();
-    const need = voiceChainNeedsProcessor(settings);
+    // A stereo call never gets the voice chain (it is mono): only the channel fix. So does a two-channel mic with every
+    // effect off, or a mic wired to one side would be heard in one ear.
+    const stereo = getCallStereo();
+    const need = !stereo && voiceChainNeedsProcessor(settings);
+    const raw = (b.track as unknown as { mediaStreamTrack?: MediaStreamTrack }).mediaStreamTrack;
+    if (!need && (stereo || attached instanceof MicChannelProcessor || (!attached && isMultiChannel(raw)))) {
+        if (attached instanceof MicChannelProcessor) return;
+        await setUp(b, new MicChannelProcessor(stereo));
+        return;
+    }
     if (need) {
-        if (attached) {
+        if (attached instanceof MicChannelProcessor) await b.run(() => b.track.stopProcessor());
+        if (attached && !(attached instanceof MicChannelProcessor)) {
             // Ours, but built for the other audio engine (the user switched mid-call, or the new engine failed): swap the
             // processor on the same sender, exactly like a detach followed by an attach.
             const ours = current?.processor;
@@ -223,14 +235,9 @@ async function reconcile(): Promise<void> {
             await b.run(() => b.track.stopProcessor());
             console.log('[voiceProcessorManager] audio engine changed - rebuilding the voice processor');
         }
-        // LocalAudioTrack.setProcessor() throws without an audioContext on the
-        // track; the room's own may not exist yet — see getGuardAudioContext.
-        if (!(b.track as unknown as { audioContext?: AudioContext }).audioContext) {
-            b.track.setAudioContext(getGuardAudioContext());
-        }
         const proc = getOrCreate(b.callId, settings);
         proc.updateSettings(settings);
-        await b.run(() => b.track.setProcessor(proc));
+        await setUp(b, proc);
         console.log('[voiceProcessorManager] voice processor attached to mic track');
         return;
     }
@@ -240,6 +247,9 @@ async function reconcile(): Promise<void> {
         // the raw capture back on the sender.
         await b.run(() => b.track.stopProcessor());
         console.log('[voiceProcessorManager] every voice stage is off — publishing the raw mic');
+        // A two-channel mic still needs its channels fixed once the chain is gone.
+        const left = (b.track as unknown as { mediaStreamTrack?: MediaStreamTrack }).mediaStreamTrack;
+        if (isMultiChannel(left)) await setUp(b, new MicChannelProcessor(false));
     } catch (err) {
         // stopProcessor destroys first and swaps the sender after; a failure in
         // between would leave the sender on a dead processed track (silence).
@@ -252,6 +262,15 @@ async function reconcile(): Promise<void> {
     // No processor → no level meter: don't leave the last reading standing in
     // for the silence watchdog (micLevelRegistry).
     latestCallbacks.onInputLevel?.(-Infinity);
+}
+
+async function setUp(b: BoundTrack, processor: unknown): Promise<void> {
+    // LocalAudioTrack.setProcessor() throws without an audioContext on the
+    // track; the room's own may not exist yet — see getGuardAudioContext.
+    if (!(b.track as unknown as { audioContext?: AudioContext }).audioContext) {
+        b.track.setAudioContext(getGuardAudioContext());
+    }
+    await b.run(() => b.track.setProcessor(processor));
 }
 
 /** Tear down the processor for this call. Safe to call even if it's already

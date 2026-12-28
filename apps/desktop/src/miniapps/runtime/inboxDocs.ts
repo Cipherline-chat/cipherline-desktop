@@ -41,7 +41,7 @@ export function createInboxDocs(d: InboxDocsDeps): { handlers: Record<string, Ha
     const api = d.api ?? docsApi;
     const held = new Map<string, Held>();
     const canManage = () => !!d.manifest.inbox && d.me.actions.includes(d.manifest.inbox.manage_action);
-    const needManage = () => { if (!canManage()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only somebody who edits forms can do that'); };
+    const needManage = () => { if (!canManage()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only somebody who edits forms can do that', 'no_action'); };
 
     const hex = (color: number) => (color >= 0 ? `#${color.toString(16).padStart(6, '0')}` : null);
     /** Deleted roles drop out of the words; they match nobody anyway. */

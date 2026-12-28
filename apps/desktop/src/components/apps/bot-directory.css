@@ -179,3 +179,7 @@
 .bdir-tab.is-on{color:var(--cl-text);border-bottom-color:var(--cl-lume)}
 .bdir-tab:focus-visible{outline:2px solid var(--cl-glow, var(--cl-lume));outline-offset:-2px;border-radius:6px 6px 0 0}
 .bdir-tabs + .bdir-toolbar{padding-top:12px}
+
+/* "Added": this bot is already in the server you are adding to. */
+.bdir-added{flex:none;align-self:flex-start;display:inline-flex;align-items:center;gap:3px;margin-left:auto;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;color:var(--cl-ok-text);border:1px solid rgb(var(--cl-ok-rgb) / .35);background:rgb(var(--cl-ok-rgb) / .1)}
+.bdir-card--added{border-color:rgb(var(--cl-ok-rgb) / .35)}

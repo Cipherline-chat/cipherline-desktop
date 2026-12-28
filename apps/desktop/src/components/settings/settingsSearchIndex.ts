@@ -26,6 +26,12 @@ export interface SettingsIndexEntry {
 
 export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
     profile: [
+        { get label() { return t('Basics'); }, keywords: ['name', 'about me', 'bio', 'status'] },
+        { get label() { return t('Preview as'); }, keywords: ['profile preview'] },
+        { get label() { return t('Who can see this'); }, keywords: ['visibility', 'profile privacy', 'friends only'] },
+        { get label() { return t('Customize per field'); }, keywords: ['visibility', 'per field'] },
+        { get label() { return t('Sections on your card'); }, keywords: ['reorder', 'profile card', 'showcase'] },
+        { get label() { return t('Interests'); }, keywords: ['hobbies', 'tags'] },
         { get label() { return t('Display name'); }, keywords: ['username', 'rename'] },
         { get label() { return t('Avatar'); }, keywords: ['profile picture', 'photo', 'pfp'] },
         { get label() { return t('Banner'); }, keywords: ['header image'] },
@@ -35,6 +41,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
     ],
     // Connections + Personalize, merged (owner, 2026-10-28). The old names stay findable as keywords.
     activityStyle: [
+        { get label() { return t('Your imported messages'); }, keywords: ['discord', 'imported discord messages'] },
         { get label() { return t('Share what I’m listening to'); }, keywords: ['listening', 'music', 'now playing', 'spotify', 'apple music', 'song', 'listening status'] },
         { get label() { return t('Include my browser'); }, keywords: ['youtube', 'browser', 'web player'] },
         { get label() { return t('Also share what I’m watching'); }, keywords: ['watching', 'video', 'youtube', 'netflix', 'twitch', 'show', 'movie', 'watching status'] },
@@ -53,6 +60,9 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Entrance sound'); }, keywords: ['join sound', 'call sound', 'custom entrance sound', 'intro sound', 'walk-on sound'] },
     ],
     appearance: [
+        { get label() { return t('Your themes'); }, keywords: ['custom theme', 'saved themes'] },
+        { get label() { return t('Startup & window'); }, keywords: ['startup', 'window', 'tray', 'autostart'] },
+        { get label() { return t('Message styles'); }, keywords: ['card styles', 'fancy messages', 'styles'] },
         { get label() { return t('System language'); }, keywords: ['os language', 'windows language', 'display language', 'default language', 'follow system'] },
         { get label() { return t('App language'); }, keywords: ['language', 'languages', 'translate', 'translation', 'locale', 'english', 'español', 'português', 'français', 'deutsch', 'italiano', 'nederlands', 'polski', 'türkçe', 'indonesia', 'tiếng việt', 'русский', 'українська', 'हिन्दी', '日本語', '한국어', '中文', '简体中文', '繁體中文', 'idioma', 'sprache', 'langue', 'lingua', 'taal', 'język', 'dil', 'bahasa', 'ngôn ngữ', 'язык', 'мова', 'भाषा', '言語', '언어', '语言', '語言'] },
         { get label() { return t('Theme'); }, keywords: ['light mode', 'dark mode', 'light theme', 'dark theme', 'sync with system', 'system theme', 'follow system', 'colour scheme', 'color scheme', 'appearance', 'white', 'bright', 'night mode', 'midnight', 'black', 'pure black', 'oled', 'amoled', 'high contrast', 'contrast', 'accessibility'] },
@@ -64,6 +74,9 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
     ],
     // Settings → Accessibility (panes/AccessibilityPane.tsx). Later slices (contrast, motion, themes) add theirs here.
     accessibility: [
+        { get label() { return t('Focus and links'); }, keywords: ['focus outline', 'underline links', 'keyboard'] },
+        { get label() { return t('Motion & effects'); }, keywords: ['animations', 'reduce motion', 'confetti'] },
+        { get label() { return t('Notifications that stay'); }, keywords: ['pop-up duration', 'toasts'] },
         { get label() { return t('Reduce motion'); }, keywords: ['animation', 'animations', 'motion', 'reduced motion', 'vestibular', 'dizzy', 'motion sickness', 'stop moving', 'accessibility', 'a11y'] },
         { get label() { return t('Animated images'); }, keywords: ['gif', 'gifs', 'autoplay', 'auto play', 'animation', 'animated emoji', 'animated avatar', 'banner', 'flashing', 'photosensitive', 'seizure', 'play on hover', 'accessibility', 'a11y'] },
         { get label() { return t('Celebrations and effects'); }, keywords: ['confetti', 'effects', 'celebration', 'animation', 'gift', 'high five', 'mascot', 'pro welcome', 'accessibility', 'a11y'] },
@@ -81,6 +94,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Pop-up duration'); }, keywords: ['toast', 'notifications', 'notification duration', 'pop-ups', 'popups', 'banner', 'stay', 'until i close', 'timeout', 'accessibility', 'a11y'] },
     ],
     devices: [
+        { get label() { return t('Account security'); }, keywords: ['password', 'two-factor', 'recovery key', '2fa'] },
         { get label() { return t('Two-factor authentication'); }, keywords: ['2fa', 'totp', 'authenticator', 'security'] },
         { get label() { return t('Recovery key'); }, keywords: ['backup key', 'account recovery', 'security'] },
         { get label() { return t('Change password'); }, keywords: ['security', 'credentials'] },
@@ -153,6 +167,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Terms of Service'); }, keywords: ['terms', 'legal', 'agreement', 'tos'] },
     ],
     storage: [
+        { get label() { return t('Where your data is kept'); }, keywords: ['data folder', 'location', 'disk', 'move data'] },
         { get label() { return t('Encrypted backups'); }, keywords: ['auto backup', 'backup folder', 'google drive', 'restore'] },
         { get label() { return t('Message retention'); }, keywords: ['auto delete', 'expiry', 'disappearing'] },
         { get label() { return t('Clear history'); }, keywords: ['purge', 'delete messages', 'free space'] },
@@ -166,6 +181,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Refer a friend'); }, keywords: ['referral', 'invite reward'] },
     ],
     advanced: [
+        { get label() { return t('Network proxy'); }, keywords: ['proxy', 'socks', 'vpn', 'firewall', 'connection'] },
         { get label() { return t('Update channel'); }, keywords: ['staging', 'stable', 'beta', 'version'] },
         { get label() { return t('Use from ChatGPT or Claude on the web'); }, keywords: ['ai', 'assistant', 'claude', 'mcp', 'chatgpt', 'llm', 'connector', 'ai access'] },
         { get label() { return t('Report a problem'); }, keywords: ['bug', 'bug report', 'feedback', 'support', 'help', 'crash', 'issue', 'diagnostics', 'fps', 'lag'] },

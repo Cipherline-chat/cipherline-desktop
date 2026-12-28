@@ -148,6 +148,11 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
                 setLoadedSrc(src); // the widget says it is up: stop showing "Opening…"
                 for (const m of SOUNDCLOUD_SUBSCRIBE) frame.postMessage(m, origin);
             }
+            // Spotify's player waits for a second press unless told to start; its frame only exists after ours.
+            if (st.ready && ref_.provider === 'spotify' && !ready.current) {
+                ready.current = true;
+                frame.postMessage({ command: 'play' }, origin);
+            }
             if (sc && st.playing === true && st.pos === undefined) frame.postMessage(soundCloudCommand({ method: 'getCurrentSoundIndex' }), origin);
             if (sc && st.dur && pendingSeek.current !== null) {
                 frame.postMessage(soundCloudCommand({ method: 'seekTo', ms: pendingSeek.current * st.dur * 1000 }), origin);
@@ -320,6 +325,8 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
             {strip && !ytmFrame && <span className="cl-mu-badge"><Mark provider={ref_.provider} /></span>}
         </div>
     );
+    // Their player shows the cover, title and bar itself: while it is up it replaces our card, never sits under it.
+    const solo = active && !sc && !ytm;
     // The other services' own player, visible in our card (their rules); SoundCloud's runs out of sight.
     const deck = active && !ytm && (sc
         ? <div className="cl-mu-engine" aria-hidden="true">{frame}</div>
@@ -367,7 +374,7 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
     );
     const err = failed && <p className="cl-mu-err" role="alert">{t('This {site} player can\'t open here. Use Open to listen on {site}.', { site: site.site })}</p>;
     const titleLink = <a className="cl-se-title cl-mu-title" href={url} onClick={open} title={url}>{title}</a>;
-    const showBar = !(ytm && active);
+    const showBar = !solo && !(ytm && active);
 
     return (
         <div
@@ -380,7 +387,12 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
         >
             {cover && <div className="cl-se-amb" aria-hidden="true"><img src={cover} alt="" /></div>}
             <div className="cl-se-veil" aria-hidden="true" />
-            {strip ? (
+            {solo ? (
+                <div className="cl-mu-solo">
+                    {deck}
+                    {tools}
+                </div>
+            ) : strip ? (
                 <div className="cl-mu-row">
                     {coverBox}
                     <div className="cl-mu-meta">
@@ -412,8 +424,8 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
                     {opening || time}
                 </div>
             )}
-            {!strip && list}
-            {deck}
+            {!strip && !solo && list}
+            {!solo && deck}
             {credit}
             {err}
             {viewing && openable && (

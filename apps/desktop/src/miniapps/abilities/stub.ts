@@ -5,7 +5,7 @@ import type { DesktopAbility } from './types';
 
 export function stubAbility(name: Miniapps.AbilityName): DesktopAbility {
     const methods = Object.keys(Miniapps.ABILITIES[name].methods);
-    const refuse = () => { throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available'); };
+    const refuse = () => { throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available', 'old_version'); };
     return {
         name,
         methods,

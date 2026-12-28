@@ -96,4 +96,13 @@ describe('FullscreenOverlay wiring', () => {
     it('the column count comes from the measured size and the live count, on every render', () => {
         expect(src).toContain('bestGrid(gridCount, gridSize.w, gridSize.h)');
     });
+
+    it('video or not, every tile of the grid is drawn with the one size, and short rows are centered', () => {
+        expect(src).toContain('gridTile(shape, gridSize.w, gridSize.h)');
+        // Once for the tiles with video, once for the people beside them, once for a call without any video.
+        expect((src.match(/style=\{cellStyle\}/g) ?? []).length).toBe(3);
+        expect((src.match(/sizeMode=\{cell\?\.card \?\? 'large'\} cornerChrome/g) ?? []).length).toBe(2);
+        expect(src).toContain("'flex flex-wrap justify-center content-center gap-2'");
+        expect(src).not.toContain('gridTemplateColumns');
+    });
 });

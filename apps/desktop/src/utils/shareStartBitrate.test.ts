@@ -8,6 +8,9 @@ import {
     SHARE_START_CAP_KBPS, type PublisherTransportLike, type StartBitrateParticipant,
 } from './shareStartBitrate';
 
+const events: [string, Record<string, unknown>][] = [];
+vi.mock('./callEventLog', () => ({ logCallEvent: (e: string, d: Record<string, unknown>) => { events.push([e, d]); } }));
+
 // Trimmed from a real LiveKit v1.9.12 publisher answer (harness, livekit-client
 // 2.18.8 single-PC mode): a downstream video section (mid 3, sendonly from the
 // SFU) and the screen share's upstream section (mid 8). ICE/DTLS lines dropped.
@@ -176,7 +179,8 @@ function fakes(estimateBps: number | null = 352_000) {
         off: (_e, cb) => { listeners.splice(listeners.indexOf(cb), 1); },
     };
     const emit = (s: RTCRtpSender, source: string) => listeners.forEach(l => l(s, { source }));
-    return { participant, transport, applied, offerIds, emit, shareSender, camSender, listeners };
+    const cameraOn = () => { (camSender as unknown as { track: unknown }).track = { kind: 'video' }; };
+    return { participant, transport, applied, offerIds, emit, shareSender, camSender, listeners, cameraOn };
 }
 const answer = (): RTCSessionDescriptionInit => ({ type: 'answer', sdp: ANSWER });
 
@@ -202,10 +206,18 @@ describe('installShareStartBitrate', () => {
     });
     it('does not lower an estimate that is already high', async () => {
         const f = fakes(20_000_000);
+        f.cameraOn();
         installShareStartBitrate(f.participant, () => 36_000_000, () => {});
         f.emit(f.shareSender, 'screen_share');
         await f.transport.setRemoteDescription(answer(), 1);
         expect(f.applied[0]).toBe(ANSWER);
+    });
+    it('with no other video the reading is not a measurement: the start bitrate is set anyway (report 0522f8ae, "enough" at 58 Mbps)', async () => {
+        const f = fakes(58_556_000);
+        installShareStartBitrate(f.participant, () => 36_000_000, () => {});
+        f.emit(f.shareSender, 'screen_share');
+        await f.transport.setRemoteDescription(answer(), 1);
+        expect(f.applied[0]).toContain(`x-google-start-bitrate=${SHARE_START_CAP_KBPS}`);
     });
     it('a stats read that never answers does not hold the negotiation (treated as unknown)', async () => {
         const f = fakes();
@@ -232,6 +244,25 @@ describe('installShareStartBitrate', () => {
         t = 60_000;
         await f.transport.setRemoteDescription(answer(), 1);
         expect(f.applied[0]).toBe(ANSWER);
+    });
+    it('a problem report shows what became of it: applied, already enough, too late, failed', async () => {
+        const run = async (est: number, o: { late?: boolean; fail?: boolean } = {}) => {
+            const f = fakes(est); let t = 0; events.length = 0;
+            f.cameraOn();
+            installShareStartBitrate(f.participant, () => 36_000_000, () => {}, () => t);
+            f.emit(f.shareSender, 'screen_share');
+            if (o.late) t = 60_000;
+            if (o.fail) f.transport.getTransceivers = () => { throw new Error('closed'); };
+            await f.transport.setRemoteDescription(answer(), 1);
+            await f.transport.setRemoteDescription(answer(), 2);          // a later renegotiation reports nothing more
+            return events.map(([e, d]) => ({ e, ...d }));
+        };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        expect(await run(305_000)).toEqual([{ e: 'share_start_rate', result: 'applied', was_kbps: 305, start_kbps: SHARE_START_CAP_KBPS }]);
+        expect(await run(20_000_000)).toEqual([{ e: 'share_start_rate', result: 'enough', was_kbps: 20_000 }]);
+        expect(await run(305_000, { late: true })).toEqual([{ e: 'share_start_rate', result: 'late' }]);
+        expect(await run(305_000, { fail: true })).toEqual([{ e: 'share_start_rate', result: 'error' }]);
+        warn.mockRestore();
     });
     it('never breaks the negotiation if the lookup throws', async () => {
         const f = fakes();

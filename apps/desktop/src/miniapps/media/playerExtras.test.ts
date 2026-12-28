@@ -178,3 +178,26 @@ describe('preview pictures', () => {
         expect(l.fetch).toHaveBeenCalledTimes(FETCHES_PER_MIN + 1);
     });
 });
+
+describe('the member’s own control of the app in their call', () => {
+    const vol = (r: ReturnType<typeof rig>) => r.sent.filter((s) => s.func === 'setVolume' || s.func === 'mute' || s.func === 'unMute').map((s) => [s.func, ...(s.func === 'setVolume' ? s.args ?? [] : [])]);
+    it('mutes over the app’s level and gives it back after', async () => {
+        const r = rig();
+        await r.playing();
+        await r.c.handle('media.youtube.volume', { volume: 60 });
+        r.sent.length = 0;
+        r.c.setCallMix(0);
+        expect(vol(r)).toEqual([['setVolume', 60], ['mute']]);
+        r.sent.length = 0;
+        r.c.setCallMix(0.5);
+        expect(vol(r)).toEqual([['setVolume', 30], ['unMute']]);
+    });
+    it('a player loaded while muted starts silent; stop closes it', async () => {
+        const r = rig();
+        r.c.setCallMix(0);
+        await r.playing();
+        expect(vol(r)).toContainEqual(['mute']);
+        r.c.stop();
+        expect(r.c.snapshot().video).toBeNull();
+    });
+});

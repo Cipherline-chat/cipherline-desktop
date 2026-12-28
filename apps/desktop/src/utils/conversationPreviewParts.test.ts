@@ -14,18 +14,20 @@ describe('previewParts', () => {
     it('splits a personal emoji out of the text, keeping the text around it', () => {
         expect(previewParts(`hi <:test_emoji:${P}> there`)).toEqual([
             { kind: 'text', text: 'hi ' },
-            { kind: 'emoji', id: P, label: 'test_emoji' },
+            { kind: 'emoji', id: P, label: 'test_emoji', personal: true },
             { kind: 'text', text: ' there' },
         ]);
     });
 
     it('an emoji-only message is one emoji part', () => {
-        expect(previewParts(`<:test_emoji:${P}>`)).toEqual([{ kind: 'emoji', id: P, label: 'test_emoji' }]);
+        expect(previewParts(`<:test_emoji:${P}>`)).toEqual([{ kind: 'emoji', id: P, label: 'test_emoji', personal: true }]);
     });
 
-    it('leaves a server emoji (no context to draw it in a DM) and mentions inside the text runs', () => {
-        const t = `<:party:${S}> <@u:${S}:Shinobi>`;
-        expect(previewParts(t)).toEqual([{ kind: 'text', text: t }]);
+    it('splits out a server emoji too, and leaves mentions inside the text runs', () => {
+        expect(previewParts(`<:blob:${S}> <@u:${S}:Shinobi>`)).toEqual([
+            { kind: 'emoji', id: S, label: 'blob', personal: false },
+            { kind: 'text', text: ` <@u:${S}:Shinobi>` },
+        ]);
     });
 
     it('positive control: plain text is one text part; empty / non-string input yields nothing', () => {

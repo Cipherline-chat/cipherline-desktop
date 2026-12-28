@@ -59,9 +59,9 @@ describe('the tile strips glide instead of snapping when a tile leaves', () => {
         expect(src).toContain('const camStripTileGlide = tileGlideVariants(6);');
         expect(src).toContain('const inlineTileGlide = tileGlideVariants(12);');
         // ...and those numbers are the columns' real gaps
-        expect(src).toContain('className="flex flex-col gap-2 px-2"');
-        expect(src).toMatch(/key="cam-strip"[\s\S]{0,200}variants=\{portalTileGlide\}[\s\S]{0,200}className="flex flex-col gap-1\.5"/);
-        expect(src).toContain('<div ref={videoTilesRef} className="flex flex-col gap-3">');
+        expect(src).toContain("className={tileFit ? 'cl-tilefit px-2' : 'flex flex-col gap-2 px-2'}");
+        expect(src).toMatch(/key="cam-strip"[\s\S]{0,200}variants=\{portalTileGlide\}[\s\S]{0,200}: 'flex flex-col gap-1\.5'\}/);
+        expect(src).toContain(": 'flex flex-col gap-3'} style={noRinging");
         const camStrip = src.slice(src.indexOf('key="cam-strip"'), src.indexOf('key="cam-strip"') + 4200);
         expect((camStrip.match(/variants=\{camStripTileGlide\}/g) ?? []).length).toBe(2);
         const inline = src.slice(src.indexOf('LayoutGroup id="inline-video-tiles"'));

@@ -171,7 +171,7 @@ describe('readPlayerMessage: what a player reports, for display only', () => {
             .toEqual({ playing: true, pos: 4.8, dur: 30 });
         expect(readPlayerMessage('spotify', { type: 'playback_update', payload: { isPaused: true, position: 0, duration: 30000 } })!.playing).toBe(false);
         expect(readPlayerMessage('spotify', { type: 'playback_started', payload: {} })).toEqual({ playing: true });
-        expect(readPlayerMessage('spotify', { type: 'ready' })).toBeNull();
+        expect(readPlayerMessage('spotify', { type: 'ready' })).toEqual({ ready: true });
     });
     it('SoundCloud widget events (JSON strings)', () => {
         expect(readPlayerMessage('soundcloud', JSON.stringify({ widgetId: 'w', method: 'ready', value: null }))).toEqual({ ready: true });

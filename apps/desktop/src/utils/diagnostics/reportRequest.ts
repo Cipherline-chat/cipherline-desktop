@@ -15,6 +15,8 @@ export interface ReportRequest {
     trigger: DiagnosticTrigger;
     /** Defaults to 'details' when a category is given, else 'category'. */
     step?: ReportStep;
+    /** Text the user already typed (the crash prompt's "What happened?" box). */
+    description?: string;
     /** Bumped on every open so re-opening the same request remounts cleanly. */
     nonce?: number;
 }

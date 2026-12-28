@@ -26,6 +26,8 @@ export interface ValidateCtx {
     described?: boolean;
     /** Allow inline list entries (a user's own export with "Include word lists"). Templates and the MCP never do. */
     allowListEntries?: boolean;
+    /** The document was drafted by an AI assistant: the settings only a person's own file may carry are refused. */
+    assistantDraft?: boolean;
 }
 export interface BlueprintValidation { ok: boolean; errors: BlueprintIssue[]; warnings: BlueprintIssue[] }
 
@@ -43,6 +45,15 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const SHORT_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 
 export const permBits = (names: readonly string[]): bigint => names.reduce((a, n) => a | (PERM_KEYS.has(n) ? Permissions[n as PermissionKey] : 0n), 0n);
+
+/** Moderation settings a setup FILE a person imports may carry and an AI assistant's draft may not (owner, 2026-12-26). */
+const FILE_ONLY_MODERATION = ['landing', 'automod'] as const;
+
+export function assistantDraftRefusals(doc: unknown): BlueprintIssue[] {
+    const m = isObj(doc) ? doc.moderation : undefined;
+    if (!isObj(m)) return [];
+    return FILE_ONLY_MODERATION.filter((k) => m[k] !== undefined).map((k) => ({ path: `moderation.${k}`, code: 'UNKNOWN_FIELD', message: `${k} is not a moderation setting.` }));
+}
 
 export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintValidation {
     const errors: BlueprintIssue[] = [];
@@ -312,8 +323,19 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         const m = root.moderation;
         if (!isObj(m)) bad('moderation', 'TYPE', 'moderation must be an object.');
         else {
-            for (const k of Object.keys(m)) if (!['ladder', 'honeypot', 'protected_roles', 'mod_settings', 'join_checks', 'logs', 'spam'].includes(k) && !k.startsWith('x-')) bad(`moderation.${k}`, 'UNKNOWN_FIELD', `${k} is not a moderation setting.`);
+            for (const k of Object.keys(m)) if (!['ladder', 'honeypot', 'protected_roles', 'mod_settings', 'join_checks', 'logs', 'spam', 'landing', 'automod'].includes(k) && !k.startsWith('x-')) bad(`moderation.${k}`, 'UNKNOWN_FIELD', `${k} is not a moderation setting.`);
+            // `ai_changes` is not on that list: whether an assistant may change settings is never carried by a file. Values are the API's to check.
+            for (const [section, known] of [['landing', ['channel_id']], ['automod', ['allow_kick_ban', 'bypass_action', 'bypass_timeout_s']]] as const) {
+                const v = m[section];
+                if (v === undefined) continue;
+                if (!isObj(v)) bad(`moderation.${section}`, 'TYPE', `${section} must be an object.`);
+                else for (const k of Object.keys(v)) if (!(known as readonly string[]).includes(k)) bad(`moderation.${section}.${k}`, 'UNKNOWN_FIELD', `${k} is not a moderation setting.`);
+            }
+            // A ref that is not a channel of this setup is reported by resolveDoc below; here only its kind.
+            const landing = isObj(m.landing) ? m.landing.channel_id : undefined;
+            if (typeof landing === 'string' && chKind.has(landing) && chKind.get(landing) !== 'text') bad('moderation.landing.channel_id', 'CHANNEL_KIND', `"${landing}" must be a text channel.`);
             resolveDoc(m, 'moderation');
+            if (ctx.assistantDraft) errors.push(...assistantDraftRefusals(root));
         }
     }
 

@@ -41,6 +41,8 @@ describe('cards render in the message row only', () => {
             .sort();
         expect(users).toEqual([
             'components/ChatPane.tsx',
+            // A bot DM message with embeds or components (words-only ones are ordinary text rows, styled by ChatPane).
+            'components/apps/AppDmContent.tsx',
             // Bot posts (bot platform T8): a bot's card_style, re-validated by the reader and allowed by main's reconcile,
             // drawn inside MessageCard's contained box BELOW the bot's own name / tag / time chrome. The bot message row only.
             'components/apps/AppMessageRow.tsx',

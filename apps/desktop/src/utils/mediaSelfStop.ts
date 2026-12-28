@@ -21,6 +21,7 @@
 
 /** A press this recent explains a camera mute (the track events arrive a few hundred ms after the press). */
 import { t } from '../i18n';
+import { shareCaptureNoticeText } from './shareCaptureNotice';
 export const USER_INTENT_WINDOW_MS = 5_000;
 /** A track `ended` this long before a mute is taken as the cause of it. */
 export const ENDED_CAUSE_WINDOW_MS = 15_000;
@@ -58,6 +59,16 @@ export function planShareAutoRestart(
     if (sourceId.startsWith('window:')) return false;
     return restartedAt.filter(at => now - at >= 0 && now - at < SHARE_AUTO_RESTART_WINDOW_MS).length < SHARE_AUTO_RESTART_MAX;
 }
+/**
+ * The host said that no capture method got a picture of the source (utils/shareCaptureNotice.ts), and ends the track right after. Such a share
+ * is not started again: it would fail the same way, and look like a share that keeps crashing.
+ */
+export const CAPTURE_FAILED_WINDOW_MS = 10_000;
+let captureFailedAt = Number.NEGATIVE_INFINITY;
+export function noteShareCaptureFailed(now: number = Date.now()): void { captureFailedAt = now; }
+export function shareCaptureFailedRecent(now: number = Date.now()): boolean {
+    return now - captureFailedAt >= 0 && now - captureFailedAt < CAPTURE_FAILED_WINDOW_MS;
+}
 export interface ShareRestarter { sourceId: () => string | null; restart: () => void }
 let shareRestarter: ShareRestarter | null = null;
 let shareRestartTimes: number[] = [];
@@ -74,6 +85,7 @@ export function tryAutoRestartShare(reason: ShareEndReason | null, now: number =
 export function __resetMediaSelfStopForTests(): void {
     shareRestarter = null;
     shareRestartTimes = [];
+    captureFailedAt = Number.NEGATIVE_INFINITY;
     lastUserCameraAt = Number.NEGATIVE_INFINITY;
     lastDeliberateShareAt = Number.NEGATIVE_INFINITY;
 }
@@ -106,7 +118,7 @@ export function classifyCameraStop(f: CameraStopFacts): CameraStopReason | null 
     return 'unpublished_unprompted';
 }
 
-export type ShareEndReason = 'capture_ended' | 'unpublished_unprompted';
+export type ShareEndReason = 'capture_failed' | 'capture_ended' | 'unpublished_unprompted';
 
 export interface ShareEndFacts {
     roomConnected: boolean;
@@ -116,10 +128,13 @@ export interface ShareEndFacts {
     replacementPresent: boolean;
     /** ms since a screen-share capture track fired `ended`, or null. */
     sinceEndedMs: number | null;
+    /** The host said just now that no capture method got a picture (shareCaptureFailedRecent). */
+    captureFailed?: boolean;
 }
 
 export function classifyShareEnd(f: ShareEndFacts): ShareEndReason | null {
     if (!f.roomConnected || f.deliberate || f.replacementPresent) return null;
+    if (f.captureFailed) return 'capture_failed';
     if (f.sinceEndedMs !== null && f.sinceEndedMs >= 0 && f.sinceEndedMs < ENDED_CAUSE_WINDOW_MS) return 'capture_ended';
     return 'unpublished_unprompted';
 }
@@ -131,6 +146,7 @@ export function cameraStopNotice(reason: CameraStopReason): string {
         : t('Your camera turned off by itself. Turn it back on to continue.');
 }
 export function shareEndNotice(reason: ShareEndReason): string {
+    if (reason === 'capture_failed') return shareCaptureNoticeText('capture_failed');
     return reason === 'capture_ended'
         ? t('Your screen share ended because the screen or window stopped being captured. Share again to continue.')
         : t('Your screen share ended unexpectedly. Share again to continue.');

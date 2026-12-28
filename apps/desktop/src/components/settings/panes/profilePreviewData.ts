@@ -34,6 +34,7 @@ export interface ProfilePreviewData {
     topAchievements?: readonly string[];
     interests?: readonly string[];
     isPro?: boolean;
+    isUltra?: boolean;
     proSince?: string | null;
     badges?: readonly ProfileBadge[] | null;
     achievementCount?: number | null;
@@ -56,6 +57,7 @@ export function previewCardData(data: ProfilePreviewData, seen: Record<Visibilit
         decorationOptions: data.decorationOptions ?? null,
         effectOptions: data.effectOptions ?? null,
         isPro: data.isPro,
+        isUltra: data.isUltra,
         proSince: data.proSince,
         badges: data.badges,
         level: data.level,

@@ -85,3 +85,24 @@ describe('observeProStatus — once per purchase', () => {
         expect(observeProStatus(throwing, 'u1', st('active'), true)).toBe(true);
     });
 });
+
+describe('Ultra', () => {
+    const ultra = { has_subscription: true, subscription_status: 'active', plan_tier: 'plus' as const };
+    const store = (start?: string) => {
+        const m = new Map<string, string>(start ? [[proSeenKey('u'), start]] : []);
+        return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+    };
+    it('celebrates an upgrade from Pro once, and records it', () => {
+        const s = store('pro');
+        expect(observeProStatus(s, 'u', ultra, false)).toBe(true);
+        expect(observeProStatus(s, 'u', ultra, false)).toBe(false);
+    });
+    it('does not celebrate an existing Ultra member on a new device', () => {
+        expect(observeProStatus(store(), 'u', ultra, false)).toBe(false);
+    });
+    it('the checkout records the plan it sold', () => {
+        const s = store('free');
+        recordProPurchase(s, 'u', 'plus');
+        expect(observeProStatus(s, 'u', ultra, false)).toBe(false);
+    });
+});

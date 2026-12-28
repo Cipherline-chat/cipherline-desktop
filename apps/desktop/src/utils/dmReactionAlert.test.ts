@@ -75,5 +75,5 @@ describe('reactionTargetPreview / reactionToastBody', () => {
     it('body format', () => expect(reactionToastBody('👍', 'lunch?', false)).toBe('Reacted 👍 to: “lunch?”'));
     it('body with unknown target', () => expect(reactionToastBody('👍', '', false)).toBe('Reacted 👍 to a message'));
     it('hidden preview', () => expect(reactionToastBody('👍', 'secret', true)).toBe('Reacted to a message'));
-    it('custom emoji shown by name', () => expect(reactionToastBody('<:party:abc123>', 'x', false)).toContain(':party:'));
+    it('custom emoji shown by its plain name', () => expect(reactionToastBody('<:party:abc123>', 'x', false)).toBe('Reacted party to: “x”'));
 });

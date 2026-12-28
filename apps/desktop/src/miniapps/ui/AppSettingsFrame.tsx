@@ -18,9 +18,12 @@ import { sendCard } from '../cards/sendCard';
 import { miniappsStore, type OpenView } from '../store';
 import { miniappsApi } from '../api';
 import { onAppOff, onWebSitesChanged } from '../runtime/wsBus';
+import { isWithdrawn } from '../api';
+import { withdrawnText } from './appErrText';
 import { WebController, WEB_METHODS } from '../web';
 import type { AppSettingsTabName } from '../runtime/settingsTab';
-import { firstOpenConsent, hostTrustArgs } from './unreviewedRules';
+import { firstOpenConsent } from './unreviewedRules';
+import { downloadAllowed, downloadArgs } from './hostConsentRules';
 import { t } from '../../i18n';
 import { EmojiText } from '../emoji/EmojiText';
 
@@ -42,7 +45,7 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
     const toast = useToast();
     const [data, setData] = useState<InstallData | null>(null);
     const [frame, setFrame] = useState<{ id: string; src: string } | null>(null);
-    const [problem, setProblem] = useState<null | 'failed' | 'stopped' | 'off' | 'consent' | 'no-host'>(host ? null : 'no-host');
+    const [problem, setProblem] = useState<null | 'failed' | 'stopped' | 'off' | 'withdrawn' | 'consent' | 'no-host'>(host ? null : 'no-host');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => { if (problem) onOwnSettings(false); }, [problem, onOwnSettings]);
 
@@ -55,13 +58,14 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
             setData(d);
             const consent = firstOpenConsent(d.me.trust, d.me.release_id);
             if (consent && !miniappsStore.hasConsent(installId, consent)) { setProblem('consent'); return; }
-            const f = await host.prepare({ release_id: d.me.release_id, token, trust: hostTrustArgs(installId, d.me.trust) });
+            if (!downloadAllowed(installId, d.release)) { setProblem('consent'); return; }
+            const f = await host.prepare({ release_id: d.me.release_id, token, trust: downloadArgs(installId, d) });
             opened = f.frame_id;
             if (live) setFrame({ id: f.frame_id, src: f.frame_src });
             else void host.closeFrame(f.frame_id).catch(() => { /* gone */ });
         }).catch((e: unknown) => {
             const code = (e as { code?: string })?.code ?? '';
-            if (live) setProblem(code.includes('DISABLED') || code.includes('REVOKED') ? 'off' : 'failed');
+            if (live) setProblem(isWithdrawn(e) || code.includes('REVOKED') ? 'withdrawn' : code.includes('DISABLED') ? 'off' : 'failed');
         });
         const offStopped = host.onFrameStopped(e => { if (e.frame_id === opened && live) setProblem('stopped'); });
         return () => {
@@ -73,7 +77,7 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
 
     // Turned off while this page is open: it goes, like every other place the app is shown (contract §11.5).
     useEffect(() => onAppOff(off => {
-        if (data && off.appId === data.me.app_id && (off.releaseId === null || off.releaseId === data.me.release_id)) { setProblem('off'); setFrame(null); }
+        if (data && off.appId === data.me.app_id && (off.releaseId === null || off.releaseId === data.me.release_id)) { setProblem(off.releaseId === null ? 'off' : 'withdrawn'); setFrame(null); }
     }), [data]);
 
     const view: OpenView | null = useMemo(() => (data ? {
@@ -112,11 +116,12 @@ export const AppSettingsFrame: React.FC<Props> = ({ token, serverId, installId, 
             : problem === 'consent' ? t('Open {app} once from its channel first. Its own settings page shows up here after that.', { app: data?.release.manifest.name ?? t('the app') })
             : problem === 'stopped' ? t('The settings page stopped.')
             : problem === 'off' ? t('Cipherline turned this app off.')
+            : problem === 'withdrawn' ? withdrawnText()
             : t('The settings page could not be opened. Check your connection, then try again.');
         return (
             <div className="mapp-settings-frame mapp-settings-frame--notice" role="status">
                 <div className="app-card-sub">{text}</div>
-                {(problem === 'failed' || problem === 'stopped' || problem === 'off') && <ClButton size="sm" variant="ghost" onClick={() => { setProblem(null); setFrame(null); setAttempt(n => n + 1); }}>{t('Try again')}</ClButton>}
+                {(problem === 'failed' || problem === 'stopped' || problem === 'off' || problem === 'withdrawn') && <ClButton size="sm" variant="ghost" onClick={() => { setProblem(null); setFrame(null); setAttempt(n => n + 1); }}>{t('Try again')}</ClButton>}
             </div>
         );
     }

@@ -410,8 +410,7 @@ describe('wiring (source)', () => {
         const panel = read('components/server/ServerContextPanel.tsx');
         expect(panel).toMatch(/useChannelMemberFilter\(server\.server_id, liveChannel, token\)/);
         expect(panel).toMatch(/allChannels\.find\(c => c\.channel_id === channel\.channel_id\) \?\? channel/);
-        // (The host around the channel list draws no member list and filters nothing.)
-        expect(panel).toMatch(/const listMembers = useMemo\(\(\) => \(isCallsHost \? EMPTY_MEMBERS : filterMembers\(members, memberFilter\)\)/);
+        expect(panel).toMatch(/const listMembers = useMemo\(\(\) => filterMembers\(members, memberFilter\)/);
         expect(panel).toMatch(/const listLoading = loading \|\| memberFilter\.kind === 'loading';/);
         expect(panel).toMatch(/\{listLoading \? \(/);
         expect(panel).toMatch(/for \(const m of listMembers\) \{/);

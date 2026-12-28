@@ -7,6 +7,7 @@ import {
     type PresenceEvent,
 } from './presenceState';
 import type { FriendStatusEntry } from './userStatusModel';
+import { shownGame } from './richPresence';
 
 const A = 'user-a';
 const B = 'user-b';
@@ -37,6 +38,15 @@ describe('applyPresenceEvent', () => {
         expect(s[A].on_mobile).toBe(true);
         s = applyPresenceEvent(s, { kind: 'changed', entry: { user_id: A, status: 'offline', on_mobile: true } });
         expect(s[A]).toEqual(entry('offline'));
+    });
+
+    it('keeps an app status of someone only on a phone, and drops a detected game there', () => {
+        const at = (game_detail?: object) => applyPresenceEvent({}, { kind: 'changed', entry: { user_id: A, status: 'online', on_mobile: true, game_name: 'Quiz', game_detail } } as PresenceEvent)[A];
+        expect(at({ app: 'cl.quiz' })).toMatchObject({ on_mobile: true, current_game: 'Quiz', current_game_detail: { app: 'cl.quiz' } });
+        expect(at({ details: 'Round 3' }).current_game).toBeNull();
+        expect(at().current_game).toBeNull();
+        expect(shownGame(at({ app: 'cl.quiz' }))).toBe('Quiz');
+        expect(shownGame(entry('online', { on_mobile: true, current_game: 'Chess' }))).toBeNull();
     });
 
     it('an offline entry carries no custom status or game (nothing to show about someone who is not here)', () => {

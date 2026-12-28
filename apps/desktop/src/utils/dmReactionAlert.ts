@@ -100,7 +100,7 @@ export function reactionTargetPreview(content: { type?: string; text?: string } 
 /** Notification body. `hidden` = the user's hidden-preview setting. */
 export function reactionToastBody(emoji: string, targetPreview: string, hidden: boolean): string {
     if (hidden) return 'Reacted to a message';
-    const shown = toPlainText(emoji) || emoji; // custom emoji token -> :name:
+    const shown = toPlainText(emoji) || emoji; // custom emoji token -> its plain name
     return targetPreview
         ? `Reacted ${shown} to: “${targetPreview}”`
         : `Reacted ${shown} to a message`;

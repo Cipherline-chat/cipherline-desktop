@@ -87,6 +87,9 @@
   box-shadow: inset 0 0 0 1.5px var(--cl-lume), 0 6px 16px -10px rgb(var(--cl-shade-rgb) / .3);
 }
 :root[data-scheme="light"] .clb--ghost .cap:active { box-shadow: inset 0 0 0 1.5px var(--cl-lume), inset 0 4px 10px rgb(var(--cl-shade-rgb) / .16); }
+/* ... but on the call stage, which is dark in every theme, the button is the dark one (Watch, on a shared screen's tile). */
+:root[data-scheme="light"] #call-fullscreen-root .cl-island-dark { --lt-line: var(--cl-border); }
+:root[data-scheme="light"] #call-fullscreen-root .cl-island-dark .clb--ghost:not(.dis) .cap { background-color: var(--cl-surface); }
 /* Disabled: a pale mint well with readable ink (the portal's; 5.3:1). */
 :root[data-scheme="light"] .clb.dis .cap {
   background-color: var(--lt-mint);

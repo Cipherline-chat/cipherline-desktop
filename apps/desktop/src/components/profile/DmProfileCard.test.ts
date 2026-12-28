@@ -128,7 +128,7 @@ describe('Dashboard DM panel wiring', () => {
     const dash = readFileSync(join(here, '../Dashboard.tsx'), 'utf8');
     it('renders DmProfileCard for a DM, keyed by the partner, whose avatar and name go to the full profile', () => {
         expect(dash).toContain('<DmProfileCard');
-        expect(dash).toMatch(/key=\{activeChat\.other_user_id\}/);
+        expect(dash).toMatch(/key=\{panelChat\.other_user_id\}/);
         expect(dash).toContain('{ full: true, tab }');
     });
     it('no longer draws the old minimal card', () => {

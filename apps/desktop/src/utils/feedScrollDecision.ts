@@ -165,6 +165,14 @@ export function followAfterScroll(wasFollowing: boolean, distanceFromBottom: num
     return wasFollowing;
 }
 
+/**
+ * A following feed whose content just changed size: has the reader left the bottom? `lastSnap` is where we last put
+ * it. Content that SHRANK clamps scrollTop to the new end (`max`), which is not the reader scrolling away.
+ */
+export function stillPinned(scrollTop: number, lastSnap: number, max: number): boolean {
+    return scrollTop >= Math.min(lastSnap, max) - 30;
+}
+
 export interface FollowInput {
     cause: FeedChangeCause;
     /**

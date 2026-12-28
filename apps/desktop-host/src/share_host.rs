@@ -246,13 +246,16 @@ mod imp {
     /// `desktop-capturer-resolve`'s consent step for `source_id`, presenting `token`.
     fn authorize_video(app: &AppHandle, source_id: &str, token: &Value, with_audio: bool) -> Result<(), String> {
         let offered = OFFERED.lock().unwrap().iter().find(|(id, _)| id == source_id).map(|(_, n)| n.clone());
-        // Electron re-lists screens (a window refresh replaces the cache); a source the
-        // picker never offered is refused, never looked up by the page's word.
+        // Every listing replaces this list with what it listed, and pointing at the share button lists the screens only. So a window that
+        // was offered and is being shared can be missing here when its share starts again (a quality change, the restart after a failed
+        // hardware share): it was refused then, and the share just ended. Like Electron's resolve step, look again in
+        // our own list of what is on this PC now; the name in the question comes from there too, and the consent below is the same as ever.
         let name = offered.or_else(|| {
-            source_id.starts_with("screen:").then(|| share::list_sources(true, false, false).into_iter().find(|s| s.id == source_id).map(|s| s.name)).flatten()
+            let screen = source_id.starts_with("screen:");
+            share::list_sources(screen, !screen, false).into_iter().find(|s| s.id == source_id).map(|s| s.name)
         });
         let Some(name) = name else {
-            cl_host::hlog!("capture: refused a source the picker never offered");
+            cl_host::hlog!("capture: refused a source that is not there");
             return Err("denied_not_offered".into());
         };
         let step = CONSENT.lock().unwrap().video_begin(SENDER, token, source_id, &name, with_audio, wall_ms());
@@ -385,8 +388,11 @@ mod imp {
             "nativeShareProbe" => Ok(match share::native_probe() {
                 Some((name, vendor, gpu)) => {
                     let (mw, mh) = largest_monitor();
+                    remember_share_problems();
+                    // It hung or kept failing on this PC (share_memory.rs): not offered by itself for a while. A person who turned it on still gets it.
+                    let avoided = share::memory().native_avoided(wall_ms() as u64);
                     // `nvDirect`: a direct NVENC session opens on this GPU (the page turns the hardware share on by default only then).
-                    json!({ "mf": true, "nvenc": false, "vaapi": false, "nvDirect": share::native_nvenc_opens(), "mfInfo": {
+                    json!({ "mf": true, "nvenc": false, "vaapi": false, "nvDirect": avoided.is_none() && share::native_nvenc_opens(), "avoided": avoided, "mfInfo": {
                         "gpu": gpu, "driver": "", "nvencApi": "mf", "encoder": cl_host::share_encode::encoder_short_name(vendor),
                         "mft": name.chars().take(80).collect::<String>(), "capW": mw.max(1920), "capH": mh.max(1080), "bgrxInput": false,
                     }, "ladder": share::native_ladder_plan() })
@@ -680,12 +686,33 @@ mod imp {
         cl_host::hlog!("native share: stopped session {}", n.id);
     }
 
+    /// Where the capture code reports to, set once: the performance log (which method, which step), the page (the sharer's one sentence),
+    /// and the small file that remembers what did not work on this PC.
+    fn hook_share(app: &AppHandle) {
+        let _ = share::CAPTURE_SWITCH_EVENT.set(|line| crate::perf_host::event("share:capture_switch", 0.0, Some(line)));
+        if share::CAPTURE_NOTICE.get().is_none() {
+            let app = app.clone();
+            let _ = share::CAPTURE_NOTICE.set(Box::new(move |code| {
+                let _ = app.emit("cl:share-notice", json!({ "code": code }));
+            }));
+        }
+        remember_share_problems();
+    }
+
+    fn remember_share_problems() {
+        share::MEMORY.get_or_init(|| {
+            let file = crate::storage_host::data_dir().join(cl_host::share_memory::FILE);
+            cl_host::share_memory::ShareMemory::new(Some(file), crate::APP_VERSION, cl_host::winnative::windows_build().unwrap_or(0))
+        });
+    }
+
     fn native_start(app: &AppHandle, a: &Value) -> Result<Value, String> {
         let source_id = a.get("grant").and_then(|g| g.get("sourceId")).and_then(Value::as_str).ok_or("no_grant")?.to_owned();
         let token = a.get("grant").and_then(|g| g.get("token")).cloned().unwrap_or(Value::Null);
         // The same consent step as a normal share (Electron's desktop-capturer-resolve): a source the picker offered,
         // a live grant, the dialog when needed. Video only: share audio is its own capture (WASAPI), as on the normal path.
         authorize_video(app, &source_id, &token, false)?;
+        hook_share(app);
         native_stop(app); // one native share at a time
         let w = crate::main_window(app).ok_or("no window")?;
         let (mw, mh) = largest_monitor();
@@ -724,8 +751,11 @@ mod imp {
             let app = app.clone();
             let mut pos: u64 = 0;
             let data_size = NATIVE_RING - RING_HEAD;
+            let mut verdict = cl_host::share_memory::NativeVerdict::new();
             Box::new(move |o: cl_host::share_encode::Out<'_>| match o {
                 cl_host::share_encode::Out::Event(mut v) => {
+                    // What this PC's hardware share did, for the next one (share_memory.rs).
+                    verdict.event(&v, std::time::Instant::now(), share::memory(), wall_ms() as u64);
                     if let Some(m) = v.as_object_mut() {
                         m.insert("session".into(), json!(id));
                     }
@@ -761,10 +791,11 @@ mod imp {
                 }
             })
         };
-        let shared = Arc::new(cl_host::share_encode::Shared::new(cfg.fps.round() as u32, bps, sink));
+        let cap_bps = cl_host::share_encode::session_cap_bps(num(a.get("capBps")));
+        let shared = Arc::new(cl_host::share_encode::Shared::with_cap(cfg.fps.round() as u32, bps, cap_bps, sink));
         let on_closed = {
             let shared = shared.clone();
-            Box::new(move || shared.source_ended("source_closed"))
+            Box::new(move |why: share::EndReason| shared.source_ended(why.code()))
         };
         let cap = match share::start_native(&source_id, cfg, shared.clone(), on_closed) {
             Ok(c) => c,
@@ -783,7 +814,7 @@ mod imp {
     }
 
     fn start(app: &AppHandle, args: &[Value]) -> Result<Value, String> {
-        let _ = share::CAPTURE_SWITCH_EVENT.set(|line| crate::perf_host::event("share:capture_switch", 0.0, Some(line)));
+        hook_share(app);
         let source_id = args.first().and_then(Value::as_str).ok_or("sourceId required")?.to_owned();
         let o = args.get(1).cloned().unwrap_or(Value::Null);
         let w = crate::main_window(app).ok_or("no window")?;
@@ -859,8 +890,12 @@ mod imp {
             }) as Box<dyn FnMut(share::Frame<'_>) + Send>
         };
         let app2 = app.clone();
-        let on_closed = Box::new(move || {
-            let _ = app2.emit("cl:share-ended", json!({ "session": id, "reason": "source_closed" }));
+        let on_closed = Box::new(move |why: share::EndReason| {
+            if why == share::EndReason::CaptureFailed {
+                // First the reason, then the end: the page says why instead of starting the same share again.
+                let _ = app2.emit("cl:share-notice", json!({ "code": why.code() }));
+            }
+            let _ = app2.emit("cl:share-ended", json!({ "session": id, "reason": why.code() }));
         });
         let cap = match share::start_video(&source_id, cfg, sink, on_closed) {
             Ok(c) => c,

@@ -126,7 +126,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
         axios.get(`${API_BASE}/friends`, {
             headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
-            if (isMounted) { setFriends(res.data.accepted || []); setFriendsFailed(false); setLoadingFriends(false); }
+            if (isMounted) { setFriends((res.data.accepted || []).filter((f: { bot?: unknown }) => !f.bot)); setFriendsFailed(false); setLoadingFriends(false); }
         }).catch(() => {
             if (isMounted) { setFriendsFailed(true); setLoadingFriends(false); }
         });

@@ -11,6 +11,7 @@
  * Every action goes through an existing route and the server re-checks permission, hierarchy and protected roles. The
  * permission helpers here only decide which controls to SHOW.
  */
+import { botOf } from '../../../utils/apps/botPeople';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import {
@@ -543,7 +544,7 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                     const at = () => rowAnchor(m.user_id);
                     return (
                         <>
-                            <ClMenuItem icon={<UserRound size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a); }}>{i18n.t('View profile')}</ClMenuItem>
+                            {!botOf(m.user_id) && <ClMenuItem icon={<UserRound size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a); }}>{i18n.t('View profile')}</ClMenuItem>}
                             {(self || (caps.nickname && act)) && <ClMenuItem icon={<Pencil size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a, true); }}>{(self ? i18n.t('Change my nickname') : i18n.t('Change nickname'))}</ClMenuItem>}
                             {canAssignRoles && <ClMenuItem icon={<Shield size={15} />} onSelect={() => { const el = menu?.el; close(); if (el) openRoles(m, el); }}>{i18n.t('Roles…')}</ClMenuItem>}
                             <ClMenuItem icon={<Copy size={15} />} onSelect={() => { close(); void writeToClipboard(m.user_id).then(() => toast.push({ kind: 'success', message: i18n.t('User ID copied.') })).catch(() => undefined); }}>{i18n.t('Copy user ID')}</ClMenuItem>

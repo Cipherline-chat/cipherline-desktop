@@ -50,13 +50,18 @@ export interface MediaSlotHandle {
     handle(method: string, params: unknown): Promise<unknown>;
     dispose(): void;
     subscribe(fn: () => void): () => void;
+    /** The video player on screen, for the smallest size its site asks for. */
+    player?(): { minSize?: { width: number; height: number } } | null;
     /** `video` + `consent`: a video is on screen (the small window shows the player); `roomy`: the app has a window of its own open. */
-    snapshot(): { roomy: boolean; need?: number; video: unknown; consent: string | null };
+    snapshot(): { roomy: boolean; need?: number; video: unknown; state: string; consent: string | null; placed?: { x: number; y: number; width: number; height: number; radius?: number } | null };
+    /** The member's control of the app in their call (callsound `attachAppMedia`). */
+    setCallMix(scale: number): void;
+    stop(): void;
 }
 export interface MediaSlotModule {
     create(opts: { serverId: string; userId: string; emit(ev: unknown): void }): MediaSlotHandle;
     /** Drawn above the app frame, outside it (`<MediaSlot controller appName />`). */
-    Slot: import('react').ComponentType<{ controller: never; appName: string; place?: { left: number; top: number; width: number; height: number } | null }>;
+    Slot: import('react').ComponentType<{ controller: never; appName: string; place?: { left: number; top: number; width: number; height: number; radius?: number } | null }>;
     methods: readonly string[];
 }
 let media: MediaSlotModule | null = null;

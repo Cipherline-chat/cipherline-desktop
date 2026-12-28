@@ -1,4 +1,5 @@
 /** What the sharer sees of the picture before it goes (contract §27), and the switch to leave it out. */
+import { ClCheck } from '../../components/cl/ClCheck';
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { CardShot } from './inviteSend';
@@ -31,7 +32,7 @@ export const PagePreview: React.FC<{ site: string; picture: CardShot | null | un
                                 : t('No picture of this page, so the card gets this tile.')}
                 </div>
                 {picture !== null && (
-                    <label className="mapp-invite-page-tick"><input type="checkbox" checked={included} onChange={(e) => onInclude(e.target.checked)} /><span>{t('Include the picture')}</span></label>
+                    <label className="mapp-invite-page-tick"><ClCheck checked={included} onChange={(e) => onInclude(e.target.checked)} /><span>{t('Include the picture')}</span></label>
                 )}
             </div>
         </div>

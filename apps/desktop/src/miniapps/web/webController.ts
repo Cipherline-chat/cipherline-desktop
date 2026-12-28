@@ -167,7 +167,7 @@ export class WebController {
 
     // ── bridge ──
     async handle(method: string, p: Record<string, unknown>): Promise<unknown> {
-        if (this.d.listOnly && !LIST_METHODS.has(method)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'websites are not shown on the settings page');
+        if (this.d.listOnly && !LIST_METHODS.has(method)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'websites are not shown on the settings page', 'not_here');
         switch (method) {
             case 'web.sites': {
                 if (this.now() - this.goodAt > 5_000 && !(await this.refreshList()) && this.goodAt === -Infinity) throw new MiniappError(this.listOffline ? 'MINIAPP_OFFLINE' : 'MINIAPP_INTERNAL', 'the site list could not be read');
@@ -198,7 +198,7 @@ export class WebController {
             if (x.code === 'MINIAPP_WEB_FULL') throw new Refused('full');
             if (x.code === 'MINIAPP_WEB_HOST') throw new Refused('host');
             if (x.code === 'MINIAPP_WEB_UNCHECKED') throw new Refused('unchecked');
-            if (x.status === 403) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed');
+            if (x.status === 403) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed', 'no_action');
             if (x.status === 429) throw new MiniappError('MINIAPP_RATE_LIMITED', 'too many');
             if (x.status === 404) throw new MiniappError('MINIAPP_NOT_FOUND', x.code ?? 'not found');
             throw new MiniappError(x.status == null ? 'MINIAPP_OFFLINE' : 'MINIAPP_INTERNAL', x.code ?? 'failed');
@@ -298,7 +298,7 @@ export class WebController {
     /** The address of the open page for whoever may set the site list (the server says who). The app gets it after a yes. */
     private async pickStart(): Promise<{ url: string } | null> {
         await this.refreshList();
-        if (!this.mayEdit) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed');
+        if (!this.mayEdit) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not allowed', 'no_action');
         const slot = this.slot;
         if (!slot || this.s.state !== 'ready' || !this.d.host) return null;
         const host = this.d.host;

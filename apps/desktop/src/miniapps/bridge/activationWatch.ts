@@ -16,6 +16,10 @@
  * right after anything the host did see: a press it already counted, a key in an app (`frameKey`: typing must not turn
  * into a click), or Cipherline's own key or press (focus that follows one is Cipherline's doing, e.g. Tab, or a dialog
  * closing).
+ *
+ * A quick click's request can get here before the press does (the main process's message, or the next poll). So before a
+ * request that needs a click is refused, the router asks to look again (`settle`): the same signals, sampled at once and
+ * once more a moment later. Nothing new counts as a press.
  */
 export interface ActivationWatchDeps {
     frame: HTMLElement;
@@ -45,8 +49,15 @@ export interface ActivationWatchDeps {
 const QUIET_AFTER_SEEN_INPUT_MS = 6000;
 /** Long enough for the focus change that Cipherline's own key or press causes. */
 const QUIET_AFTER_OWN_INPUT_MS = 500;
+/** How long a press the host saw may take to arrive behind the app's request. */
+export const PRESS_SETTLE_MS = 150;
 
-export function watchActivation(d: ActivationWatchDeps): () => void {
+export type ActivationWatch = (() => void) & {
+    /** Samples what the host can see now, and again after `PRESS_SETTLE_MS`. */
+    settle(): Promise<void>;
+};
+
+export function watchActivation(d: ActivationWatchDeps): ActivationWatch {
     const now = d.now ?? (() => Date.now());
     let inside = false;
     let prevActive = false;
@@ -109,7 +120,12 @@ export function watchActivation(d: ActivationWatchDeps): () => void {
     d.frame.addEventListener('mouseleave', onLeave);
     d.frame.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('blur', onBlur);
-    return () => {
+    const settle = async () => {
+        tick();
+        await new Promise<void>((done) => setTimeout(done, PRESS_SETTLE_MS));
+        tick();
+    };
+    return Object.assign(() => {
         onLeave();
         unsubPointer?.();
         unsubKey?.();
@@ -120,5 +136,5 @@ export function watchActivation(d: ActivationWatchDeps): () => void {
         d.frame.removeEventListener('mouseleave', onLeave);
         d.frame.removeEventListener('pointerdown', onPointerDown, true);
         window.removeEventListener('blur', onBlur);
-    };
+    }, { settle });
 }

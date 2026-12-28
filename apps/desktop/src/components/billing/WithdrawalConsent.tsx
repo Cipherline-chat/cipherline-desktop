@@ -12,26 +12,28 @@
  * gates the Pay button in the parent; the SERVER independently refuses an
  * EEA/UK subscription without it, so this is UX, not enforcement.
  */
+import { ClCheck } from '../cl/ClCheck';
 import React, { useId, useMemo } from 'react';
-import { withdrawalDisclosure } from '@cipherline/shared';
+import { withdrawalDisclosure, type PlanTier } from '@cipherline/shared';
 
 export interface WithdrawalConsentProps {
+    plan: PlanTier;
     checked: boolean;
     onChange: (checked: boolean) => void;
     /** Locked while a charge is being prepared or a total is being confirmed. */
     disabled?: boolean;
 }
 
-export const WithdrawalConsent: React.FC<WithdrawalConsentProps> = ({ checked, onChange, disabled }) => {
+export const WithdrawalConsent: React.FC<WithdrawalConsentProps> = ({ plan, checked, onChange, disabled }) => {
     const id = useId();
-    const d = useMemo(() => withdrawalDisclosure(), []);
+    const d = useMemo(() => withdrawalDisclosure(plan), [plan]);
     return (
         <div className="ckt-consent" data-testid="withdrawal-consent">
             <p className="ckt-consent-text"><strong>{d.heading}.</strong> {d.body}</p>
             <label className="ckt-consent-check" htmlFor={id}>
-                <input
+                <ClCheck
                     id={id}
-                    type="checkbox"
+                   
                     data-testid="withdrawal-consent-checkbox"
                     checked={checked}
                     disabled={disabled}

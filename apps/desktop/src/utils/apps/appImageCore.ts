@@ -105,9 +105,9 @@ export class AppImageError extends Error {
 /** English sentences (the desktop passes them through t(); the website portal shows them as they are). */
 export const APP_IMAGE_ERROR_TEXT: Record<AppImageErrorCode, string> = {
     get not_image() { return t('Choose a PNG, JPEG, WebP or GIF picture.'); },
-    get too_large() { return t('That picture is too big. Bot pictures can be up to 10 MB.'); },
-    get explicit() { return t('This picture can\'t be used. Everyone sees a bot\'s picture, so explicit images aren\'t allowed.'); },
-    get check_unavailable() { return t('This picture could not be checked on this device, so it was not uploaded. Bot pictures are always checked first. Try again in a moment.'); },
+    get too_large() { return t('That picture is too big. Pictures can be up to 10 MB.'); },
+    get explicit() { return t('This picture can\'t be used. Everyone sees it, so explicit images aren\'t allowed.'); },
+    get check_unavailable() { return t('This picture could not be checked on this device, so it was not uploaded. These pictures are always checked first. Try again in a moment.'); },
     get upload_failed() { return t('The picture could not be uploaded. Try again.'); },
 };
 

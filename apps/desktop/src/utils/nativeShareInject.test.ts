@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     AccessUnitParser, AU_HEADER_BYTES, NativeInjector, BitrateController, START_FRACTION, mapBitrate, FallbackWatchdog,
-    annexBHasIdr, createInjectStage, createLayeredInjectStage, LayerClassifier, nativeShareEncoderEnabled, DEFAULT_INJECTOR_OPTIONS, type NativeAccessUnit,
+    annexBHasIdr, createInjectStage, createLayeredInjectStage, LayerClassifier, nativeShareEncoderEnabled, DEFAULT_INJECTOR_OPTIONS, injectorOptionsFor, type NativeAccessUnit,
 } from './nativeShareInject';
 
 const IDR = new Uint8Array([0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 2, 0, 0, 0, 1, 0x65, 9, 9]);
@@ -233,14 +233,14 @@ describe('bitrate mapping', () => {
     });
     describe('controller: leads the estimate while the path is clean (report bcde1655: avail flat 3.2 Mbps, loss 0)', () => {
         const clean = { lossPct: 0, rttMs: 60 };
-        it('raises the target ABOVE 0.85 x estimate, +25% a step, never over 2x the estimate or the ceiling (once the start floor is gone)', () => {
+        it('raises the target ABOVE 0.85 x estimate, +25% a step, never over 0.95x the estimate or the ceiling (once the start floor is gone)', () => {
             let t = 0; const c = new BitrateController(() => t, undefined, 23e6);
             c.update(3.2e6, clean); t += 100; c.update(3.2e6, { lossPct: 3, rttMs: 60 }); t += 6000;   // one congestion event drops the start floor
             const first = c.update(3.2e6, clean);
             expect(first).toBeGreaterThan(0.85 * 3.2e6);
             let prev = first!; let last = prev;
             for (let i = 0; i < 6; i++) { t += 1000; const n = c.update(3.2e6, clean); if (n !== null) { expect(n).toBeGreaterThan(prev); last = prev = n; } }
-            expect(last).toBeLessThanOrEqual(2 * 3.2e6);                     // the estimate has not moved: the lead is bounded by it
+            expect(last).toBeLessThanOrEqual(0.95 * 3.2e6);                  // the estimate has not moved: the pacer cannot send more (report 1a97e76b)
             t += 1000; expect(new BitrateController(() => t, undefined, 4e6).update(40e6, clean)).toBeLessThanOrEqual(4e6);   // the share's real target is a hard ceiling
         });
         it('NEGATIVE CONTROL: with no ceiling or no signals it is the plain follower (0.85 x estimate, flat)', () => {
@@ -254,10 +254,16 @@ describe('bitrate mapping', () => {
         it('STARTS in the middle: half the ceiling from the first update on a clean path, not the low first estimate (owner 2026-11-13)', () => {
             let t = 0; const c = new BitrateController(() => t, undefined, 20.5e6);
             expect(c.update(1.4e6, clean)).toBe(START_FRACTION * 20.5e6);              // report d9568862 started at ~1.4 Mbps
-            t += 1000; expect(c.update(1.4e6, clean)).toBeNull();                       // held at the floor, not pulled back to 2x estimate
-            t += 1000; expect(c.update(8e6, clean)).toBe(Math.round(Math.min(20.5e6, 8e6 * 2, 10.25e6 * 1.25)));   // lead catches up -> floor released
-            t += 1000; const n = c.update(3e6, clean);                                 // estimate falls back: no floor any more
-            expect(n === null || n <= 2 * 3e6).toBe(true);
+            t += 1000; expect(c.update(9e6, clean)).toBeNull();                         // an estimate near the floor keeps it
+            t += 1000; expect(c.update(12e6, clean)).toBe(Math.round(0.95 * 12e6));      // lead catches up -> floor released
+            t += 1000; expect(c.update(3e6, clean)).toBeLessThanOrEqual(3e6);            // estimate falls back: no floor any more
+        });
+        it('the start floor is dropped when the estimate stays far under it: the pacer cannot send that much (report 0522f8ae)', () => {
+            let t = 0; const c = new BitrateController(() => t, undefined, 21.95e6);
+            const got: (number | null)[] = [];
+            for (let i = 0; i < 3; i++) { got.push(c.update(400_000, clean)); t += 1000; }
+            expect(got).toEqual([START_FRACTION * 21.95e6, 1_000_000, null]);           // one update, then the encoder sends what can leave
+            expect(c.current()).toBe(1_000_000);
         });
         it('the start floor is dropped for good at the first congestion', () => {
             let t = 0; const c = new BitrateController(() => t, undefined, 20.5e6);
@@ -282,8 +288,8 @@ describe('bitrate mapping', () => {
         it('an RTT well above the lowest seen counts as congestion; a missing signal does not', () => {
             let t = 0; const c = new BitrateController(() => t, undefined, 23e6);
             c.update(3.2e6, clean); t += 100; c.update(3.2e6, { lossPct: 3, rttMs: 60 }); t += 6000;   // past the start floor
-            c.update(3.2e6, clean); t += 1000; const up = c.update(3.2e6, clean)!;
-            t += 1000; expect(c.update(3.2e6, { lossPct: null, rttMs: null })).toBeGreaterThan(up);   // unknown is not congestion
+            const up = c.update(3.2e6, clean)!;
+            t += 1000; expect(c.update(4e6, { lossPct: null, rttMs: null })).toBeGreaterThan(up);   // unknown is not congestion
             t += 1000; expect(c.update(3.2e6, { lossPct: 0, rttMs: 60 * 1.5 + 41 })).toBe(2.72e6);
         });
     });
@@ -490,5 +496,12 @@ describe('BitrateController learns what congested it (owner 2026-12-13: start cl
     it('starts AT the rate the encoder was opened with (startBps), not a step away from it', () => {
         let t = 0; const c = new BitrateController(() => t, undefined, 24e6, 9e6);
         expect(c.update(1.4e6, { lossPct: 0, rttMs: 40 })).toBe(9e6);
+    });
+});
+
+describe('injectorOptionsFor: the queue keeps about the same room in time at a high frame rate', () => {
+    it('12 pictures above 90 fps, the usual 8 otherwise (and when the rate is unknown)', () => {
+        expect(injectorOptionsFor(120).maxQueue).toBe(12);
+        for (const fps of [0, 30, 60, 90]) expect(injectorOptionsFor(fps)).toEqual(DEFAULT_INJECTOR_OPTIONS);
     });
 });

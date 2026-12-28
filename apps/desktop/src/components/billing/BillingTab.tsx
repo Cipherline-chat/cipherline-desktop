@@ -14,6 +14,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { RefreshCw, CheckCircle2, AlertTriangle, Clock, Sparkles, Gift, Copy, Check, Link2 } from 'lucide-react';
 import { ClButton, ClSkeleton } from '../cl';
 import { UpdateCardModal } from './UpdateCardModal';
+import { cardBrandLabel } from './cardBrandLabel';
 import { InvoiceRow } from './InvoiceRow';
 import { openExternalLink } from '../../utils/openExternalLink';
 import { type PaymentMethodView, type InvoiceView } from '@cipherline/shared';
@@ -32,6 +33,11 @@ import { IntervalSwitch } from './IntervalSwitch';
 import { WithdrawContract } from './WithdrawContract';
 import { canSwitchInterval, currentInterval, planNameWithInterval, yearlyUpsellLabel } from './planInterval';
 import { GiftsSection } from './gifts/GiftsSection';
+import { BoostsSection } from './BoostsSection';
+import { PlanPlusCard } from './PlanPlusCard';
+import { PlanBoxes } from './PlanBoxes';
+import { planBoxes } from './planBoxCopy';
+import { canBuyUltra } from './planOffer';
 import { t, tDynamic } from '../../i18n';
 
 /**
@@ -43,14 +49,6 @@ import { t, tDynamic } from '../../i18n';
  */
 function formatDate(iso: string | null): string {
     return formatBillingDateOr(iso, '—');
-}
-
-/** 'visa' -> 'Visa'. Stripe returns lowercase ids; 'amex' is the one that
- *  doesn't simply capitalise. */
-function cardBrandLabel(brand: string | null): string {
-    if (!brand) return t('Card');
-    if (brand === 'amex') return t('American Express');
-    return brand.charAt(0).toUpperCase() + brand.slice(1);
 }
 
 /** Receipts are Stripe-hosted pages; open them in the real browser rather than
@@ -123,6 +121,7 @@ export const BillingTab: React.FC = () => {
     // Starts true: for an account with billing, the effect below fetches on
     // mount, and starting false would flash "No card on file" first.
     const [detailsBusy, setDetailsBusy] = useState(true);
+    const [paypalAvailable, setPaypalAvailable] = useState(false);
     const [extendBusy, setExtendBusy] = useState(false);
     const [refreshBusy, setRefreshBusy] = useState(false);
 
@@ -178,7 +177,7 @@ export const BillingTab: React.FC = () => {
         setDetailsBusy(true);
         try {
             const [pmRes, invRes] = await Promise.all([fetchPaymentMethod(), fetchInvoices()]);
-            if (pmRes.ok) setPaymentMethod(pmRes.paymentMethod ?? null);
+            if (pmRes.ok) { setPaymentMethod(pmRes.paymentMethod ?? null); setPaypalAvailable(pmRes.paypalAvailable === true); }
             if (invRes.ok) setInvoices(invRes.invoices ?? []);
         } finally {
             setDetailsBusy(false);
@@ -190,18 +189,24 @@ export const BillingTab: React.FC = () => {
     // are live Stripe reads, and nobody needs their invoice list re-fetched in
     // the background while they sit on another settings tab.
     const billingAccountReady = !!status?.stripe_customer_id;
+    // Paying changes what is on file while the Stripe customer stays the same, and
+    // so does switching on the website: read again on a plan change and on return.
+    const planState = status?.subscription_status;
     useEffect(() => {
         if (!billingAccountReady) return;
         let cancelled = false;
-        void (async () => {
+        const load = async () => {
             const [pmRes, invRes] = await Promise.all([fetchPaymentMethod(), fetchInvoices()]);
             if (cancelled) return;
-            if (pmRes.ok) setPaymentMethod(pmRes.paymentMethod ?? null);
+            if (pmRes.ok) { setPaymentMethod(pmRes.paymentMethod ?? null); setPaypalAvailable(pmRes.paypalAvailable === true); }
             if (invRes.ok) setInvoices(invRes.invoices ?? []);
             setDetailsBusy(false);
-        })();
-        return () => { cancelled = true; };
-    }, [billingAccountReady, fetchPaymentMethod, fetchInvoices]);
+        };
+        void load();
+        const onFocus = () => { void load(); };
+        window.addEventListener('focus', onFocus);
+        return () => { cancelled = true; window.removeEventListener('focus', onFocus); };
+    }, [billingAccountReady, planState, fetchPaymentMethod, fetchInvoices]);
 
     /** Refresh status and SAY something either way — a refresh button that
      *  produces no visible change is indistinguishable from a broken one. */
@@ -328,6 +333,9 @@ export const BillingTab: React.FC = () => {
     // status 'active' with no customer (every control would be dead), while a
     // lapsed ex-payer keeps theirs and can still see receipts and fix a card.
     const hasBillingAccount = !!status.stripe_customer_id;
+    // Is anything being (or about to be) charged? A free account has no
+    // payment method worth showing.
+    const paying = !isComp && ['active', 'canceled_pending', 'past_due'].includes(status.subscription_status);
     // Did a paid subscription lapse, or did a trial just run out?
     const hadPro = status.has_subscription || !!status.current_period_end;
     const refCount = referral?.referrals_count ?? 0;
@@ -341,15 +349,21 @@ export const BillingTab: React.FC = () => {
     // The interval the plan bills on (monthly on an older API). plan_amount is the
     // price of THIS interval, so every founder / price line below follows it.
     const interval = currentInterval(status);
-    const founder = isComp ? null : founderPanel(status.founder, { amount: status.plan_amount, currency: status.plan_currency, interval }, {
+    const founder = isComp ? null : founderPanel(status.founder, { amount: status.plan_amount, currency: status.plan_currency, interval, tier: status.plan_tier }, {
         cancelScheduled: status.subscription_status === 'canceled_pending' && !isExpired,
     });
     // A founder whose price lock is still in force gets a special, honest cancel
     // prompt (cancelling forfeits the lock); everyone else - non-founders, a
     // founder who already lost it, comps - keeps the ordinary confirmation.
-    const founderCancel = isComp ? null : founderCancelPrompt(status.founder, { amount: status.plan_amount, currency: status.plan_currency, interval });
+    const founderCancel = isComp ? null : founderCancelPrompt(status.founder, { amount: status.plan_amount, currency: status.plan_currency, interval, tier: status.plan_tier });
 
-    const showSwitch = canSwitchInterval(status) && !isPastDue;
+    const onPlus = status.plan_tier === 'plus';
+    const showSwitch = canSwitchInterval(status) && !isPastDue && !(onPlus && status.pending_plan === 'pro');
+    // Both plans are open to buy: two boxes, Ultra first, replace the Pro list and button.
+    const ultraPrice = canUpgrade && canBuyUltra(status) && typeof status.plus?.price_minor === 'number' ? status.plus.price_minor : null;
+    const offerBoth = ultraPrice !== null;
+    // A running Pro plan that can move up sees Ultra before its own plan card.
+    const ultraLeads = !onPlus && status.plus?.can_switch === true;
     const planName =
         isComp ? 'Cipherline Pro — complimentary'
         : giftLive ? 'Cipherline Pro — gift'
@@ -358,6 +372,7 @@ export const BillingTab: React.FC = () => {
         : status.subscription_status === 'canceled_pending' && !isExpired ? 'Pro — canceled'
         : isPastDue ? 'Cipherline Pro'
         : 'Free';
+    const shownPlanName = onPlus ? planName.replace(/\bPro\b/, 'Ultra') : planName;
 
     return (
         <>
@@ -373,15 +388,17 @@ export const BillingTab: React.FC = () => {
                         </div>
                     </div>
                     <p className="text-[13px] leading-relaxed mt-3 mb-4" style={{ color: 'var(--cl-muted)' }}>
-                        {t('Pro stays active while the charge is retried automatically over the next few days. If every retry fails, your account drops to the free tier — your messages, keys, and encrypted backups are not affected either way. The usual causes are an expired card, insufficient funds, or a bank block on online payments.')}</p>
+                        {t('{plan} stays active while the charge is retried automatically over the next few days. If every retry fails, your account drops to the free tier — your messages, keys, and encrypted backups are not affected either way. The usual causes are an expired card, insufficient funds, or a bank block on online payments.', { plan: onPlus ? 'Ultra' : 'Pro' })}</p>
                     <div className="flex flex-wrap items-center gap-3">
                         <ClButton type="button" variant="primary" onClick={() => setCardOpen(true)}>
-                            {t('Update payment method')}</ClButton>
+                            {t('Change payment method')}</ClButton>
                         <ClButton type="button" variant="ghost" onClick={handleRefresh} loading={refreshBusy}>
                             {t('I’ve fixed it — recheck')}</ClButton>
                     </div>
                 </div>
             )}
+
+            {ultraLeads && <PlanPlusCard />}
 
             {/* ── Your plan ────────────────────────────────────────────── */}
             <div className="sd-card">
@@ -406,7 +423,7 @@ export const BillingTab: React.FC = () => {
                     </span>
                     <div>
                         <div className="flex items-center gap-2.5" style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 600, fontSize: 22, color: 'var(--cl-text)', lineHeight: 1.2 }}>
-                            {planName}
+                            {shownPlanName}
                             {isExpired && <span className="sd-chip sd-chip--flash">{(hadPro ? t('Pro expired') : t('Trial expired'))}</span>}
                             {isPastDue && <span className="sd-chip sd-chip--flash">{t('Payment failed')}</span>}
                         </div>
@@ -432,8 +449,17 @@ export const BillingTab: React.FC = () => {
                 {/* Founding-member price lock (members: their number; others: the offer). */}
                 {founder && <FounderStatusPanel panel={founder} />}
 
+                {ultraPrice !== null && (
+                    <div className="mt-3 mb-1">
+                        <PlanBoxes boxes={planBoxes({
+                            plus: { amount: ultraPrice, currency: status.plus?.currency ?? status.plan_currency ?? 'usd', founder: status.plus?.founder, year: status.plus?.year_price_minor },
+                            pro: { amount: status.plan_amount ?? 0, currency: status.plan_currency ?? 'usd', year: status.intervals_available?.includes('year') ? status.plan_prices?.year?.amount : null },
+                        }, openInAppCheckout)} />
+                    </div>
+                )}
+
                 {/* Perks */}
-                <div className="mt-3 mb-1">
+                {!offerBoth && <div className="mt-3 mb-1">
                     {proPerks().map(([perk, freeNote]) => (
                         <div key={perk} className="flex items-center gap-2.5 py-1 text-[13px] font-semibold" style={{ color: 'var(--cl-muted)' }}>
                             <Check size={14} style={{ color: 'var(--cl-lume-text)', flexShrink: 0 }} />
@@ -444,11 +470,11 @@ export const BillingTab: React.FC = () => {
                         <Check size={14} style={{ color: 'var(--cl-lume-text)', flexShrink: 0 }} />
                         <span>{t('Always: unlimited E2EE messages and no ads — encryption was never the paid part')}</span>
                     </div>
-                </div>
+                </div>}
 
                 {/* Actions */}
                 <div className="flex flex-wrap items-center gap-3 mt-3">
-                    {canUpgrade && (
+                    {canUpgrade && !offerBoth && (
                         <span ref={heroHostRef} style={{ position: 'relative', display: 'inline-block' }}>
                             <ClButton
                                 type="button"
@@ -490,6 +516,7 @@ export const BillingTab: React.FC = () => {
                 {status.withdrawal_available_until && !isComp && (
                     <WithdrawContract
                         until={status.withdrawal_available_until}
+                        ultra={status.plan_tier === 'plus'}
                         token={token}
                         onWithdrawn={() => { refresh().catch(() => { /* status error is shown */ }); }}
                     />
@@ -514,7 +541,7 @@ export const BillingTab: React.FC = () => {
                     const shared = (
                         <>
                             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--cl-muted)', margin: '6px 0 12px' }}>
-                                {cancellationKeepProSentence(status.current_period_end)}
+                                {cancellationKeepProSentence(status.current_period_end, undefined, status.plan_tier)}
                             </p>
 
                             <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--cl-faint)', margin: '0 0 12px' }}>
@@ -581,43 +608,49 @@ export const BillingTab: React.FC = () => {
                 )}
             </div>
 
+            {!ultraLeads && !offerBoth && <PlanPlusCard />}
+
             {/* ── Gift Pro: buy for a friend; sent + received gifts ──────── */}
             <GiftsSection />
+
+            <BoostsSection token={token} />
 
             {/* ── Payment method & history ─────────────────────────────────
                 Only for accounts that actually have a Stripe customer. A comp
                 has none (nothing to show, and every control would be dead), and
                 a trial user who has never paid has nothing to list. A LAPSED
                 ex-payer keeps their customer, so they still get their receipts. */}
-            {hasBillingAccount && (
+            {hasBillingAccount && (paying || invoices.length > 0) && (
                 <div className="sd-card">
-                    <div className="flex items-center justify-between">
-                        <h3>{t('Payment method')}</h3>
-                        <ClButton
-                            type="button" variant="ghost" icon size="sm"
-                            onClick={loadBillingDetails} loading={detailsBusy} tooltip={t('Refresh')}
-                        >
-                            <RefreshCw size={14} />
-                        </ClButton>
-                    </div>
-
-                    <div className="sd-row">
-                        <div className="sd-rl">
-                            <b>{paymentMethod
-                                ? t('{cardBrandLabel} ending {value}', { cardBrandLabel: cardBrandLabel(paymentMethod.brand), value: paymentMethod.last4 ?? '••••' })
-                                : detailsBusy ? t('Checking…') : t('No card on file')}</b>
-                            <span>
-                                {(paymentMethod?.exp_month && paymentMethod?.exp_year ? t('Expires {string}/{string2}', { string: String(paymentMethod.exp_month).padStart(2, '0'), string2: String(paymentMethod.exp_year).slice(-2) }) : t('This is the card your renewals are charged to.'))}
-                            </span>
-                        </div>
-                        <div className="sd-rc">
-                            <ClButton type="button" variant="ghost" size="sm" onClick={() => setCardOpen(true)}>
-                                {(paymentMethod ? t('Update card') : t('Add card'))}
+                    {paying && (<>
+                        <div className="flex items-center justify-between">
+                            <h3>{t('Payment method')}</h3>
+                            <ClButton
+                                type="button" variant="ghost" icon size="sm"
+                                onClick={loadBillingDetails} loading={detailsBusy} tooltip={t('Refresh')}
+                            >
+                                <RefreshCw size={14} />
                             </ClButton>
                         </div>
-                    </div>
 
-                    <h3 style={{ marginTop: 22 }}>{t('Payment history')}</h3>
+                        <div className="sd-row">
+                            <div className="sd-rl">
+                                <b>{paymentMethod?.type === 'paypal' ? 'PayPal' : paymentMethod?.type === 'link' ? t('Link') : paymentMethod && paymentMethod.type !== 'card' ? t('Saved payment method') : paymentMethod
+                                    ? t('{cardBrandLabel} ending {value}', { cardBrandLabel: cardBrandLabel(paymentMethod.brand), value: paymentMethod.last4 ?? '••••' })
+                                    : detailsBusy ? t('Checking…') : t('No payment method saved')}</b>
+                                <span>
+                                    {(paymentMethod?.exp_month && paymentMethod?.exp_year ? t('Expires {string}/{string2}', { string: String(paymentMethod.exp_month).padStart(2, '0'), string2: String(paymentMethod.exp_year).slice(-2) }) : paymentMethod?.type === 'paypal' ? t('Your renewals are charged to your PayPal account.') : paymentMethod?.type === 'card' ? t('This is the card your renewals are charged to.') : paymentMethod ? t('Your renewals are charged to it.') : t('Add one so your renewal can be charged.'))}
+                                </span>
+                            </div>
+                            <div className="sd-rc">
+                                <ClButton type="button" variant="ghost" size="sm" onClick={() => setCardOpen(true)}>
+                                    {(paymentMethod ? t('Change payment method') : t('Add payment method'))}
+                                </ClButton>
+                            </div>
+                        </div>
+                    </>)}
+
+                    <h3 style={{ marginTop: paying ? 22 : 0 }}>{t('Payment history')}</h3>
                     {invoices.length === 0 && (
                         <p className="sd-sub" style={{ margin: 0 }}>
                             {(detailsBusy ? t('Loading…') : t('No payments yet.'))}
@@ -714,11 +747,12 @@ export const BillingTab: React.FC = () => {
             </div>
 
             <UpdateCardModal
+                paypalAvailable={paypalAvailable}
                 open={cardOpen}
                 onClose={() => setCardOpen(false)}
                 onUpdated={() => {
                     setCardOpen(false);
-                    pushToast({ kind: 'success', message: t('Card updated — your next renewal will use it.') });
+                    pushToast({ kind: 'success', message: t('Payment method updated — your next renewal will use it.') });
                     void loadBillingDetails();
                     // A past-due account becomes payable again the moment the
                     // card is good, and Stripe retries on its own schedule —

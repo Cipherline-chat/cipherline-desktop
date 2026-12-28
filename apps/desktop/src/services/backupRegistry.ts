@@ -153,13 +153,17 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_a11y_toast', match: 'exact',  include: true,  why: 'Accessibility: pop-up duration (validated on read; portable)' },
     { pattern: 'cipherline_left_sidebar_ratio',         match: 'exact',  include: true,  why: 'Layout' },
     { pattern: 'cipherline_right_sidebar_ratio',        match: 'exact',  include: true,  why: 'Layout' },
+    { pattern: 'cipherline_app_chat_share',             match: 'exact',  include: true,  why: 'Layout: height of the chat window beside an open app, as a share of the panel (validated on read)' },
+    { pattern: 'cipherline_command_form_size',          match: 'exact',  include: true,  why: 'Layout: size of the bot command form (clamped on use)' },
+    { pattern: 'cipherline_say_hi_done_{uid}',          match: 'exact',  include: true,  why: '"Say hi" starters were put away; a restored account is not offered them again' },
     { pattern: 'cipherline_right_panel_mode',           match: 'exact',  include: true,  why: 'Layout: server right panel full / strip / hidden (validated on read)' },
     { pattern: 'cipherline_call_banner_ratio',          match: 'exact',  include: true,  why: 'Layout' },
     { pattern: 'cipherline_speaker_device_id',          match: 'exact',  include: true,  why: 'Output device (best-effort on another machine)' },
     { pattern: 'cipherline_master_speaker_volume',      match: 'exact',  include: true,  why: 'Master volume' },
     { pattern: 'cipherline_vol_',                       match: 'prefix', include: true,  why: 'Per-participant volumes' },
     { pattern: 'cipherline_ns_enabled_',                match: 'prefix', include: true,  why: 'Per-participant noise suppression' },
-    { pattern: 'cipherline_soundboard_volume',          match: 'exact',  include: true,  why: 'How loud other people\'s soundboard sounds play for me (apps P8)' },
+    { pattern: 'cipherline_app_keys',                     match: 'exact',  include: true,  why: 'The keys set for apps (apps publish the names)' },
+    { pattern: 'cipherline_app_call_muted_',             match: 'prefix', include: true,  why: 'Apps I muted for myself in calls (their volume is under cipherline_vol_)' },
     { pattern: 'cipherline_bot_voice_muted_',           match: 'prefix', include: true,  why: 'Voice bots I muted for myself' },
 
     // ── Excluded: retention is PER DEVICE (owner decision, 2026-09) ───────
@@ -193,6 +197,7 @@ export const KV_RULES: KvRule[] = [
     // The codec choice describes THIS machine's GPU encoder; restored onto a
     // machine without that encoder it would force a software encode. The
     // overlay is a testing aid, not a preference worth carrying.
+    { pattern: 'cipherline_mic_layout_v2',                    match: 'exact',  include: false, why: 'What each microphone carries (utils/micChannels.ts: one side, doubled mono or stereo), keyed by capture deviceId; device-specific, re-learned in the next call' },
     { pattern: 'cipherline_mic_device_gain',               match: 'exact',  include: false, why: 'New audio engine: learned gain per microphone (utils/micDeviceGain.ts, keyed by capture deviceId) — device-specific, never travels; the engine re-learns it in ~2 s' },
     { pattern: 'cipherline_ns_noise_prompt',              match: 'exact',  include: false, why: 'Background-noise prompt snooze (utils/noiseFloorPrompt.ts) — "this device was asked"; about this room and mic, never travels' },
     { pattern: 'cipherline_embed_prefs',                  match: 'exact',  include: false, why: 'Appearance → Compact embeds (utils/embedPrefs.ts): how dense link previews are on THIS screen; per device by the owner\'s choice, never travels' },
@@ -258,6 +263,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_month_one_dismissed',        match: 'exact',  include: false, why: 'A one-day "Not now" on this device; the claim itself is server-side' },
     { pattern: 'cipherline_christmas_2026_dismissed',   match: 'exact',  include: false, why: 'A "Not now" on the Christmas claim card on this device; the claim itself is server-side' },
     { pattern: 'cipherline_whats_new_seen',             match: 'exact',  include: false, why: 'Last app version whose What’s new was shown — describes this install, never travels' },
+    { pattern: 'cipherline_apps_announce',              match: 'exact',  include: false, why: 'Whether the one-time apps and bots pop-up is still owed on this install — describes this install, never travels' },
     { pattern: 'cipherline_next_welcome_seen',          match: 'exact',  include: false, why: 'The Cipherline Next welcome was shown on this install — describes this install, never travels' },
     // Crash / issue reporter (utils/diagnostics/autoSend.ts). Per account (the
     // report is linked to the account that sends it) but EXCLUDED: consent to

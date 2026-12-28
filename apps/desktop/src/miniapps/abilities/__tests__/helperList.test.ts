@@ -110,3 +110,15 @@ describe('linking a game character (§37)', () => {
         expect(confirm.mock.calls[0]![0].note).toBeUndefined();
     });
 });
+
+describe('a helper that has just come online', () => {
+    it('loses none of the states it says while the list is being read again', async () => {
+        let n = 0;
+        const w = world({ main: async (op) => (op === 'openPost' ? { value: 1, n: ++n, at: 5 } : {}) });
+        await w.client.handlers['helper.list']!({} as never);
+        await w.client.onPush({ what: 'changed', data: {} } as never);
+        const push = (name: string) => w.client.onPush({ what: 'state', data: { helper: 'h1', name, epoch: 1, post: 'p' } } as never);
+        const got = await Promise.all([push('car.a'), push('car.b')]);
+        expect(got.map((x) => x[0]?.[0])).toEqual(['helper.state', 'helper.state']);
+    });
+});

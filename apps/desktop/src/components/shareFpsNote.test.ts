@@ -3,20 +3,21 @@ import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ShareFpsNote, SHARE_FPS_90_NOTE } from './ShareFpsNote';
+import { ShareFpsNote, SHARE_FPS_HIGH_NOTE } from './ShareFpsNote';
 
 const src = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
 const html = (fps: number) => renderToStaticMarkup(React.createElement(ShareFpsNote, { frameRate: fps }));
 
-describe('90 fps notice is a calm informational note, shown only at 90', () => {
-    it('renders only for 90 fps', () => {
+describe('90/120 fps notice is a calm informational note, shown only at 90 and 120', () => {
+    it('renders only for 90 and 120 fps', () => {
         expect(html(90)).toContain('data-testid="share-fps-note"');
+        expect(html(120)).toContain('data-testid="share-fps-note"');
         for (const fps of [60, 30, 15]) expect(html(fps)).toBe('');
     });
 
     it('carries the tightened copy', () => {
-        expect(SHARE_FPS_90_NOTE).toBe('90 fps depends on your PC and upload speed — some setups will land nearer 60.');
-        expect(html(90)).toContain(SHARE_FPS_90_NOTE);
+        expect(SHARE_FPS_HIGH_NOTE).toBe('{frameRate} fps depends on your PC and upload speed — some setups will land nearer 60.');
+        for (const fps of [90, 120]) expect(html(fps)).toContain(`${fps} fps depends on your PC and upload speed`);
     });
 
     it('uses the shared info style: a note, not amber/warning, no hard-coded colours', () => {

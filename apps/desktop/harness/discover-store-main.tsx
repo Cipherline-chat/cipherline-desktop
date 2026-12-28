@@ -123,12 +123,43 @@ const SERVERS = [
 const PERMS: Record<string, bigint> = { [uid(2)]: (1n << 36n), [uid(3)]: 0n };
 const INSTALLED: Record<string, string[]> = { [uid(1)]: ['cl.calendar'] };
 
+// ── Store pictures: the real ones the API ships (apps/api/store-media), served to the real loader with their hashes ──
+const MEDIA = import.meta.glob('../../api/store-media/*/*.jpg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const PICTURES: Record<string, { banner?: any; screenshots: any[] }> = {};
+const BYTES = new Map<string, ArrayBuffer>();
+async function loadPictures() {
+    for (const [file, url] of Object.entries(MEDIA).sort()) {
+        const [, app, name] = file.match(/store-media\/([^/]+)\/([^/]+)\.jpg$/)!;
+        const blob = await (await realFetch(url)).blob();
+        const bytes = await blob.arrayBuffer();
+        const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+        const bmp = await createImageBitmap(blob);
+        const pic = { url: `/store/apps/media/${sha}.jpg`, sha256: sha, width: bmp.width, height: bmp.height };
+        BYTES.set(pic.url, bytes);
+        PICTURES[app] ??= { screenshots: [] };
+        if (name === 'banner') PICTURES[app].banner = pic;
+        else PICTURES[app].screenshots.push({ ...pic, caption: LONG ? 'A very long caption that has to wrap without pushing the page sideways '.repeat(2).slice(0, 120) : `Screenshot ${name}` });
+    }
+}
+const realFetch = window.fetch.bind(window);
+window.fetch = ((input: any, init?: any) => {
+    const hit = /\/store\/apps\/media\/[0-9a-f]{64}\.jpg$/.exec(String(input?.url ?? input))?.[0];
+    return hit && BYTES.has(hit) ? Promise.resolve(new Response(BYTES.get(hit)!.slice(0))) : realFetch(input, init);
+}) as typeof fetch;
+
 axios.defaults.adapter = (async (config: any) => {
     const url = String(config.url).replace(/^.*\/v1/, '').replace(/^https?:\/\/[^/]+/, '');
     const m = String(config.method ?? 'get').toLowerCase();
     const ok = (data: any) => ({ data, status: 200, statusText: 'OK', headers: {}, config, request: {} });
     ((window as any).__http ||= []).push([m, url]);
     await wait(30);
+    if (url.startsWith('/oauth2/authorize/preview')) { // the bot add sheet (?pv=slow keeps waiting, ?pv=fail refuses)
+        if (q.get('pv') === 'slow') return never();
+        if (q.get('pv') === 'fail') throw rej(500);
+        const d = (window as any).__appsHarness.detail(config.params.client_id);
+        return ok({ application: { id: d.application_id, name: d.name, description: d.summary, verified: d.verified, privacy_policy_url: null, terms_of_service_url: null, server_count_band: d.server_count_band, cl_reviewed: true },
+            scopes: d.install.scopes, permissions: d.install.permissions, dangerous_permissions: '0', cl_scopes: [], guilds: [{ id: config.params.guild_id, name: 'Server', grantable_permissions: d.install.permissions, installed: false }] });
+    }
     if (url === '/discovery/meta') return tabsOpen.has('servers') ? ok(META) : ok({ ...META, visible: false });
     if (url === '/discovery/servers') return ok({ available: true, items: LISTINGS, featured: LISTINGS.filter(l => l.featured), total: LISTINGS.length, offset: 0, limit: 24 });
     if (url === '/miniapps/me') { if (!tabsOpen.has('apps')) throw rej(404, { code: 'MINIAPPS_NOT_AVAILABLE' }); return ok({ enabled: true, can_install: true }); }
@@ -137,7 +168,7 @@ axios.defaults.adapter = (async (config: any) => {
         if (s === 'loading') return never();
         const list = s === 'empty' ? [] : APPS;
         return ok({ apps: list.map(({ m: x, listing }) => ({ app_id: x.id, name: x.name, release_id: rel(x.id), version: x.version, bundle_hash: 'h', platforms: x.platforms, capabilities: x.capabilities,
-            description: x.description, age_rating: x.age_rating, kind: x.kind, domains: x.domains ?? [], updated_at: '2026-12-12T00:00:00Z', ...(RATINGS[x.id] && s !== 'noratings' ? { rating: { average: RATINGS[x.id].average, count: RATINGS[x.id].count } } : {}), ...listing })) });
+            ...PICTURES[x.id], description: x.description, age_rating: x.age_rating, kind: x.kind, domains: x.domains ?? [], updated_at: '2026-12-12T00:00:00Z', ...(RATINGS[x.id] && s !== 'noratings' ? { rating: { average: RATINGS[x.id].average, count: RATINGS[x.id].count } } : {}), ...listing })) });
     }
     const sr = url.match(/^\/store-reviews\/app\/([^/?]+)$/);
     if (sr && m === 'get') return ok(reviewList(decodeURIComponent(sr[1])));
@@ -164,6 +195,8 @@ const dirBots = BOTS.map(([name, summary, categories, verified, adult, band], i)
 (window as any).__appsHarness = {
     access: { enabled: true, use: true, dm: true, install: q.get('age') !== 'minor' && q.get('age') !== 'unknown', develop: false, webhook: false },
     directory: dirBots,
+    // What the preset server already has (Discover marks these "Added").
+    installed: [dirBots[0], dirBots[3]],
     reviews: (_kind: string, id: string) => reviewList(id),
     detail: (id: string) => {
         const b = dirBots.find(x => x.application_id === id) ?? dirBots[0];
@@ -195,4 +228,4 @@ function App() {
         </div>
     );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+void loadPictures().then(() => createRoot(document.getElementById('root')!).render(<App />));

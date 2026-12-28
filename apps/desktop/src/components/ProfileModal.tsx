@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { ClModal } from './cl/ClModal';
 import { formatMemberSince, memberSinceDayOf } from '../utils/memberSince';
-import type { GameDetail } from '../utils/richPresence';
+import { shownGame, type GameDetail } from '../utils/richPresence';
 import { MessageSquare, Pencil, MoreVertical, PhoneCall, Server, UserPlus, UserMinus, Ban, AtSign, Check, X, Flag, Share2, Plus } from 'lucide-react';
 import { ImageLightbox } from './ImageLightbox';
 
@@ -44,6 +45,7 @@ import { sortRolesForDisplay } from './server/roles/roleOrder';
 import { canToggleRole } from './server/roles/rolePickerModel';
 import { roleToggleErrorMessage, setMemberRole, useMemberRoleIds } from './server/roles/memberRoleMutation';
 import '../styles/role-picker.css';
+import { botOf, noteBot } from '../utils/apps/botPeople';
 import { t } from '../i18n';
 
 export interface ProfileModalProps {
@@ -418,7 +420,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     // "You verified their safety number": this device's own pinned-key state,
     // read locally. Nothing about it is sent to or known by the server.
     const verifiedByMe = !isOwnProfile && !!currentUserId && getVerificationState(currentUserId, userId) === 'verified';
-    const playingNow = !!liveEntry.current_game && liveEntry.status !== 'offline' && !onMobile;
+    const playingNow = !!(isOwnProfile ? liveEntry.current_game : shownGame(liveEntry)) && liveEntry.status !== 'offline';
     // The celebration is for friends, on the day (local), and is skipped under reduced motion.
     const anniversary = !isOwnProfile && isFriend ? anniversaryYearsFor(userId) : 0;
     const lastSeen = liveEntry.status === 'offline' ? formatLastSeen(profile?.last_seen_at ?? null) : null;
@@ -452,6 +454,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         if (!profile) return;
         onBlock?.(profile.user_id, profile.username);
     };
+    // A bot is messaged without being a friend; it cannot be rung, put in a group or sent an invite.
+    const botHere = !isOwnProfile ? profile?.bot?.application_id ?? botOf(userId)?.appId ?? null : null;
+    if (botHere && profile?.bot) noteBot(userId, profile.bot);
+    // Bots have no profile (owner, 2026-12-28): close, unless this was opened to change the bot's server nickname.
+    const botNick = !!botHere && !!autoEditNickname && !!canSetNickname && !!onSetNickname;
+    const botNickWasOpen = React.useRef(false);
+    useEffect(() => {
+        if (!botHere) return;
+        if (nicknameEditOpen) botNickWasOpen.current = true;
+        else if (!botNick || botNickWasOpen.current) onClose();
+    }, [botHere, botNick, nicknameEditOpen, onClose]);
+    const canMessage = isFriend;
+    const personFriend = isFriend;
+
     const handleReport = () => {
         if (!profile) return;
         onReport?.(profile.user_id, profile.username);
@@ -461,10 +477,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         e.stopPropagation();
         // Items built fresh per click so isFriend / canSetNickname stay current.
         const menuItems = [
-            ...(isFriend && onMessage ? [{ icon: <MessageSquare />, label: t('Message'), onSelect: () => onMessage(userId) }] : []),
-            ...(isFriend && onCall ? [{ icon: <PhoneCall />, label: t('Call'), onSelect: () => onCall(userId) }] : []),
-            ...(isFriend && onAddToGroup ? [{ icon: <UserPlus />, label: t('Add to Group Chat'), onSelect: handleAddToGroup }] : []),
-            ...(isFriend && inviteToServerItems?.length ? [{
+            ...(canMessage && onMessage ? [{ icon: <MessageSquare />, label: t('Message'), onSelect: () => onMessage(userId) }] : []),
+            ...(personFriend && onCall ? [{ icon: <PhoneCall />, label: t('Call'), onSelect: () => onCall(userId) }] : []),
+            ...(personFriend && onAddToGroup ? [{ icon: <UserPlus />, label: t('Add to Group Chat'), onSelect: handleAddToGroup }] : []),
+            ...(personFriend && inviteToServerItems?.length ? [{
                 icon: <Server />, label: t('Invite to Server'), onSelect: () => {},
                 submenu: inviteToServerItems.map(it => ({ label: it.label, onSelect: it.onSelect })),
             }] : []),
@@ -641,10 +657,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     ) : null;
 
     const messageOrAdd = (fullWidth: boolean) => profile && !isOwnProfile ? (
-        isFriend && onMessage ? (
-            <ClButton variant="primary" fullWidth={fullWidth} onClick={() => onMessage(userId)}>
-                <MessageSquare size={14} />
-                {t('Message')}</ClButton>
+        canMessage && onMessage ? (
+            <>
+                <ClButton variant="primary" fullWidth={fullWidth} onClick={() => onMessage(userId)}>
+                    <MessageSquare size={14} />
+                    {t('Message')}</ClButton>
+            </>
         ) : !isFriend && onSendFriendRequest ? (
             <ClButton variant="primary" fullWidth={fullWidth} onClick={() => onSendFriendRequest(userId, profile.username, profile.discriminator ?? null)}>
                 <UserPlus size={14} />
@@ -697,6 +715,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     ) : undefined;
 
     const avatarBadge = !loading && <ProfileAvatarBadge entry={liveEntry} onMobile={onMobile} />;
+
+    if (botHere) return botNick && nicknameEditOpen && profile ? (
+        <ClModal open onClose={onClose} label={t('Change Nickname')} width={360}>
+            <div style={{ padding: 16 }}>{nicknameSection}</div>
+        </ClModal>
+    ) : null;
 
     return (
         <>

@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { useViewWindow } from '../contexts/ViewWindowContext';
 
 /**
  * Close a popover / context menu / dropdown when the user clicks outside it,
@@ -56,8 +57,10 @@ export function useDismissOnOutsideClick(
     enabled: boolean,
     onClose: () => void,
 ): void {
+    const view = useViewWindow();
     useEffect(() => {
         if (!enabled) return;
+        const document = view.document;
 
         const isInside = (target: Node): boolean => {
             if (typeof inside === 'function') return inside(target);
@@ -106,14 +109,14 @@ export function useDismissOnOutsideClick(
         // another program looks the same except that no frame holds the focus: the menu stays then.
         const onBlur = () => {
             const el = document.activeElement;
-            if (el instanceof HTMLIFrameElement && !isInside(el)) onClose();
+            if (el instanceof view.HTMLIFrameElement && !isInside(el)) onClose();
         };
 
         document.addEventListener('mousedown', onDown, { capture: true });
-        window.addEventListener('blur', onBlur);
+        view.addEventListener('blur', onBlur);
         return () => {
             document.removeEventListener('mousedown', onDown, { capture: true });
-            window.removeEventListener('blur', onBlur);
+            view.removeEventListener('blur', onBlur);
         };
-    }, [enabled, inside, onClose]);
+    }, [enabled, inside, onClose, view]);
 }

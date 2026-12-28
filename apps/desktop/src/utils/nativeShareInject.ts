@@ -105,6 +105,13 @@ export const DEFAULT_INJECTOR_OPTIONS: InjectorOptions = {
     pliBaseIntervalMs: 1500, pliMaxIntervalMs: 10000, futileWindowMs: 800, quietResetMs: 6000, startupGraceMs: 12000,
 };
 /**
+ * The queue is counted in pictures, but what it has to absorb is time: above 90 fps, 8 pictures are under 70 ms of hitch. 12 keeps about the
+ * room a 90 fps share has (dev-box sim at 120 fps, 2026-12-26: fewer overflows, about half the key frames).
+ */
+export function injectorOptionsFor(fps: number): InjectorOptions {
+    return fps > 90 ? { ...DEFAULT_INJECTOR_OPTIONS, maxQueue: 12 } : DEFAULT_INJECTOR_OPTIONS;
+}
+/**
  * With frame-level backpressure (Cipherline Next host, `flow` in its format event) the host never has more than a few units on the way,
  * so a unit that waited through a renderer hitch is still the right next picture: carry it (a short freeze, then the picture moves on)
  * instead of discarding it (a broken chain: frozen until the next key frame, plus a key frame that costs the next ones their bits).
@@ -272,7 +279,7 @@ export function mapBitrate(estimateBps: number, o: BitrateMapOptions = DEFAULT_B
 export interface PathSignals { lossPct: number | null; rttMs: number | null }
 
 /** Probe-up tuning (see BitrateController). */
-export const PROBE = { stepFactor: 1.25, maxOverEstimate: 2.0, lossPct: 2, rttFactor: 1.5, rttSlackMs: 40, holdMs: 5000 } as const;
+export const PROBE = { stepFactor: 1.25, maxOverEstimate: 0.95, lossPct: 2, rttFactor: 1.5, rttSlackMs: 40, holdMs: 5000 } as const;
 
 /**
  * Stateful wrapper: returns a new target only when it moved by > hysteresis and the interval elapsed.
@@ -281,7 +288,8 @@ export const PROBE = { stepFactor: 1.25, maxOverEstimate: 2.0, lossPct: 2, rttFa
  * acknowledged, and the bytes on the wire are the helper's (the dummy track carries almost nothing), so a target of 0.85 x estimate
  * keeps the acknowledged rate - and with it the estimate - where it already is (report bcde1655: avail flat ~3.2 Mbps for the
  * whole share at 3440x1440, loss 0, rtt steady). With `ceilingBps` set and path signals given, the target LEADS the estimate
- * while the path is clean: +25% per step, never above 2x the estimate (the pacer drains up to ~2.5x it) and never above the ceiling.
+ * while the path is clean: +25% per step, never above 0.95x the estimate (the pacer drains only ~1.1x it,
+ * so anything above that queues pictures until viewers freeze: report 1a97e76b, ~20 Mbps encoded against 6-16 Mbps allowed) and never above the ceiling.
  * Loss >= 2% or an RTT well above the lowest seen drops it straight back to 0.85 x estimate and holds off probing for 5 s, so
  * the worst case is one short excursion, not a sustained overshoot. Without signals it is the plain follower.
  */
@@ -292,6 +300,12 @@ export const PROBE = { stepFactor: 1.25, maxOverEstimate: 2.0, lossPct: 2, rttFa
  * once the normal lead has caught up with it. So a fast link is sharp from the first second; a slow one pays one short excursion.
  */
 export const START_FRACTION = 0.5;
+/**
+ * The start floor is also dropped when Chromium's estimate stays under this fraction of it for this many updates (~1 a second) with no loss
+ * and a steady RTT: the pacer only sends about what the estimate allows, so encoding more than that queues pictures until the viewers
+ * freeze (reports 0522f8ae and 1a97e76b). A blurrier first few seconds beats a frozen start.
+ */
+export const START_STARVED = { fraction: 0.85, updates: 2 } as const;
 
 /**
  * What a share learns about its own link once it has been congested (owner 2026-12-13, "start clear, stay clear"): the first congestion
@@ -309,6 +323,7 @@ export class BitrateController {
     private readonly o: BitrateMapOptions;
     private readonly ceiling: number | null;
     private startFloor: number | null;
+    private starvedRun = 0;
     /** The rate this link was learned to carry (null = never congested). */
     private learned: number | null = null;
     private creepEvery: number = LEARN.creepEveryMs;
@@ -349,6 +364,10 @@ export class BitrateController {
                 }
                 this.startFloor = null; this.holdUntil = t + PROBE.holdMs; if (this.cur > capped) this.last = -Infinity;   // back off now, not a second later
             } else if (t >= this.holdUntil) {
+                if (this.startFloor !== null) {
+                    this.starvedRun = estimateBps < this.startFloor * START_STARVED.fraction ? this.starvedRun + 1 : 0;
+                    if (this.starvedRun >= START_STARVED.updates) this.startFloor = null;
+                }
                 const lead = Math.min(this.ceiling, estimateBps * PROBE.maxOverEstimate, Math.max(this.cur, capped) * PROBE.stepFactor);
                 target = Math.round(Math.max(capped, lead));
                 if (this.startFloor !== null) {

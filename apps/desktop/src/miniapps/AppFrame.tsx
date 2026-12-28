@@ -12,7 +12,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import { watchBoardUse } from './callsound/boardUse';
-import { LIMITS, type MiniappManifest } from './contract';
+import { LIMITS, MiniappError, type MiniappManifest } from './contract';
 import { createBridgeRouter, helloMessage, isHelloAck, type BridgeRouter } from './bridge/router';
 import { createHostHandlers, type RuntimeDeps } from './runtime/handlers';
 import { GRANTS_TTL_MS } from './runtime/grants';
@@ -31,6 +31,7 @@ import { liveStateEvent } from './sync/eventReader';
 import { SessionLog } from './sync/sessionLog';
 import { onFilesChanged, onHerePush, onInboxPush, onInstallChanged, onRoomPush, onRoomsPush, onSessionEvents, onAbilityPush, onSessionsChanged, onTopicPush, watchVerify, type HerePush } from './runtime/wsBus';
 import { watchSession } from './runtime/presence';
+import { effectiveSettings } from './runtime/settingsTab';
 import { mentionsLinks } from './mentions/host';
 import { Miniapps } from '@cipherline/shared';
 import { dropConfirm } from './verify/confirmState';
@@ -146,7 +147,10 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
                 setTitle: (t) => latest.current.ui.setTitle(t),
                 toast: (t) => { if (!disposed) latest.current.ui.toast(t); },
                 setBadge: (t) => latest.current.ui.setBadge(t),
-                requestFullscreen: () => { if (!latest.current.small) latest.current.ui.requestFullscreen(); },
+                requestFullscreen: () => {
+                    if (latest.current.small) throw new MiniappError('MINIAPP_UNSUPPORTED', 'ui.requestFullscreen does nothing in the small floating window', 'not_here');
+                    latest.current.ui.requestFullscreen();
+                },
                 exitFullscreen: () => latest.current.ui.exitFullscreen(),
                 setMini: (on, need) => {
                     // Only our own apps float (mini/rules); the settings page and a page on its way out never do.
@@ -157,6 +161,7 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
             },
             emit: (ev, body) => { if (acked) void sendEvent(ev, body); },
             pressed: () => routerRef.current?.activation.within(Date.now(), LIMITS.cardActivationMs) ?? false,
+            press: () => routerRef.current?.activation.note(Date.now()),
             hasKeyboard: () => !latest.current.small && document.activeElement === frame && document.hasFocus(),
             friends: () => mentionsLinks()?.friends?.() ?? [],
             memberAvatar: (uid) => latest.current.memberAvatar?.(uid) ?? null,
@@ -170,7 +175,8 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
             ...(p.ownSettings ? { ownSettings: () => latest.current.ownSettings?.() } : {}),
             ...(p.openAppSettings ? { openAppSettings: (tab, action) => latest.current.openAppSettings?.(tab, action) } : {}),
         });
-        const router = createBridgeRouter({ capabilities: p.me.capabilities, handlers, stripKeyFragments });
+        let watch: ReturnType<typeof watchActivation> | null = null;
+        const router = createBridgeRouter({ capabilities: p.me.capabilities, handlers, stripKeyFragments, lookAgain: () => watch?.settle() });
         routerRef.current = router;
 
         const send = (msg: unknown) => { try { portRef.current?.postMessage(msg); } catch { /* port closed */ } };
@@ -287,7 +293,7 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
         // Activation (M6, M10): a click inside this frame as the host's own browser reports it (bridge/activationWatch.ts):
         // focus moving from the host window into the frame, or, with the pointer over it, the frame taking focus / the
         // host's user activation rising. Never from anything the app posts.
-        const stopActivation = watchActivation({ frame, doc: document, nav: navigator, pointerDown: p.host.onPointerDown, pressKey: p.host.onPressKey, frameKey: p.host.onFrameKey, handedOverAt: () => handedOverAt.current, note: (t) => { if (!latest.current.small) router.activation.note(t); } });
+        const stopActivation = watch = watchActivation({ frame, doc: document, nav: navigator, pointerDown: p.host.onPointerDown, pressKey: p.host.onPressKey, frameKey: p.host.onFrameKey, handedOverAt: () => handedOverAt.current, note: (t) => { if (!latest.current.small) router.activation.note(t); } });
         // Contract §4.6: what the member types into Cipherline never ends up in an app.
         const stopGuard = guardKeyboard({ frame, doc: document, win: window, pointerDown: p.host.onPointerDown, touch: navigator.maxTouchPoints > 0, close: () => stop('keyboard') });
         // Leaving the frame with the pointer hands focus back to the host, so the NEXT click inside counts again and Cipherline's
@@ -319,7 +325,7 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
         frame.addEventListener('mouseenter', onEnter);
         // Call sound (contract §9.3): tell apps with `call.sound` when the member joins/leaves a call or loses SPEAK.
         const callHost = p.me.capabilities.includes('call.sound') ? callSoundHost() : null;
-        const soundViewer = { installId: view.installId, appName: p.manifest.name, serverId: view.serverId, own: isOwnRelease(view.releaseId) };
+        const soundViewer = { installId: view.installId, appId: view.appId, appName: p.manifest.name, serverId: view.serverId, own: isOwnRelease(view.releaseId) };
         const unsubCall = callHost?.onChange(soundViewer, s => { if (acked) void sendEvent('call.changed', s); });
         // A soundboard is open and this member may play: the call gets its sound track ready before the first press.
         const playAction = p.manifest.files?.play_action;
@@ -386,7 +392,7 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
             void miniappsApi.me(p.token, view.installId).then(me => {
                 if (disposed || JSON.stringify(me.settings) === JSON.stringify(settings)) return;
                 settings = me.settings;
-                void sendEvent('settings.changed', { values: { ...settings } });
+                void sendEvent('settings.changed', { values: effectiveSettings(p.manifest, settings) });
             }).catch(() => { /* the next push tries again; a removed app is closed elsewhere */ });
         });
         // session.changed (contract §14, P5 (3)): a session this member can see was created or changed.
@@ -491,19 +497,15 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
         if (ref.current && document.activeElement === ref.current) ref.current.blur();
     }, [small]);
 
-    // Call sound (contract §9.3): the call's sound track is kept ready only while the board is in use. All of this is what
-    // the host sees by itself; the app is not asked.
+    // Call sound (contract §9.3): the call's sound track is kept ready while the board is really on screen. All of this is
+    // what the host sees by itself; the app is not asked.
     useEffect(() => {
-        const frame = ref.current;
         const sound = callSoundHost();
-        if (!frame || leaving || props.surface === 'settings' || !sound) return;
+        if (leaving || props.surface === 'settings' || !sound) return;
         const id = view.installId;
         if (!visible || small) { sound.rest?.(id); return; }
-        return watchBoardUse({
-            frame, doc: document, win: window, pointerDown: props.host.onPointerDown, frameKey: props.host.onFrameKey,
-            use: () => sound.use?.(id), rest: () => sound.rest?.(id),
-        });
-    }, [visible, small, leaving, props.surface, view.installId, view.sessionId, frameSrc]); // eslint-disable-line react-hooks/exhaustive-deps
+        return watchBoardUse({ doc: document, api: window.electronAPI, use: () => sound.use?.(id), rest: () => sound.rest?.(id) });
+    }, [visible, small, leaving, props.surface, view.installId]);
 
     // Visibility (contract §6.4) — the app pauses heavy work when hidden.
     useEffect(() => {
@@ -512,13 +514,22 @@ export const AppFrame: React.FC<AppFrameProps> = (props) => {
         void r.event('visibility', { visible }).then(e => { if (e) try { portRef.current?.postMessage(e); } catch { /* closed */ } });
     }, [visible]);
 
+    // The member switched full view / side panel: the running app is told (it is not reloaded).
+    const layoutWas = useRef(view.layout);
+    useEffect(() => {
+        const r = routerRef.current;
+        if (!r || layoutWas.current === view.layout) return;
+        layoutWas.current = view.layout;
+        void r.event('layout.changed', { layout: view.layout }).then(e => { if (e) try { portRef.current?.postMessage(e); } catch { /* closed */ } });
+    }, [view.layout]);
+
     return (
         <iframe
             ref={ref}
             className="mapp-frame"
             title={props.title}
             src={frameSrc}
-            sandbox="allow-scripts"
+            sandbox="allow-scripts allow-pointer-lock"
             allow={APP_FRAME_ALLOW}
             referrerPolicy="no-referrer"
             data-mapp-frame={view.installId}

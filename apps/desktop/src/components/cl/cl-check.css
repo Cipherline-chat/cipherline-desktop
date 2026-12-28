@@ -1,0 +1,7 @@
+/* ClCheck: the kit box with a real, invisible input on top of it. */
+.cl-check-host { display: inline-flex; flex-shrink: 0; line-height: 0; }
+.cl-check-host .cwrap { position: relative; }
+.cl-check-host .cwrap input.cl-check-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.cl-check-host .cwrap input.cl-check-input:disabled { cursor: not-allowed; }
+.cl-check-host:has(.cl-check-input:disabled) { opacity: 0.45; }
+.cl-check-host:has(.cl-check-input:focus-visible) .cbox { outline: 2px solid var(--lume, var(--cl-lume)); outline-offset: 2px; }

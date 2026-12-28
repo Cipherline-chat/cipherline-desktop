@@ -37,6 +37,8 @@ export interface RouterOptions {
     stripKeyFragments: <T>(value: T) => Promise<T>;
     now?: () => number;
     activation?: ActivationTracker;
+    /** Looks for a press that is still on its way, before a call that needs one is refused (bridge/activationWatch.ts). */
+    lookAgain?: () => Promise<void> | undefined;
 }
 
 const ACTIVATION_CARD = new Set(['chat.postCard', 'session.invite']);
@@ -56,7 +58,8 @@ const ACTIVATION_CLICK = new Set(['mentions.pick', 'mentions.open', 'email.set',
     ...Miniapps.ABILITY_PRESS_METHODS]);
 const ACTIVATION_FULLSCREEN = new Set(['ui.requestFullscreen']);
 
-const fail = (id: number, code: MiniappErrorCode, message: string): BridgeRes => ({ v: 1, id, ok: false, e: { code, message } });
+const fail = (id: number, code: MiniappErrorCode, message: string, reason?: Miniapps.RefusalReason): BridgeRes =>
+    Miniapps.errRes(id, code, message, reason ?? (code === 'MINIAPP_RATE_LIMITED' ? 'too_fast' : undefined));
 
 export interface BridgeRouter {
     handle(raw: unknown): Promise<BridgeRes>;
@@ -101,21 +104,29 @@ export function createBridgeRouter(opts: RouterOptions): BridgeRouter {
         // The capability comes first: an app that never got `media.youtube` is told NOT_ALLOWED even on a host that has no
         // media handler registered for it (it would otherwise learn UNSUPPORTED, which reads as "try again somewhere else").
         const cap = Miniapps.requiredCapability(m);
-        if (cap && !caps.has(cap)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.missingCapability(m, cap));
+        if (cap && !caps.has(cap)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.missingCapability(m, cap), 'no_capability');
         const handler = Object.prototype.hasOwnProperty.call(opts.handlers, m) ? opts.handlers[m] : undefined;
-        if (!handler) return fail(id, 'MINIAPP_UNSUPPORTED', Miniapps.BridgeWords.unsupported(m, cap));
+        if (!handler) return fail(id, 'MINIAPP_UNSUPPORTED', Miniapps.BridgeWords.unsupported(m, cap), 'old_version');
         const wrong = Miniapps.explainParams(m, req.p);
         if (wrong) return fail(id, wrong.code, wrong.message);
 
+        const needed = ACTIVATION_CARD.has(m) || ACTIVATION_CLICK.has(m) ? LIMITS.cardActivationMs
+            : ACTIVATION_FULLSCREEN.has(m) ? LIMITS.fullscreenActivationMs : null;
+        if (needed !== null && !activation.within(now(), needed)) await opts.lookAgain?.();
+
         const t = now();
         if (ACTIVATION_CARD.has(m)) {
-            if (!activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs));
+            if (!activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs), 'no_click');
             if (t - lastCardAt < LIMITS.cardIntervalMs) return fail(id, 'MINIAPP_RATE_LIMITED', Miniapps.BridgeWords.cardTooSoon(m));
         }
-        if (ACTIVATION_CLICK.has(m) && !activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs));
+        if (ACTIVATION_CLICK.has(m) && !activation.within(t, LIMITS.cardActivationMs)) return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.cardActivationMs), 'no_click');
         if (ACTIVATION_FULLSCREEN.has(m) && !activation.within(t, LIMITS.fullscreenActivationMs)) {
-            return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.fullscreenActivationMs));
+            return fail(id, 'MINIAPP_NOT_ALLOWED', Miniapps.BridgeWords.needsClick(m, LIMITS.fullscreenActivationMs), 'no_click');
         }
+
+        // Spent before anything is awaited: two requests sent together cannot share one click.
+        if (ACTIVATION_CARD.has(m)) { lastCardAt = t; activation.consume(); }
+        if (ACTIVATION_CLICK.has(m)) activation.consume();
 
         let params = (req.p ?? {}) as Record<string, unknown>;
         // Strings the app hands us go back out to other members (cards, state): strip there too.
@@ -123,11 +134,9 @@ export function createBridgeRouter(opts: RouterOptions): BridgeRouter {
         try { params = await clean(params); } catch { return fail(id, 'MINIAPP_INTERNAL', 'internal error'); }
         let result: unknown;
         try {
-            if (ACTIVATION_CARD.has(m)) { lastCardAt = t; activation.consume(); }
-            if (ACTIVATION_CLICK.has(m)) activation.consume();
             result = await handler(params);
         } catch (e) {
-            if (e instanceof MiniappError) return fail(id, e.code, e.message.slice(0, 200));
+            if (e instanceof MiniappError) return fail(id, e.code, e.message.slice(0, 200), Miniapps.isRefusalReason(e.reason) ? e.reason : undefined);
             return fail(id, 'MINIAPP_INTERNAL', 'internal error');
         }
         // Handlers that answer "nothing" with null (the media slot does) must not trip the shared result schema, which

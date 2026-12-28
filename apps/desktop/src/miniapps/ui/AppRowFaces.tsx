@@ -19,8 +19,14 @@ export function inRoomsSentence(f: AppFaces): string {
     return t('{a}, {b} and {count, plural, one {# other} other {# others}} are in it', { a, b, count: f.count - 2 });
 }
 
+/** The sentence, then what the app says about them (`faces.set` label), one line for each different one. */
+export function facesTitle(f: AppFaces): string {
+    const labelled = f.people.filter((p) => p.label).map((p) => `${p.name || t('Someone')}: ${p.label}`);
+    return [inRoomsSentence(f), ...labelled].join('\n');
+}
+
 export const AppRowFaces: React.FC<{ faces: AppFaces; token: string | null }> = ({ faces, token }) => (
-    <span className="mapp-faces" aria-hidden="true" title={inRoomsSentence(faces)} data-testid="app-row-faces">
+    <span className="mapp-faces" aria-hidden="true" title={facesTitle(faces)} data-testid="app-row-faces">
         <span className="mapp-faces-stack">
             {faces.people.map((p, i) => (
                 <span key={p.userId} className="mapp-face" data-room={faceNeeds(i + 1, faces)}>

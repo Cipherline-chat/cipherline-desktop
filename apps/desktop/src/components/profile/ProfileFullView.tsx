@@ -281,7 +281,7 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                                 </h2>
                                 {data && (
                                     <ProfileBadgeStrip
-                                        className="pfp-badges" badges={data.badges} isPro={data.isPro} proSince={data.proSince} level={data.level}
+                                        className="pfp-badges" badges={data.badges} isPro={data.isPro} isUltra={data.isUltra} proSince={data.proSince} level={data.level}
                                         onLevel={openLevel}
                                         steam={data.steam ? { label: data.steam.personaName ?? i18n.t('Steam account'), onOpen: () => setTab(tabs.includes('integrations') ? 'integrations' : 'overview') } : null}
                                     />

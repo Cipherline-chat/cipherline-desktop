@@ -368,7 +368,8 @@ function startFrameMeter(ms) {
         }
       }
     };
-    listen('cl:share-ended', (p) => { const s = p && sessions.get(p.session); if (s) end(s, 'source_closed'); });
+    // `reason` (source_closed | capture_failed) is for the log; the page hears about a failed capture from onShareCaptureNotice, just before this.
+    listen('cl:share-ended', (p) => { const s = p && sessions.get(p.session); if (s) { hlog(`share ${s.id} ended by the host: ${p.reason}`); end(s, 'source_closed'); } });
 
     const n = (c) => (typeof c === 'number' ? c : c && typeof c === 'object' ? (c.max ?? c.ideal ?? c.exact) : undefined);
 
@@ -475,7 +476,11 @@ function startFrameMeter(ms) {
         } catch (err) {
           // Consent said no (the user declined, or a grant was missing / not ours):
           // never fall back to the system picker for a capture the host refused.
-          if (/denied_/.test(String(err && err.message || err))) throw new DOMException('Permission denied', 'NotAllowedError');
+          const denied = /denied_[a-z_]+/.exec(String(err && err.message || err));
+          if (denied) {
+            host('perfBreadcrumb', 'call:share_refused', denied[0]).catch(() => {}); // which of the host's checks said no: a fixed word
+            throw new DOMException('Permission denied', 'NotAllowedError');
+          }
           console.warn('[cipherline-next] native capture failed; using the system picker', err);
           hlog(`share native start failed: ${err && err.message}`);
           return origGDM(constraints);
@@ -610,6 +615,9 @@ function startFrameMeter(ms) {
       onMoveAborted: (cb) => listen('cl:storage-move-aborted', () => cb()),
     },
     openExternal: (url) => host('openExternal', String(url)),
+    paypalApprove: (url) => host('paypalApprove', String(url)),
+    payRedirectWait: () => host('payRedirectWait'),
+    payRedirectDone: () => host('payRedirectDone'),
     minimizeWindow: () => host('minimize'),
     maximizeWindow: () => host('maximize'),
     closeWindow: () => host('close'),
@@ -844,6 +852,7 @@ function startFrameMeter(ms) {
     getQuickShareForegroundSource: () => host('getQuickShareForegroundSource').catch(() => null),
     onSharePower: on('cl:share-power'),
     onShareGpuSched: on('cl:share-gpu-sched'),
+    onShareCaptureNotice: on('cl:share-notice'), // {code: 'capture_fallback' | 'capture_failed'} (src/share_host.rs)
     // Desktop annotation overlay (src/annot_host.rs): Electron's overlay page in a
     // transparent, click-through, capture-excluded window over the shared screen/window.
     annotationOverlayShow: (sourceId) => host('annotShow', String(sourceId ?? '')).then(
@@ -922,6 +931,14 @@ function startFrameMeter(ms) {
         : r));
   };
   Object.assign(api, {
+    // The call in a window of its own (src/call_popout_host.rs): permission to open it, and keep it on top. Nothing of a
+    // call passes here.
+    callPopout: {
+      ticket: () => host('callPopoutTicket'),
+      state: () => host('callPopoutState'),
+      control: (what, on) => { host('callPopoutControl', what, on === true).catch(() => {}); },
+      onState: (cb) => listen('cl:call-popout', cb),
+    },
     miniapps: {
       ensureRelease: mini('miniappsEnsureRelease'),
       frameOpen: mini('miniappsFrameOpen'),
@@ -1257,6 +1274,7 @@ function startFrameMeter(ms) {
             r = await host('nativeShareStart', {
               grant: { sourceId: g.sourceId, token: g.token },
               width: Number(a.width) || 0, height: Number(a.height) || 0, fps: Number(a.fps) || 30, bitrateBps: Number(a.bitrateBps) || 0,
+              capBps: Number(a.capBps) || 0,
             });
           } catch (err) { return { ok: false, error: String((err && err.message) || err).slice(0, 160) }; }
           if (!r || r.ok !== true) return { ok: false, error: String((r && r.error) || 'start_failed').slice(0, 160) };

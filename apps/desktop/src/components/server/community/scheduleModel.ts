@@ -46,7 +46,8 @@ export const todayIn = (tz: string, now: Date = new Date()): string => {
 };
 
 export function blankSchedule(now: Date = new Date(), tz: string = deviceZone()): ScheduleDraft {
-    const in1h = new Date(now.getTime() + 3_600_000);
+    // The next full hour that is at least 5 minutes away: opened at 12:59, 13:00 was refused as "at least a minute from now".
+    const in1h = new Date(now.getTime() + 65 * 60_000);
     const p = parts(in1h, tz);
     return { repeat: 'none', date: `${p.y}-${pad(p.mo)}-${pad(p.d)}`, time: `${pad(p.h)}:00`, tz, weekdays: [p.dow], dom: Math.min(28, p.d) };
 }

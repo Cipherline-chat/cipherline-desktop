@@ -23,7 +23,7 @@
  */
 import {
     AccessUnitParser, NativeInjector, FallbackWatchdog, createInjectStage, createLayeredInjectStage, LayerClassifier,
-    DEFAULT_INJECTOR_OPTIONS, FLOW_INJECTOR_OPTIONS, type InjectableFrame, type NativeAccessUnit,
+    DEFAULT_INJECTOR_OPTIONS, FLOW_INJECTOR_OPTIONS, injectorOptionsFor, type InjectableFrame, type NativeAccessUnit,
 } from './nativeShareInject';
 import { readPreviewPayload, NATIVE_PREVIEW_FRAME_KIND } from './nativeSharePreview';
 
@@ -94,7 +94,7 @@ export function installNativeInjector(scope: Scope, now: () => number = () => Da
                 const trackId = msg.data?.trackId, port = msg.data?.port;
                 if (typeof trackId === 'string' && port instanceof MessagePort && !sessions.has(trackId)) {
                     const parser = new AccessUnitParser();
-                    const inj = new NativeInjector(() => port.postMessage({ cmd: 'idr' }), now, DEFAULT_INJECTOR_OPTIONS, msg.data?.refresh === true ? () => port.postMessage({ cmd: 'refresh' }) : undefined);
+                    const inj = new NativeInjector(() => port.postMessage({ cmd: 'idr' }), now, injectorOptionsFor(Number(msg.data?.fps) || 0), msg.data?.refresh === true ? () => port.postMessage({ cmd: 'refresh' }) : undefined);
                     let exited = false;
                     const dog = new FallbackWatchdog(now, NATIVE_STALL_MS, () => exited, false);
                     const lowInj = msg.data?.layers === 2 ? new NativeInjector(() => port.postMessage({ cmd: 'idr', layer: 'low' }), now, DEFAULT_INJECTOR_OPTIONS) : null;

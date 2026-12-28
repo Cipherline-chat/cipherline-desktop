@@ -67,7 +67,7 @@ export const useCallTelemetrySafe = () => useContext(CallTelemetryContext);
 
 // ── Low-frequency UI state context ──────────────────────────────────────────
 
-interface CallContextValue {
+export interface CallContextValue {
     focusedStream: FocusedStream | null;
     setFocusedStream: (stream: FocusedStream | null) => void;
     toggleFocusedStream: (stream: FocusedStream) => void;
@@ -152,6 +152,19 @@ export const useCallContext = () => {
 /** Optional hook that returns null if not inside a CallProvider (for components that may render outside call context) */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export const useCallContextSafe = () => useContext(CallContext);
+
+/**
+ * The same call, seen from another place: the pop-out window (components/call/popout) has its own focus and is always
+ * the full view, while everything else (who is muted here, which videos are hidden, what is watched) stays one state.
+ */
+export const CallViewOverride: React.FC<{
+    view: Partial<Pick<CallContextValue, 'focusedStream' | 'setFocusedStream' | 'toggleFocusedStream' | 'isFullscreen' | 'setIsFullscreen' | 'fillRequest' | 'requestFill' | 'takeFillRequest'>>;
+    children: React.ReactNode;
+}> = ({ view, children }) => {
+    const base = useCallContext();
+    const value = useMemo(() => ({ ...base, ...view }), [base, view]);
+    return <CallContext.Provider value={value}>{children}</CallContext.Provider>;
+};
 
 export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [focusedStream, setFocusedStream] = useState<FocusedStream | null>(null);

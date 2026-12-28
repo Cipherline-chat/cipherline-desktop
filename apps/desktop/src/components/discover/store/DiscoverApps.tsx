@@ -15,7 +15,8 @@ import { ArrowLeft, Check, Gamepad2, LayoutGrid, Monitor, Play, RefreshCw, Shiel
 import { ClButton } from '../../cl';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
-import { loadServerAppsCatalog, miniappsApi, MiniappsApiError } from '../../../miniapps/api';
+import { isWithdrawn, loadServerAppsCatalog, miniappsApi, MiniappsApiError } from '../../../miniapps/api';
+import { withdrawnText } from '../../../miniapps/ui/appErrText';
 import { AppTile, MiniAppTag } from '../../../miniapps/ui/AppIdentity';
 import { InstallConsentSheet } from '../../../miniapps/ui/consent';
 import { useMiniappsUsable } from '../../../miniapps/usable';
@@ -27,8 +28,11 @@ import {
     bandText, canRows, summaryOf, CATEGORY_LABELS, filterStoreApps, heroApp, neverRows, SHAPE_LABELS, toStoreApp, usedCategories, visibleApps,
     type StoreApp, type StoreAppCategory,
 } from './storeApps';
+import { serversWith, useInstalledByServer } from './useInstalled';
 import { t } from '../../../i18n';
 import '../../../miniapps/ui/miniapps.css';
+import { unknownAppError } from '../../../miniapps/ui/appErrText';
+import { Screenshots, StoreImage } from './StorePictureViews';
 
 type Section = StoreAppCategory | 'featured' | 'cipherline';
 
@@ -47,9 +51,9 @@ function errText(e: unknown): string {
     if (code === 'FORBIDDEN') return t('You need Manage Apps in that server.');
     if (code === 'MINIAPP_ALREADY_INSTALLED') return t('That server already has this app.');
     if (code === 'RATE_LIMITED') return t('Slow down a little, then try again.');
-    if (code === 'MINIAPP_DISABLED') return t('Cipherline turned this app off.');
+    if (code === 'MINIAPP_DISABLED') return isWithdrawn(e) ? withdrawnText() : t('Cipherline turned this app off.');
     if (code === 'OFFLINE') return t('You are offline. Try again when you are back.');
-    return t('That did not work. Try again.');
+    return unknownAppError(e);
 }
 
 export const TrustBadge: React.FC<{ trust: StoreApp['trust'] }> = ({ trust }) => (
@@ -82,7 +86,6 @@ export const DiscoverApps: React.FC<{
     const [error, setError] = useState<string | null>(null);
     const [section, setSection] = useState<Section>('featured');
     const [openId, setOpenId] = useState<string | null>(null);
-    const [added, setAdded] = useState<Record<string, ReadonlySet<string>>>({});
     const [consent, setConsent] = useState<{ app: StoreApp; serverId: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [consentErr, setConsentErr] = useState<string | null>(null);
@@ -119,21 +122,9 @@ export const DiscoverApps: React.FC<{
     const others = list.filter((a) => a.trust === 'reviewed');
     const opened = openId ? shown.find((a) => a.app_id === openId) ?? null : null;
 
-    /** Which of these servers already have the app (Manage Apps servers only; the list asks when it opens). */
-    const learnAdded = useCallback(async (appId: string, serverIds: string[]) => {
-        if (!token || serverIds.length === 0) return;
-        const have = new Set<string>();
-        await Promise.all(serverIds.slice(0, 50).map(async (sid) => {
-            try {
-                const r = await miniappsApi.installs(token, sid);
-                if (r.installs.some((i) => i.app_id === appId)) have.add(sid);
-            } catch { /* unknown: the install answers "already installed" if so */ }
-        }));
-        setAdded((m) => ({ ...m, [appId]: have }));
-    }, [token]);
-    useEffect(() => {
-        if (presetServerId && opened) void learnAdded(opened.app_id, [presetServerId]);
-    }, [presetServerId, opened, learnAdded]);
+    /** Which of your servers already have which apps (one request answers for every app). */
+    const fetchInstalled = useMemo(() => token ? async (sid: string) => (await miniappsApi.installs(token, sid)).installs.map((i) => i.app_id) : null, [token]);
+    const { byServer, learn, mark } = useInstalledByServer(fetchInstalled, presetServerId);
 
     const startAdd = (app: StoreApp, serverId: string) => { setConsentErr(null); setConsent({ app, serverId }); };
     const install = async () => {
@@ -143,7 +134,7 @@ export const DiscoverApps: React.FC<{
         try {
             await miniappsApi.install(token, serverId, { app_id: app.app_id, capabilities: app.entry.manifest.capabilities });
             setConsent(null);
-            setAdded((m) => ({ ...m, [app.app_id]: new Set([...(m[app.app_id] ?? []), serverId]) }));
+            mark(serverId, app.app_id);
             const name = access.servers.find((s) => s.server_id === serverId)?.name ?? t('your server');
             toast.push({ kind: 'success', message: t('{app} is in {server}. Find it in the Apps section of the channel list.', { app: app.name, server: name }), action: { label: t('Open server'), onClick: () => onOpenServer(serverId, name) } });
         } catch (e) {
@@ -166,8 +157,8 @@ export const DiscoverApps: React.FC<{
     const presetServer = presetServerId ? access.servers.find((s) => s.server_id === presetServerId) ?? null : null;
     const blocked = !usable.canInstall ? t('Adding apps isn’t open to your account yet.') : null;
     const addButton = (a: StoreApp, size: 'sm' | 'md') => (
-        <AddToServerMenu access={access} token={token} presetServerId={presetServerId} added={added[a.app_id] ?? null} blockedReason={blocked}
-            size={size} busy={busy && consent?.app.app_id === a.app_id} onPick={(sid) => startAdd(a, sid)} onOpen={(ids) => void learnAdded(a.app_id, ids)} />
+        <AddToServerMenu access={access} token={token} presetServerId={presetServerId} added={serversWith(byServer, a.app_id)} blockedReason={blocked}
+            size={size} busy={busy && consent?.app.app_id === a.app_id} onPick={(sid) => startAdd(a, sid)} onOpen={(ids) => void learn(ids)} />
     );
 
     if (apps === null) {
@@ -221,7 +212,8 @@ export const DiscoverApps: React.FC<{
                 ) : !error && (
                     <>
                         {hero && (
-                            <section className="dst-hero" aria-label={t('Featured app')}>
+                            <section className={hero.banner ? 'dst-hero dst-hero--art' : 'dst-hero'} aria-label={t('Featured app')}>
+                                {hero.banner && <StoreImage picture={hero.banner} alt="" className="dst-hero-banner" />}
                                 <button type="button" className="dst-hero-open" onClick={() => open(hero)} aria-label={t('Open {app}', { app: hero.name })} />
                                 <AppTile appId={hero.app_id} name={hero.name} size={72} className="dst-hero-tile" />
                                 <div className="dst-hero-text">
@@ -259,6 +251,7 @@ export const DiscoverApps: React.FC<{
 const AppCard: React.FC<{ app: StoreApp; onOpen: () => void; add: React.ReactNode }> = ({ app, onOpen, add }) => (
     <li className="dst-card" data-testid="dst-card" data-slug={app.slug}>
         <button type="button" className="dst-card-open" data-app={app.app_id} onClick={onOpen} aria-label={t('{app}: {summary}', { app: app.name, summary: summaryOf(app.description) })} />
+        {app.banner && <StoreImage picture={app.banner} alt="" className="dst-card-banner" />}
         <div className="dst-card-top">
             <AppTile appId={app.app_id} name={app.name} size={48} />
             <div className="dst-card-id">
@@ -288,6 +281,7 @@ const AppPage: React.FC<{ token: string | null; app: StoreApp; onBack: () => voi
             <button ref={backRef} type="button" className="dst-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> {t('Apps')}</button>
             <div className="dst-page-grid">
                 <div className="dst-page-main">
+                    {app.banner && <StoreImage picture={app.banner} alt={t('{app} banner', { app: app.name })} className="dst-page-banner" />}
                     <header className="dst-page-head">
                         <AppTile appId={app.app_id} name={app.name} size={88} className="dst-page-tile" />
                         <div className="dst-page-id">
@@ -300,6 +294,7 @@ const AppPage: React.FC<{ token: string | null; app: StoreApp; onBack: () => voi
                         </div>
                         <div className="dst-page-cta">{addButton}</div>
                     </header>
+                    <Screenshots key={app.app_id} app={app.name} shots={app.screenshots} />
                     <section className="dst-page-about" aria-labelledby="dst-about-h">
                         <h3 id="dst-about-h" className="dst-h3">{t('About')}</h3>
                         {blocks.map((b, i) => b.kind === 'p'

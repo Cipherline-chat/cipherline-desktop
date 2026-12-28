@@ -262,7 +262,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Apps host (contract §1, electron/miniapps/ipc.ts). Typed results: { ok:true, value } | { ok:false, code, message }.
     // Nothing here returns key material; sealing and opening happen in the main process.
     miniapps: {
-        ensureRelease: (a: { release_id: string; api_origin: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[] }) => ipcRenderer.invoke('miniapps:ensure-release', a),
+        ensureRelease: (a: { release_id: string; api_origin: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[]; approved_host?: string }) => ipcRenderer.invoke('miniapps:ensure-release', a),
         openLink: (url: string) => ipcRenderer.invoke('miniapps:open-link', url),
         frameOpen: (a: { bundle_hash: string }) => ipcRenderer.invoke('miniapps:frame-open', a),
         frameClose: (a: { frame_id: string }) => ipcRenderer.invoke('miniapps:frame-close', a),
@@ -626,6 +626,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
      *  Takes no argument — the URL is a constant in the main process. */
     openScreenRecordingSettings: (): Promise<boolean> =>
         ipcRenderer.invoke('screen-capture:open-privacy-settings'),
+    /** macOS camera / microphone (TCC) status; 'not-applicable' on Windows/Linux. */
+    getMediaAccess: (kind: 'camera' | 'microphone'): Promise<string> =>
+        ipcRenderer.invoke('media-access:get-status', kind),
+    /** macOS only: open the Camera or Microphone privacy pane. */
+    openMediaPrivacySettings: (kind: 'camera' | 'microphone'): Promise<boolean> =>
+        ipcRenderer.invoke('media-access:open-settings', kind),
 
     // Native per-app audio capture (Windows WASAPI ApplicationLoopback / macOS ScreenCaptureKit)
     getPidFromSourceId: (sourceId: string): Promise<number | null> =>
@@ -1037,6 +1043,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Open URL in the system default browser (validated http/https only).
     openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
 
+    // Approve a PayPal payment in a window of the app (never the browser).
+    paypalApprove: (url: string): Promise<'approved' | 'cancelled'> => ipcRenderer.invoke('paypal:approve', url),
+
+    // A payment method that redirects: wait for the app's payment window, or stop waiting.
+    payRedirectWait: (): Promise<'returned' | 'closed' | 'none'> => ipcRenderer.invoke('pay:redirect-wait'),
+    payRedirectDone: (): Promise<void> => ipcRenderer.invoke('pay:redirect-done'),
+
     // Global keyboard shortcuts (controls that work even when Cipherline is not focused).
     // map: { accelerator: actionId } — synced whenever keybinds change. Returns
     // the action ids whose global registration failed (e.g. unsupported under
@@ -1057,10 +1070,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // while Cipherline is unfocused) and sends down/up. `combo` null stops that slot's watch. ok:false /
     // 'unsupported' = this session or an older native build has no watcher: the renderer's focused-window
     // listener is then the only path (`detail` says why). `slot`: 'push-to-talk' | 'push-to-mute'.
-    setGlobalHoldKey: (slot: 'push-to-talk' | 'push-to-mute', combo: string | null): Promise<{ ok: true; watching: boolean } | { ok: false; reason: 'unsupported' | 'bad-key' | 'failed'; detail?: string }> =>
+    setGlobalHoldKey: (slot: string, combo: string | null): Promise<{ ok: true; watching: boolean } | { ok: false; reason: 'unsupported' | 'bad-key' | 'failed'; detail?: string }> =>
         ipcRenderer.invoke('hold-key:set', slot, combo),
-    onGlobalHoldState: (callback: (slot: 'push-to-talk' | 'push-to-mute', down: boolean) => void): (() => void) => {
-        const wrapped = (_e: Electron.IpcRendererEvent, slot: 'push-to-talk' | 'push-to-mute', down: boolean) => callback(slot, down === true);
+    onGlobalHoldState: (callback: (slot: string, down: boolean) => void): (() => void) => {
+        const wrapped = (_e: Electron.IpcRendererEvent, slot: string, down: boolean) => callback(slot, down === true);
         ipcRenderer.on('hold-key:state', wrapped);
         return () => ipcRenderer.removeListener('hold-key:state', wrapped);
     },
@@ -1089,6 +1102,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // appears blank in OS screenshots and (where supported) screen recordings.
     setContentProtection: (enabled: boolean) =>
         ipcRenderer.send('win:set-content-protection', enabled),
+
+    // The call in a window of its own (electron/call-popout.ts): permission to open it, and keep it on top. Nothing of a call passes here.
+    callPopout: {
+        ticket: (): Promise<string | null> => ipcRenderer.invoke('call-popout:ticket'),
+        state: (): Promise<{ open: boolean; alwaysOnTop: boolean; maximized: boolean }> => ipcRenderer.invoke('call-popout:state'),
+        control: (what: 'close' | 'always-on-top' | 'show' | 'show-app', on?: boolean) => ipcRenderer.send('call-popout:control', what, on),
+        onState: (callback: (s: { open: boolean; alwaysOnTop: boolean; maximized: boolean }) => void): (() => void) => {
+            const wrapped = (_e: Electron.IpcRendererEvent, s: { open: boolean; alwaysOnTop: boolean; maximized: boolean }) => callback(s);
+            ipcRenderer.on('call-popout:state', wrapped);
+            return () => ipcRenderer.removeListener('call-popout:state', wrapped);
+        },
+    },
 
     // Game detection — notifies renderer when a game is started/stopped.
     // Returns an unsubscribe function. processName is the matched executable

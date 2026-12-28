@@ -1,4 +1,5 @@
 import { emitGiftUpdated } from '../components/billing/gifts/giftEvents';
+import { BLOCKED_CHANGED_EVENT } from '../utils/serverBlocked';
 import { dispatchMiniappWs } from '../miniapps/runtime/wsBus';
 import { registerMiniappWsSender } from '../miniapps/runtime/presence';
 import { OWN_SLOT_CHANGED_EVENT } from '../utils/muteSync';
@@ -1219,6 +1220,8 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         }].slice(-EVENT_QUEUE_CAP));
                     }
                     if (msg.event === 'server:permissions_changed') {
+                        // The warning mark on the server name re-reads (a bot paused, a moderator stopped or let go).
+                        window.dispatchEvent(new CustomEvent(BLOCKED_CHANGED_EVENT, { detail: { server_id: msg.data.server_id } }));
                         // Use Date.now() as the timestamp so repeated permission
                         // events for the same server produce distinct objects —
                         // otherwise React's deps comparison wouldn't fire the
@@ -1490,6 +1493,10 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                     // status store (utils/serverStorageStatusStore.ts →
                     // SERVER_STORAGE_STATUS_WINDOW_EVENT, inlined here for the
                     // same no-axios reason as above; a test pins the literal).
+                    // Boosts put on, taken off or run out (hooks/useServerBoosts.ts).
+                    if (msg.event === 'server:boosts_changed' && typeof msg.data?.server_id === 'string') {
+                        window.dispatchEvent(new CustomEvent('cipherline:server-boosts-changed', { detail: { server_id: msg.data.server_id } }));
+                    }
                     if (msg.event === 'server:storage_status_changed' && typeof msg.data?.server_id === 'string') {
                         window.dispatchEvent(new CustomEvent('cipherline:server-storage-status-changed', {
                             detail: { server_id: msg.data.server_id },

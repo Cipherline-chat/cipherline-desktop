@@ -113,7 +113,7 @@ function peerConnections(room: Room): { name: string; pc: PcLike }[] {
  */
 function shareVideoElements(track: RemoteVideoTrack): { largest: HTMLVideoElement | null; presenting: HTMLVideoElement | null } {
     try {
-        const els = track.attachedElements.filter((el): el is HTMLVideoElement => typeof HTMLVideoElement !== 'undefined' && el instanceof HTMLVideoElement);
+        const els = track.attachedElements.filter((el): el is HTMLVideoElement => el.nodeName === 'VIDEO');
         return pickShareVideoElements(els, { width: window.innerWidth, height: window.innerHeight });
     } catch { /* detached mid-read */ }
     return { largest: null, presenting: null };

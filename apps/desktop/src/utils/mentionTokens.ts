@@ -402,3 +402,17 @@ export function channelTextMentionsViewer(p: {
         || p.mentionsEveryone === true
         || messageTextMentionsRole(p.text, p.myRoleIds);
 }
+
+/** `<:blob:ID>` -> "blob", everything else untouched: the form a custom emoji takes where only words can be shown
+ *  (an OS notification, a search excerpt). Messages themselves, Copy Text and edit keep `:blob:`. */
+export function emojiTokensToNames(text: string): string {
+    let out = '';
+    let last = 0;
+    for (const m of findMentionTokens(text, 'emoji')) {
+        const parsed = parseMentionToken(m[0]);
+        if (!parsed || parsed.kind !== 'emoji') continue;
+        out += text.slice(last, m.index) + parsed.label;
+        last = m.index + m[0].length;
+    }
+    return out + text.slice(last);
+}

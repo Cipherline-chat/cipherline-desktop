@@ -59,7 +59,7 @@ vi.mock('framer-motion', () => {
 vi.mock('../mascot/Keys', () => ({ Keys: () => null }));
 vi.mock('../ClButton', () => ({
     ClButton: (p: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; loading?: boolean }) =>
-        React.createElement('button', { onClick: p.onClick, disabled: p.disabled || p.loading }, p.children),
+        React.createElement('button', { type: 'button', onClick: p.onClick, disabled: p.disabled || p.loading }, p.children),
 }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ token: 'jwt' }) }));
 vi.mock('../../constants', async (importOriginal) => ({
@@ -156,7 +156,8 @@ afterEach(() => { act(() => { root?.unmount(); }); root = null; host?.remove(); 
 describe('one-step checkout: a single panel', () => {
     it('mounts a deferred-intent Elements (subscription mode) with the live amount, restricted to card + Link', async () => {
         await mount();
-        expect(calls[0]).toBe('GET http://api/v1/billing/checkout-config');
+        // The plan probe reads the status first; with no Ultra offer it goes on to Pro's quote.
+        expect(calls.slice(0, 2)).toEqual(['GET http://api/v1/billing/status', 'GET http://api/v1/billing/checkout-config']);
         expect(elementsOptions).toMatchObject({
             mode: 'subscription', amount: 250, currency: 'usd', paymentMethodTypes: ['card', 'link'],
         });
@@ -166,7 +167,8 @@ describe('one-step checkout: a single panel', () => {
     it('asks for the DESKTOP method set', async () => {
         await mount();
         const axios = (await import('axios')).default as unknown as { get: ReturnType<typeof vi.fn> };
-        expect(axios.get.mock.calls[0][1]).toMatchObject({ params: { platform: 'desktop' } });
+        const cfg = axios.get.mock.calls.find((c) => String(c[0]).endsWith('/billing/checkout-config'))!;
+        expect(cfg[1]).toMatchObject({ params: { platform: 'desktop' } });
     });
     it('shows the card form immediately: no tax-location screen, and none of the old routes are called', async () => {
         await mount();
@@ -179,7 +181,6 @@ describe('one-step checkout: a single panel', () => {
     // to the Dashboard's automatic methods and offers methods the server refuses
     // for the desktop platform. The client must always send the explicit list.
     it.each([
-        ['null', null],
         ['absent', undefined],
         ['empty', []],
         ['only unknown types', ['us_bank_account']],
@@ -187,6 +188,14 @@ describe('one-step checkout: a single panel', () => {
         routes.get = () => ({ data: { ...CONFIG, payment_method_types: types } });
         await mount();
         expect(elementsOptions).toHaveProperty('paymentMethodTypes', ['card', 'link']);
+    });
+    it('asks for every method and lifts the restriction when the server says null', async () => {
+        routes.get = () => ({ data: { ...CONFIG, payment_method_types: null } });
+        await mount();
+        expect(elementsOptions).not.toHaveProperty('paymentMethodTypes');
+        const axios = (await import('axios')).default as unknown as { get: ReturnType<typeof vi.fn> };
+        const cfg = axios.get.mock.calls.find((c) => String(c[0]).endsWith('/billing/checkout-config'))!;
+        expect(cfg[1].headers).toMatchObject({ 'X-Cipherline-Pay-Methods': 'all' });
     });
     it('never lets the server WIDEN the set: bank types are dropped, a narrower list is honoured', async () => {
         routes.get = () => ({ data: { ...CONFIG, payment_method_types: ['card', 'link', 'us_bank_account', 'amazon_pay'] } });
@@ -342,13 +351,13 @@ describe('one-step checkout: errors stay inline in the same panel', () => {
 });
 
 describe('one-step checkout: the browser fallback is gone', () => {
-    it('Stripe.js failing to load shows an error with Try again + the website account page, and NO "continue in browser"', async () => {
+    it('Stripe.js failing to load shows an error with Try again, no website link, and NO "continue in browser"', async () => {
         loadStripeResult = null;
         await mount();
         expect(document.body.querySelector('[data-testid="checkout-load-error"]')).not.toBeNull();
         expect(text()).not.toMatch(/continue in (your )?browser/i);
         expect(button(/Try again/)).toBeDefined();
-        expect(button(/cipherline\.chat\/account/)).toBeDefined();
+        expect(button(/cipherline\.chat/)).toBeUndefined();
         expect(calls.join('\n')).not.toMatch(/billing\/checkout\b(?!-)/);
     });
     it('a failed config fetch is the same recoverable error, and Try again re-requests it', async () => {
@@ -367,23 +376,10 @@ describe('one-step checkout: the browser fallback is gone', () => {
         expect(document.body.querySelector('[data-testid="payment-element"]')).not.toBeNull();
         expect(n).toBe(2);
     });
-    it('the account-page link opens the WEBSITE via the validated external opener, not a Stripe session', async () => {
-        loadStripeResult = null;
+    it('nothing on the pay screen sends the buyer to the website', async () => {
         await mount();
-        await click(/cipherline\.chat\/account/);
-        const open = (window as unknown as { electronAPI: { openExternal: ReturnType<typeof vi.fn> } }).electronAPI.openExternal;
-        expect(open).toHaveBeenCalledWith('https://cipherline.chat/account');
-        expect(String(open.mock.calls[0][0])).not.toMatch(/stripe/i);
-    });
-    it('shows a quiet Apple Pay / Google Pay hint whose link opens the website account page', async () => {
-        await mount();
-        expect(text()).toMatch(/Prefer Apple Pay or Google Pay\?/);
-        const open = (window as unknown as { electronAPI: { openExternal: ReturnType<typeof vi.fn> } }).electronAPI.openExternal;
-        open.mockClear();
-        const link = document.body.querySelector('[data-testid="wallet-hint"] button') as HTMLButtonElement;
-        expect(link.type).toBe('button');
-        await act(async () => { link.click(); });
-        expect(open).toHaveBeenCalledWith('https://cipherline.chat/account');
+        expect(document.body.querySelector('[data-testid="wallet-hint"]')).toBeNull();
+        expect(text()).not.toMatch(/pay on cipherline\.chat|↗/);
     });
     it('"Not now" closes', async () => {
         loadStripeResult = null;
@@ -613,5 +609,81 @@ describe('desktop checkout: "Total today" tax preview (display-only) and no wall
         await mount();
         expect(document.body.querySelector('[data-testid="express"]')).toBeNull();
         expect(DESKTOP_PAYMENT_ELEMENT_OPTIONS).toMatchObject({ wallets: { applePay: 'never', googlePay: 'never' } });
+    });
+});
+
+describe('two plans', () => {
+    const withUltra = (status: Record<string, unknown>) => {
+        const base = routes.get;
+        routes.get = (url, body, cfg) => (url.endsWith('/billing/status')
+            ? { data: { subscription_status: 'trial', effective_status: 'active', ...status } }
+            : base(url, body, cfg));
+    };
+    const offer = { price_minor: 499, currency: 'usd', founder: true, can_switch: false };
+    const boxes = () => Array.from(document.body.querySelectorAll('[data-testid^="plan-box-"]')).map((e) => e.getAttribute('data-testid'));
+
+    it('asks which plan first, Ultra ahead of Pro, and loads no card form until then', async () => {
+        withUltra({ plus: offer });
+        await mount();
+        expect(boxes()).toEqual(['plan-box-plus', 'plan-box-pro']);
+        expect(text()).toContain('$4.99/mo');
+        expect(document.body.querySelector('[data-testid="payment-element"]')).toBeNull();
+        await click(/^Get Ultra$/);
+        expect(document.body.querySelector('[data-testid="payment-element"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="plan-mark-plus"]')).not.toBeNull();
+        await click(/Both plans/);
+        expect(boxes()).toEqual(['plan-box-plus', 'plan-box-pro']);
+    });
+
+    it('shows no Ultra anywhere while it is not on sale', async () => {
+        withUltra({ plus: null });
+        await mount();
+        expect(boxes()).toEqual([]);
+        expect(text()).not.toMatch(/Ultra/);
+        expect(document.body.querySelector('[data-testid="payment-element"]')).not.toBeNull();
+    });
+});
+
+describe('a saved payment method', () => {
+    const withSaved = (automaticTax = false) => {
+        const base = routes.get;
+        routes.get = (url, body, cfg) => (url.endsWith('/billing/checkout-config')
+            ? { data: { ...CONFIG, automatic_tax: automaticTax, saved_method: { type: 'card', brand: 'visa', last4: '7090' } } }
+            : base(url, body, cfg));
+    };
+    const form = () => document.body.querySelector('[data-testid="payment-element"]');
+
+    it('offers only "Pay with it" and "Use another", and pays in one tap once the box is ticked', async () => {
+        withSaved();
+        const axios = (await import('axios')).default as unknown as { post: ReturnType<typeof vi.fn> };
+        axios.post.mockClear();
+        await mount();
+        expect(form()).toBeNull();
+        expect(document.body.querySelector('[data-testid="pay-options"]')).toBeNull();
+        const pay = () => Array.from(document.body.querySelectorAll('button')).find((b) => /with Visa •••• 7090/.test(b.textContent ?? ''))!;
+        await act(async () => { pay().click(); });
+        expect(document.body.querySelector('[data-testid="pay-blocked"]')).not.toBeNull();
+        const box = document.body.querySelector('[data-testid="renewal-consent-checkbox"]') as HTMLInputElement;
+        await act(async () => { box.click(); });
+        await act(async () => { pay().click(); });
+        await flush();
+        const sent = axios.post.mock.calls.find((c) => String(c[0]).endsWith('/billing/subscribe-saved'))!;
+        expect(sent[1]).toMatchObject({ platform: 'desktop', consent: { accepted: true } });
+        expect(axios.post.mock.calls.some((c) => String(c[0]).endsWith('/billing/subscribe'))).toBe(false);
+    });
+
+    it('"Use another payment method" opens the full list with the card form', async () => {
+        withSaved();
+        await mount();
+        await click(/Use another payment method/);
+        expect(form()).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="pay-options"]')).not.toBeNull();
+    });
+
+    it('with tax on top and no exact total, never offers one tap: the card form opens instead', async () => {
+        withSaved(true);
+        await mount();
+        expect(form()).not.toBeNull();
+        expect(text()).not.toMatch(/with Visa/);
     });
 });

@@ -16,6 +16,7 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { RailBadge } from '../RailBadge';
+import { RailPartyBadge } from './RailPartyBadge';
 import type { BadgeState } from '../../utils/unreadBadges';
 import type { RailFolder } from './serverFolders';
 import { folderNotchMask, folderTint, notchStyle } from './folderTileStyle';
@@ -32,6 +33,8 @@ interface Props {
     badge: BadgeState | null;
     /** People in visible calls across the folder's servers (0 = none). */
     callCount: number;
+    /** People in a party app across the folder's servers (0 = none). */
+    partyCount?: number;
     buttonRef?: (el: HTMLButtonElement | null) => void;
     onToggle: () => void;
     onContextMenu: (e: React.MouseEvent) => void;
@@ -41,7 +44,7 @@ interface Props {
 }
 
 export const ServerFolderTile: React.FC<Props> = ({
-    folder, renderMini, open, containsActive, badge, callCount,
+    folder, renderMini, open, containsActive, badge, callCount, partyCount = 0,
     buttonRef, onToggle, onContextMenu, onKeyDown, onHover, onLeave,
 }) => {
     const preview = folder.serverIds.slice(0, 4);
@@ -51,6 +54,7 @@ export const ServerFolderTile: React.FC<Props> = ({
     if (badge && badge.tone === 'alert') parts.push(`${badge.count} unread`);
     else if (badge) parts.push('unread');
     if (callCount > 0) parts.push(`${callCount} in call`);
+    if (partyCount > 0) parts.push(`${partyCount} playing`);
     return (
         <div className="relative group">
             <div
@@ -72,7 +76,7 @@ export const ServerFolderTile: React.FC<Props> = ({
                     onKeyDown={onKeyDown}
                     style={{ position: 'relative', zIndex: 1, width: 44, height: 44, border: 'none', background: 'none', cursor: 'pointer', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, flex: 'none' }}
                 >
-                    <span className="cl-folder-box" data-open={open ? 'true' : undefined} style={{ ...folderTint(folder), ...notchStyle(folderNotchMask(badge, callCount > 0)) }} aria-hidden>
+                    <span className="cl-folder-box" data-open={open ? 'true' : undefined} style={{ ...folderTint(folder), ...notchStyle(folderNotchMask(badge, callCount > 0, partyCount > 0)) }} aria-hidden>
                         {preview.map(id => (
                             <span key={id} className="cl-folder-cell">{renderMini(id)}</span>
                         ))}
@@ -84,10 +88,11 @@ export const ServerFolderTile: React.FC<Props> = ({
                 <span aria-hidden={!badge} className="absolute z-10 pointer-events-none" style={{ inset: -7 }}>
                     <RailBadge badge={badge} className="pointer-events-none" />
                 </span>
+                {partyCount > 0 && <RailPartyBadge />}
                 {callCount > 0 && (
                     <div
                         aria-hidden
-                        className="absolute -bottom-1 -right-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-[color:var(--cl-abyss)]"
+                        className="absolute -top-0.5 -left-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-[color:var(--cl-abyss)]"
                         style={{ width: 16, height: 16 }}
                     >
                         <Volume2 size={9} strokeWidth={2.75} aria-hidden />

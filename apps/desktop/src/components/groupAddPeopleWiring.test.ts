@@ -16,7 +16,7 @@ const settings = readFileSync(path.join(dir, 'GroupSettingsModal.tsx'), 'utf8');
 describe('Dashboard group-panel "+" wiring', () => {
     it('renders GroupMembersHeading gated by canAddGroupMembers with the loaded roster and loading flag', () => {
         expect(dash).toMatch(/<GroupMembersHeading[\s\S]{0,400}canAddGroupMembers\(\{[^}]*memberIds: groupMemberIds[^}]*membersLoading: groupMembersLoading[^}]*\}\)/);
-        expect(dash).toMatch(/onAdd=\{\(\) => setAddPeopleForChatId\(activeChat\.id\)\}/);
+        expect(dash).toMatch(/onAdd=\{\(\) => setAddPeopleForChatId\(panelChat\.id\)\}/);
     });
 
     it('no longer renders the heading as a bare inline div', () => {
@@ -52,7 +52,7 @@ describe('GroupSettingsModal uses the shared add-people dialog', () => {
 
 describe('Dashboard group card', () => {
     it('renders the group picture header with the loaded roster size and the conversation picture', () => {
-        expect(dash).toMatch(/<GroupContextHeader[\s\S]{0,300}memberCount=\{groupMembers\.length\}[\s\S]{0,200}avatarUrl=\{activeChat\.avatar_url \?\? null\}/);
+        expect(dash).toMatch(/<GroupContextHeader[\s\S]{0,300}memberCount=\{groupMembers\.length\}[\s\S]{0,200}avatarUrl=\{panelChat\.avatar_url \?\? null\}/);
     });
 
     it('no longer hard-codes the unpluralised "members" count', () => {

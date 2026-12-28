@@ -15,6 +15,7 @@
  */
 import {
     REGULAR_YEARLY_PRICE_MINOR,
+    PLUS_YEARLY_PRICE_MINOR,
     YEARLY_SAVINGS_LABEL,
     formatMoney,
     formatBillingDate,
@@ -68,7 +69,7 @@ export function quoteFor(interval: BillingInterval, prices: IntervalPrices): Int
 export function yearlySavingsBadge(prices: IntervalPrices): string | null {
     const { month, year } = prices;
     if (!month || !year) return null;
-    return year.amount === REGULAR_YEARLY_PRICE_MINOR && year.amount < month.amount * 12 ? YEARLY_SAVINGS_LABEL : null;
+    return (year.amount === REGULAR_YEARLY_PRICE_MINOR || year.amount === PLUS_YEARLY_PRICE_MINOR) && year.amount < month.amount * 12 ? YEARLY_SAVINGS_LABEL : null;
 }
 
 export interface IntervalOption {

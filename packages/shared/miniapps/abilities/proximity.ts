@@ -10,9 +10,10 @@ const person = s.str({ re: APP_USER_ID_RE });
 const map = (min: number) => s.rec(s.num({ min, max: 1 }), { max: ProximityLimits.PROXIMITY_PEOPLE_MAX, keyRe: APP_USER_ID_RE });
 /**
  * `ids`: the people in my call who are members of this app's server. `others`: how many more there are, as a number only.
+ * `unchecked`: the server could not be asked who agreed, so `ids` is empty for that reason.
  * `on`: the member switched proximity on for this app in this call. A one-to-one call reads as `in_call: false`.
  */
-const people = s.obj({ in_call: s.bool, on: s.bool, ids: s.arr(person, { max: ProximityLimits.PROXIMITY_PEOPLE_MAX }), others: s.int(0, 100_000) });
+const people = s.obj({ in_call: s.bool, on: s.bool, ids: s.arr(person, { max: ProximityLimits.PROXIMITY_PEOPLE_MAX }), others: s.int(0, 100_000), unchecked: s.bool }, ['unchecked']);
 
 export const proximityContract: AbilityContract = {
     name: 'proximity',

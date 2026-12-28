@@ -19,6 +19,8 @@ import {
     type GiftRedeemResult,
     type GiftView,
 } from '@cipherline/shared';
+import type { SavedMethod } from '../SavedOrOther';
+import { PAY_METHODS_HEADERS } from '../checkoutPaymentMethods';
 import { API_BASE } from '../../../constants';
 import { apiUrl } from '../../../utils/apiPath';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -27,11 +29,27 @@ import { t } from '../../../i18n';
 export interface GiftPurchaseBody {
     recipient_user_id: string;
     months: GiftMonths;
+    /** 'plus' = an Ultra gift; absent = Pro. */
+    plan?: 'plus';
     confirmation_token_id: string;
 }
 
+/** Older servers omit `saved_method`: the pay step then goes straight to the full list. */
+export type DesktopGiftConfig = GiftConfig & { saved_method?: SavedMethod | null };
+
+export interface GiftSavedBody {
+    recipient_user_id: string;
+    months: GiftMonths;
+    plan?: 'plus';
+    /** The total on the button. The server charges nothing when the real total differs. */
+    expected_total_minor: number;
+}
+
+export interface GiftSavedResult { status: 'paid' | 'pending'; gift_id?: string }
+
 export interface GiftsApi {
-    config: () => Promise<GiftConfig>;
+    config: () => Promise<DesktopGiftConfig>;
+    paySaved: (body: GiftSavedBody) => Promise<GiftSavedResult>;
     list: () => Promise<GiftListResponse>;
     get: (giftId: string) => Promise<GiftView>;
     purchase: (body: GiftPurchaseBody) => Promise<GiftPurchaseResult>;
@@ -53,12 +71,17 @@ function giftPath(giftId: string, suffix = ''): string {
 export function createGiftsApi(token: string | null | undefined): GiftsApi {
     const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
     return {
-        config: async () => (await axios.get<GiftConfig>(`${API_BASE}/billing/gifts/config`, { params: { platform: 'desktop' }, headers })).data,
+        config: async () => (await axios.get<DesktopGiftConfig>(`${API_BASE}/billing/gifts/config`, { params: { platform: 'desktop' }, headers: { ...headers, ...PAY_METHODS_HEADERS } })).data,
         list: async () => (await axios.get<GiftListResponse>(`${API_BASE}/billing/gifts`, { headers })).data,
         get: async (id) => (await axios.get<GiftView>(giftPath(id), { headers })).data,
         purchase: async (body) => (await axios.post<GiftPurchaseResult>(
             `${API_BASE}/billing/gifts`,
-            { recipient_user_id: body.recipient_user_id, months: body.months, confirmation_token_id: body.confirmation_token_id, platform: 'desktop' },
+            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), confirmation_token_id: body.confirmation_token_id, platform: 'desktop' },
+            { headers: { ...headers, ...PAY_METHODS_HEADERS } },
+        )).data,
+        paySaved: async (body) => (await axios.post<GiftSavedResult>(
+            `${API_BASE}/billing/gifts/saved`,
+            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), expected_total_minor: body.expected_total_minor, platform: 'desktop' },
             { headers },
         )).data,
         confirm: async (id) => (await axios.post<GiftView>(giftPath(id, '/confirm'), {}, { headers })).data,

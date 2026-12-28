@@ -16,6 +16,7 @@ import { callPresenceTracker, presenceNow } from '../utils/callPresenceLifecycle
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
 import { useCallRoster } from '../hooks/useCallParticipants';
+import { useTileFit, SMALL_TILE_PX, TILE_FIT_GAP_PX } from '../hooks/useTileFit';
 import { isAuxCallIdentity, realRemoteCount } from '../utils/shareAudioHelper';
 import { BotVoiceStrip } from './call/BotVoice';
 import { useMiniappCallSound } from '../miniapps/callsound';
@@ -29,6 +30,8 @@ import { Mic, WifiOff, VideoOff, PenOff } from 'lucide-react';
 import { ClButton } from './cl';
 import * as voiceProcessorManager from '../utils/voiceProcessorManager';
 import { liveProcessorSettingsKey } from '../utils/voiceChain';
+import { getCallStereo, micPublishBitrate, wantsStereoMic } from '../utils/planMedia';
+import { switchCallStereo } from '../utils/micStereoSwitch';
 import { CipherlineCameraProcessor, isCameraProcessingNeeded } from '../utils/cameraProcessor';
 import type { VoiceSettingsHook } from '../hooks/useVoiceSettings';
 
@@ -80,6 +83,7 @@ import {
     type StartCameraOptions, type CameraDriftGate,
 } from '../utils/cameraPublish';
 import { describeCameraPreviewError } from '../utils/cameraPreview';
+import { warnIfMacMediaBlocked } from '../utils/macMediaPermission';
 import { EncoderStallDetector, encoderStallSample, ENCODER_STALL_SAMPLE_MS } from '../utils/cameraEncoderStall';
 import { markPickerRequested, prefetchDesktopSources } from '../utils/desktopSourceCache';
 import { CameraLayeringPolicy, initialLayering, type CameraCodec } from '../utils/cameraQuality';
@@ -95,7 +99,8 @@ import {
     parseWindowGeometry, regionMoved, captureEndedError, MONITOR_CROP_NOTICE, CROP_FOLLOW_INTERVAL_MS,
     type MonitorCropPlan, type WindowGeometry,
 } from '../utils/windowShareFallback';
-import { noteUserCameraAction, noteDeliberateShareChange, registerShareRestarter } from '../utils/mediaSelfStop';
+import { noteUserCameraAction, noteDeliberateShareChange, noteShareCaptureFailed, registerShareRestarter } from '../utils/mediaSelfStop';
+import { nativeEndIsOwn, parseShareCaptureNotice, shareCaptureNoticeText } from '../utils/shareCaptureNotice';
 import { shareAudioUnavailableReason, windowAudioUnresolvedNotice } from '../utils/sharePlatformSupport';
 import { shareAudioEventDetail, type ShareAudioInput } from '../utils/shareAudioEvent';
 import { installShareLowLayerControl, type ShareTrackLike } from '../utils/shareLowLayer';
@@ -112,7 +117,7 @@ import { decideShareBackend } from '../utils/nativeShareSelect';
 import { mergeFpsCeiling, chromiumPathFpsCap, capFrameRate } from '../utils/linuxShareDefaults';
 import { nativeShareLikely } from '../utils/linuxShareCaps';
 import { nativeShareBitrate } from '../utils/nativeShareAutoBitrate';
-import { nextNativeShareProven, nextNativeShareExplicitlyOff, primeNextNativeShareDefault, getNativeShareEnabled, getNextNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor } from '../utils/nativeSharePrefs';
+import { nextNativeShareProven, nextNativeShareExplicitlyOff, primeNextNativeShareDefault, forgetNextNativeShareAnswer, getNativeShareEnabled, getNextNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor } from '../utils/nativeSharePrefs';
 import { e2eeWorkerOf } from '../utils/e2eeSenderCodec';
 import { setNativeShareLive } from '../utils/nativeShareLive';
 import { sliceRect, cropRectFor, layoutChoices, aspectOf, isUltrawide, type CropLayout, type RegionLayout, type ShareLayout } from '../utils/shareLayout';
@@ -186,14 +191,21 @@ import { ScreenSharePickerModal } from './lazyScreens';
 import { VideoTile, subscribeFastSpeaking } from './call/VideoTile';
 import { AloneEcho } from './call/AloneEcho';
 import { ParticipantCard } from './call/ParticipantCard';
+import { CallAppCards } from './call/CallAppCards';
 import { ScreenShareGate } from './call/ScreenShareGate';
 import { withoutIdentity, focusAfterStopWatching, unsubscribeShareTracks } from '../utils/stopWatchingScreenshare';
 import { scheduleWatchPrune, pruneToActive, activeIdSet, WATCH_PRUNE_GRACE_MS } from '../utils/shareWatchPrune';
 import { AudioOnlyStrip } from './call/AudioOnlyStrip';
+import { CallPeopleLine } from './call/CallPeopleLine';
 import { ControlBar } from './call/ControlBar';
 import { FocusedStreamBanner } from './call/FocusedStreamBanner';
+import { CallPopout, CallPopoutNote } from './call/popout/CallPopout';
+import { InBothWindows } from './call/popout/InBothWindows';
+import { callPopout, useCallPopout } from './call/popout/popoutController';
+import { TalkingVideo } from './call/pip/TalkingVideo';
+import { callVideoPlace } from '../utils/callPlacement';
 import { FullscreenOverlay } from './call/FullscreenOverlay';
-import { useCallContextSafe } from '../contexts/CallContext';
+import { CallViewOverride, useCallContextSafe } from '../contexts/CallContext';
 import { useCallTelemetrySettersSafe } from '../contexts/callTelemetrySlices';
 import { useCallStats } from '../hooks/useCallStats';
 import { useLocalPublicationSid } from '../hooks/useLocalPublicationSid';
@@ -255,7 +267,6 @@ import { takePipelinePeak } from '../utils/micLevelRegistry';
 import { flatRecordEqual } from '../utils/flatRecordEqual';
 import { ROSTER_ONLY } from '../utils/callRosterEvents';
 import { setCallParticipantSpeaking, clearCallSpeaking } from '../utils/callSpeakingStore';
-import { setCallHasVideo } from '../utils/callVideoFlag';
 import { isKeyComboClaimed } from '../utils/keyClaims';
 import { HoldMicController } from '../utils/holdMic';
 import { getPttUiState, setPttUiState, resetPttUiState, subscribePttUiState, usePttUiState, selfMicShownMuted } from '../utils/pushToTalk';
@@ -434,6 +445,10 @@ const tileGlideVariants = (gapPx: number) => ({
 const portalTileGlide = tileGlideVariants(8);
 const camStripTileGlide = tileGlideVariants(6);
 const inlineTileGlide = tileGlideVariants(12);
+
+// While the call is in its own window no video is large in the app. What was large stays noted, and comes back with the call.
+const NOTHING_LARGE_HERE = { focusedStream: null } as const;
+const AS_IT_IS = {} as const;
 // Pure fade for the ping pill, mic device-change banner, screenshare notice,
 // audio-only strip, ringing tile — pop in at their position, no slide, no
 // delay. Same reasoning as tiles.
@@ -1035,7 +1050,9 @@ export const SidebarConference = ({
     // Echo cancellation, live. A ref so the follower's lazy captureConstraints
     // (every re-acquire: default-follow, device recovery, the Restarted
     // re-assert below) always reads the CURRENT value, not the one at join.
-    const echoCancellation = resolveEchoCancellation(voice?.settings.echoCancellation);
+    // Stereo (Ultra): set at join by CallPane, changed here when the setting is changed during the call.
+    const [callStereo, setCallStereoState] = React.useState(getCallStereo);
+    const echoCancellation = !callStereo && resolveEchoCancellation(voice?.settings.echoCancellation);
     const echoCancellationRef = React.useRef(echoCancellation);
     React.useEffect(() => { echoCancellationRef.current = echoCancellation; }, [echoCancellation]);
 
@@ -1050,7 +1067,7 @@ export const SidebarConference = ({
             switchActiveDevice: (id, exact) => room.switchActiveDevice('audioinput', id, exact),
             getSetting: () => micSettingRef.current,
             getSettingHint: () => micHintRef.current,
-            captureConstraints: () => micCaptureConstraints(echoCancellationRef.current),
+            captureConstraints: () => micCaptureConstraints(echoCancellationRef.current, getCallStereo()),
             onOutcome: (outcome) => {
                 reportDeviceSwitch(outcome);
                 // Shown only when the switch verifiably did NOT land — the
@@ -1118,6 +1135,29 @@ export const SidebarConference = ({
         setRoomEchoCancellation(room, echoCancellation);
         void micSyncRef.current?.applyCapture();
     }, [room, echoCancellation]);
+
+    // Stereo / Auto / Mono changed mid-call: publish the mic again so everyone hears the change. Only the user's own
+    // choice does this; Auto never changes by itself during a call.
+    const micChannelsSetting = voice?.settings.micChannels;
+    const appliedMicChannelsRef = React.useRef(micChannelsSetting);
+    React.useEffect(() => {
+        if (!room || appliedMicChannelsRef.current === micChannelsSetting) return;
+        appliedMicChannelsRef.current = micChannelsSetting;
+        const stereo = wantsStereoMic({ micChannels: micChannelsSetting, micDeviceId: micSettingRef.current });
+        if (stereo === getCallStereo()) return;
+        setCallStereoState(stereo);
+        const lp = room.localParticipant;
+        void switchCallStereo<LocalAudioTrack>(stereo, {
+            getTrack: () => {
+                const t = lp.getTrackPublication(Track.Source.Microphone)?.track;
+                return t instanceof LocalAudioTrack ? t : null;
+            },
+            unpublish: (t) => lp.unpublishTrack(t, false),
+            publish: (t, options) => lp.publishTrack(t, { ...options, source: Track.Source.Microphone }),
+            constraints: () => micCaptureConstraints(!stereo && resolveEchoCancellation(voice?.settings.echoCancellation), stereo),
+            setPublishDefaults: (options) => { if (room.options.publishDefaults) Object.assign(room.options.publishDefaults, options); },
+        });
+    }, [room, micChannelsSetting, voice?.settings.echoCancellation]);
 
     // ── Camera device sync — same approach as the mic (utils/micDeviceSync) ─
     // Same story for the camera — frozen in CallPane's options for the same
@@ -1753,7 +1793,15 @@ export const SidebarConference = ({
         }
     }, [isCameraEnabling, localParticipant?.isCameraEnabled]);
 
-    const localCam = (localParticipant?.isCameraEnabled || isCameraEnabling) ? localParticipant : null;
+    // The video is in the call's own window (utils/callPlacement callVideoPlace): this panel keeps the people and the controls and
+    // draws no video at all, so nothing is decoded or shown twice. One connection, one set of tracks, here in this room as always.
+    const videoAway = callVideoPlace({ inOwnWindow: useCallPopout().out, fullscreen: !!callCtx?.isFullscreen }) === 'window';
+    const leaveFullscreen = callCtx?.setIsFullscreen;
+    React.useLayoutEffect(() => { if (videoAway) leaveFullscreen?.(false); }, [videoAway, leaveFullscreen]);
+    // Whose camera is large in that window, or floating over a full-screen app: it must stay within the limit on decoded videos.
+    const [awayFocus, setAwayFocus] = React.useState<string | null>(null);
+
+    const localCam = !videoAway && (localParticipant?.isCameraEnabled || isCameraEnabling) ? localParticipant : null;
 
     // Mirrors localCam: your own screen share never had a tile anywhere in
     // this file — screenShareParticipants below is built from remoteParticipants
@@ -2283,7 +2331,8 @@ export const SidebarConference = ({
             const shareCodec = (sharePub?.track as { codec?: string } | undefined)?.codec;
             // A join still being worked out, or an empty room, leaves a live share alone.
             const liveShareHevc = liveShareWantsHevc(shareCodec === 'h265', roomState, allowed);
-            const shareFix = !!share && !!sharePub?.track && !!shareCodec && (shareCodec === 'h265') !== liveShareHevc;
+            // Never a native (hardware) share: its track is a stand-in, and a switch would publish a copy of that as the picture.
+            const shareFix = !!share && !nativePipeRef.current && !!sharePub?.track && !!shareCodec && (shareCodec === 'h265') !== liveShareHevc;
             if (!layWant && !camCodecFix && !shareFix) return;
 
             busy = true;
@@ -2419,6 +2468,13 @@ export const SidebarConference = ({
         const id = setTimeout(() => setScreenShareNotice(null), screenShareNotice.action ? 20_000 : 6000);
         return () => clearTimeout(id);
     }, [screenShareNotice]);
+    // The Windows host's capture went another way, or gave no picture at all: one plain sentence (utils/shareCaptureNotice.ts).
+    React.useEffect(() => window.electronAPI?.onShareCaptureNotice?.((raw) => {
+        const code = parseShareCaptureNotice(raw);
+        if (!code) return;
+        if (code === 'capture_failed') noteShareCaptureFailed();   // LocalMediaStopGuard: do not start the same share again
+        setScreenShareNotice({ tone: code === 'capture_failed' ? 'warn' : 'info', text: shareCaptureNoticeText(code) });
+    }), []);
     // Per share: what the encoder-overload watch has already said and what the
     // user dismissed (shareEncoderOverload.ts). Keyed by the shared source.
     const overloadRef = React.useRef<{ sourceId: string; watch: EncoderOverloadWatch } | null>(null);
@@ -2992,13 +3048,13 @@ export const SidebarConference = ({
     // user's own per-person "Hide video" and drives the menus.
     const incomingVideoMode = useIncomingVideoMode();
     const userVisibleRemoteCams = remoteCamParticipants.filter(p => !hiddenVideoIds.has(p.identity));
-    const decodeFocusId = callCtx?.focusedStream?.source === Track.Source.Camera ? callCtx.focusedStream.identity : null;
+    const decodeFocusId = awayFocus ?? (callCtx?.focusedStream?.source === Track.Source.Camera ? callCtx.focusedStream.identity : null);
     // Cheap (a few dozen ids at most) — computed per render, read only via .has().
     const budgetOrder = userVisibleRemoteCams.map(p => p.identity);
     // Every mode has a cap now: 'auto' a roomy one (AUTO_DECODE_CAP, only bites in a big call), the others DECODE_CAP.
     const budgetDecoded = chooseDecodedSet({ order: budgetOrder, focused: decodeFocusId, recentSpeakers: speakOrder, cap: decodeCapFor(incomingVideoMode) });
     const budgetHiddenVideoIds = new Set(budgetDecoded ? budgetOrder.filter(id => !budgetDecoded.has(id)) : []);
-    const visibleRemoteCamParticipants = userVisibleRemoteCams.filter(p => !budgetHiddenVideoIds.has(p.identity));
+    const visibleRemoteCamParticipants = videoAway ? [] : userVisibleRemoteCams.filter(p => !budgetHiddenVideoIds.has(p.identity));
     const decodeCapHidden = budgetHiddenVideoIds.size;
     React.useEffect(() => { logCallEvent('incoming_mode', { mode: incomingVideoMode }); }, [incomingVideoMode]);
     React.useEffect(() => {
@@ -3067,9 +3123,7 @@ export const SidebarConference = ({
     React.useEffect(() => {
         if (!controlsRoot) return;
         const obs = new MutationObserver(() => {
-            // It moves between the channel list and the right panel (utils/callPlacement): go straight to the new one, so the
-            // controls are never drawn inline for a frame in between.
-            if (!document.body.contains(controlsRoot)) setControlsRoot(document.getElementById('call-controlbar-root'));
+            if (!document.body.contains(controlsRoot)) setControlsRoot(null);
         });
         obs.observe(document.body, { childList: true, subtree: true });
         return () => obs.disconnect();
@@ -3155,12 +3209,13 @@ export const SidebarConference = ({
     // utils/remoteVideoQuality.ts.
     const totalCamTiles = (localCam ? 1 : 0) + visibleRemoteCamParticipants.length;
 
-    const visibleScreenShareParticipants = screenShareParticipants.filter(p => !hiddenScreenShareIds.has(p.identity));
+    const visibleScreenShareParticipants = videoAway ? [] : screenShareParticipants.filter(p => !hiddenScreenShareIds.has(p.identity));
 
     // Your own preview, unless you hid it. Only what THIS client draws: `localScreenShare`
     // stays the truth about whether you are sharing, and everything about the share
     // itself keeps reading that.
-    const localShareTile = localScreenShare && !hiddenScreenShareIds.has(localScreenShare.identity) ? localScreenShare : null;
+    const ownShareHidden = !!localScreenShare && hiddenScreenShareIds.has(localScreenShare.identity);
+    const localShareTile = localScreenShare && !ownShareHidden && !videoAway ? localScreenShare : null;
 
     const videoParticipantIds = new Set([
         ...(localCam ? [localParticipant!.identity] : []),
@@ -3199,9 +3254,6 @@ export const SidebarConference = ({
         : audioOnlyParticipantsBaseFiltered;
 
     const anyVideo = videoParticipantIds.size > 0;
-    // The Dashboard opens the right panel for it (utils/callPlacement).
-    React.useEffect(() => { setCallHasVideo(anyVideo); }, [anyVideo]);
-    React.useEffect(() => () => setCallHasVideo(false), []);
 
     // Keep refs current so the polling interval never has stale values.
     // Invalidate the cached normal-height when the participant count changes
@@ -3313,7 +3365,7 @@ export const SidebarConference = ({
             // tile under them is as good as cut off: the visible bottom is the higher
             // of the zone's bottom edge and the strip's top.
             const bar = document.getElementById('call-controlbar-root');
-            // Only when it is in this panel: a server call's controls sit under the channel list.
+            // Only a bar beside this zone: wherever else the call is shown, its controls are there with it.
             const barTop = bar && bar.childElementCount > 0 && scroller.parentElement?.contains(bar) ? (bar.closest('[data-call-bar]') ?? bar).getBoundingClientRect().top : Infinity;
             const visibleBottom = Math.min(scRect.bottom, barTop);
             // Sentinel bottom as it sits at scrollTop = 0, so scrolling can't flip
@@ -3532,7 +3584,9 @@ export const SidebarConference = ({
         // rejected call left the button looking like the click did nothing —
         // no visible error, no state change, prompting a re-click. Matches
         // the .catch already on setCameraEnabled below.
-        localParticipant.setMicrophoneEnabled(willEnable).catch(() => {});
+        localParticipant.setMicrophoneEnabled(willEnable).catch(() => {
+            if (willEnable) void warnIfMacMediaBlocked('microphone', toast.push);
+        });
         playSound(willEnable ? 'unmute' : 'mute', soundsPrefs());
     };
     const toggleCamera = () => {
@@ -3562,6 +3616,7 @@ export const SidebarConference = ({
                 console.warn('[Camera] enable failed:', err);
                 setIsCameraEnabling(false);
                 setCameraError(describeCameraPreviewError(err));
+                void warnIfMacMediaBlocked('camera', toast.push);
             });
         } else {
             localParticipant.setCameraEnabled(false).catch(() => {});
@@ -4316,7 +4371,8 @@ export const SidebarConference = ({
                 intraRefresh: false,   // flip only after the tester bundle proves NVENC intra-refresh decodes (docs/plans/native-share-encoder.md)
             });
             if (!started.ok) {
-                nativeFailedRef.current = startFailureLatchesNative(started.reason);   // a closed / timed-out chooser is not a hardware problem: only real encoder/helper failures latch
+                forgetNextNativeShareAnswer();
+                nativeFailedRef.current = startFailureLatchesNative(started.reason);   // a closed / timed-out chooser is not a hardware problem
                 logCallEvent('native_share_fallback', { reason: started.reason, detail: (started.detail ?? '').slice(0, 120), phase: 'start', latched: nativeFailedRef.current });
                 return null;
             }
@@ -4372,8 +4428,9 @@ export const SidebarConference = ({
             if (nativePipeRef.current !== pipe) { try { pipe.stop(); } catch { /* already stopped */ } return; }
             console.info(`[ScreenShare] the native capture ended (${reason}) - restarting the share the normal way`);
             logCallEvent('native_share_fallback', { reason: reason.slice(0, 80), phase: 'live' });
-            const ownEnd = /^(source_ended|stopped)/.test(reason);   // the source going away on its own is the user's stop (window closed), not a failure
+            const ownEnd = nativeEndIsOwn(reason);   // the source going away on its own is the user's stop (window closed), not a failure
             nativeFailedRef.current = !ownEnd;
+            if (!ownEnd) forgetNextNativeShareAnswer();
             stopCropPipeline();
             setScreenShareNotice({ tone: 'info', text: ownEnd ? i18n.t('The shared screen went away, so the share ended.') : ladderNoticeText(nativeLadderNoticeRef.current) });
             void (async () => {
@@ -4493,6 +4550,7 @@ export const SidebarConference = ({
         const errType = String((err as { name?: unknown } | null)?.name ?? 'unknown').slice(0, 40);
         logCallEvent('share_start', { verdict: 'failed', why: errType, kept: !!opts.stillSharing });
         setScreenShareNotice({ tone: 'warn', text: view.text });
+        void warnIfMacMediaBlocked('screen', toast.push);
         return 'failed';
     };
 
@@ -5496,7 +5554,7 @@ export const SidebarConference = ({
         // does not start, the share would sit at 0 fps. Watch the first
         // seconds and, if nothing was encoded, republish the same source as
         // VP8 (never unencrypted — it is an ordinary E2EE republish).
-        if (codec === 'h265') {
+        if (codec === 'h265' && !nativePipeRef.current) {   // a native share's stand-in is H.264 and has its own watchdog
             // H.265 has no software encoder in Chromium either: same watch, and
             // on failure a make-before-break switch to the normal codec.
             const ssSender = (localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track as
@@ -6676,7 +6734,7 @@ export const SidebarConference = ({
                 params.encodings = [{}];
             }
             for (const enc of params.encodings) {
-                enc.maxBitrate = 64_000; // match publishDefaults.audioPreset
+                enc.maxBitrate = micPublishBitrate(getCallStereo()); // match publishDefaults.audioPreset
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
                 (enc as any).priority = 'high';
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
@@ -7091,6 +7149,22 @@ export const SidebarConference = ({
         (!!localCam && !!localParticipant && !isFocusedInSidebar(localParticipant.identity, Track.Source.Camera))
         || sortedVisibleRemoteCamParticipants.some(p => !isFocusedInSidebar(p.identity, Track.Source.Camera));
     const hasPortalVideoTile = hasLocalShareTile || hasRemoteShareTile || hasCamStripTile;
+    // With a chat window in the lower part of the panel the tiles are a grid that fits the room above it.
+    const portalTiles = (hasLocalShareTile ? 1 : 0)
+        + visibleScreenShareParticipants.filter(p => !isFocusedInSidebar(p.identity, Track.Source.ScreenShare)).length
+        + (localCam && localParticipant && !isFocusedInSidebar(localParticipant.identity, Track.Source.Camera) ? 1 : 0)
+        + sortedVisibleRemoteCamParticipants.filter(p => !isFocusedInSidebar(p.identity, Track.Source.Camera)).length;
+    // A server call's tiles are in #call-video-root (px-2), a DM or group call's in its own list.
+    const [inlineTiles, setInlineTiles] = React.useState<HTMLDivElement | null>(null);
+    const tilesRef = React.useCallback((el: HTMLDivElement | null) => { videoTilesRef.current = el; setInlineTiles(el); }, []);
+    // Who has no camera tile there. A share is not a face: somebody who only shares is in the line too.
+    const onCamera = new Set([...(localCam ? [localCam] : []), ...sortedVisibleRemoteCamParticipants].map(p => p.identity).filter(id => !isFocusedInSidebar(id, Track.Source.Camera)));
+    const offCamera = audioOnlyParticipantsBase.filter(p => !onCamera.has(p.identity));
+    const above = useTileFit(noRinging ? videoRoot : inlineTiles, portalTiles, offCamera.length + (isRinging ? 1 : 0), noRinging ? 16 : 0);
+    const tileFit = above?.tile ?? null;
+    const tileFitVars = tileFit ? { '--tile-w': `${tileFit.width}px`, '--tile-gap': `${TILE_FIT_GAP_PX}px` } as React.CSSProperties : null;
+    const smallTiles = tileFit && tileFit.width < SMALL_TILE_PX ? '' : undefined;
+    const portalGlide = { layout: { duration: above && (above.live || presenceReducedMotion) ? 0 : SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } };
 
     const DummyRingingTile = ({ compact }: { compact: boolean }) => {
         const size = compact ? 'w-9 h-9' : 'w-24 h-24';
@@ -7121,6 +7195,118 @@ export const SidebarConference = ({
         );
     };
 
+    // Sound apps in a server call are in it like members: a row each, under the people.
+    const appCards = (className?: string) => noRinging && callServerId
+        ? <CallAppCards token={token} serverId={callServerId} canServerMute={canServerMute} isLocalDeafened={isDeafenedForUi} className={className} />
+        : null;
+    const stageProps: React.ComponentProps<typeof FullscreenOverlay> = {
+        budgetHiddenVideoIds,
+        token,
+        isLocalDeafened,
+        localMutedParticipantIds,
+        onToggleLocalMute: toggleParticipantLocalMute,
+        isGroup,
+        fallbackAvatars,
+        localAvatarUrl,
+        remoteAvatarUrl: activeChatAvatarUrl,
+        hiddenVideoIds,
+        hiddenScreenShareIds,
+        onHideVideoChange: toggleHideVideo,
+        onHideScreenShareChange: toggleHideScreenShare,
+        subscribedScreenshares,
+        onSubscribeScreenshare: handleSubscribeScreenshare,
+        onStopWatchingScreenshare: handleStopWatchingScreenshare,
+        canServerMute,
+        onServerMuteTrack,
+        appCards: appCards('flex flex-col w-56 max-h-64 overflow-y-auto rounded-xl bg-cl-abyss/90 border border-cl-border/30'),
+    };
+    // The call's controls, in the panel and in the call's own window: the same buttons for the same call.
+    const controlBar = (there?: Partial<React.ComponentProps<typeof ControlBar>>) => (
+        <ControlBar
+            localParticipant={localParticipant}
+            pingStats={callStats}
+            encryption={unencryptedNames.length > 0 ? 'mixed' : encryptionIndicatorMode === 'degraded' ? 'degraded' : 'encrypted'}
+            isLocalDeafened={isDeafenedForUi}
+            onToggleMic={toggleMic}
+            onToggleDeafen={toggleDeafen}
+            onToggleCamera={toggleCamera}
+            onToggleScreenshare={toggleScreenshare}
+            onOpenScreenSharePicker={openScreenSharePicker}
+            onScreenShareIntent={warmScreenSharePicker}
+            onAdjustScreenShareQuality={adjustScreenShareQuality}
+            onToggleScreenShareAudio={shareAudioUnavailableReason(window.electronAPI?.platform, nativeAudioSupported) ? undefined : toggleScreenShareAudio}
+            currentShareResolution={currentShare?.resolution}
+            currentShareFrameRate={currentShare?.frameRate}
+            currentShareSourceId={currentShare?.sourceId ?? null}
+            currentShareAudio={currentShare?.audio}
+            shareLayoutChoices={layoutChoices(shareDisplayAspect)}
+            currentShareLayout={currentShare?.layout}
+            onChangeShareLayout={switchShareLayout}
+            screenShareStarting={shareStarting}
+            onLeave={handleUserLeave}
+            showFullscreenButton={anyVideo}
+            localPreviewHidden={ownShareHidden}
+            onToggleLocalPreview={localScreenShare ? () => { void toggleHideScreenShare(localScreenShare.identity, !ownShareHidden); } : undefined}
+            canSpeak={canSpeak}
+            canVideo={canVideo}
+            canScreenShare={canScreenShare}
+            timeoutUntil={listeningOnlyUntil}
+            serverMutedAudio={localServerMutedAudio}
+            selfMutedChoice={selfMutedChoice}
+            serverMutedVideo={localServerMutedVideo}
+            serverMutedScreenShare={localServerMutedScreenShare}
+            isServerDeafened={baseServerDeafened}
+            voice={voice}
+            {...there}
+        />
+    );
+    const encryptionWarning = (
+        <>
+            {unencryptedNames.length > 0 ? (
+                <CallEncryptionIndicator mode="mixed" unencryptedNames={unencryptedNames} />
+            ) : undecryptableNames.length > 0 ? (
+                <CallEncryptionIndicator mode="undecryptable" unencryptedNames={undecryptableNames} />
+            ) : encryptionIndicatorMode === 'degraded' ? (
+                <CallEncryptionIndicator mode="degraded" />
+            ) : null}
+        </>
+    );
+    // The share picker is the app's, so asking for it in the call's own window brings the app forward.
+    const popoutControls = (
+        <>
+            {encryptionWarning}
+            {controlBar({
+                showFullscreenButton: true,
+                onToggleScreenshare: () => { if (!localParticipant?.isScreenShareEnabled) callPopout().showApp(); toggleScreenshare(); },
+                onOpenScreenSharePicker: () => { callPopout().showApp(); openScreenSharePicker(); },
+            })}
+        </>
+    );
+
+    // Under the tiles where the chat window leaves no room for the list of people (hooks/useTileFit).
+    const peopleLine = above?.people === 'line' && (
+        <CallPeopleLine
+            people={offCamera}
+            promote={applyPromotion}
+            localIdentity={localParticipant?.identity}
+            token={token}
+            localAvatarUrl={localAvatarUrl}
+            remoteAvatarUrl={activeChatAvatarUrl}
+            isGroup={isGroup}
+            fallbackAvatars={fallbackAvatars}
+            alone={!tileFit}
+            ringingElement={isRinging ? <DummyRingingTile compact={true} /> : undefined}
+            localMutedParticipantIds={localMutedParticipantIds}
+            onToggleLocalMute={toggleParticipantLocalMute}
+            hiddenVideoIds={hiddenVideoIds}
+            hiddenScreenShareIds={hiddenScreenShareIds}
+            onHideVideoChange={toggleHideVideo}
+            onHideScreenShareChange={toggleHideScreenShare}
+            canServerMute={canServerMute}
+            onServerMuteTrack={onServerMuteTrack}
+        />
+    );
+
     return (
         // Auto-sizes to the height of its tile content. The chat panel hosts this
         // inside a single scroll container, so SidebarConference itself does NOT
@@ -7145,6 +7331,7 @@ export const SidebarConference = ({
                 show no pill here; ping is shown next to the local user's name
                 in their ParticipantCard row instead. */}
             {/* Focused stream banner (portalled to #call-focus-root) */}
+            <CallViewOverride view={videoAway ? NOTHING_LARGE_HERE : AS_IT_IS}>
             <FocusedStreamBanner
                 token={token}
                 callSessionId={sessionId}
@@ -7162,28 +7349,13 @@ export const SidebarConference = ({
                 onFocusedStreamChange={onFocusedStreamChange}
                 onStopWatchingScreenshare={handleStopWatchingScreenshare}
             />
+            </CallViewOverride>
 
-            {/* Fullscreen overlay (portalled to body) */}
-            <FullscreenOverlay
-                budgetHiddenVideoIds={budgetHiddenVideoIds}
-                token={token}
-                isLocalDeafened={isLocalDeafened}
-                localMutedParticipantIds={localMutedParticipantIds}
-                onToggleLocalMute={toggleParticipantLocalMute}
-                isGroup={isGroup}
-                fallbackAvatars={fallbackAvatars}
-                localAvatarUrl={localAvatarUrl}
-                remoteAvatarUrl={activeChatAvatarUrl}
-                hiddenVideoIds={hiddenVideoIds}
-                hiddenScreenShareIds={hiddenScreenShareIds}
-                onHideVideoChange={toggleHideVideo}
-                onHideScreenShareChange={toggleHideScreenShare}
-                subscribedScreenshares={subscribedScreenshares}
-                onSubscribeScreenshare={handleSubscribeScreenshare}
-                onStopWatchingScreenshare={handleStopWatchingScreenshare}
-                canServerMute={canServerMute}
-                onServerMuteTrack={onServerMuteTrack}
-            />
+            {/* Fullscreen overlay (portalled to body); the same view again in the call's own window, and the talking person's
+                video over a full-screen app. All three draw this room's tracks. */}
+            <FullscreenOverlay {...stageProps} />
+            <CallPopout title={activeChatTitle ?? ''} overlay={stageProps} controls={popoutControls} onFocused={setAwayFocus} />
+            <TalkingVideo callId={sessionId ?? ''} overlay={stageProps} promotedIds={promotedIds} speakOrder={speakOrder} onShown={setAwayFocus} />
 
             {/* Reconnecting indicator — LiveKit is actively retrying (ICE
                 restart, resumed session) after a network blip. No dismiss
@@ -7351,12 +7523,14 @@ export const SidebarConference = ({
                 voice-channel mode.  The portal is always mounted (when noRinging
                 + videoRoot), so AnimatePresence inside can run the exit spring
                 when anyVideo flips false — slides the panel content back up too. */}
-            {noRinging && videoRoot && ReactDOM.createPortal(
+            {noRinging && videoRoot && ReactDOM.createPortal(<>
+                {videoAway && <CallPopoutNote className="mx-2 mt-2" />}
                 <AnimatePresence>
                 {anyVideo && (
                 <motion.div
                     key="video-tiles"
-                    className="flex flex-col gap-2 px-2"
+                    className={tileFit ? 'cl-tilefit px-2' : 'flex flex-col gap-2 px-2'}
+                    data-small-tiles={smallTiles}
                     // The vertical padding is ANIMATED, not unmounted with the
                     // wrapper. When the only video is focused every tile leaves
                     // the strip (the focus banner has it); removing the wrapper
@@ -7369,7 +7543,7 @@ export const SidebarConference = ({
                     animate={{ height: 'auto', opacity: 1, paddingTop: hasPortalVideoTile ? 8 : 0, paddingBottom: hasPortalVideoTile ? 8 : 0 }}
                     exit={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }}
                     transition={{ duration: hasPortalVideoTile ? 0.18 : SIDEBAR_GLIDE_S, ease: hasPortalVideoTile ? [0.22, 1, 0.36, 1] : SIDEBAR_GLIDE_EASE }}
-                    style={{ overflow: 'hidden' }}
+                    style={{ overflow: 'hidden', ...tileFitVars }}
                 >
                     <LayoutGroup id="portal-video-tiles">
                     <AnimatePresence custom={presenceExit} initial={true}>
@@ -7379,7 +7553,7 @@ export const SidebarConference = ({
                     {localShareTile && !isFocusedInSidebar(localParticipant!.identity, Track.Source.ScreenShare) && (
                         <motion.div key="local-screenshare" layout
                             variants={portalTileGlide} initial="initial" animate="animate" exit="exit"
-                            transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}>
+                            transition={portalGlide}>
                             <LocalScreenShareTile
                                 p={localParticipant!}
                                 source={Track.Source.ScreenShare}
@@ -7403,7 +7577,7 @@ export const SidebarConference = ({
                             subscribedScreenshares.has(p.identity) ? (
                                 <PresenceMotion key={`ss-${p.identity}`} pid={p.identity} surface="share" tracker={presenceTracker} layout
                                     variants={portalTileGlide}
-                                    transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}>
+                                    transition={portalGlide}>
                                     <VideoTile
                                         p={p}
                                         source={Track.Source.ScreenShare}
@@ -7428,7 +7602,7 @@ export const SidebarConference = ({
                             ) : (
                                 <PresenceMotion key={`ssgate-${p.identity}`} pid={p.identity} surface="share" tracker={presenceTracker} layout
                                     variants={portalTileGlide}
-                                    transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}>
+                                    transition={portalGlide}>
                                     <ScreenShareGate
                                         p={p}
                                         localParticipant={localParticipant}
@@ -7464,14 +7638,14 @@ export const SidebarConference = ({
                             initial="initial"
                             animate="animate"
                             exit="exit"
-                            className="flex flex-col gap-1.5"
-                            transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}
+                            className={tileFit ? 'cl-tilefit-cams' : 'flex flex-col gap-1.5'}
+                            transition={portalGlide}
                         >
                             <AnimatePresence custom={presenceExit} initial={false}>
                             {localCam && !isFocusedInSidebar(localParticipant!.identity, Track.Source.Camera) && (
                                 <PresenceMotion layout key="local-cam-portal" pid={localParticipant!.identity} surface="cam" tracker={presenceTracker} className="w-full"
                                     variants={camStripTileGlide}
-                                    transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}>
+                                    transition={portalGlide}>
                                     <VideoTile
                                         p={localParticipant!}
                                         source={Track.Source.Camera}
@@ -7494,7 +7668,7 @@ export const SidebarConference = ({
                                 !isFocusedInSidebar(p.identity, Track.Source.Camera) && (
                                     <PresenceMotion key={`cam-${p.identity}`} pid={p.identity} surface="cam" tracker={presenceTracker} layout className="w-full"
                                         variants={camStripTileGlide}
-                                        transition={{ layout: { duration: SIDEBAR_GLIDE_S, ease: SIDEBAR_GLIDE_EASE } }}>
+                                        transition={portalGlide}>
                                         <VideoTile
                                             p={p}
                                             source={Track.Source.Camera}
@@ -7528,7 +7702,9 @@ export const SidebarConference = ({
                     {noRinging && <div ref={videoBottomSentinelRef} style={{ height: 1, flexShrink: 0, pointerEvents: 'none', visibility: 'hidden' }} aria-hidden />}
                 </motion.div>
                 )}
-                </AnimatePresence>,
+                </AnimatePresence>
+                {peopleLine}
+                </>,
                 videoRoot
             )}
 
@@ -7580,6 +7756,7 @@ export const SidebarConference = ({
                 style={{
                     display: callCtx?.isFullscreen ? 'none' : undefined,
                     ...(noRinging ? null : { scrollbarGutter: 'stable both-edges' }),
+                    ...(!noRinging && peopleLine ? { minHeight: 'var(--cl-call-room)', gap: 0 } : null),
                 }}
             >
 
@@ -7587,7 +7764,8 @@ export const SidebarConference = ({
                     Measured by videoTilesRef for the isScrollable → compact-strip calc.
                     LayoutGroup scopes the `layout` animations so Framer Motion can
                     smoothly reposition tiles when the speaker-promotion sort fires. */}
-                <div ref={videoTilesRef} className="flex flex-col gap-3">
+                <div ref={tilesRef} className={tileFit && !noRinging ? `cl-tilefit${peopleLine ? ' my-auto' : ''}` : 'flex flex-col gap-3'} style={noRinging ? undefined : tileFitVars ?? undefined} data-small-tiles={noRinging ? undefined : smallTiles}>
+                {!noRinging && videoAway && <CallPopoutNote />}
                 {!(noRinging && anyVideo) && (
                     <LayoutGroup id="inline-video-tiles">
                     <AnimatePresence custom={presenceExit} initial={true}>
@@ -7743,6 +7921,7 @@ export const SidebarConference = ({
                     tile at all. */}
                 {!noRinging && <div ref={videoBottomSentinelRef} style={{ height: 1, marginTop: -13, flexShrink: 0, pointerEvents: 'none', visibility: 'hidden' }} aria-hidden />}
                 </div>
+                {!noRinging && peopleLine}
 
                 {/* Audio-only cards — inside scroll area, naturally below video tiles.
                     Voice-channel mode (noRinging) uses compact row layout matching
@@ -7785,11 +7964,13 @@ export const SidebarConference = ({
                                 </PresenceMotion>
                             ))}
                             </AnimatePresence>
+                            {appCards()}
                         </div>
                         </div>
                     ) : (
                     <div
                         ref={audioOnlyNormalRef}
+                        data-call-cards=""
                         className="flex flex-row flex-wrap justify-center gap-4 pt-1 pb-1"
                     >
                         <AnimatePresence mode="popLayout" initial={true} custom={presenceExit}>
@@ -7821,6 +8002,10 @@ export const SidebarConference = ({
                     </div>
                     )
                 )}
+
+                {/* The list above is not drawn here: the apps still are. */}
+                {anyVideo && (isScrollable || audioOnlyParticipants.length === 0)
+                    && appCards('flex flex-col w-full rounded-b-xl overflow-hidden bg-white/[0.04] border-x border-b border-white/[0.07]')}
 
                 {/* Audio-only area for when there are NO video participants.
                     Voice channels (noRinging) use a Discord-style compact list
@@ -7874,11 +8059,12 @@ export const SidebarConference = ({
                                 </PresenceMotion>
                             ))}
                             </AnimatePresence>
+                            {appCards()}
                         </div>
                         </motion.div>
                     ) : (
                         /* ── DM / group call tile grid ───────────────────────── */
-                        <div className="flex-1 flex flex-row flex-wrap justify-center items-center content-center gap-x-8 gap-y-6">
+                        <div data-call-cards="" className="flex-1 flex flex-row flex-wrap justify-center items-center content-center gap-x-8 gap-y-6">
                             {/* `layout` on every tile: when someone joins, leaves, or the
                                 ringing tile hands over to the person who answered, the
                                 others FLIP to their new slots instead of jumping. */}
@@ -7993,55 +8179,14 @@ export const SidebarConference = ({
                             Showing the milder one over the worse one would be
                             the exact overstatement this indicator exists to
                             stop. Both at once would be noise. */}
-                        {unencryptedNames.length > 0 ? (
-                            <CallEncryptionIndicator mode="mixed" unencryptedNames={unencryptedNames} />
-                        ) : undecryptableNames.length > 0 ? (
-                            <CallEncryptionIndicator mode="undecryptable" unencryptedNames={undecryptableNames} />
-                        ) : encryptionIndicatorMode === 'degraded' ? (
-                            <CallEncryptionIndicator mode="degraded" />
-                        ) : null}
+                        {encryptionWarning}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
                         {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
                         <ProximityNotice />
                         <AppSoundNotice />
                         {/* Voice bots in this call (Calls channels in bot mode only; renders nothing otherwise). */}
                         <BotVoiceStrip isLocalDeafened={isDeafenedForUi} />
-                        <ControlBar
-                            localParticipant={localParticipant}
-                            pingStats={callStats}
-                            encryption={unencryptedNames.length > 0 ? 'mixed' : encryptionIndicatorMode === 'degraded' ? 'degraded' : 'encrypted'}
-                            isLocalDeafened={isDeafenedForUi}
-                            onToggleMic={toggleMic}
-                            onToggleDeafen={toggleDeafen}
-                            onToggleCamera={toggleCamera}
-                            onToggleScreenshare={toggleScreenshare}
-                            onOpenScreenSharePicker={openScreenSharePicker}
-                            onScreenShareIntent={warmScreenSharePicker}
-                            onAdjustScreenShareQuality={adjustScreenShareQuality}
-                            onToggleScreenShareAudio={shareAudioUnavailableReason(window.electronAPI?.platform, nativeAudioSupported) ? undefined : toggleScreenShareAudio}
-                            currentShareResolution={currentShare?.resolution}
-                            currentShareFrameRate={currentShare?.frameRate}
-                            currentShareSourceId={currentShare?.sourceId ?? null}
-                            currentShareAudio={currentShare?.audio}
-                            shareLayoutChoices={layoutChoices(shareDisplayAspect)}
-                            currentShareLayout={currentShare?.layout}
-                            onChangeShareLayout={switchShareLayout}
-                            screenShareStarting={shareStarting}
-                            onLeave={handleUserLeave}
-                            showFullscreenButton={anyVideo}
-                            localPreviewHidden={!!localScreenShare && !localShareTile}
-                            onToggleLocalPreview={localScreenShare ? () => { void toggleHideScreenShare(localScreenShare.identity, !!localShareTile); } : undefined}
-                            canSpeak={canSpeak}
-                            canVideo={canVideo}
-                            canScreenShare={canScreenShare}
-                            timeoutUntil={listeningOnlyUntil}
-                            serverMutedAudio={localServerMutedAudio}
-                            selfMutedChoice={selfMutedChoice}
-                            serverMutedVideo={localServerMutedVideo}
-                            serverMutedScreenShare={localServerMutedScreenShare}
-                            isServerDeafened={baseServerDeafened}
-                            voice={voice}
-                        />
+                        {controlBar()}
                     </div>
                 );
                 return activeControlsRoot ? ReactDOM.createPortal(controlsEl, activeControlsRoot) : controlsEl;
@@ -8066,12 +8211,12 @@ export const SidebarConference = ({
                 as the other in-call overlays here — just the colors were
                 still raw Tailwind. */}
             {inactivityCountdown !== null && (
-                <AloneLeaveDialog
+                <InBothWindows><AloneLeaveDialog
                     minutes={aloneLeaveMinutes(aloneSetting)}
                     secondsLeft={inactivityCountdown}
                     onStay={() => aloneGuard.stay()}
                     onLeaveNow={() => { aloneGuard.disarm(); handleLeave(false); }}
-                />
+                /></InBothWindows>
             )}
         </motion.div>
     );

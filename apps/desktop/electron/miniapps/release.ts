@@ -23,12 +23,12 @@ export interface MiniappRelease {
     sig: string;
 }
 
-export const MAX_BUNDLE_FILES = 400;
-export const MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
+export const MAX_BUNDLE_FILES = 2000;
+export const MAX_BUNDLE_BYTES = 200 * 1024 * 1024;
 const PATH_RE = /^[A-Za-z0-9._/-]{1,128}$/;
 const APP_ID_RE = /^[a-z][a-z0-9]{1,15}(\.[a-z0-9][a-z0-9-]{1,31}){1,2}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
-const ALLOWED_EXT = new Set(['html', 'js', 'mjs', 'css', 'json', 'wasm', 'png', 'jpg', 'webp', 'avif', 'gif', 'svg', 'woff2', 'opus', 'ogg', 'mp3', 'webm']);
+const ALLOWED_EXT = new Set(['html', 'js', 'mjs', 'css', 'json', 'wasm', 'png', 'jpg', 'webp', 'avif', 'gif', 'svg', 'woff2', 'opus', 'ogg', 'mp3', 'webm', 'woff', 'ttf', 'otf', 'wav', 'flac', 'm4a', 'aac', 'mp4', 'glb', 'gltf', 'bin', 'ktx2', 'basis', 'hdr', 'exr', 'obj', 'mtl', 'stl', 'fbx', 'txt', 'csv', 'xml', 'atlas', 'fnt', 'glsl', 'wgsl', 'dat', 'ico', 'bmp']);
 
 /** Content types the `clapp:` scheme serves, by extension (nosniff is always set). */
 export const EXT_CONTENT_TYPE: Readonly<Record<string, string>> = {
@@ -36,6 +36,7 @@ export const EXT_CONTENT_TYPE: Readonly<Record<string, string>> = {
     css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', wasm: 'application/wasm',
     png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif',
     svg: 'image/svg+xml', woff2: 'font/woff2', opus: 'audio/ogg; codecs=opus', ogg: 'audio/ogg', mp3: 'audio/mpeg', webm: 'video/webm',
+    woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac', mp4: 'video/mp4', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ktx2: 'image/ktx2', basis: 'application/octet-stream', hdr: 'application/octet-stream', exr: 'application/octet-stream', obj: 'text/plain; charset=utf-8', mtl: 'text/plain; charset=utf-8', stl: 'application/octet-stream', fbx: 'application/octet-stream', txt: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', xml: 'text/plain; charset=utf-8', atlas: 'text/plain; charset=utf-8', fnt: 'text/plain; charset=utf-8', glsl: 'text/plain; charset=utf-8', wgsl: 'text/plain; charset=utf-8', dat: 'application/octet-stream', ico: 'image/x-icon', bmp: 'image/bmp',
 };
 
 export function extOf(p: string): string {

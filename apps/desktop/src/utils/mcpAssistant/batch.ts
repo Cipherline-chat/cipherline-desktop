@@ -9,7 +9,7 @@
  * No network, no React, no electron: the same function builds the dry run (`batch.plan`) and the apply (`batch.apply`), so the user approves exactly
  * what is applied. The blueprint validator (shared) and the API validate the result again; this file only assembles and flags.
  */
-import { BLUEPRINT_SCHEMA, Permissions, isRef, mapRefFields, requiredFeatures, permBits, type BlueprintPart, type BlueprintV1, type CategoryBp, type ChannelBp, type OverrideBp, type RoleBp } from '@cipherline/shared';
+import { BLUEPRINT_SCHEMA, Permissions, isRef, mapRefFields, requiredFeatures, permBits, type BlueprintPart, type BlueprintV1, type CategoryBp, type ChannelBp, type OverrideBp, type RoleBp, assistantDraftRefusals } from '@cipherline/shared';
 import { PRESET_COPY, cleanWords, type PresetAdvanced, type PresetId, type PresetState } from '../rules/rulePresets';
 import { availableParts } from '../blueprint/templateApplyModel';
 import * as i18n from '../../i18n';
@@ -285,6 +285,9 @@ export function buildBatch(inp: BuildInput): BatchBuild {
     if (b && cur) closeRefs(b, cur);
     if (b) {
         const bb: BlueprintV1 = b;
+        // The welcome channel and automod's bypass action are a person's choice: a setup file may carry them, a draft may not.
+        const refused = assistantDraftRefusals(bb);
+        if (refused.length) problems.push(...refused.map((r) => `${r.path}: ${r.message}`));
         bb.meta = { ...bb.meta, title: bb.meta?.title || i18n.t('Changes proposed by an AI assistant'), features: requiredFeatures(bb as unknown as { meta?: { features?: unknown } }) };
         out.bundle = bb;
         if (!out.parts.length) out.parts = availableParts(bb);

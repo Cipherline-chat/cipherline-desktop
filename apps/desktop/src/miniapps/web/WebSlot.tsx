@@ -3,11 +3,13 @@
  * the one-time question, why a page is not there, the "show this to everyone" and report cards, and the empty rectangle the
  * platform host lays the page's own view over. Host UI, outside the app frame and outside the page.
  */
+import { ClCheck } from '../../components/cl/ClCheck';
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Flag, Globe, Minimize2, Mouse, Radio } from 'lucide-react';
 import { ClButton } from '../../components/cl';
 import type { StartAsk, WebController, WebReportReason, WebSnapshot } from './webController';
 import { addressWarnings, withoutExtras, type AddressWarning } from './startAddress';
+import { FLOATING } from '../mini/around';
 import { covered, cutAround, ours, PAGE_RADIUS, pageRect, tooltipOver } from './placement';
 import type { WebRect, WebWhy } from './policy';
 import { t } from '../../i18n';
@@ -157,7 +159,7 @@ const Start: React.FC<{ ask: StartAsk; onAnswer: (url: string | null) => void }>
             {/* The whole address stays in view; what is left out is struck through. */}
             <p className="cl-web-card__url">{url}{url !== ask.url && ask.url.startsWith(url) && <s>{ask.url.slice(url.length)}</s>}</p>
             {warnings.length > 0 && <ul className="cl-web-card__warn" role="note">{warnings.map((w) => <li key={w}>{WARN[w]()}</li>)}</ul>}
-            {short && <label className="cl-web-card__tick"><input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} /><span>{t('Save it without the part after ? or #')}</span></label>}
+            {short && <label className="cl-web-card__tick"><ClCheck checked={cut} onChange={(e) => setCut(e.target.checked)} /><span>{t('Save it without the part after ? or #')}</span></label>}
             <p className="cl-web-card__small">{t('Everyone who opens this page starts at this address. A struck-out part is not saved.')}</p>
             <div className="cl-web-card__actions">
                 <ClButton variant="ghost" size="sm" onClick={() => onAnswer(null)}>{t('Cancel')}</ClButton>
@@ -220,10 +222,9 @@ function usePagePlacement(c: WebController, ref: React.RefObject<HTMLDivElement 
             const o = opt.current;
             const box = el?.getBoundingClientRect();
             let r = o.on && el && box ? pageRect(box, o.mobile, o.radius) : null;
-            // The small window stays where it is and the page ends beside it. Not while it is dragged: the page would
+            // A small window stays where it is and the page ends beside it. Not while it is dragged: the page would
             // be laid out again at every step, so a still picture stands in until it is let go.
-            const mini = r ? document.querySelector('.mapp-mini:not([data-dragging]):not([data-covered])') : null;
-            if (r && mini) r = cutAround(r, mini.getBoundingClientRect());
+            if (r) for (const w of document.querySelectorAll(FLOATING)) if (!w.matches('[data-dragging], [data-covered]')) r = cutAround(r, w.getBoundingClientRect());
             if (!r) cover(false, null, undefined);
             else if (now - lastCheck > (now < closeLook ? 60 : 250)) {
                 lastCheck = now;

@@ -232,7 +232,7 @@ export const CALL_EVENT_KINDS = [
     // The stand-in track starved (the native encoder fine, Chromium's encoder of the stand-in emitting a fraction of the frames): what the watchdog did.
     'native_standin_starved', 'native_standin_stalled', 'native_share_flow', 'native_share_adapt',
     // Where a hardware share's start-up time went (nativeSharePipeline.ts): host session start, encoder open, the page's waits.
-    'native_share_start_timing',
+    'native_share_start_timing', 'native_share_layers', 'share_start_rate',
     'dynacast_layers', 'quality_limitation', 'freeze_start', 'freeze_end',
     // Receive side (CallEventMonitor): a remote video's decoded size changed
     // (layer switch); a 10 s window with loss / keyframe requests (counts and

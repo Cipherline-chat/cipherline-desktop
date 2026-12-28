@@ -104,6 +104,9 @@ declare global {
         /** macOS only: opens System Settings → Privacy & Security → Screen
          *  Recording. No argument — the URL is hardcoded in the main process. */
         openScreenRecordingSettings?: () => Promise<boolean>;
+        /** macOS camera / microphone status and Settings pane (utils/macMediaPermission.ts). */
+        getMediaAccess?: (kind: 'camera' | 'microphone') => Promise<string>;
+        openMediaPrivacySettings?: (kind: 'camera' | 'microphone') => Promise<boolean>;
         getAvatarKey: (attachmentId: string) => Promise<{ keyB64: string, nonceB64: string } | null>;
         setAvatarKey: (attachmentId: string, keyB64: string, nonceB64: string) => Promise<boolean>;
         /** Enumerate every `avatar_key:*` entry in the secure store — used
@@ -231,6 +234,9 @@ declare global {
         /** Main raised / re-applied / restored the share's GPU scheduling class.
          *  `unknown` on purpose (src/utils/shareGpuSchedEvent.ts narrows it). */
         onShareGpuSched?: (cb: (report: unknown) => void) => () => void;
+        /** Cipherline Next on Windows: the capture runs on another method, or none gave
+         *  a picture. `unknown` on purpose (src/utils/shareCaptureNotice.ts narrows it). */
+        onShareCaptureNotice?: (cb: (notice: unknown) => void) => () => void;
 
         // On-disk GIF library — each favorite lives as an AES-GCM-encrypted
         // `.enc` file under userData/cipherline-gifs/. Backup reads every
@@ -560,11 +566,16 @@ declare global {
         /** The sender's copy of media from an expiring link that unfurlLink offered (`copy`): the whole file, capped and sniffed in main. */
         fetchMediaCopy?: (url: string, maxBytes: number) => Promise<{ ok: true; bytes: Uint8Array; mime: string; width?: number; height?: number; duration_s?: number; has_audio?: boolean; animated?: boolean } | { ok: false; reason: string }>;
         openExternal: (url: string) => Promise<void>;
+        /** PayPal's approval page in a window of the app. */
+        paypalApprove?: (url: string) => Promise<'approved' | 'cancelled'>;
+        /** A payment method that redirects (payment-windows.ts): resolves when the app's payment window closes. */
+        payRedirectWait?: () => Promise<'returned' | 'closed' | 'none'>;
+        payRedirectDone?: () => Promise<void>;
         configureDesktopShortcuts?: () => Promise<boolean>;
         syncGlobalShortcuts: (map: Record<string, string>, portalMap?: Record<string, string>) => Promise<{ failed: string[]; status?: { mode: 'native' | 'portal' | 'unavailable'; reason: string; desktop: string; portal?: { bound: string[]; notBound: string[] }; appId?: string } }>;
         onGlobalShortcut: (callback: (actionId: string) => void) => () => void;
-        setGlobalHoldKey?: (slot: 'push-to-talk' | 'push-to-mute', combo: string | null) => Promise<{ ok: true; watching: boolean } | { ok: false; reason: 'unsupported' | 'bad-key' | 'failed'; detail?: string }>;
-        onGlobalHoldState?: (callback: (slot: 'push-to-talk' | 'push-to-mute', down: boolean) => void) => () => void;
+        setGlobalHoldKey?: (slot: string, combo: string | null) => Promise<{ ok: true; watching: boolean } | { ok: false; reason: 'unsupported' | 'bad-key' | 'failed'; detail?: string }>;
+        onGlobalHoldState?: (callback: (slot: string, down: boolean) => void) => () => void;
         /** Dry run of a hold key (utils/holdKeys.ts parseHoldKeySupport reads the reply). */
         checkGlobalHoldKey?: (combo: string) => Promise<unknown>;
         onHoldKeyElevation?: (callback: (blocked: boolean) => void) => () => void;
@@ -573,6 +584,8 @@ declare global {
         /** Settings → Storage → where local data is kept (utils/storageLocation.ts). Absent in older builds. */
         storageLocation?: import('./utils/storageLocation').StorageLocationApi;
         setContentProtection: (enabled: boolean) => void;
+        /** The call in a window of its own (components/call/popout). Absent on a host that cannot open one. */
+        callPopout?: import('./components/call/popout/popoutBridge').CallPopoutBridge;
         onDeepLinkInvite: (cb: (code: string) => void) => (() => void);
         getPendingDeepLinkCode: () => Promise<string | null>;
         onDeepLinkRef: (cb: (code: string) => void) => (() => void);

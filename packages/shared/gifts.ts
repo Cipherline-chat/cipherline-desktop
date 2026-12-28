@@ -24,6 +24,8 @@ export type GiftStatus = 'pending' | 'paid' | 'redeemed' | 'void' | 'revoked';
 export interface GiftView {
     gift_id: string;
     months: GiftMonths;
+    /** 'plus' = an Ultra gift. Absent on an older API (Pro). */
+    plan?: 'pro' | 'plus';
     status: GiftStatus;
     /** Which side of the gift the caller is on. */
     role: 'sender' | 'recipient';
@@ -67,8 +69,13 @@ export interface GiftConfig {
     publishable_key: string;
     /** Price per length (before tax). A length is absent when not on sale. */
     offers: Array<{ months: GiftMonths; amount: number | null; currency: string | null }>;
+    /** Ultra gift prices. Absent or empty when Ultra gifts are not sold. */
+    plus_offers?: Array<{ months: GiftMonths; amount: number | null; currency: string | null }>;
     automatic_tax: boolean;
+    /** null on the website: whatever the Stripe Dashboard enables. Card + Link on desktop. */
     payment_method_types: string[] | null;
+    /** The website can offer PayPal for a gift. Absent on an older API. */
+    paypal?: boolean;
 }
 
 /** POST /v1/billing/gifts — the PaymentIntent to confirm, and the exact total. */

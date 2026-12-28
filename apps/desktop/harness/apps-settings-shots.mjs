@@ -11,7 +11,7 @@ const OUT = process.env.OUT ?? '/tmp/apps-settings-shots';
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const sizes = [['1000x720', 1000, 720, 1], ['1366x768', 1366, 768, 1], ['1920x1080', 1920, 1080, 1], ['2560x1440@1.5', 1706, 960, 1.5]];
-const scenes = (process.env.SCENES ?? 'full,full-light,narrow-names,empty,loading,error,dialog').split(',');
+const scenes = (process.env.SCENES ?? 'full,full-light,narrow-names,empty,loading,error,dialog,bots,bots-open,bots-light,bots-long,bots-empty,webhooks,webhooks-long,webhooks-empty,webhooks-edit').split(',');
 let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) failures++; };
 
@@ -54,12 +54,19 @@ async function layout(page, scene) {
 }
 
 async function open(page, scene, extra = '') {
-    const s = scene === 'full-light' || scene === 'dialog' ? 'full' : scene;
-    const theme = scene === 'full-light' ? 'light' : 'dark';
-    await page.goto(`${BASE}?s=${s}&theme=${theme}${extra}`);
+    // bots* / webhooks* = those two pages; -long / -empty pick the data, -light the theme.
+    const other = /^(bots|webhooks)/.exec(scene)?.[1];
+    const s = scene === 'full-light' || scene === 'dialog' ? 'full' : other ? (scene.endsWith('-long') ? 'narrow-names' : scene.endsWith('-empty') ? 'empty' : 'full') : scene;
+    const theme = scene.endsWith('-light') ? 'light' : 'dark';
+    await page.goto(`${BASE}?s=${s}&theme=${theme}${other ? `&tab=${other === 'bots' ? 'apps' : other}` : ''}${extra}`);
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
-    await page.waitForSelector(scene === 'loading' ? '.app-spin' : scene === 'error' ? '.dlg-error' : '.mapp-page-bar, .app-settings-empty', { timeout: 30000 });
+    await page.waitForSelector(scene === 'loading' ? '.app-spin' : scene === 'error' ? '.dlg-error' : '.ab-head, .app-settings-empty', { timeout: 30000 });
     await sleep(900);
+    if (scene === 'bots-open' || scene === 'bots-long' || scene === 'bots-light') {
+        await page.locator('button[aria-label^="Manage "]').first().click();
+        await sleep(500);
+    }
+    if (scene === 'webhooks-edit') { await page.locator('button[aria-label^="Edit "]').first().click(); await sleep(500); }
     if (scene === 'dialog') {
         await page.locator('.mapp-row-open button').nth(1).click();
         await page.waitForSelector('[role=dialog] >> text=Overview', { timeout: 30000 }).catch(() => {});

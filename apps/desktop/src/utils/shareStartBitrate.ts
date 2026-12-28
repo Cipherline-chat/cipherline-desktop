@@ -29,8 +29,10 @@
  *   (armed by LiveKit's synchronous `localSenderCreated`, disarmed when that
  *   answer is applied). Later renegotiations carry no start bitrate, and
  *   WebRTC only resets its estimate when one is present.
- * - Never LOWERS the estimate: when the connection already measures at least
- *   the target (a camera is on, a second share), nothing is changed.
+ * - Never LOWERS a measured estimate: when the connection already sends video
+ *   (a camera is on, a second share) and measures at least the target, nothing
+ *   is changed. With no other video the reading is not a measurement and the
+ *   start bitrate is set anyway.
  * - Leaves an existing x-google-start-bitrate alone (LiveKit's own VP9 munge).
  * - Start = half the share's maxBitrate, capped at 12 Mbps. It is only a
  *   starting point: GCC still backs off within a round trip or two if the
@@ -39,6 +41,7 @@
  * - Nothing about E2EE: the SDP carries no keys, and the frames are encrypted
  *   exactly as before.
  */
+import { logCallEvent } from './callEventLog';
 
 /**
  * Never start above this (kbps). 12 Mbps = half of the largest ceilings a
@@ -223,6 +226,17 @@ export function availableOutgoingBps(report: Iterable<unknown> | { forEach(cb: (
     return pick ? (pick.availableOutgoingBitrate as number) : null;
 }
 
+/**
+ * What became of the start bitrate, for problem reports: a share that began at 300 kbps on a good link (seen in a report) could not be told
+ * from one whose estimate fell right after the start. `result`: applied | enough (the connection already carried it) | present | vp9 |
+ * no-section | no-mid | late (the answer came after ARM_TTL_MS) | error. Rates in kbit/s only.
+ */
+function report(result: string, was: number | null, start: number | null, floor: number | null): void {
+    logCallEvent('share_start_rate', {
+        result, ...(was !== null ? { was_kbps: Math.round(was / 1000) } : {}), ...(start !== null ? { start_kbps: start } : {}), ...(floor !== null ? { floor_kbps: floor } : {}),
+    });
+}
+
 /** The slice of LiveKit's publisher PCTransport this needs. */
 export interface PublisherTransportLike {
     setRemoteDescription(sd: RTCSessionDescriptionInit, offerId: number): Promise<boolean>;
@@ -239,7 +253,16 @@ export interface StartBitrateParticipant {
     off(event: 'localSenderCreated', cb: (sender: RTCRtpSender, track: { source?: string }) => void): unknown;
 }
 
-interface Armed { sender: RTCRtpSender; maxBitrateBps: number; estimate: Promise<number | null>; until: number; hintKbps?: number | null }
+interface Armed { sender: RTCRtpSender; maxBitrateBps: number; estimate: Promise<number | null>; until: number; hintKbps?: number | null; rearm?: boolean }
+
+/**
+ * Has anything but this share's sender been sending video? A send estimate is only a measurement when something is: on a connection
+ * carrying just the mic it reads whatever it was initialised or probed to (reports 242b9b25: 1 000 000 kbps, 0522f8ae: 58 556 kbps),
+ * and believing it ("enough") left the share at the low real estimate and the viewers frozen for ~30 s.
+ */
+function otherVideoSending(t: PublisherTransportLike, sender: RTCRtpSender): boolean {
+    return t.getTransceivers().some(tr => tr.sender !== sender && tr.sender?.track?.kind === 'video');
+}
 const armedByTransport = new WeakMap<PublisherTransportLike, Armed>();
 const wrapped = new WeakSet<PublisherTransportLike>();
 /** An armed share whose answer never comes (publish failed) stops mattering after this. */
@@ -253,36 +276,42 @@ function wrapTransport(t: PublisherTransportLike, log: (m: string) => void, now:
     const original = t.setRemoteDescription.bind(t);
     t.setRemoteDescription = async (sd: RTCSessionDescriptionInit, offerId: number) => {
         const arm = armedByTransport.get(t);
-        if (arm && now() > arm.until) armedByTransport.delete(t);
+        if (arm && now() > arm.until) { armedByTransport.delete(t); report('late', null, null, null); }
         else if (arm && sd?.type === 'answer' && typeof sd.sdp === 'string') {
             try {
                 const mid = t.getTransceivers().find(tr => tr.sender === arm.sender)?.mid;
-                if (mid != null) {
+                if (mid == null) report('no-mid', null, null, null);
+                else {
                     // Started when the sender was created, so normally long
                     // settled; never hold a negotiation for it (unknown → null).
-                    const current = await Promise.race([
+                    const read = await Promise.race([
                         arm.estimate,
                         new Promise<null>(res => setTimeout(() => res(null), ESTIMATE_WAIT_MS)),
                     ]);
+                    // A mid-share re-arm reads the share's own estimate, which is real.
+                    const current = arm.rearm || otherVideoSending(t, arm.sender) ? read : null;
                     // A mid-share re-arm carries what the link recently carried; the stored reading may be older or lower.
                     const hintKbps = Math.max(hint() ?? 0, arm.hintKbps ?? 0) || null;
                     const kbps = shareStartKbps(arm.maxBitrateBps, current, hintKbps);
                     const minKbps = shareMinKbps(arm.maxBitrateBps, hintKbps);
                     if (kbps === null && minKbps === null) {
                         armedByTransport.delete(t);
+                        report('enough', read, null, null);
                         log(`[ScreenShare] start bitrate: connection already at ${Math.round((current ?? 0) / 1000)} kbps — unchanged`);
                     } else {
                         const r = withVideoStartBitrate(sd.sdp, mid, kbps, minKbps);
                         if (r.result !== 'no-section') armedByTransport.delete(t);
+                        report(r.result, read, kbps, minKbps);
                         if (r.result === 'applied') {
                             sd = { type: sd.type, sdp: r.sdp };
-                            log(`[ScreenShare] start bitrate ${kbps ?? 'unchanged'} kbps${minKbps !== null ? `, floor ${minKbps} kbps` : ''} (estimate was ${current === null ? '?' : Math.round(current / 1000)} kbps)`);
+                            log(`[ScreenShare] start bitrate ${kbps ?? 'unchanged'} kbps${minKbps !== null ? `, floor ${minKbps} kbps` : ''} (estimate was ${read === null ? '?' : Math.round(read / 1000)} kbps)`);
                         }
                     }
                 }
             } catch (err) {
                 // Never let a bitrate hint break the negotiation.
                 armedByTransport.delete(t);
+                report('error', null, null, null);
                 console.warn('[ScreenShare] start bitrate munge skipped:', err);
             }
         }
@@ -333,7 +362,7 @@ export function rearmShareFloor(
     const t = participant.engine?.pcManager?.publisher;
     if (!t || !wrapped.has(t) || typeof t.negotiate !== 'function' || !(maxBitrateBps > 0)) return false;
     const estimate = (t.getStats ? t.getStats().then(availableOutgoingBps) : Promise.resolve(null)).catch(() => null);
-    armedByTransport.set(t, { sender, maxBitrateBps, estimate, until: now() + ARM_TTL_MS, hintKbps: recentKbps > 0 ? recentKbps : null });
+    armedByTransport.set(t, { sender, maxBitrateBps, estimate, until: now() + ARM_TTL_MS, hintKbps: recentKbps > 0 ? recentKbps : null, rearm: true });
     try { void t.negotiate(); } catch { armedByTransport.delete(t); return false; }
     return true;
 }

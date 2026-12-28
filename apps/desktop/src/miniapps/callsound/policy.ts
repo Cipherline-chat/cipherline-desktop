@@ -48,9 +48,6 @@ export function refusal(s: CallSoundState | null): PlayRefusal | null {
     return null;
 }
 
-/** A board nobody pressed, pointed at or typed in for this long gives its sound track up. */
-export const SOUND_READY_IDLE_MS = 3 * 60_000;
-
 /** One start per SOUND_MIN_INTERVAL_MS. */
 export class StartLimiter {
     private last = -Infinity;
@@ -67,9 +64,9 @@ export function isMiniappSoundPublication(pub: { trackName?: unknown; kind?: unk
 }
 
 /** Gain a listener applies to one person's soundboard track. 0 means do not receive it at all. */
-export function listenerGain(opts: { soundboardVolume: number; personVolume: number; deafened: boolean }): number {
+export function listenerGain(opts: { personVolume: number; deafened: boolean }): number {
     if (opts.deafened) return 0;
     // Muting a person (their volume at 0) also mutes their soundboard.
     if (opts.personVolume <= 0) return 0;
-    return Math.max(0, Math.min(1, opts.soundboardVolume / 100));
+    return 1;
 }

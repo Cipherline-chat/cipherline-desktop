@@ -52,7 +52,11 @@ export const ProximityNotice: React.FC = () => {
     useSyncExternalStore(proximity.subscribe, proximity.version);
     const h = proximity.holder();
     if (!h) return null;
-    return (
+    const waiting = proximity.waiting();
+    const note = waiting === null ? t('Could not check who else turned it on. Trying again.')
+        : waiting === 1 ? t('1 person in this call hasn’t pressed Turn on yet.')
+            : waiting > 1 ? t('{count} people in this call haven’t pressed Turn on yet.', { count: waiting }) : null;
+    return (<>
         <div className="mapp-prox" role="group" aria-label={t('Proximity')}>
             <AudioLines size={14} aria-hidden="true" className="mapp-prox-icon" />
             <span className="mapp-prox-text" role="status" title={t('{app} turns people down by distance, on this device only. It hears nothing.', { app: h.app })}>
@@ -61,7 +65,8 @@ export const ProximityNotice: React.FC = () => {
             <ClButton size="sm" variant="ghost" onClick={() => proximity.release('member')}
                 ariaLabel={t('Turn proximity off')}>{t('Off')}</ClButton>
         </div>
-    );
+        {note && <p className="mapp-prox-note" role="status">{note}</p>}
+    </>);
 };
 
 const subscribeFar = (l: () => void) => onMixState(l);

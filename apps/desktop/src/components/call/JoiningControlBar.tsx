@@ -6,6 +6,7 @@ import { joinPhaseLabel } from '../../utils/callJoinFlow';
 import { t } from '../../i18n';
 import { PingReadout } from './PingReadout';
 import { NoiseSwitch } from './NoiseSwitch';
+import { PopoutButton } from './popout/PopoutButton';
 import type { VoiceSettingsHook } from '../../hooks/useVoiceSettings';
 
 /**
@@ -55,6 +56,7 @@ export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMu
                     <div className="cl-console-status" data-testid="call-console-ping">
                         <PingReadout stats={null} variant="dock" className="px-1 py-0.5" />
                         <NoiseSwitch voice={voice} />
+                        <PopoutButton />
                     </div>
                     <button
                         type="button"

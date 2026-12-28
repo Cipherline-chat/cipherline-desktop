@@ -53,19 +53,20 @@ describe('navigation (contract §4.3)', () => {
 
 describe('FrameMonitor (contract §4.4)', () => {
     const mk = (): FrameMonitor => { const m = new FrameMonitor(); m.add('f'); return m; };
-    it('memory over 512 MB stops at once', () => {
+    it('a runaway amount of memory stops at once', () => {
         expect(mk().sample('f', { cpuPct: 1, memBytes: MEMORY_LIMIT_BYTES + 1, visible: true }, 0)).toBe('memory');
-        expect(mk().sample('f', { cpuPct: 1, memBytes: MEMORY_LIMIT_BYTES, visible: true }, 0)).toBeNull();
+        expect(mk().sample('f', { cpuPct: 1, memBytes: MEMORY_LIMIT_BYTES, visible: true }, 0)).toBe('busy'); // warned, not stopped
     });
-    it('visible: > 90% for 20 s stops; a dip resets the window', () => {
+    it('visible: > 90% for 20 s warns once and never stops; a dip resets the window', () => {
         const m = mk(); const hot = { cpuPct: 95, memBytes: 1, visible: true };
         expect(m.sample('f', hot, 0)).toBeNull();
         expect(m.sample('f', hot, 19_999)).toBeNull();
-        expect(m.sample('f', hot, 20_000)).toBe('cpu');
+        expect(m.sample('f', hot, 20_000)).toBe('busy');
+        expect(m.sample('f', hot, 60_000)).toBeNull();
         const n = mk();
         n.sample('f', hot, 0); n.sample('f', { ...hot, cpuPct: 10 }, 10_000);
         expect(n.sample('f', hot, 25_000)).toBeNull();
-        expect(n.sample('f', hot, 45_000)).toBe('cpu');
+        expect(n.sample('f', hot, 45_000)).toBe('busy');
     });
     it('hidden: > 10% for 60 s stops, and a hidden frame unloads after 60 s regardless', () => {
         const m = mk();

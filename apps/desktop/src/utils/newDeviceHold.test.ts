@@ -111,3 +111,32 @@ describe('owner rule 2026-11-30: a verified-contact check never stops a send', (
         }
     });
 });
+
+describe('a DM is only ever encrypted to its two accounts', () => {
+    const attack = () => [dev('dA', 'A'), dev('dMine', 'M', ME), dev('dGhost', 'G', 'someone-else'), { device_id: 'dNoUser', identity_pub_b64: 'N' }] as { device_id: string; user_id?: string }[];
+    const run = async (url: string) => {
+        let onOk: (r: unknown) => unknown = r => r;
+        hold.installDmRosterFilter({ interceptors: { response: { use: (f: (r: unknown) => unknown) => { onOk = f; return 1; }, eject: () => {} } } });
+        return (onOk({ config: { url }, data: attack() }) as { data: { device_id: string }[] }).data.map(d => d.device_id);
+    };
+
+    it('drops a device listed under a third account (or none) from the DM list, and raises the banner', async () => {
+        hold.registerDm(DM, PEER, ME);
+        const raised: string[] = [];
+        hold.setHoldListener(p => raised.push(p));
+        expect(await run(`https://api/v1/conversations/${DM}/devices?claim_otp=1`)).toEqual(['dA', 'dMine']);
+        expect(await run(`https://api/v1/conversations/${DM}/devices`)).toEqual(['dA', 'dMine']);
+        expect(raised).toEqual([PEER, PEER]);
+    });
+
+    it('keeps your own devices in "message yourself"', async () => {
+        hold.registerDm('self', ME, ME);
+        expect(await run('https://api/v1/conversations/self/devices')).toEqual(['dMine']);
+    });
+
+    it('leaves groups and other listings alone', async () => {
+        hold.registerDm(DM, PEER, ME);
+        expect(await run(`https://api/v1/conversations/${GROUP}/devices`)).toHaveLength(4);
+        expect(await run('https://api/v1/servers/s/channels/c/recipient-devices')).toHaveLength(4);
+    });
+});

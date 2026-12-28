@@ -31,10 +31,12 @@ export function folderTint(folder: RailFolder): React.CSSProperties | undefined 
  *     the pill's top-right corner at tile (-5, 49) → box (-7, 47); 17px tall,
  *     wider for more digits; +1.5px for its abyss border.
  *   - quiet dot: 12px at tile top/right -3 → centre box (39, 1).
- *   - live call: 16px at tile -bottom-1 -right-1 → centre box (38, 38), plus
+ *   - live call: 16px at tile -top-0.5 -left-1 → centre box (2, 4), plus
  *     its 2px abyss ring.
+ *   - party game: the same at tile -bottom-0.5 -left-1 → centre box (2, 36). The pair sit
+ *     2px in vertically so a game on one tile clears the call on the tile below it.
  */
-export function folderNotchMask(badge: BadgeState | null, hasCall: boolean): string | undefined {
+export function folderNotchMask(badge: BadgeState | null, hasCall: boolean, hasParty = false): string | undefined {
     const hole = (x: number, y: number, r: number) => `radial-gradient(circle at ${x}px ${y}px, transparent ${r}px, #000 ${r + 0.5}px)`;
     const holes: string[] = [];
     if (badge && badge.count > 0) {
@@ -48,7 +50,8 @@ export function folderNotchMask(badge: BadgeState | null, hasCall: boolean): str
             if (w > 17) holes.push(hole(right - w + 8.5, cy, 10));
         }
     }
-    if (hasCall) holes.push(hole(38, 38, 10));
+    if (hasCall) holes.push(hole(2, 4, 10));
+    if (hasParty) holes.push(hole(2, 36, 10));
     return holes.length ? holes.join(', ') : undefined;
 }
 

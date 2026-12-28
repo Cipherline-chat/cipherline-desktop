@@ -41,7 +41,6 @@ const NAMES: Record<string, string> = {
     get 'cl.watchparty'() { return t('Watch Party'); },
     get 'cl.calendar'() { return t('Event Calendar'); },
     get 'cl.boardnight'() { return t('Table Flip'); },
-    get 'cl.soundboard'() { return t('Soundboard'); },
     get 'cl.kiosk'() { return t('Kiosk'); },
     get 'cl.forum'() { return t('Forum'); },
     get 'cl.forms'() { return t('Forms'); },

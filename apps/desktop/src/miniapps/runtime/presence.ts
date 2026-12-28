@@ -7,6 +7,7 @@
  * A room's app may also say that nothing goes on in it any more (`rooms.live`, contract §22): that one yes or no goes with
  * the watch, is said again after a reconnect, and ends with the visit.
  */
+import type { SealedBody } from '../api';
 import { WATCH_CHANGED_EVENT } from './roomFaces';
 
 type Sender = (event: string, data: unknown) => boolean;
@@ -14,12 +15,15 @@ type Sender = (event: string, data: unknown) => boolean;
 let sender: Sender | null = null;
 export function registerMiniappWsSender(s: Sender | null): void { sender = s; }
 
-const watching = new Map<string, { installId: string; sessionId: string; n: number; live: boolean }>();
+/** `face`: the app said this member is taking part (`faces.set`); its label is sealed. */
+type Watching = { installId: string; sessionId: string; n: number; live: boolean; face?: { label?: SealedBody } };
+const watching = new Map<string, Watching>();
 /** `live` is sent when it says something: off, or just changed. Missing means on, which is what an older API assumes. */
-const send = (installId: string, sessionId: string, on: boolean, live?: boolean) => {
-    sender?.('miniapp:watch', { install_id: installId, session_id: sessionId, on, ...(live === undefined ? {} : { live }) });
+const send = (installId: string, sessionId: string, on: boolean, live?: boolean, more?: { face: boolean; label?: SealedBody }) => {
+    sender?.('miniapp:watch', { install_id: installId, session_id: sessionId, on, ...(live === undefined ? {} : { live }), ...more });
 };
-const again = () => { for (const w of watching.values()) send(w.installId, w.sessionId, true, w.live ? undefined : false); };
+const faceWords = (w: Watching) => (w.face ? { face: true, ...(w.face.label ? { label: w.face.label } : {}) } : undefined);
+const again = () => { for (const w of watching.values()) send(w.installId, w.sessionId, true, w.live ? undefined : false, faceWords(w)); };
 /** The channel list looks at its faces again (runtime/roomFaces.ts). */
 const told = () => { if (typeof window !== 'undefined') window.dispatchEvent?.(new Event(WATCH_CHANGED_EVENT)); };
 
@@ -29,6 +33,15 @@ export function setRoomLive(installId: string, sessionId: string, live: boolean)
     if (!w || w.live === live) return;
     w.live = live;
     send(installId, sessionId, true, live);
+    told();
+}
+
+/** §22 `faces.set`: this member's picture on the app's row, for as long as this visit lasts. */
+export function setFace(installId: string, sessionId: string, face: { label?: SealedBody } | null): void {
+    const w = watching.get(`${installId}/${sessionId}`);
+    if (!w || (!face && !w.face)) return;
+    w.face = face ?? undefined;
+    send(installId, sessionId, true, w.live ? undefined : false, face ? faceWords(w) : { face: false });
     told();
 }
 

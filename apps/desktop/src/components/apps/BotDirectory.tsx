@@ -7,7 +7,7 @@
  * Privacy: searches go to our server only to fetch matches; nothing is stored, logged or used to recommend.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BadgeCheck, Bot, ExternalLink, Flag, Loader2, Search, ShieldCheck, Store, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Bot, Check, ExternalLink, Flag, Loader2, Search, ShieldCheck, Store, X } from 'lucide-react';
 import { Bots, permsFromString } from '@cipherline/shared';
 import { ClButton, ClModal, ClRadioGroup, ClSearch, ClSelect, ClTextarea } from '../cl';
 import { DialogBody, DialogError, DialogFooter, DialogHeader, DialogOk } from '../dialog/DialogFrame';
@@ -32,6 +32,8 @@ export interface BotDirectoryProps {
     addBlockedReason: string | null;
     onAdd: (bot: Detail) => void;
     onClose: () => void;
+    /** Bots this server already has: they are marked "Added". */
+    addedIds?: ReadonlySet<string>;
     /** "Use an install link" in the footer (Server settings only). */
     onUseLink?: () => void;
     /** Open straight on one bot (Back from the install review). */
@@ -50,7 +52,7 @@ function errText(e: unknown): string {
 
 const AdultTag: React.FC = () => <span className="bdir-adult" title={t('For adults only')}>{t('18+')}</span>;
 
-export const BotDirectory: React.FC<BotDirectoryProps> = ({ token, addBlockedReason, onAdd, onClose, onUseLink, initialBotId }) => (
+export const BotDirectory: React.FC<BotDirectoryProps> = ({ token, addBlockedReason, onAdd, onClose, onUseLink, initialBotId, addedIds }) => (
     <ClModal open onClose={onClose} width={1040} label={t('Cipherline Store')} cardClassName="dlg-card bdir-modal">
         <DialogHeader
             icon={<Store size={18} />}
@@ -58,7 +60,7 @@ export const BotDirectory: React.FC<BotDirectoryProps> = ({ token, addBlockedRea
             subtitle={t('Every bot here was reviewed by Cipherline before it was listed.')}
             trailing={<button type="button" className="bdir-x" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>}
         />
-        <BotStoreBrowser token={token} addBlockedReason={addBlockedReason} onAdd={onAdd} initialBotId={initialBotId} />
+        <BotStoreBrowser token={token} addBlockedReason={addBlockedReason} onAdd={onAdd} initialBotId={initialBotId} addedIds={addedIds} />
         <DialogFooter hint={<><ShieldCheck size={14} aria-hidden="true" /> {t('We never keep what you search.')}</>}>
             {onUseLink && <ClButton size="sm" variant="ghost" onClick={onUseLink}>{t('Use an install link')}</ClButton>}
             <ClButton size="sm" variant="ghost" onClick={onClose}>{t('Close')}</ClButton>
@@ -76,6 +78,8 @@ export interface BotStoreBrowserProps {
     onClearQuery?: () => void;
     /** Discover → Bots: draws its own "Add to a server" control in place of the dialog's button. */
     renderAdd?: (bot: Detail) => React.ReactNode;
+    /** Bots the server in question already has: their card and page say "Added". */
+    addedIds?: ReadonlySet<string>;
     /** Open on this bot (keyed by nonce) when it changes. */
     openBot?: { botId: string; nonce: number } | null;
 }
@@ -84,7 +88,7 @@ export interface BotStoreBrowserProps {
  * Browse + detail, without a frame: the dialog above (Server Settings) and Discover's Bots tab (apps-store plan 2.2:
  * "the BotDirectory dialog becomes the Bots tab, same data and API") both draw this.
  */
-export const BotStoreBrowser: React.FC<BotStoreBrowserProps> = ({ token, addBlockedReason, onAdd, initialBotId, query: outerQuery, onClearQuery, renderAdd, openBot }) => {
+export const BotStoreBrowser: React.FC<BotStoreBrowserProps> = ({ token, addBlockedReason, onAdd, initialBotId, query: outerQuery, onClearQuery, renderAdd, openBot, addedIds }) => {
     const embedded = outerQuery !== undefined;
     const [ownQuery, setOwnQuery] = useState('');
     const query = embedded ? outerQuery : ownQuery;
@@ -183,7 +187,7 @@ export const BotStoreBrowser: React.FC<BotStoreBrowserProps> = ({ token, addBloc
     return (
         <div className={`bdir-body${embedded ? ' bdir-body--embedded' : ''}`}>
             {openId ? (
-                <BotDetailView key={openId} token={token} botId={openId} onBack={back} addBlockedReason={addBlockedReason} onAdd={onAdd} renderAdd={renderAdd} />
+                <BotDetailView key={openId} token={token} botId={openId} onBack={back} addBlockedReason={addBlockedReason} onAdd={onAdd} renderAdd={renderAdd} added={addedIds?.has(openId) ?? false} />
             ) : (
                 <div className="bdir-browse">
                     {/* The dialog holds bots only; Discover draws Servers / Apps / Bots tabs around this (apps-store plan 2.2). */}
@@ -242,7 +246,7 @@ export const BotStoreBrowser: React.FC<BotStoreBrowserProps> = ({ token, addBloc
                             ) : (
                                 <>
                                     <div className="bdir-grid" ref={gridRef} onKeyDown={onGridKey} role="list">
-                                        {items.map((b) => <BotCard key={b.application_id} bot={b} token={token} onOpen={() => openBotCard(b.application_id)} />)}
+                                        {items.map((b) => <BotCard key={b.application_id} bot={b} token={token} added={addedIds?.has(b.application_id) ?? false} onOpen={() => openBotCard(b.application_id)} />)}
                                     </div>
                                     {cursor && (
                                         <div className="bdir-more">
@@ -278,17 +282,18 @@ const BotBanner: React.FC<{ appId: string; image: Bots.BotDirectoryImage | null;
     );
 };
 
-const BotCard: React.FC<{ bot: Card; token: string | null; onOpen: () => void }> = ({ bot, token, onOpen }) => {
+const BotCard: React.FC<{ bot: Card; token: string | null; added: boolean; onOpen: () => void }> = ({ bot, token, added, onOpen }) => {
     const name = safeAppName(bot.name, t('Bot'));
     return (
-        <div role="listitem" className="bdir-card">
-            <button type="button" className="bdir-card-btn" data-bot={bot.application_id} onClick={onOpen} aria-label={t('{bot}: {summary}', { bot: name, summary: bot.summary })}>
+        <div role="listitem" className={`bdir-card${added ? ' bdir-card--added' : ''}`}>
+            <button type="button" className="bdir-card-btn" data-bot={bot.application_id} onClick={onOpen} aria-label={added ? t('{bot}: {summary} (added)', { bot: name, summary: bot.summary }) : t('{bot}: {summary}', { bot: name, summary: bot.summary })}>
                 <div className="bdir-card-top">
                     <BotIcon appId={bot.application_id} name={name} image={bot.icon} token={token} size={44} />
                     <div className="bdir-card-id">
                         <div className="bdir-card-name"><span className="bdir-name-text">{name}</span></div>
                         <div className="bdir-card-tags"><AppTag kind="app" verified={bot.verified} />{bot.adult && <AdultTag />}</div>
                     </div>
+                    {added && <span className="bdir-added"><Check size={12} aria-hidden="true" /> {t('Added')}</span>}
                 </div>
                 <div className="bdir-card-sum">{bot.summary}</div>
                 <div className="bdir-card-meta">
@@ -303,7 +308,7 @@ const BotCard: React.FC<{ bot: Card; token: string | null; onOpen: () => void }>
     );
 };
 
-const BotDetailView: React.FC<{ token: string; botId: string; onBack: () => void; addBlockedReason: string | null; onAdd: (b: Detail) => void; renderAdd?: (b: Detail) => React.ReactNode }> = ({ token, botId, onBack, addBlockedReason, onAdd, renderAdd }) => {
+const BotDetailView: React.FC<{ token: string; botId: string; onBack: () => void; addBlockedReason: string | null; onAdd: (b: Detail) => void; renderAdd?: (b: Detail) => React.ReactNode; added: boolean }> = ({ token, botId, onBack, addBlockedReason, onAdd, renderAdd, added }) => {
     const [bot, setBot] = useState<Detail | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [reporting, setReporting] = useState(false);
@@ -377,7 +382,7 @@ const BotDetailView: React.FC<{ token: string; botId: string; onBack: () => void
                         </div>
                         <aside className="bdir-side">
                             {renderAdd ? renderAdd(bot) : <>
-                                <ClButton className="bdir-add" fullWidth disabled={!!addBlockedReason} onClick={() => onAdd(bot)}>{t('Add to server')}</ClButton>
+                                <ClButton className="bdir-add" fullWidth disabled={!!addBlockedReason} onClick={() => onAdd(bot)}>{added ? <><Check size={15} aria-hidden="true" /> {t('Update permissions')}</> : t('Add to server')}</ClButton>
                                 {addBlockedReason && <div className="bdir-add-why">{addBlockedReason}</div>}
                             </>}
                             <dl className="bdir-facts">

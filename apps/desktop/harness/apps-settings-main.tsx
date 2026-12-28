@@ -24,13 +24,16 @@ import axios from 'axios';
 import { ServerSettingsModal } from '../src/components/server/ServerSettingsModal';
 import { dispatchMiniappWs } from '../src/miniapps/runtime/wsBus';
 import type { MiniappManifest } from '../src/miniapps/contract';
+import * as appsClient from '../src/utils/apps/appsClient';
 
 const q = new URLSearchParams(location.search);
 const s = q.get('s') ?? 'full';
 const theme = q.get('theme') ?? 'dark';
 void (engine as any).setThemePreference?.(theme, {});
 document.documentElement.setAttribute('data-theme', theme);
-(window as any).electronAPI = { platform: 'windows' };
+// ?tab=apps (Bots page) | webhooks: the bot platform is on, over the apps-ui appsApi stub.
+const tab = (q.get('tab') ?? 'miniapps') as any;
+(window as any).electronAPI = { platform: 'windows', apps: { setEnabled: async () => true, isEnabled: async () => true } };
 if (q.get('broken') === '1') {
     const st = document.createElement('style');
     st.textContent = '.mapp-row{min-width:1400px!important}';
@@ -96,6 +99,8 @@ axios.defaults.adapter = (async (config: any) => {
     const m = String(config.method ?? 'get').toLowerCase();
     const ok = (data: any) => ({ data, status: 200, statusText: 'OK', headers: {}, config, request: {} });
     await new Promise(r => setTimeout(r, 30));
+    if (/\/servers\/[^/]+\/webhooks$/.test(url)) return s === 'loading' ? never() : ok(HOOKS);
+    if (/webhook-settings$/.test(url)) return ok({ plain_available: false, allow_plain: false });
     if (/\/miniapps\/servers\/[^/]+\/apps-updates$/.test(url)) {
         if (upd === 'absent') throw rej(503, { code: 'MIGRATION_PENDING' });
         if (m === 'put') {
@@ -119,12 +124,29 @@ axios.defaults.adapter = (async (config: any) => {
     if (rm) return ok({ release_id: rm[1], app_id: rm[2], version: rm[3], bundle_hash: 'h', manifest: { ...APPS[rm[2]], version: rm[3] } });
     if (/\/installs\/[^/]+\/grants$/.test(url)) return ok({ grants: {} });
     if (/\/installs\/[^/]+\/access$/.test(url)) return ok({ actions: [], overrides: [], me: { use: true, manage: true, actions: [] } });
-    if (/\/servers\/[^/]+\/channels$/.test(url)) return ok(installs.map(i => ({ channel_id: i.channel_id, name: i._ch, kind: 'miniapp', parent_category_id: CAT })));
+    if (/\/servers\/[^/]+\/channels$/.test(url)) return ok([...installs.map(i => ({ channel_id: i.channel_id, name: i._ch, kind: 'miniapp', parent_category_id: CAT })), ...['dev', 'status-and-incidents', 'support'].map((name, n) => ({ channel_id: U(200 + n), name, kind: 'text', parent_category_id: CAT }))]);
     if (/\/needs-attention$/.test(url)) return ok({ total: 0, pending_join_requests: 0, open_reports: 0, lockdown_active: false, paused_automations: [], runner_error_streaks: [], schedules_running_low: [] });
     if (/\/(roles|emojis|invites|stickers|members|overrides)$/.test(url)) return ok([]);
     if (url.endsWith('/me/permissions')) return ok({ permissions: '-1' });
     return ok({});
 }) as any;
+
+const BOT = (n: number, name: string, desc: string, extra: any = {}) => ({
+    application_id: U(400 + n), bot_user_id: U(450 + n), name, verified: n === 0, installed_at: '2026-12-0' + (n + 2) + 'T10:00:00Z', quarantined: false,
+    permissions: String((1n << 11n) | (1n << 14n)), requested_permissions: String((1n << 11n) | (1n << 14n) | (1n << 13n)), scopes: ['applications.commands'], requested_scopes: ['applications.commands'],
+    description: desc, ...extra,
+});
+const BOTS = s === 'empty' ? [] : [
+    BOT(0, long ? 'Ticketbot With A Very Long Name That Keeps Going And Going' : 'Ticketbot', 'Support tickets for your mods: members open one with /ticket, mods claim and close it.'),
+    BOT(1, 'Musicbox', 'A shared music queue for calls.', { hosted_by_cipherline: true }),
+    BOT(2, 'Warden', 'Spam and raid protection.', { quarantined: true, quarantine_reason: 'limit' }),
+];
+(window as any).__appsHarness = { access: { enabled: true, use: true, dm: true, install: true, develop: false, webhook: true }, installed: BOTS, directory: [], cmdPerms: { guild_id: U(1), commands: [], permissions: [] }, roles: [], channels: [], members: [] };
+const HOOKS = s === 'empty' ? [] : [
+    { id: U(600), name: 'GitHub deploys', channel_id: U(200), cl_kind: 'sealed', application_id: null, avatar: null },
+    { id: U(601), name: long ? 'Status page alerts for every single one of our services' : 'Status page', channel_id: U(201), cl_kind: 'sealed', application_id: null, avatar: null },
+    { id: U(602), name: 'Ticketbot', channel_id: U(202), cl_kind: 'sealed', application_id: U(400), avatar: null },
+];
 
 const perms = (1n << 40n) - 1n;
 const SERVER: any = {
@@ -140,9 +162,11 @@ function App() {
                 <div style={{ flex: 1 }} />
             </div>
             <ServerSettingsModal server={SERVER} token="t" userId={ME} myPermissions={perms} onClose={() => undefined} onServerUpdated={() => undefined}
-                tabRequest={{ tab: 'miniapps', nonce: 1 }} onOpenModInbox={() => undefined} friendStatuses={{}} presenceAuthoritative />
+                tabRequest={{ tab, nonce: 1 }} onOpenModInbox={() => undefined} friendStatuses={{}} presenceAuthoritative />
         </>
     );
 }
-createRoot(document.getElementById('root')!).render(<App />);
-(window as any).__ready = true;
+void appsClient.startApps({ token: 't', userId: ME, deviceId: 'dev-1' } as any).catch(() => undefined).then(() => {
+    createRoot(document.getElementById('root')!).render(<App />);
+    (window as any).__ready = true;
+});

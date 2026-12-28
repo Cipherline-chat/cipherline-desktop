@@ -27,6 +27,7 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { useCelebrationReduced } from '../../../utils/a11y/motionPrefs';
 import { confettiPieces } from './giftConfetti';
+import { UltraGem } from '../../cl/ultra/UltraGem';
 import '../../../styles/gifts.css';
 
 export type GiftBoxState = 'idle' | 'closed' | 'unwrapping' | 'open' | 'tying' | 'muted';
@@ -45,6 +46,8 @@ export interface GiftBoxProps {
     size?: number;
     /** With `tying`: the confetti burst. */
     burst?: boolean;
+    /** An Ultra gift: violet box, iridescent ribbon, and the Ultra gem inside instead of the crown. */
+    ultra?: boolean;
     className?: string;
     /** With `unwrapping`: called once when the unwrap's final keyframe has ended. */
     onUnwrapped?: () => void;
@@ -57,7 +60,7 @@ const SPARKS: Array<[number, number]> = [
 
 const STAR = 'M0 -5 C0.6 -1.2 1.2 -0.6 5 0 C1.2 0.6 0.6 1.2 0 5 C-0.6 1.2 -1.2 0.6 -5 0 C-1.2 -0.6 -0.6 -1.2 0 -5 Z';
 
-export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = false, className, onUnwrapped }) => {
+export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = false, ultra = false, className, onUnwrapped }) => {
     const reduced = useCelebrationReduced();
     const raw = useId();
     const uid = useMemo(() => `gb${raw.replace(/[^a-zA-Z0-9]/g, '')}`, [raw]);
@@ -84,6 +87,7 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
     const pieces = useMemo(() => (burst && !reduced ? confettiPieces(18, 7, Math.round(size * 0.95)) : []), [burst, reduced, size]);
     const id = (n: string) => `${uid}-${n}`;
     const url = (n: string) => `url(#${id(n)})`;
+    const edge = ultra ? '#8B5CF6' : '#C98A1E';
 
     return (
         <div
@@ -91,23 +95,40 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
             className={['gb', className ?? ''].filter(Boolean).join(' ')}
             data-state={shown}
             data-motion={motion}
+            data-ultra={ultra || undefined}
             style={{ width: size, height: size }}
             aria-hidden="true"
         >
             <svg viewBox="0 0 120 120" width={size} height={size} focusable="false">
                 <defs>
                     <linearGradient id={id('body')} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#3BEAD6" />
-                        <stop offset="1" stopColor="#0E8F7C" />
+                        {ultra ? (<>
+                            <stop offset="0" stopColor="#8B5CF6" />
+                            <stop offset="1" stopColor="#3B0F8C" />
+                        </>) : (<>
+                            <stop offset="0" stopColor="#3BEAD6" />
+                            <stop offset="1" stopColor="#0E8F7C" />
+                        </>)}
                     </linearGradient>
                     <linearGradient id={id('lid')} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#6AF5E5" />
-                        <stop offset="1" stopColor="#19C3AB" />
+                        {ultra ? (<>
+                            <stop offset="0" stopColor="#C4B5FD" />
+                            <stop offset="1" stopColor="#7C3AED" />
+                        </>) : (<>
+                            <stop offset="0" stopColor="#6AF5E5" />
+                            <stop offset="1" stopColor="#19C3AB" />
+                        </>)}
                     </linearGradient>
                     <linearGradient id={id('rib')} x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0" stopColor="#E8A93A" />
-                        <stop offset="0.45" stopColor="#FFD978" />
-                        <stop offset="1" stopColor="#F0B444" />
+                        {ultra ? (<>
+                            <stop offset="0" stopColor="#67E8F9" />
+                            <stop offset="0.45" stopColor="#FDF4FF" />
+                            <stop offset="1" stopColor="#F472B6" />
+                        </>) : (<>
+                            <stop offset="0" stopColor="#E8A93A" />
+                            <stop offset="0.45" stopColor="#FFD978" />
+                            <stop offset="1" stopColor="#F0B444" />
+                        </>)}
                     </linearGradient>
                     <linearGradient id={id('crown')} x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0" stopColor="#FFEBB0" />
@@ -115,9 +136,15 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
                         <stop offset="1" stopColor="#E09A2B" />
                     </linearGradient>
                     <radialGradient id={id('halo')} cx="0.5" cy="0.5" r="0.5">
-                        <stop offset="0" stopColor="rgb(37,224,200)" stopOpacity="0.7" />
-                        <stop offset="0.45" stopColor="rgb(37,224,200)" stopOpacity="0.22" />
-                        <stop offset="1" stopColor="rgb(37,224,200)" stopOpacity="0" />
+                        {ultra ? (<>
+                            <stop offset="0" stopColor="rgb(236,72,153)" stopOpacity="0.8" />
+                            <stop offset="0.45" stopColor="rgb(139,92,246)" stopOpacity="0.35" />
+                            <stop offset="1" stopColor="rgb(103,232,249)" stopOpacity="0" />
+                        </>) : (<>
+                            <stop offset="0" stopColor="rgb(37,224,200)" stopOpacity="0.7" />
+                            <stop offset="0.45" stopColor="rgb(37,224,200)" stopOpacity="0.22" />
+                            <stop offset="1" stopColor="rgb(37,224,200)" stopOpacity="0" />
+                        </>)}
                     </radialGradient>
                     <linearGradient id={id('shine')} x1="0" y1="0" x2="1" y2="0">
                         <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -136,21 +163,25 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
                     <g className="gb-halo"><circle cx="60" cy="44" r="46" fill={url('halo')} /></g>
 
                     <g className="gb-crown">
-                        <path d="M38 57 L34.5 32.5 L48.5 44 L60 26.5 L71.5 44 L85.5 32.5 L82 57 Z" fill={url('crown')} stroke="#C98A1E" strokeWidth="1.2" strokeLinejoin="round" />
-                        <path d="M41.5 50 L39.6 37.5 L46.5 43.2 Z" fill="rgba(255,255,255,.45)" />
-                        <rect x="36.5" y="51.5" width="47" height="7.5" rx="2.6" fill="#E8A93A" stroke="#C98A1E" strokeWidth="1" />
-                        <circle cx="60" cy="55.25" r="2.7" fill="#25E0C8" />
-                        <circle cx="47" cy="55.25" r="1.7" fill="#FFF6DA" />
-                        <circle cx="73" cy="55.25" r="1.7" fill="#FFF6DA" />
-                        <circle cx="34.5" cy="32.5" r="2.7" fill="#FFEBB0" />
-                        <circle cx="60" cy="26.5" r="3.1" fill="#FFEBB0" />
-                        <circle cx="85.5" cy="32.5" r="2.7" fill="#FFEBB0" />
+                        {ultra ? (
+                            <svg x="32" y="17" width="56" height="52" viewBox="0 0 56 52"><UltraGem /></svg>
+                        ) : (<>
+                            <path d="M38 57 L34.5 32.5 L48.5 44 L60 26.5 L71.5 44 L85.5 32.5 L82 57 Z" fill={url('crown')} stroke={edge} strokeWidth="1.2" strokeLinejoin="round" />
+                            <path d="M41.5 50 L39.6 37.5 L46.5 43.2 Z" fill="rgba(255,255,255,.45)" />
+                            <rect x="36.5" y="51.5" width="47" height="7.5" rx="2.6" fill="#E8A93A" stroke={edge} strokeWidth="1" />
+                            <circle cx="60" cy="55.25" r="2.7" fill="#25E0C8" />
+                            <circle cx="47" cy="55.25" r="1.7" fill="#FFF6DA" />
+                            <circle cx="73" cy="55.25" r="1.7" fill="#FFF6DA" />
+                            <circle cx="34.5" cy="32.5" r="2.7" fill="#FFEBB0" />
+                            <circle cx="60" cy="26.5" r="3.1" fill="#FFEBB0" />
+                            <circle cx="85.5" cy="32.5" r="2.7" fill="#FFEBB0" />
+                        </>)}
                     </g>
 
                     <g className="gb-body">
                         <rect x="24" y="62" width="72" height="46" rx="7" fill={url('body')} />
                         <rect x="28" y="66" width="3" height="34" rx="1.5" fill="rgba(255,255,255,.22)" />
-                        <rect className="gb-inside" x="24" y="62" width="72" height="9" rx="4" fill="#073F37" />
+                        <rect className="gb-inside" x="24" y="62" width="72" height="9" rx="4" fill={ultra ? '#1E0A4A' : '#073F37'} />
                     </g>
                     <rect className="gb-ribbon-v" x="54" y="62" width="12" height="46" fill={url('rib')} />
 
@@ -162,14 +193,14 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
                     </g>
 
                     <g className="gb-loop gb-loop-l">
-                        <path d="M60 46 C52 29 33.5 27.5 35.5 40 C36.8 47.5 50 48.5 60 46 Z" fill={url('rib')} stroke="#C98A1E" strokeWidth="1" strokeLinejoin="round" />
-                        <path d="M57.5 45 C51.5 36 42.5 34.5 42 40 C42.4 43.6 50.5 45.6 57.5 45 Z" fill="#C98A1E" opacity="0.5" />
+                        <path d="M60 46 C52 29 33.5 27.5 35.5 40 C36.8 47.5 50 48.5 60 46 Z" fill={url('rib')} stroke={edge} strokeWidth="1" strokeLinejoin="round" />
+                        <path d="M57.5 45 C51.5 36 42.5 34.5 42 40 C42.4 43.6 50.5 45.6 57.5 45 Z" fill={edge} opacity="0.5" />
                     </g>
                     <g className="gb-loop gb-loop-r">
-                        <path d="M60 46 C68 29 86.5 27.5 84.5 40 C83.2 47.5 70 48.5 60 46 Z" fill={url('rib')} stroke="#C98A1E" strokeWidth="1" strokeLinejoin="round" />
-                        <path d="M62.5 45 C68.5 36 77.5 34.5 78 40 C77.6 43.6 69.5 45.6 62.5 45 Z" fill="#C98A1E" opacity="0.5" />
+                        <path d="M60 46 C68 29 86.5 27.5 84.5 40 C83.2 47.5 70 48.5 60 46 Z" fill={url('rib')} stroke={edge} strokeWidth="1" strokeLinejoin="round" />
+                        <path d="M62.5 45 C68.5 36 77.5 34.5 78 40 C77.6 43.6 69.5 45.6 62.5 45 Z" fill={edge} opacity="0.5" />
                     </g>
-                    <g className="gb-knot"><rect x="54" y="40.5" width="12" height="10" rx="3.8" fill={url('rib')} stroke="#C98A1E" strokeWidth="1" /></g>
+                    <g className="gb-knot"><rect x="54" y="40.5" width="12" height="10" rx="3.8" fill={url('rib')} stroke={edge} strokeWidth="1" /></g>
 
                     <g clipPath={url('clip')}>
                         <rect className="gb-shine" x="-34" y="36" width="20" height="84" fill={url('shine')} transform="skewX(-18)" />
@@ -179,16 +210,16 @@ export const GiftBox: React.FC<GiftBoxProps> = ({ state, size = 96, burst = fals
                         {SPARKS.map(([sx, sy], i) => (
                             <circle
                                 key={i} cx="60" cy="42" r={i % 2 ? 1.6 : 2.2}
-                                fill={i % 3 === 0 ? '#FFEBB0' : '#25E0C8'}
+                                fill={ultra ? ['#F472B6', '#67E8F9', '#C4B5FD'][i % 3] : i % 3 === 0 ? '#FFEBB0' : '#25E0C8'}
                                 style={{ ['--sx' as string]: `${sx}px`, ['--sy' as string]: `${sy}px` } as React.CSSProperties}
                             />
                         ))}
                     </g>
 
                     <g className="gb-stars">
-                        <g transform="translate(14 34)"><path className="gb-star gb-star-1" d={STAR} fill="#FFEBB0" /></g>
-                        <g transform="translate(104 28)"><path className="gb-star gb-star-2" d={STAR} fill="#7FF2E4" /></g>
-                        <g transform="translate(106 86) scale(.75)"><path className="gb-star gb-star-3" d={STAR} fill="#FFEBB0" /></g>
+                        <g transform="translate(14 34)"><path className="gb-star gb-star-1" d={STAR} fill={ultra ? '#F9A8D4' : '#FFEBB0'} /></g>
+                        <g transform="translate(104 28)"><path className="gb-star gb-star-2" d={STAR} fill={ultra ? '#67E8F9' : '#7FF2E4'} /></g>
+                        <g transform="translate(106 86) scale(.75)"><path className="gb-star gb-star-3" d={STAR} fill={ultra ? '#C4B5FD' : '#FFEBB0'} /></g>
                     </g>
                 </g>
             </svg>

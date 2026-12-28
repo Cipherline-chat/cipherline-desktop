@@ -36,6 +36,9 @@ export const FULLSCREEN_EMBED_ORIGINS: readonly string[] = [
     'https://clips.twitch.tv',
     'https://player.twitch.tv',
     'https://www.tiktok.com',
+    // Watch Party's other players (media/players.ts).
+    'https://player.vimeo.com',
+    'https://streamable.com',
     // Instagram's post / reel embed page (reader-built from the visible link, 2026-12-05).
     'https://www.instagram.com',
 ];
@@ -77,6 +80,11 @@ export function decidePermissionRequest(facts: PermissionRequestFacts, appOrigin
                 && !isApp(originOf(facts.securityOrigin))) return false;
             return true;
         }
+        // Mouse look in an app's own frame. Esc always gives the mouse back (Chromium).
+        case 'pointerLock':
+        // An app keeping the screen awake: the frame may ask (AppFrame's `allow`), nothing else in a frame may.
+        case 'screen-wake-lock':
+            return facts.isMainFrame === false && (facts.requestingUrl ?? '').startsWith('clapp://');
         case 'speaker-selection':
             return facts.isMainFrame !== false && isApp(requester);
         case 'fullscreen':

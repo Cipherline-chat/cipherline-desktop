@@ -190,3 +190,60 @@ describe('speakingAnalyser', () => {
         expect(contexts[0].opts).toBeUndefined();
     });
 });
+
+describe('followSpeaking', () => {
+    const live = (id: string) => ({ id, readyState: 'live' }) as unknown as MediaStreamTrack;
+
+    it('finds a microphone published after the first look (our own mic at join)', async () => {
+        const sa = await load();
+        let mic: MediaStreamTrack | undefined = undefined;
+        const seen: boolean[] = [];
+        sa.followSpeaking('me', () => mic, (s) => seen.push(s), true);
+        level = 0.5;
+        mic = live('a');
+        vi.advanceTimersByTime(sa.POLL_MS * (sa.FOLLOW_EVERY + 1));
+        expect(seen.at(-1)).toBe(true);
+    });
+
+    it('moves to a replacement track after a device switch ends the old one', async () => {
+        const sa = await load();
+        let mic: MediaStreamTrack = live('a');
+        const seen: boolean[] = [];
+        const f = sa.followSpeaking('me', () => mic, (s) => seen.push(s), true);
+        level = 0.5;
+        vi.advanceTimersByTime(sa.POLL_MS);
+        (mic as unknown as { readyState: string }).readyState = 'ended';
+        mic = live('b');
+        f.refresh();
+        expect(seen.at(-1)).toBe(false); // nothing stays lit from the old track
+        vi.advanceTimersByTime(sa.POLL_MS);
+        expect(seen.at(-1)).toBe(true);
+        expect(contexts[0].sources).toBe(2);
+        expect(sa.speakingAnalyserStats().entries).toBe(1);
+    });
+
+    it('goes dark when the track goes away and stops everything when released', async () => {
+        const sa = await load();
+        let mic: MediaStreamTrack | undefined = live('a');
+        const seen: boolean[] = [];
+        const f = sa.followSpeaking('me', () => mic, (s) => seen.push(s), true);
+        level = 0.5;
+        vi.advanceTimersByTime(sa.POLL_MS);
+        mic = undefined;
+        vi.advanceTimersByTime(sa.POLL_MS * sa.FOLLOW_EVERY);
+        expect(seen.at(-1)).toBe(false);
+        f.stop();
+        expect(sa.speakingAnalyserStats()).toMatchObject({ entries: 0, polling: false });
+    });
+
+    it('keeps analysing a minimised window while the call pop-out draws the rings', async () => {
+        vi.stubGlobal('document', { visibilityState: 'hidden' });
+        const sa = await load();
+        sa.setSpeakingShownElsewhere(true);
+        const seen: boolean[] = [];
+        sa.followSpeaking('a', () => live('a'), (s) => seen.push(s));
+        level = 0.5;
+        vi.advanceTimersByTime(sa.POLL_MS);
+        expect(seen.at(-1)).toBe(true);
+    });
+});

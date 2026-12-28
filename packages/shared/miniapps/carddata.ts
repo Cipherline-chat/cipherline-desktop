@@ -60,22 +60,22 @@ export interface PostCardData { kind: 'post'; replies: number; by?: string }
 /** A way into a server (Verification). */
 export interface DoorCardData { kind: 'door' }
 
-/** A market stall (Party Box, Punchline Showdown): the sign of the day and the best seller's answer. */
+/** A market stall (Party Box, Funniest Answer): the sign of the day and the best seller's answer. */
 export interface StallCardData { kind: 'stall'; sign: string; line: string; seller: string; coins: number }
 
-/** A newspaper's front page (Bluff the News): the best invented line as the headline. */
+/** A newspaper's front page (Fake Headlines): the best invented line as the headline. */
 export interface FrontPageCardData { kind: 'frontpage'; headline: string; by: string }
 
-/** A framed picture with its museum label (Doodle Bluff). The steps are a drawing's. */
+/** A framed picture with its museum label (Title the Doodle). The steps are a drawing's. */
 export interface MuseumCardData { kind: 'museum'; title: string; by: string; ops: string[] }
 
-/** A postcard (Postcard Battle): a place, a line and, if it fits, the picture. */
+/** A postcard (Funniest Postcard): a place, a line and, if it fits, the picture. */
 export interface PostcardCardData { kind: 'postcard'; place: string; line: string; by: string; ops?: string[] }
 
-/** A house with its lights (Trivia Blackout): how much light each had left. */
+/** A house with its lights (Survival Quiz): how much light each had left. */
 export interface HouseCardData { kind: 'house'; people: { name: string; light: number }[] }
 
-/** A stage (Spot the Faker): the director's line and who had no script. */
+/** A stage (Spot the Fake Actor): the director's line and who had no script. */
 export interface StageCardData { kind: 'stage'; line: string; lost: string }
 
 export const CARD_TEXT_LIMITS = { sign: 140, line: 140, headline: 200, place: 60, name: 48, people: 12, light: 6 } as const;

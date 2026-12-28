@@ -1,4 +1,5 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { UltraIcon } from './cl/ultra/UltraIcon';
 import { createPortal } from 'react-dom';
 import { BadgeCheck, Crown } from 'lucide-react';
 import { EARLY_ADOPTER_BADGE_ID, eggBadgeCount, resolveProfileBadgeColor, resolveProfileBadgeIcon, sortProfileBadges, type ProfileBadge } from '../utils/profileBadges';
@@ -58,6 +59,8 @@ export const ProfileBadgeRow: React.FC<ProfileBadgeRowProps> = ({ badges, size =
 export const ProfileBadgeStrip: React.FC<{
     badges?: readonly ProfileBadge[] | null;
     isPro?: boolean;
+    /** Ultra: its own shining badge takes the Pro badge's place. */
+    isUltra?: boolean;
     /** Month ("YYYY-MM") the Pro period began, for the tooltip. */
     proSince?: string | null;
     level?: number;
@@ -66,7 +69,7 @@ export const ProfileBadgeStrip: React.FC<{
     /** A verified Steam account to show (and open). */
     steam?: { label: string; onOpen: () => void } | null;
     className?: string;
-}> = ({ badges, isPro, proSince, level, onLevel, steam, className }) => {
+}> = ({ badges, isPro, isUltra, proSince, level, onLevel, steam, className }) => {
     const sorted = badges && badges.length > 0 ? sortProfileBadges(badges) : [];
     const lead = (level && level > 0 ? 1 : 0) + (isPro ? 1 : 0) + (steam ? 1 : 0);
     if (lead === 0 && sorted.length === 0) return null;
@@ -74,7 +77,9 @@ export const ProfileBadgeStrip: React.FC<{
     return (
         <span className={`pbm-row pbm-row--md${className ? ` ${className}` : ''}`} data-testid="profile-badges">
             {!!level && level > 0 && <LevelMedallion level={level} index={i++} onActivate={onLevel} />}
-            {isPro && <ProMedallion proSince={proSince} index={i++} interactive />}
+            {isPro && (isUltra
+                ? <UltraMedallion index={i++} />
+                : <ProMedallion proSince={proSince} index={i++} interactive />)}
             {steam && <SteamMedallion label={steam.label} onOpen={steam.onOpen} index={i++} />}
             {sorted.map((b) => <BadgeMedallion key={b.badge_id} badge={b} size="md" index={i++} interactive />)}
         </span>
@@ -241,10 +246,20 @@ export const ProMedallion: React.FC<{ proSince?: string | null; index?: number; 
     } : undefined;
     return (
         <Medallion label={tip} tip={tip} box={24} index={index} testId="pro-badge" popover={popover} className={`${tokens.bg} ${tokens.border} ${tokens.text}`}>
-            <Crown style={{ width: 13, height: 13 }} strokeWidth={2.25} aria-hidden="true" />
+            <Crown style={{ width: 14, height: 14 }} strokeWidth={2.25} aria-hidden="true" />
         </Medallion>
     );
 };
+
+const ULTRA_NAME = 'Cipherline Ultra';
+
+/** Ultra: a gem that shines (profile-card.css `.pbm-ultra`; still for reduced motion). Replaces the Pro crown. */
+export const UltraMedallion: React.FC<{ index?: number }> = ({ index = 0 }) => (
+    <Medallion label={ULTRA_NAME} tip={ULTRA_NAME} box={24} index={index} testId="ultra-badge"
+        popover={{ title: ULTRA_NAME, body: <p>{i18n.t('Supports Cipherline with Ultra.')}</p> }} className="pbm-ultra">
+        <UltraIcon size={14} />
+    </Medallion>
+);
 
 /** Verified Steam: opens the Steam profile through the validated external-link path. */
 const SteamMedallion: React.FC<{ label: string; onOpen: () => void; index: number }> = ({ label, onOpen, index }) => (

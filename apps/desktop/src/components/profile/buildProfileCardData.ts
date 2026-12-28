@@ -39,6 +39,7 @@ export function buildProfileCardData(profile: PublicProfile, c: ProfileCardConte
         effectOptions: readItemOptions(profile.cosmetic_options?.e, 'effect', profile.profile_effect),
         // Card hover animation: removed on owner request 2026-10-23; the server field users.hover_animation is now unused by the desktop.
         isPro: profile.is_pro,
+        isUltra: profile.is_ultra,
         proSince: profile.pro_since,
         badges: profile.badges,
         level: profile.level,

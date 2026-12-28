@@ -33,6 +33,9 @@ interface ClFilterMenuProps {
     clearLabel?: string;
     disabled?: boolean;
     loading?: boolean;
+    /** Multi only: the picks are SENT, so Done becomes this button and closing any other way is a dismiss. */
+    submit?: { label: string; disabled: boolean; onSubmit: () => void };
+    onDismiss?: () => void;
 }
 
 /**
@@ -42,7 +45,7 @@ interface ClFilterMenuProps {
  */
 export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
     label, options, value, onChange, multi, noun, icon, align = 'start', searchPlaceholder, emptyText = 'Nothing to pick yet.',
-    searchable, clearLabel, disabled, loading,
+    searchable, clearLabel, disabled, loading, submit, onDismiss,
 }) => {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -53,7 +56,8 @@ export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
     const shown = useMemo(() => filterOptions(options, query), [options, query]);
     const active = value.length > 0;
 
-    const close = () => { setOpen(false); setQuery(''); };
+    const hide = () => { setOpen(false); setQuery(''); };
+    const close = () => { hide(); onDismiss?.(); };
     const pick = (v: string) => {
         if (multi) onChange(toggleValue(value, v));
         else { onChange(value[0] === v ? [] : [v]); close(); }
@@ -69,7 +73,7 @@ export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
                 aria-expanded={open}
                 aria-controls={open ? uid : undefined}
                 disabled={disabled}
-                onClick={() => { setViaKeyboard(false); setOpen(o => !o); }}
+                onClick={() => { setViaKeyboard(false); if (open) close(); else setOpen(true); }}
                 onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setViaKeyboard(true); setOpen(true); } }}
             >
                 {icon && <span className="mk-pill-ico" aria-hidden="true">{icon}</span>}
@@ -118,7 +122,9 @@ export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
                     {multi && (
                         <div className="mk-menu-foot">
                             <button type="button" className="mk-link" disabled={!active} onClick={() => onChange([])}>{t('Clear')}</button>
-                            <button type="button" className="mk-link is-strong" data-mk-item="" onClick={close}>{t('Done')}</button>
+                            {submit
+                                ? <button type="button" className="mk-link is-strong" data-mk-item="" disabled={submit.disabled} onClick={() => { hide(); submit.onSubmit(); }}>{submit.label}</button>
+                                : <button type="button" className="mk-link is-strong" data-mk-item="" onClick={close}>{t('Done')}</button>}
                         </div>
                     )}
                 </div>

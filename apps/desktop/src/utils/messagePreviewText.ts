@@ -1,4 +1,4 @@
-import { mentionsToDisplayText } from './mentionTokens';
+import { mentionsToDisplayText, emojiTokensToNames } from './mentionTokens';
 import { stripFormatting } from './formatting/plainText';
 import { labelThemeLinks } from '../theme/themeLink';
 
@@ -47,7 +47,7 @@ export function clipForPreview(text: unknown, max: number = PREVIEW_SCAN_MAX): s
 
 export interface PlainTextOptions {
     /**
-     * `'display'` (default): mention / emoji tokens become `@name` / `:name:`.
+     * `'display'` (default): mention tokens become `@name`, custom emoji their plain name (no colons).
      * `'keep'`: tokens stay for a caller that resolves them itself (the
      * conversation list draws custom emoji as images).
      */
@@ -77,7 +77,7 @@ export interface PlainTextOptions {
 export function toPlainText(text: unknown, opts: PlainTextOptions = {}): string {
     // A theme link (~350 characters of code) reads as "Theme: Ocean" (theme/themeLink.ts).
     const plain = labelThemeLinks(stripFormatting(clipForPreview(text, opts.max)));
-    return opts.tokens === 'keep' ? plain : mentionsToDisplayText(plain);
+    return opts.tokens === 'keep' ? plain : mentionsToDisplayText(emojiTokensToNames(plain));
 }
 
 /** `toPlainText` of a message's content, or undefined when it has no text. */
@@ -131,8 +131,14 @@ export interface SearchExcerpt {
 export function searchExcerpt(text: string | null | undefined, query: string, context = 30): SearchExcerpt | null {
     const needle = query.trim().toLowerCase();
     if (!needle || typeof text !== 'string' || !text) return null;
-    const shown = mentionsToDisplayText(stripFormatting(text));
-    const i = shown.toLowerCase().indexOf(needle);
+    const plain = stripFormatting(text);
+    let shown = mentionsToDisplayText(emojiTokensToNames(plain));
+    let i = shown.toLowerCase().indexOf(needle);
+    // A search typed as ":blob:" matched the colon form (searchHaystack): quote that form then.
+    if (i < 0) {
+        shown = mentionsToDisplayText(plain);
+        i = shown.toLowerCase().indexOf(needle);
+    }
     if (i < 0) return null;
     const start = Math.max(0, i - context);
     const end = Math.min(shown.length, i + needle.length + context);

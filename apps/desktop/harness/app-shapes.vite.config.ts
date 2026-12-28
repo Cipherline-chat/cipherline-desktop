@@ -20,5 +20,8 @@ export default defineConfig({
   }, react()],
   optimizeDeps: { entries: ['harness/app-shapes.html'] },
   server: { host: '127.0.0.1', port: Number(process.env.AS_PORT ?? 5243), strictPort: true, open: false },
-  resolve: { alias: { '@cipherline/shared': path.resolve(app, '..', '..', 'packages', 'shared', 'index.ts') } },
+  resolve: { alias: [
+    { find: /^(\.\.?\/)+contexts\/AuthContext$/, replacement: path.resolve(__dirname, 'apps-ui-auth-stub.tsx') },
+    { find: '@cipherline/shared', replacement: path.resolve(app, '..', '..', 'packages', 'shared', 'index.ts') },
+  ] },
 })

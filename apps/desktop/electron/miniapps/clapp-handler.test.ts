@@ -19,7 +19,7 @@ describe('CSP (contract §4.2)', () => {
         expect(csp).toContain(`script-src clapp://${host} 'wasm-unsafe-eval'`);
         expect(csp).toContain(`connect-src clapp://${host};`);
         expect(csp).toContain("default-src 'none'");
-        for (const d of ["frame-src 'none'", "child-src 'none'", "worker-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) expect(csp).toContain(d);
+        for (const d of ["frame-src 'none'", "child-src 'none'", 'worker-src blob:', "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) expect(csp).toContain(d);
         expect(csp).not.toContain("'unsafe-eval'");
         expect(csp.replace(/; frame-ancestors .*$/, '')).not.toMatch(/https?:|wss?:|\*/);
         expect(csp).toContain('frame-ancestors http://127.0.0.1:42917');
@@ -91,13 +91,13 @@ describe('prelude (WebRTC and WebTransport removed from the frame)', () => {
         expect(html.indexOf(PRELUDE_PATH)).toBeLessThan(html.indexOf('app.js'));
         expect(r.headers['Content-Length']).toBe(String(Buffer.byteLength(html)));
     });
-    it('injectPrelude cannot be skipped by comments, BOMs, a fake <head> in a comment, or a missing doctype', () => {
-        const tag = `<script src="/${PRELUDE_PATH}"></script>`;
-        expect(injectPrelude('<!doctype html><title>x</title>')).toBe(`<!doctype html>${tag}<title>x</title>`);
-        expect(injectPrelude('<!-- <head> --><!DOCTYPE html><body>')).toBe(`<!-- <head> --><!DOCTYPE html>${tag}<body>`);
-        expect(injectPrelude('\uFEFF<!doctype html>x')).toBe(`\uFEFF<!doctype html>${tag}x`);
-        expect(injectPrelude('<p>hi')).toBe(`${tag}<p>hi`);
-        expect(injectPrelude('<!-- unterminated <script>')).toBe(`${tag}<!-- unterminated <script>`);
+    it('injectPrelude puts its own doctype and tag first, whatever the page starts with', () => {
+        const head = `<!doctype html><script src="/${PRELUDE_PATH}"></script>`;
+        const starts = ['<!doctype html><title>x</title>', '<p>hi', '<!-- unterminated <script>', '<!-- <head> --><!DOCTYPE html><body>',
+            // A browser ends a comment at both of these; looking for `-->` alone put the app's script first.
+            '<!--><script>a()</script><!-- --><p>', '<!-- --!><script>a()</script><!-- --><p>', '<!---><script>a()</script>-->'];
+        for (const page of starts) expect(injectPrelude(page), page).toBe(head + page);
+        expect(injectPrelude('\uFEFF<!doctype html>x')).toBe(`${head}<!doctype html>x`);
     });
 });
 

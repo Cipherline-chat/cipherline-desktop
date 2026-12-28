@@ -26,7 +26,7 @@ export type OffWhy = 'member' | 'app' | 'silent' | 'switched' | 'gone' | 'call';
 export interface Holder { owner: object; installId: string; serverId: string; appId: string; app: string; onOff?: (why: OffWhy) => void }
 
 let call: CallInfo | null = null;
-let holder: (Holder & { timer: ReturnType<typeof setTimeout> | null; people: Map<string, string>; mix: Map<string, Mix> }) | null = null;
+let holder: (Holder & { timer: ReturnType<typeof setTimeout> | null; people: Map<string, string>; waiting: number | null; mix: Map<string, Mix> }) | null = null;
 const listeners = new Set<() => void>();
 let version = 0;
 const bump = () => { version++; for (const l of [...listeners]) l(); };
@@ -44,6 +44,8 @@ export const proximity = {
     holder: (): Holder | null => holder,
     on: (owner: object): boolean => holder?.owner === owner,
     holds: (installId: string): boolean => holder?.installId === installId,
+    /** How many in the call have not pressed "Turn on" (null: it could not be checked). 0 while off. */
+    waiting: (): number | null => (holder ? holder.waiting : 0),
 
     /** The call this device is in, as it stands (null = none). */
     setCall(next: CallInfo | null, isQuiet?: (userId: string) => boolean): void {
@@ -67,15 +69,16 @@ export const proximity = {
     /** The member said yes. `people`: the app's ids for the people it may name, filled by the handlers. */
     start(h: Holder): void {
         if (holder && holder.owner !== h.owner) proximity.release('switched');
-        if (!holder) holder = { ...h, timer: null, people: new Map(), mix: new Map() };
+        if (!holder) holder = { ...h, timer: null, people: new Map(), waiting: 0, mix: new Map() };
         watch();
         bump();
     },
 
     /** `appId -> userId` for the people of the call this app may name. */
-    knows(owner: object, people: ReadonlyMap<string, string>): void {
+    knows(owner: object, people: ReadonlyMap<string, string>, waiting: number | null = 0): void {
         if (holder?.owner !== owner) return;
         holder.people = new Map(people);
+        if (holder.waiting !== waiting) { holder.waiting = waiting; bump(); }
         // Somebody the app may no longer name is heard normally again, at once.
         const named = new Set(people.values());
         const gone = [...holder.mix.keys()].filter((u) => !named.has(u));

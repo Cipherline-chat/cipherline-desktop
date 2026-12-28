@@ -32,7 +32,7 @@ async function targetFor(deps: AbilityDeps, want: StatusParams['join']): Promise
     if (want?.link !== undefined) return statusLinks().accepts(want.link) ? { link: want.link } : undefined;
     if (want?.room === undefined) return undefined;
     const target = await roomTarget(deps.token, deps.view.installId, want.room).catch(() => null);
-    if (!target) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you are not in that room');
+    if (!target) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you are not in that room', 'not_in_room');
     return target;
 }
 
@@ -81,7 +81,7 @@ export const statusAbility: DesktopAbility = {
         return {
             'status.set': async (p) => {
                 const s = p as unknown as StatusParams;
-                if (deps.surface === 'settings') throw new MiniappError('MINIAPP_UNSUPPORTED', 'not from the settings page');
+                if (deps.surface === 'settings') throw new MiniappError('MINIAPP_UNSUPPORTED', 'not from the settings page', 'not_here');
                 for (const line of [s.text, s.detail]) {
                     if (line === undefined) continue;
                     const why = lineProblem(line);

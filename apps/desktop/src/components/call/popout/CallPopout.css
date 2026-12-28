@@ -1,0 +1,65 @@
+/* The call pop-out window: the strip on top, what covers it while the app is locked, and the note in the main window.
+ * The call itself is the fullscreen view with its own styles (index.css, #call-fullscreen-*). */
+#call-popout-bar-root { position: fixed; inset: 0 0 auto 0; z-index: 10001; pointer-events: none; }
+#call-popout-cover-root { position: fixed; inset: 0; z-index: 10002; pointer-events: none; }
+body[data-cl-view="call-popout"] { margin: 0; overflow: hidden; background: var(--cl-pure-black); }
+/* The fullscreen view brings its own drag strip, which comes later in the page. In this window the bar is the drag strip,
+ * so that one has to take no part at all: `initial`, never `none` or `no-drag`. Both of those CUT its rectangle out of the
+ * drag area, and it covers the whole bar, so the window could not be moved (2026-12-26). */
+body[data-cl-view="call-popout"] #call-fullscreen-root .drag-region { -webkit-app-region: initial; }
+
+/* Same height as the app's title bar and the strip the fullscreen view leaves free for it. */
+.cl-popbar {
+  pointer-events: auto; box-sizing: border-box; height: 34px; display: flex; align-items: center; gap: 8px;
+  /* Clear of the window's own buttons, wherever this system puts them. */
+  padding: 0 calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px) 0 calc(env(titlebar-area-x, 0px) + 12px);
+  color: var(--cl-text); font-size: 12px; background: var(--cl-abyss); -webkit-app-region: drag; user-select: none;
+}
+.cl-popbar-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cl-popbar-group { display: flex; align-items: center; gap: 2px; flex: none; -webkit-app-region: no-drag; }
+.cl-popbar button {
+  -webkit-app-region: no-drag; height: 24px; min-width: 24px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--cl-muted); font: inherit; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.cl-popbar button:hover { background: rgb(var(--cl-bright-rgb) / .08); color: var(--cl-text); }
+.cl-popbar button[aria-pressed="true"] { background: rgb(var(--cl-lume-rgb) / .16); color: var(--cl-text); }
+.cl-popbar button:disabled { opacity: .45; cursor: default; background: transparent; }
+.cl-popbar button:focus-visible, .cl-popnote button:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: -2px; }
+.cl-popbar svg { width: 14px; height: 14px; flex: none; }
+:root[data-cl-fs-idle="on"] .cl-popbar[data-full] { opacity: 0; transition: opacity .28s ease; }
+/* Narrow: the icons say it (each has a name for screen readers and a tooltip). */
+@media (max-width: 640px) { .cl-popbar-word { display: none; } .cl-popbar button { padding: 0 6px; } }
+
+.cl-popcover {
+  pointer-events: auto; position: absolute; inset: 34px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 24px; text-align: center; color: var(--cl-text); background: var(--cl-abyss); font-size: 14px;
+}
+.cl-popcover svg { width: 28px; height: 28px; color: var(--cl-muted); }
+
+/* In the call controls' top row, right of the noise switch and shaped like it. */
+.cl-popout-btn {
+  flex: 0 0 28px; width: 28px; height: var(--sh, 28px); padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; cursor: pointer; background: var(--cl-ctrl-fill, rgb(var(--cl-bright-rgb) / .075)); color: rgb(var(--cl-bright-rgb) / .85);
+  transition: background-color .15s ease, color .15s ease;
+}
+.cl-popout-btn svg { width: 13px; height: 13px; }
+.cl-popout-btn:hover { background: rgb(var(--cl-bright-rgb) / .14); color: rgb(var(--cl-bright-rgb)); }
+.cl-popout-btn[aria-pressed="true"] svg { color: var(--cl-lume-text); }
+.cl-popout-btn:disabled { opacity: .45; cursor: default; }
+.cl-popout-btn:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
+
+/* In the main window, where the videos were: one short line. */
+.cl-popnote {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 4px 6px 4px 12px;
+  color: var(--cl-muted); font-size: 12px; line-height: 1.3; border: 1px solid var(--cl-border); border-radius: 12px; background: var(--cl-abyss);
+}
+/* Beside an app's chat window the panel spreads what it holds (index.css, data-call-people): this line stays at the top. */
+[data-call-people="line"] #call-video-root > .cl-popnote { margin-block: 8px 0; }
+.cl-popnote > :first-child { flex: 1 1 0; min-width: 0; }
+.cl-popnote > :last-child { flex: none; }
+.cl-popnote .cl-kit .cap { padding: 6px 10px; font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-popbar button, .cl-popout-btn, :root[data-cl-fs-idle="on"] .cl-popbar[data-full] { transition: none; }
+}

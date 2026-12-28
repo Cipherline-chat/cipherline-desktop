@@ -8,7 +8,8 @@ use super::release::{host_for_bundle, Release};
 use std::collections::{HashMap, HashSet};
 
 pub const MAX_FRAMES: usize = 4;
-pub const MEMORY_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
+pub const MEMORY_WARN_BYTES: u64 = 1536 * 1024 * 1024;
+pub const MEMORY_LIMIT_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 pub const CPU_VISIBLE_PCT: f64 = 90.0;
 pub const CPU_VISIBLE_MS: i64 = 20_000;
 pub const CPU_HIDDEN_PCT: f64 = 10.0;
@@ -24,6 +25,8 @@ pub enum StopReason {
     LeftPage,
     Revoked,
     Isolation,
+    /// Closes nothing: the member is told and chooses.
+    Busy,
 }
 impl StopReason {
     pub fn as_str(self) -> &'static str {
@@ -34,6 +37,7 @@ impl StopReason {
             StopReason::LeftPage => "left_page",
             StopReason::Revoked => "revoked",
             StopReason::Isolation => "isolation",
+            StopReason::Busy => "busy",
         }
     }
 }
@@ -53,6 +57,11 @@ struct Track {
     over_since: Option<i64>,
     over_visible: bool,
     hidden_since: Option<i64>,
+    warned: bool,
+}
+
+fn warn_once(t: &mut Track) -> Option<StopReason> {
+    (!std::mem::replace(&mut t.warned, true)).then_some(StopReason::Busy)
 }
 
 /// Electron's `FrameMonitor.sample`, the same state machine.
@@ -75,12 +84,12 @@ fn sample(t: &mut Track, cpu: f64, mem: u64, visible: bool, now: i64) -> Option<
             t.over_visible = visible;
         }
         if t.over_since.is_some_and(|s| now - s >= span) {
-            return Some(StopReason::Cpu);
+            return if visible { warn_once(t) } else { Some(StopReason::Cpu) };
         }
     } else {
         t.over_since = None;
     }
-    None
+    if mem > MEMORY_WARN_BYTES { warn_once(t) } else { None }
 }
 
 struct FrameEntry {
@@ -284,7 +293,10 @@ mod tests {
             assert!(f.tick(&mut e).is_empty(), "{t}");
         }
         e.now = 20_000;
-        assert_eq!(f.tick(&mut e), vec![("a".to_string(), StopReason::Cpu)]);
+        // visible: a warning, once; nothing closes
+        assert_eq!(f.tick(&mut e), vec![("a".to_string(), StopReason::Busy)]);
+        e.now = 90_000;
+        assert!(f.tick(&mut e).is_empty());
         // memory, isolation
         let mut f = Frames::default();
         f.open(Some(rel()), "m".into(), true).unwrap();

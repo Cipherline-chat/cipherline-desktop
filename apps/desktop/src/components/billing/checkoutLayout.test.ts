@@ -209,7 +209,8 @@ describe('checkout layout: wide window = summary | payment', () => {
         expect(footer.textContent).toContain('renews automatically every month');
         // Terms §7.7: the immediate-performance acknowledgment stays adjacent to Pay
         expect(footer.textContent).toContain('ask for access to begin immediately');
-        expect(footer.textContent).toContain('Secured by Stripe');
+        // the trust line scrolls with the form: the footer stays short
+        expect(scroll.textContent).toContain('Secured by Stripe');
     });
 
     it('the form column is width-capped (.ckt-form) so inputs never stretch', async () => {
@@ -366,36 +367,33 @@ describe('checkout.css: the modal fits the viewport and exactly one region scrol
     });
 });
 
-/* ── 3. card + Link only (the "Bank" bug) ─────────────────────────────── */
+/* ── 3. which methods the form offers ────────────────────────────────── */
 
-describe('desktop offers card + Link only', () => {
+describe('desktop payment methods', () => {
+    it('null from the server lifts the restriction: every method the Dashboard enables', () => {
+        expect(desktopPaymentMethodTypes(null)).toEqual({});
+    });
     it.each([
-        ['null', null], ['undefined', undefined], ['empty', []],
-        ['bank only', ['us_bank_account']], ['unknown only', ['klarna', 'amazon_pay']],
-    ])('desktopPaymentMethodTypes(%s) → card + link', (_l, input) => {
-        expect(desktopPaymentMethodTypes(input as string[] | null | undefined)).toEqual(['card', 'link']);
+        ['undefined', undefined], ['empty', []], ['bank only', ['us_bank_account']], ['unknown only', ['klarna', 'amazon_pay']],
+    ])('an API without the answer (%s) stays card + Link', (_l, input) => {
+        expect(desktopPaymentMethodTypes(input as string[] | undefined)).toEqual({ paymentMethodTypes: ['card', 'link'] });
     });
-    it('drops anything outside the desktop set and de-duplicates', () => {
-        expect(desktopPaymentMethodTypes(['card', 'us_bank_account', 'link', 'card', 'sepa_debit'])).toEqual(['card', 'link']);
+    it('lets an older server narrow the list but never widen it', () => {
+        expect(desktopPaymentMethodTypes(['card', 'us_bank_account', 'link', 'card'])).toEqual({ paymentMethodTypes: ['card', 'link'] });
+        expect(desktopPaymentMethodTypes(['card'])).toEqual({ paymentMethodTypes: ['card'] });
     });
-    it('lets the server NARROW but never widen', () => {
-        expect(desktopPaymentMethodTypes(['card'])).toEqual(['card']);
-        expect(desktopPaymentMethodTypes(['link'])).toEqual(['link']);
-    });
-    it('Elements are mounted with explicit paymentMethodTypes: ["card","link"] even when the server omits them', async () => {
+    it('Elements are mounted unrestricted when the server says null', async () => {
         routes.get = () => ({ data: { ...CONFIG, payment_method_types: null } });
         await mount();
-        expect(elementsOptions).toHaveProperty('paymentMethodTypes', ['card', 'link']);
-        expect(elementsOptions!.paymentMethodTypes).not.toContain('us_bank_account');
+        expect(elementsOptions).not.toHaveProperty('paymentMethodTypes');
     });
-    it('the Payment Element pins Apple Pay / Google Pay off (no browser payment sheet in Electron)', async () => {
+    it('the Payment Element pins Apple Pay / Google Pay off (the app\'s address cannot be registered for them)', async () => {
         await mount();
         expect(paymentElementProps!.options).toBe(DESKTOP_PAYMENT_ELEMENT_OPTIONS);
-        expect(DESKTOP_PAYMENT_ELEMENT_OPTIONS).toMatchObject({ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } });
+        expect(DESKTOP_PAYMENT_ELEMENT_OPTIONS).toMatchObject({ layout: { type: 'accordion' }, wallets: { applePay: 'never', googlePay: 'never' } });
     });
 });
 
-/* ── 4. accessibility: dialog, focus, Escape ──────────────────────────── */
 
 describe('checkout accessibility', () => {
     it('is a labelled modal dialog', async () => {

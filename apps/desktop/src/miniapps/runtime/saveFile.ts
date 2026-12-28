@@ -22,7 +22,7 @@ let open = false;
 export const saveFileHandlers = (from: SaveFrom): Record<string, Handler> => ({
     'ui.saveFile': async p => {
         const save = saveAs();
-        if (!save) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving files is not possible here');
+        if (!save) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving files is not possible here', 'not_here');
         if (open) throw new MiniappError('MINIAPP_RATE_LIMITED', 'a save window is already open');
         const mime = p.mime as Miniapps.SaveFileMime;
         const raw = p.bytes as ArrayBuffer | ArrayBufferView;

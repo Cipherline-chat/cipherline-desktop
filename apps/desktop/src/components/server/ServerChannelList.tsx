@@ -11,10 +11,11 @@
  *      each collapsible on its own, indented with a guide line) - in one
  *      order (channelTree.ts).
  *
- * CALLS are ordinary rows of this list (design B, owner 2026-12-24): a Calls
- * channel sits anywhere a text channel can, with the people in it named under
- * it (calls/CallChannelRow). The live data and every call action come from the
- * host that wraps this list (ServerCallsSection); here a call is one more leaf.
+ * CALLS are not drawn here (owner, 2026-12-26): they are in the right-hand
+ * panel, or in the Calls block that closes this list while the panel is
+ * collapsed (`bottomSlot`, ServerCallsSection). The server still keeps one
+ * order for all of it, so the list holds every row, draws its own side of it
+ * (callsSplit.ts) and plans its drags on the whole.
  *
  * Dividers are purely visual (ChannelDividerRow); every divider the server
  * sends is drawn where it was placed (channelTree.dividerVisibility).
@@ -34,18 +35,18 @@
 import { openAppReport } from '../../miniapps/ui/reportApp';
 import secureLocalStore from '../../utils/secureLocalStore';
 import '../../styles/mod-inbox.css';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AppSettingsTab } from '../../miniapps/ui/AppSettingsDialog';
 import { onAppSettingsRequest } from '../../miniapps/ui/appSettingsRequest';
 import {
     Hash, ChevronDown, ChevronRight, ShieldAlert,
     CheckCheck, Link as LinkIcon, Pencil, Trash2, Plus, Folder,
-    MoreVertical, CornerDownRight, Minus, Ban, Bell, BellDot, BellOff, SlidersHorizontal, Volume2, Flag } from 'lucide-react';
+    MoreVertical, CornerDownRight, Minus, Ban, Bell, BellDot, BellOff, SlidersHorizontal, Flag } from 'lucide-react';
 import { useLockdownState } from './lockdown/lockdownModStore';
 import { badgeText, shieldLabel, shieldTitle } from '../moderation/moderationModel';
 import axios from 'axios';
 import {
-    DndContext, DragOverlay, KeyboardCode, KeyboardSensor, MeasuringStrategy, PointerSensor, pointerWithin, rectIntersection, useDroppable,
+    DndContext, DragOverlay, KeyboardCode, KeyboardSensor, MeasuringStrategy, PointerSensor, useDroppable,
     useSensor, useSensors,
     type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type Active, type Over,
 } from '@dnd-kit/core';
@@ -59,12 +60,7 @@ import { UNCATEGORIZED_END_ID } from './channelDrop';
 import { buildChannelTree, channelsIn, insertPending, isCallsCategory, dividerAriaLabel, dividerVisibility, parseItemKey, topLevelLeaves, type TreeItem, type TreeLeaf, type TreeSub } from './channelTree';
 import { callsSideOf, decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, makeLayoutCollisionDetection, topCategoryOrder, planPlaceNew, destinationOf, LIST_END_ID, TOP, type CallsSide, type DropPlace, type LayoutOrder, type LayoutDropPlan, type Placement } from './layoutDrop';
 import { isCallsChannelKind, isCategoryBandPosition } from '@cipherline/shared';
-import { CallChannelRow, FoldedCallsMark } from './calls/CallChannelRow';
-import { MovingPersonChip } from './calls/CallPeople';
-import { useCallsActions, useCallSummaries } from './calls/callsListContext';
-import { foldedCalls } from './calls/callsListModel';
-import { CALL_DROP_PREFIX, HUDDLE_DROP_PREFIX, parseParticipantDragId } from './moveDrag';
-import { callMoveQuestion } from './callMoveCheck';
+import { shownTopKeys, splitLayout } from './callsSplit';
 import type { ChannelOptimism } from './ChannelSettingsDialog';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { useChannelMutes } from '../../contexts/ChannelMuteContext';
@@ -94,6 +90,8 @@ import { useOffscreenUnread } from './useOffscreenUnread';
 import { OffscreenUnreadPill } from './OffscreenUnreadPill';
 import { categoryDeleteConfirm, categoryRestrictsView, categoryContents, expectedCounts, type CategoryContents, type CategoryDeleteConfirm } from './categoryDelete';
 import { buildServerMenuItems, SERVER_MENU_WIDTH } from './menu/serverMenu';
+import { BlockedMark } from './BlockedNotes';
+import { useServerBlocked } from '../../utils/serverBlocked';
 import { useServerMenuAvailability } from './menu/useServerMenuAvailability';
 import { openServerPage } from './menu/serverPages';
 import type { MemberOptionsTab } from './ServerMemberOptionsModal';
@@ -104,8 +102,14 @@ import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS } from './categoryHe
 import { overrideFromWire, roleFromWire } from './channelPerms/effectivePermissions';
 import * as i18n from '../../i18n';
 import { AppChannelRow, type AppChannelRowData } from '../../miniapps/ui/AppChannelRow';
+import { useServerBoosts } from '../../hooks/useServerBoosts';
+import { OPEN_SERVER_BOOST_EVENT } from './boosts/openServerBoost';
+import { BoostBadge } from './boosts/BoostBadge';
+import { BoostBar } from './boosts/BoostBar';
+const ServerBoostDialog = React.lazy(() => import('./boosts/ServerBoostDialog'));
 import { isAppChannel } from '../../miniapps/ui/MiniappChannelView';
 import { miniappsStore, useMiniapps } from '../../miniapps/store';
+import { miniappsApi } from '../../miniapps/api';
 import { chatCovered } from '../../miniapps/stage';
 import { rememberChannel } from '../../miniapps/cards/postDialogState';
 import { setNotifyLevel, useNotifyLevels } from '../../miniapps/notify/useNotifyLevel';
@@ -153,9 +157,19 @@ function DropIndicator({ position = 'top', refused = false, label = null }: { po
     );
 }
 
-/** Wraps a channel or divider row — the entire row is draggable, shows the drop line. */
-function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false, dropLabel = null, children }: {
+/**
+ * Wraps a channel or divider row — the entire row is draggable, shows the drop line.
+ *
+ * `rowIsButton` (a channel): the row inside is the one tab stop, and Enter and Space open it like any button. So the
+ * keyboard picks a channel up with Shift+Space instead; a divider, which has nothing to open, keeps plain Space. A key this
+ * wrapper has used (the pick-up, and every key of a running drag) reaches the row with defaultPrevented set, and the row
+ * leaves it alone: otherwise the key that drops a channel would open it as well.
+ */
+function SortableLeaf({ id, disabled, rowIsButton = false, dragActive = false, isDragging, dropLine, dropRefused = false, dropLabel = null, children }: {
     id: string;
+    rowIsButton?: boolean;
+    /** Something in the list is being dragged. */
+    dragActive?: boolean;
     dropLabel?: string | null;
     disabled: boolean;
     isDragging: boolean;
@@ -165,12 +179,16 @@ function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false,
     children: React.ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id, disabled });
+    const pickUp = (e: React.KeyboardEvent) => {
+        if (e.code === 'Space' && e.shiftKey && !e.repeat && !dragActive) listeners?.onKeyDown?.(e);
+        else if (dragActive && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+    };
     return (
         <div
             ref={setNodeRef}
             style={{ transform: CSS.Transform.toString(transform), transition }}
             className="relative"
-            {...(disabled ? {} : { ...attributes, ...listeners })}
+            {...(disabled ? {} : rowIsButton ? { ...listeners, onKeyDown: undefined, onKeyDownCapture: pickUp } : { ...attributes, ...listeners })}
         >
             {dropLine === 'top' && <DropIndicator position="top" refused={dropRefused} label={dropLabel} />}
             <div style={{ opacity: isDragging ? 0.35 : 1 }} className={disabled ? '' : 'touch-none select-none'}>
@@ -182,13 +200,12 @@ function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false,
 }
 
 /**
- * Wraps a category section, a sub-category block or a call with its names —
- * the header row is the drag activator. Render prop exposes `setHeaderRef` + `headerDragProps` so
+ * Wraps a category section or a sub-category block — the header row is the
+ * drag activator. Render prop exposes `setHeaderRef` + `headerDragProps` so
  * the caller puts them on the header (not a separate grip button).
  */
-function SortableSection({ id, disabled, isDragging, dropLine, dropRefused = false, dropLabel = null, children }: {
+function SortableSection({ id, disabled, isDragging, dropLine, dropLabel = null, children }: {
     id: string;
-    dropRefused?: boolean;
     dropLabel?: string | null;
     disabled: boolean;
     isDragging: boolean;
@@ -205,14 +222,14 @@ function SortableSection({ id, disabled, isDragging, dropLine, dropRefused = fal
             style={{ transform: CSS.Transform.toString(transform), transition }}
             className="relative"
         >
-            {dropLine === 'top' && <DropIndicator position="top" refused={dropRefused} label={dropLabel} />}
+            {dropLine === 'top' && <DropIndicator position="top" label={dropLabel} />}
             <div style={{ opacity: isDragging ? 0.35 : 1 }}>
                 {children(
                     setActivatorNodeRef as (el: HTMLElement | null) => void,
                     disabled ? {} : { ...attributes, ...listeners } as React.HTMLAttributes<HTMLElement>,
                 )}
             </div>
-            {dropLine === 'bottom' && <DropIndicator position="bottom" refused={dropRefused} label={dropLabel} />}
+            {dropLine === 'bottom' && <DropIndicator position="bottom" label={dropLabel} />}
         </div>
     );
 }
@@ -261,8 +278,6 @@ function UncategorizedDropzone({ dragActive, overHere = false, refused = false, 
  * top level. Anywhere on the header itself is INSIDE the category.
  */
 const CATEGORY_ABOVE_STRIP_PX = 16;
-/** A channel's own row (h-8). */
-const CHANNEL_ROW_PX = 32;
 
 /** Bottom edge (client px) of the last drawn row, header or divider in the list. */
 function lastRowBottom(list: HTMLElement): number {
@@ -279,13 +294,11 @@ const noShiftStrategy: SortingStrategy = () => null;
 
 /** Which half of the drop target the dragged item's centre is in. Over a
  *  top-level category section: whether the POINTER is in its top gap
- *  ('before') or on it ('into') - the pointer is what chose the section.
- *  A call with its people under it is dragged by its own row (that is what
- *  travels with the pointer), so that row's centre counts, not the block's. */
+ *  ('before') or on it ('into') - the pointer is what chose the section. */
 function dropPlace(active: Active, over: Over | null, pointerY: number | null): DropPlace {
     const a = active.rect.current.translated;
     if (!a || !over) return 'after';
-    const y = a.top + (String(active.id).startsWith('ch:') ? Math.min(a.height, CHANNEL_ROW_PX) : a.height) / 2;
+    const y = a.top + a.height / 2;
     if (String(over.id).startsWith('cat:') && !String(active.id).startsWith('cat:')) {
         return (pointerY ?? y) < over.rect.top + CATEGORY_ABOVE_STRIP_PX ? 'before' : 'into';
     }
@@ -342,6 +355,8 @@ function buttonAnchor(el: HTMLElement) {
 
 type NotifMode = 'all' | 'mentions' | 'none';
 
+/** Names the hidden sentence that says how to move a channel with the keyboard. */
+const DRAG_HELP_ID = 'cl-channel-drag-help';
 const KEYBOARD_DRAG = {
     keyboardCodes: { start: [KeyboardCode.Space], cancel: [KeyboardCode.Esc], end: [KeyboardCode.Space, KeyboardCode.Enter] },
 };
@@ -406,15 +421,24 @@ interface Props {
     modInboxCount?: number;
     /** Fired after a successful text/voice channel create (not edit). */
     onChannelCreated?: (channel: ChannelInfo) => void | Promise<void>;
+    /** Drawn first in the list: "Happening now" (live calls in every server), like the phone apps. */
+    topSlot?: React.ReactNode;
+    /** Closes the list: the server's Calls block (ServerCallsSection), like the phone apps. */
+    bottomSlot?: React.ReactNode;
 }
+
+/**
+ * What the Dashboard puts into the list. Read through a context, so live calls redraw their own block and never the rows
+ * around it (the list below is memoised; an element handed over as a prop would be new on every Dashboard render).
+ */
+const ListSlots = createContext<{ top?: React.ReactNode; bottom?: React.ReactNode }>({});
+const ListSlot: React.FC<{ at: 'top' | 'bottom' }> = ({ at }) => <>{useContext(ListSlots)[at]}</>;
 
 const NO_DIVIDERS: DividerInfo[] = [];
 const isCall = (c: ChannelInfo) => isCallsChannelKind(c.kind);
-/** What this list draws: text channels, installed apps (an app channel the API did not describe, with no install id, stays
- *  out: it would render as a plain chat) and calls. */
+/** The rows this list knows: text channels, installed apps (an app channel the API did not describe, with no install id, stays
+ *  out: it would render as a plain chat) and calls, which it places but does not draw. */
 const isListed = (c: ChannelInfo) => c.kind === 'text' || isAppChannel(c) || isCall(c);
-/** Calls have nothing to read: no badge, no unread arrow, nothing to mark as read. */
-const textIn = (list: ChannelInfo[]) => list.filter(c => !isCall(c));
 /** A row being created, and where it was asked for (it has no position of its own until the server answers). */
 type PendingRow<T> = T & { pendingAt?: Placement };
 const errMsg = (e: unknown) =>
@@ -422,7 +446,7 @@ const errMsg = (e: unknown) =>
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-const ServerChannelListBody: React.FC<Props> = ({
+const ServerChannelListBody: React.FC<Omit<Props, 'topSlot' | 'bottomSlot'>> = ({
     server, channels, categories, dividers = NO_DIVIDERS, loading,
     activeChannelId, onSelectChannel, onOpenServerSettings, onOpenMemberOptions,
     token, userId, myPermissions = 0n,
@@ -446,17 +470,22 @@ const ServerChannelListBody: React.FC<Props> = ({
     const openAppChannelId = openStageId && (channels.find(c => c.channel_id === openStageId) as AppChannelRowData | undefined)?.miniapp_chat ? null : openStageId;
     const ctx = useContextMenu();
     const toast = useToast();
-    // The calls in this list: what a call row can do, and which channels have a live one (folders show the count and keep
-    // MY call on screen). Who is in a call, and who talks, is read by the rows alone: it never redraws the list.
-    const callsActions = useCallsActions();
-    const callSums = useCallSummaries();
     // ── The server menu (the server NAME) ────────────────────────────────
     // Every row first hands focus back to the name, so a page it opens (ClModal remembers its opener) returns focus there when it closes.
+    // Something stopped here that this person can allow again: "!" on the server name and on Server settings.
+    const blocked = useServerBlocked(server.server_id, token, !!onOpenServerSettings);
     const serverMenu = useContextMenu();
     const serverMenuBtnRef = useRef<HTMLButtonElement>(null);
     const isServerOwner = !!userId && server.owner_user_id === userId;
     // Rows for features that are off or empty are left out (owner 2026-12-06). null = not known yet: keep the row.
     const menuAvail = useServerMenuAvailability(server.server_id, token);
+    const boosts = useServerBoosts(server.server_id, token).data;
+    const [boostFor, setBoostFor] = useState<string | null>(null);
+    useEffect(() => {
+        const open = () => setBoostFor(server.server_id);
+        window.addEventListener(OPEN_SERVER_BOOST_EVENT, open);
+        return () => window.removeEventListener(OPEN_SERVER_BOOST_EVENT, open);
+    }, [server.server_id]);
     const openServerMenu = (el: HTMLElement) => {
         const run = (fn: () => void) => () => { serverMenuBtnRef.current?.focus(); fn(); };
         const sid = server.server_id;
@@ -471,8 +500,10 @@ const ServerChannelListBody: React.FC<Props> = ({
             onProfile: onOpenMemberOptions && run(() => onOpenMemberOptions('identity')),
             onStorage: onOpenMemberOptions && run(() => onOpenMemberOptions('storage')),
             onInvite: onOpenInvite && run(onOpenInvite),
+            onBoost: boosts?.enabled && token ? run(() => setBoostFor(sid)) : undefined,
             onModeration: onOpenModInbox && run(onOpenModInbox),
             onServerSettings: onOpenServerSettings && run(onOpenServerSettings),
+            settingsMark: blocked.length ? React.createElement(BlockedMark) : undefined,
             onLeave: onLeaveServer && run(onLeaveServer),
         }), server.name, SERVER_MENU_WIDTH);
     };
@@ -529,6 +560,7 @@ const ServerChannelListBody: React.FC<Props> = ({
     const backupRef = useRef({ channels: localChannels, categories: localCategories, dividers: localDividers });
     const dragStartOrderRef = useRef<LayoutOrder | null>(null);
     const dragStartCallsRef = useRef<CallsSide | undefined>(undefined);
+    const dragStartShownRef = useRef<string[] | undefined>(undefined);
 
     // Channels being created, shown the instant the dialog is submitted and
     // swapped for the server's row when it answers (or dropped, with a toast,
@@ -567,7 +599,8 @@ const ServerChannelListBody: React.FC<Props> = ({
 
     // ── The tree ─────────────────────────────────────────────────────────
     // Uses the local lists so DnD optimistic updates are reflected.
-    const tree = useMemo(() => {
+    // `whole` is the server's order with the calls in it (what a drag is planned on); `tree` is what this list draws.
+    const whole = useMemo(() => {
         const channelRows = [...localChannels, ...pendingChannels].filter(isListed);
         const cats = hideEmptyAppsCategories(localCategories, channelRows, localDividers, { canManage, appsUsable: appsUsable.enabled });
         const waiting = (x: PendingRow<ChannelInfo | DividerInfo>) => !!x.pendingAt;
@@ -576,20 +609,17 @@ const ServerChannelListBody: React.FC<Props> = ({
             channelRows.filter(waiting) as PendingRow<ChannelInfo>[], localDividers.filter(waiting) as PendingRow<DividerInfo>[],
         );
     }, [localChannels, localCategories, localDividers, pendingChannels, canManage, appsUsable.enabled]);
+    const tree = useMemo(() => splitLayout(whole).text, [whole]);
     const visibleDividers = useMemo(() => dividerVisibility(tree), [tree]);
-    const topLevelIds = useMemo(() => new Set(tree.categories.map(c => c.category.category_id)), [tree]);
+    const topLevelIds = useMemo(() => new Set(whole.categories.map(c => c.category.category_id)), [whole]);
     const pointerYRef = useRef<number | null>(null);
-    // A dragged category may land beside any uncategorized item of the top level. A dragged PERSON (out of one call, into
-    // another) only ever means a call: the channel rows around them are not targets (moveDrag.ts).
+    // A dragged category may land beside any uncategorized item of the top level.
     const collisionDetection = useMemo((): CollisionDetection => {
         const topLeaves = new Set(topLevelLeaves(tree).map(l => l.key));
         const rows = makeLayoutCollisionDetection(id => topLeaves.has(id));
         return (args) => {
             pointerYRef.current = args.pointerCoordinates?.y ?? null; // null with the keyboard
-            if (!parseParticipantDragId(String(args.active.id))) return rows(args);
-            const calls = { ...args, droppableContainers: args.droppableContainers.filter(c => String(c.id).startsWith(CALL_DROP_PREFIX) || String(c.id).startsWith(HUDDLE_DROP_PREFIX)) };
-            const under = pointerWithin(calls);
-            return under.length ? under : rectIntersection(calls); // no pointer with the keyboard
+            return rows(args);
         };
     }, [tree]);
     const categoryName = (id: string | null | undefined) =>
@@ -599,9 +629,9 @@ const ServerChannelListBody: React.FC<Props> = ({
     const endOf = (container: string | null): number => {
         // At the top: the items above the categories (a new uncategorized item
         // lands there, as on the server), never the category band.
-        const items: TreeItem[] = container === null ? topLevelLeaves(tree).filter(i => !isCategoryBandPosition(i.position))
-            : tree.categories.find(c => c.category.category_id === container)?.items
-                ?? tree.categories.flatMap(c => c.items).find((i): i is TreeSub => i.kind === 'subcategory' && i.id === container)?.items
+        const items: TreeItem[] = container === null ? topLevelLeaves(whole).filter(i => !isCategoryBandPosition(i.position))
+            : whole.categories.find(c => c.category.category_id === container)?.items
+                ?? whole.categories.flatMap(c => c.items).find((i): i is TreeSub => i.kind === 'subcategory' && i.id === container)?.items
                 ?? [];
         return (items.length ? Math.max(...items.map(i => i.position)) : 0) + 1000;
     };
@@ -749,7 +779,7 @@ const ServerChannelListBody: React.FC<Props> = ({
             if (axios.isAxiosError(e) && e.response?.status === 404) { onChannelsChanged?.(); return; }
             console.error('[ServerChannelList] delete channel:', e);
             onApplyChannels?.(list => (list.some(c => c.channel_id === ch.channel_id) ? list : [...list, ch]));
-            toast.push({ kind: 'error', message: isCall(ch) ? i18n.t('Couldn\'t delete {hName}. It\'s back in the list.', { hName: ch.name }) : i18n.t('Couldn\'t delete #{chName}. It\'s back in the list.', { chName: ch.name }) });
+            toast.push({ kind: 'error', message: i18n.t('Couldn\'t delete #{chName}. It\'s back in the list.', { chName: ch.name }) });
         }
     };
 
@@ -829,7 +859,7 @@ const ServerChannelListBody: React.FC<Props> = ({
         setAppDialog({ installId: r.installId, categoryId: ch.parent_category_id ?? null, tab: r.tab, ...(r.action ? { action: r.action } : {}) });
     }), [server.server_id, channels]);
     const [channelDialog, setChannelDialog] = useState<
-        | { mode: 'create'; defaultCategoryId: string | null; defaultKind: 'text' | 'huddle'; placement?: Placement }
+        | { mode: 'create'; defaultCategoryId: string | null; defaultKind: 'text'; placement?: Placement }
         | { mode: 'edit'; channel: ChannelInfo }
         | null
     >(null);
@@ -859,8 +889,6 @@ const ServerChannelListBody: React.FC<Props> = ({
         | null
     >(null);
     const [pendingConfirm, setPendingConfirm] = useState<ConfirmOptions | null>(null);
-    /** A call dropped into another category that would open or close it for somebody: drawn there, not sent yet. */
-    const [moveAsk, setMoveAsk] = useState<{ title: string; lines: string[]; commit: () => void } | null>(null);
     /** The two-choice category delete (CategoryDeleteDialog). */
     const [categoryDelete, setCategoryDelete] = useState<{
         cat: CategoryInfo; isSub: boolean; only: CategoryDeleteConfirm; contents: CategoryContents;
@@ -924,14 +952,12 @@ const ServerChannelListBody: React.FC<Props> = ({
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-        // The Calls panel's keyboard way to move a call, or a person to another call: Space picks up and drops, the arrows
-        // move, Escape cancels. Not Enter to pick up (dnd-kit's default): Enter uses the row.
+        // Space picks a row up and drops it, the arrows move it, Escape cancels. Not Enter to pick up (dnd-kit's default):
+        // Enter uses the row.
         useSensor(KeyboardSensor, KEYBOARD_DRAG),
     );
 
     function onDragStart({ active }: DragStartEvent) {
-        const person = parseParticipantDragId(String(active.id));
-        if (person) { callsActions?.personDragStart(person); return; }
         setActiveId(active.id as string);
         overAtRef.current = null;
         setOverId(null);
@@ -941,17 +967,16 @@ const ServerChannelListBody: React.FC<Props> = ({
             categories: localCategoriesRef.current,
             dividers: localDividersRef.current,
         };
-        dragStartOrderRef.current = layoutOrderFromTree(tree);
-        dragStartCallsRef.current = callsSideOf(tree);
+        dragStartOrderRef.current = layoutOrderFromTree(whole);
+        dragStartCallsRef.current = callsSideOf(whole);
+        dragStartShownRef.current = shownTopKeys(tree);
     }
 
     // Nothing moves between containers while the pointer travels: the drop is
     // decided once in onDragEnd from the drag-start layout (layoutDrop.ts).
     // Runs on every move (onDragMove), not only when the target changes: the preview otherwise kept saying "inside the
-    // category" after the pointer had moved above it, and a call with ten people in it is a tall row whose upper and lower
-    // half are different places. Does nothing until the row or the half changes.
+    // category" after the pointer had moved above it. Does nothing until the row or the half changes.
     function onDragOver({ active, over }: Pick<DragOverEvent, 'active' | 'over'>) {
-        if (parseParticipantDragId(String(active.id))) return; // the call rows mark their own drop zones
         const place = dropPlace(active, over, pointerYRef.current);
         const at = `${over?.id ?? ''}|${place}`;
         if (overAtRef.current === at) return;
@@ -959,7 +984,7 @@ const ServerChannelListBody: React.FC<Props> = ({
         setOverId(over ? (over.id as string) : null);
         setOverPlace(place);
         const startOrder = dragStartOrderRef.current;
-        const verdict = over && startOrder ? decideLayoutDrop(startOrder, active.id as string, over.id as string, place, topLevelIds, dragStartCallsRef.current) : null;
+        const verdict = over && startOrder ? decideLayoutDrop(startOrder, active.id as string, over.id as string, place, topLevelIds, dragStartCallsRef.current, dragStartShownRef.current) : null;
         setOverRefused(verdict?.kind === 'refused');
         setDropLabel(verdict?.kind === 'move' && startOrder ? dropLabelFor(startOrder, active.id as string, verdict.plan) : null);
     }
@@ -988,8 +1013,6 @@ const ServerChannelListBody: React.FC<Props> = ({
     }
 
     function onDragEnd({ active, over }: DragEndEvent) {
-        const person = parseParticipantDragId(String(active.id));
-        if (person) { callsActions?.personDragEnd(person, over ? String(over.id) : null); return; }
         setActiveId(null);
         setOverId(null);
         setOverRefused(false);
@@ -1008,7 +1031,7 @@ const ServerChannelListBody: React.FC<Props> = ({
         // drag began (layoutDrop.ts): released over itself = no change. A
         // top-level category shares the top level with uncategorized items.
         if (!startOrder || !(parseItemKey(dragId) || dragId.startsWith('cat:'))) return;
-        const verdict = decideLayoutDrop(startOrder, dragId, dropId, dropPlace(active, over, pointerYRef.current), topLevelIds, dragStartCallsRef.current);
+        const verdict = decideLayoutDrop(startOrder, dragId, dropId, dropPlace(active, over, pointerYRef.current), topLevelIds, dragStartCallsRef.current, dragStartShownRef.current);
         if (verdict.kind === 'refused') {
             // Nothing moved (no relocation during the drag); say why instead
             // of a silent snap-back. The server refuses the same drop anyway.
@@ -1036,21 +1059,9 @@ const ServerChannelListBody: React.FC<Props> = ({
             return;
         }
 
-        const commit = () => commitPlan(plan, () => {
+        commitPlan(plan, () => {
             restoreBackup();
             toast.push({ kind: 'error', message: i18n.t('Couldn\'t move that. It\'s back where it was.') });
-        });
-        // A call that changes category follows the new place's permissions, as a text channel does. Say so before it
-        // happens when that opens or closes it for somebody (owner, 2026-12-24).
-        const moved = parseItemKey(dragId);
-        const call = moved?.kind === 'channel' ? localChannelsRef.current.find(c => c.channel_id === moved.id && isCall(c)) : undefined;
-        const dest = destinationOf(plan, dragId);
-        const to = dest === TOP ? null : dest;
-        if (!call || !token || to === (call.parent_category_id ?? null)) { commit(); return; }
-        showPlan(plan);
-        void callMoveQuestion({ serverId: server.server_id, token, ch: call, to, categories: cats }).then(q => {
-            if (q) setMoveAsk({ ...q, commit });
-            else commit();
         });
     }
 
@@ -1080,13 +1091,13 @@ const ServerChannelListBody: React.FC<Props> = ({
     // renderChannelRow draws from the same function). A channel inside a
     // collapsed category or sub-category has no row, so its header stands in.
     const unreadModel = useMemo(() => buildUnreadModel({
-        uncategorized: textIn(topLevelLeaves(tree).flatMap(i => (i.kind === 'channel' ? [i.channel] : []))),
+        uncategorized: topLevelLeaves(tree).flatMap(i => (i.kind === 'channel' ? [i.channel] : [])),
         categories: tree.categories.map(c => ({
             category_id: c.category.category_id,
-            channels: textIn(c.items.flatMap(i => (i.kind === 'channel' ? [i.channel] : []))),
+            channels: c.items.flatMap(i => (i.kind === 'channel' ? [i.channel] : [])),
             subcategories: c.items.filter((i): i is TreeSub => i.kind === 'subcategory').map(s => ({
                 category_id: s.id,
-                channels: textIn(channelsIn(s.items)),
+                channels: channelsIn(s.items),
             })),
         })),
         collapsed: collapsedCats,
@@ -1107,7 +1118,7 @@ const ServerChannelListBody: React.FC<Props> = ({
         let kind: UnreadKind | null = null;
         let unread = 0;
         let mentions = 0;
-        for (const ch of textIn(inside)) {
+        for (const ch of inside) {
             const k = channelBadgeKind({
                 unread: unreadCounts?.[ch.channel_id] ?? 0,
                 mentions: mentionCounts?.[ch.channel_id] ?? 0,
@@ -1177,10 +1188,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                 onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: container, defaultKind: 'text', placement }),
             },
             {
-                icon: <Volume2 />, label: i18n.t('Create Call Below'),
-                onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: container, defaultKind: 'huddle', placement }),
-            },
-            {
                 icon: <Minus />, label: i18n.t('Add Divider Below'),
                 onSelect: () => setDividerDialog({ mode: 'create', container, placement }),
             },
@@ -1217,15 +1224,24 @@ const ServerChannelListBody: React.FC<Props> = ({
                     icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
                     onSelect: () => writeToClipboard(ch.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                 },
+                // Always here, so an app can be removed even when it is turned off or can no longer be opened.
+                ...(installId && token && (canManageApplications(myPermissions) || (!!userId && userId === server.owner_user_id)) ? [
+                    { divider: true as const },
+                    {
+                        icon: <Trash2 />, label: i18n.t('Remove app'), danger: true,
+                        onSelect: () => setPendingConfirm({
+                            title: i18n.t('Remove “{name}”?', { name: ch.name }),
+                            message: i18n.t('Its channel and everything it saved are deleted.'),
+                            confirmLabel: i18n.t('Remove app'),
+                            onConfirm: () => { void removeApp(installId, ch.name); },
+                        }),
+                    },
+                ] : []),
             ];
         }
-        const call = isCall(ch);
-        const callItems = call ? callsActions?.channelMenuItems(ch) ?? [] : [];
         const hasUnread = ((unreadCounts?.[ch.channel_id] ?? 0) + (mentionCounts?.[ch.channel_id] ?? 0)) > 0;
         return [
-            ...callItems,
-            ...(callItems.length ? [{ divider: true as const }] : []),
-            ...(onMarkChannelRead && !call ? [{
+            ...(onMarkChannelRead ? [{
                 icon: <CheckCheck />, label: i18n.t('Mark as Read'),
                 disabled: !hasUnread,
                 onSelect: () => onMarkChannelRead(ch.channel_id),
@@ -1240,13 +1256,13 @@ const ServerChannelListBody: React.FC<Props> = ({
                 { divider: true as const },
                 ...(isPending(ch) ? [] : buildCreateBelowItems(ch.parent_category_id ?? null, `ch:${ch.channel_id}`)),
                 {
-                    icon: <Pencil />, label: call ? i18n.t('Edit Calls channel') : i18n.t('Edit Channel'),
+                    icon: <Pencil />, label: i18n.t('Edit Channel'),
                     onSelect: () => setChannelDialog({ mode: 'edit', channel: ch }),
                 },
                 ...(onDeleteChannelApi ? [{
-                    icon: <Trash2 />, label: call ? i18n.t('Delete Calls channel') : i18n.t('Delete Channel'), danger: true,
+                    icon: <Trash2 />, label: i18n.t('Delete Channel'), danger: true,
                     onSelect: () => setPendingConfirm({
-                        title: call ? i18n.t('Delete "{hName}"?', { hName: ch.name }) : i18n.t('Delete "#{chName}"?', { chName: ch.name }),
+                        title: i18n.t('Delete "#{chName}"?', { chName: ch.name }),
                         message: i18n.t('This channel will be permanently removed.'),
                         confirmLabel: i18n.t('Delete'),
                         onConfirm: () => { void deleteChannelOptimistic(ch); },
@@ -1254,6 +1270,17 @@ const ServerChannelListBody: React.FC<Props> = ({
                 }] : []),
             ] : []),
         ];
+    };
+
+    const removeApp = async (installId: string, name: string) => {
+        if (!token) return;
+        try {
+            await miniappsApi.uninstall(token, installId);
+            miniappsStore.close(installId);
+            onChannelsChanged?.();
+        } catch (e) {
+            toast.push({ kind: 'error', message: errMsg(e) ?? i18n.t('Couldn\'t remove ‘{name}’.', { name }) });
+        }
     };
 
     const deleteCategoryNow = (cat: CategoryInfo) => {
@@ -1346,7 +1373,7 @@ const ServerChannelListBody: React.FC<Props> = ({
      */
     const buildCategoryMenu = (cat: CategoryInfo): ContextMenuItem[] => {
         const isSub = !!cat.parent_category_id && !topLevelIds.has(cat.category_id);
-        const inside = textIn(channelsUnder(cat.category_id));
+        const inside = channelsUnder(cat.category_id);
         const hasUnread = inside.some(ch => ((unreadCounts?.[ch.channel_id] ?? 0) + (mentionCounts?.[ch.channel_id] ?? 0)) > 0);
         const noun = isSub ? i18n.t('Sub-category') : i18n.t('Category');
         return [
@@ -1361,10 +1388,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                 {
                     icon: <Plus />, label: i18n.t('Create Channel Here'),
                     onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: cat.category_id, defaultKind: 'text' }),
-                },
-                {
-                    icon: <Volume2 />, label: i18n.t('Create Call Here'),
-                    onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: cat.category_id, defaultKind: 'huddle' }),
                 },
                 ...(!isSub ? [{
                     icon: <CornerDownRight />, label: i18n.t('Create Sub-category Here'),
@@ -1398,7 +1421,7 @@ const ServerChannelListBody: React.FC<Props> = ({
 
     /**
      * The header "+" menu (managers). A top-level category can hold channels,
-     * calls, dividers and sub-categories; a sub-category all but the last
+     * dividers and sub-categories; a sub-category all but the last
      * (one nesting level). Each option preselects this category as the parent.
      * Sub-categories are offered ONLY from here and the category's own menu,
      * never from blank space.
@@ -1409,10 +1432,6 @@ const ServerChannelListBody: React.FC<Props> = ({
             {
                 icon: <Plus />, label: i18n.t('Create Channel'),
                 onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: cat.category_id, defaultKind: 'text' }),
-            },
-            {
-                icon: <Volume2 />, label: i18n.t('Create Call'),
-                onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: cat.category_id, defaultKind: 'huddle' }),
             },
             {
                 icon: <Minus />, label: i18n.t('Add Divider'),
@@ -1483,6 +1502,12 @@ const ServerChannelListBody: React.FC<Props> = ({
         </>
     );
 
+    const openChannel = (ch: ChannelInfo) => {
+        onSelectChannel(ch);
+        rememberChannel(server.server_id, ch.channel_id);
+        if (stageHere) miniappsStore.showCompanion(server.server_id);
+    };
+
     const renderChannelRow = (ch: ChannelInfo) => {
         const isMuted = mutedSet.has(ch.channel_id);
         const channelMode = channelNotifPrefs?.[ch.channel_id];
@@ -1527,8 +1552,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                 >
                     {ch.icon_name ? (
                         <ChannelIconRenderer name={ch.icon_name} size={16} className="shrink-0 text-cl-faint" />
-                    ) : isCall(ch) ? (
-                        <Volume2 size={16} className="shrink-0 text-cl-faint" />
                     ) : (
                         <Hash size={16} className="shrink-0 text-cl-faint" />
                     )}
@@ -1541,7 +1564,16 @@ const ServerChannelListBody: React.FC<Props> = ({
                 key={ch.channel_id}
                 /* Target for a clicked #channel link (utils/channelRefs.revealChannelRow). */
                 data-channel-id={ch.channel_id}
-                onClick={() => { onSelectChannel(ch); rememberChannel(server.server_id, ch.channel_id); if (stageHere) miniappsStore.showCompanion(server.server_id); }}
+                role="button"
+                tabIndex={0}
+                aria-current={shownChannelId === ch.channel_id ? 'page' : undefined}
+                aria-describedby={canManage ? DRAG_HELP_ID : undefined}
+                onClick={() => openChannel(ch)}
+                onKeyDown={(e) => {
+                    // Not a key that belongs to a drag (SortableLeaf) or to something inside the row (a name being typed).
+                    if (e.defaultPrevented || e.repeat || activeId || e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openChannel(ch); }
+                }}
                 // With an app open, a click puts this chat beside it (owner 2026-12-12, miniapps/stage.ts). The app
                 // closes only with a click on its own row or its X (owner 2026-12-13).
                 // Rest the pointer on a restricted channel and its member-sidebar
@@ -1549,7 +1581,7 @@ const ServerChannelListBody: React.FC<Props> = ({
                 onMouseEnter={() => hoverPrefetchChannelViewers(ch, token)}
                 onMouseLeave={cancelHoverPrefetch}
                 onContextMenu={(e) => ctx.open(e, buildChannelMenu(ch), `${ch.icon_emoji ?? '#'} ${ch.name}`)}
-                className={channelRowCls(ch.channel_id)}
+                className={`${channelRowCls(ch.channel_id)} outline-none focus-visible:ring-1 focus-visible:ring-cl-lume/60`}
                 title={ch.topic ?? ch.name}
                 data-unread-anchor={badge ? channelKey(ch.channel_id) : undefined}
             >
@@ -1606,49 +1638,16 @@ const ServerChannelListBody: React.FC<Props> = ({
         );
     };
 
-    /** A call with the people in it. `handle` = the list's drag handle (its line only: the names under it are people). */
-    const renderCallRow = (ch: ChannelInfo, handle?: { ref: (el: HTMLElement | null) => void; props: React.HTMLAttributes<HTMLElement> }) => (
-        <CallChannelRow
-            key={ch.channel_id}
-            ch={ch}
-            className={channelRowCls(ch.channel_id, false)}
-            muted={mutedSet.has(ch.channel_id)}
-            onMenu={(at) => ctx.open(at, buildChannelMenu(ch), ch.name)}
-            handleRef={handle?.ref}
-            handleProps={handle?.props}
-        />
-    );
-
-    /** What a folded category keeps showing of its calls: how many run, and MY call's row. */
-    const foldedCallsOf = (items: TreeItem[]) => {
-        const inside = channelsIn(items).filter(isCall);
-        const { live, mine } = foldedCalls(inside.map(c => c.channel_id), callSums);
-        return { live, mine: inside.filter(c => mine.includes(c.channel_id)) };
-    };
-
     const renderLeaf = (leaf: TreeLeaf, containerKeys: string[]) => {
         if (leaf.kind === 'divider' && !visibleDividers.shown.has(leaf.id)) return null;
         const pending = leaf.id.startsWith('pending:');
-        if (leaf.kind === 'channel' && isCall(leaf.channel) && !pending) {
-            return (
-                <SortableSection
-                    key={leaf.key}
-                    id={leaf.key}
-                    disabled={!canManage}
-                    isDragging={activeId === leaf.key}
-                    dropLine={getDropLine(leaf.key, containerKeys)}
-                    dropRefused={overRefused && overId === leaf.key}
-                    dropLabel={dropLabel}
-                >
-                    {(ref, props) => renderCallRow(leaf.channel, canManage ? { ref, props } : undefined)}
-                </SortableSection>
-            );
-        }
         return (
             <SortableLeaf
                 key={leaf.key}
                 id={leaf.key}
                 disabled={!canManage || pending}
+                rowIsButton={leaf.kind === 'channel'}
+                dragActive={!!activeId}
                 isDragging={activeId === leaf.key}
                 dropLine={getDropLine(leaf.key, containerKeys)}
                 dropRefused={overRefused && overId === leaf.key}
@@ -1663,7 +1662,6 @@ const ServerChannelListBody: React.FC<Props> = ({
         const collapsed = !!collapsedCats[sub.id];
         const cat = sub.category;
         const rolled = collapsed ? subUnread(sub) : null;
-        const calls = collapsed ? foldedCallsOf(sub.items) : null;
         const dropInto = !!activeId && overId === sub.key && !activeId.startsWith('sub:');
         const keys = sub.items.map(i => i.key);
         const menuTitle = cat.name;
@@ -1738,7 +1736,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                                 />
                             )}
                             <span className="flex-1" />
-                            {calls && <FoldedCallsMark live={calls.live} />}
                             {rolled && rolled.count > 0 && (
                                 <span
                                     aria-hidden="true"
@@ -1770,7 +1767,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                                 {sub.items.map(leaf => renderLeaf(leaf, keys))}
                             </SortableContext>
                         )}
-                        {calls?.mine.map(ch => renderCallRow(ch))}
                     </div>
                 )}
             </SortableSection>
@@ -1832,7 +1828,7 @@ const ServerChannelListBody: React.FC<Props> = ({
     const titleRowContent = (
         <>
             {/* The server menu (UX round 2026-12-02): the NAME opens everything about this server that is yours. */}
-            <h2 className="flex-1 min-w-0 m-0 leading-tight">
+            <h2 className="srv-menu-head m-0 leading-tight">
                 <button
                     ref={serverMenuBtnRef}
                     type="button"
@@ -1846,10 +1842,12 @@ const ServerChannelListBody: React.FC<Props> = ({
                     style={{ fontFamily: 'var(--cl-font-display)', textShadow: 'var(--cl-title-halo, 0 1px 10px rgb(var(--cl-shade-rgb) / 0.7))' }}
                 >
                     <span className="srv-menu-name">{server.name}</span>
+                    {blocked.length > 0 && <BlockedMark label={i18n.t('Something is stopped here and needs you')} />}
                     <ChevronDown size={16} aria-hidden="true" className="srv-menu-chev" data-open={serverMenu.isOpen || undefined} />
                 </button>
             </h2>
-            <div className="flex items-center gap-0.5 shrink-0">
+            {boosts?.enabled && <BoostBadge count={boosts.boost_count} onClick={() => setBoostFor(server.server_id)} />}
+            <div className="flex items-center gap-0.5 shrink-0 ml-auto">
                 {onOpenModInbox && (
                     <button
                         type="button"
@@ -1912,7 +1910,9 @@ const ServerChannelListBody: React.FC<Props> = ({
                     </div>
                 </div>
             )}
+            {boosts?.enabled && boosts.boost_count > 0 && <div className="shrink-0"><BoostBar count={boosts.boost_count} onClick={() => setBoostFor(server.server_id)} /></div>}
 
+            {canManage && <span id={DRAG_HELP_ID} hidden>{i18n.t('To move this channel, press Shift and Space, use the arrow keys, then Space to drop it or Escape to cancel.')}</span>}
             <DndContext
                 sensors={sensors}
                 // dnd-kit's own recommendation for sortable lists. The default
@@ -1934,7 +1934,7 @@ const ServerChannelListBody: React.FC<Props> = ({
                 onDragOver={onDragOver}
                 onDragMove={onDragOver}
                 onDragEnd={onDragEnd}
-                onDragCancel={({ active }) => { const person = parseParticipantDragId(String(active.id)); if (person) { callsActions?.personDragEnd(person, null); return; } setActiveId(null); setOverId(null); setOverRefused(false); setDropLabel(null); dragStartOrderRef.current = null; restoreBackup(); }}
+                onDragCancel={() => { setActiveId(null); setOverId(null); setOverRefused(false); setDropLabel(null); dragStartOrderRef.current = null; restoreBackup(); }}
             >
                 {/* The pills overlay the scroller's edges, so they live in a
                     positioned wrapper OUTSIDE it: they never scroll with the list
@@ -1943,9 +1943,7 @@ const ServerChannelListBody: React.FC<Props> = ({
                 <div
                     ref={setListEl}
                     tabIndex={-1}
-                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 custom-scrollbar cl-behind-calldock outline-none"
-                    // In a call the controls lie over the list's end as frosted glass (index.css "Call strip").
-                    style={{ paddingBottom: 'calc(16px + var(--cl-calldock-h, 0px))' }}
+                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 pb-4 custom-scrollbar outline-none"
                     onContextMenu={(e) => {
                         if (!canManage) return;
                         // Blank space BELOW the list: a new channel / divider goes there,
@@ -1953,12 +1951,11 @@ const ServerChannelListBody: React.FC<Props> = ({
                         // (the gaps between rows) keeps the old spot, above the categories.
                         const below = e.target === e.currentTarget && tree.categories.length > 0
                             && e.clientY > lastRowBottom(e.currentTarget);
-                        const placement: Placement | undefined = below ? { container: null, after: null } : undefined;
+                        // Below the last row on screen: the calls, which this list does not draw, may come after it.
+                        const placement: Placement | undefined = below ? { container: null, after: shownTopKeys(tree).pop() ?? null } : undefined;
                         createMenu.open(e, [
                             { icon: <Hash />,   label: i18n.t('Create Channel'),
                               onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: null, defaultKind: 'text', placement }) },
-                            { icon: <Volume2 />, label: i18n.t('Create Call'),
-                              onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: null, defaultKind: 'huddle', placement }) },
                             { icon: <Folder />, label: i18n.t('Create Category'),
                               onSelect: () => setCategoryDialog({ mode: 'create' }) },
                             { icon: <Minus />, label: i18n.t('Add Divider'),
@@ -1966,9 +1963,10 @@ const ServerChannelListBody: React.FC<Props> = ({
                         ]);
                     }}
                 >
-                    {/* One box around everything: its height is what the unread arrow watches (useOffscreenUnread), and a call
-                        opening or people coming and going moves the rows below it. */}
+                    {/* One box around everything: its height is what the unread arrow watches (useOffscreenUnread), and
+                        "Happening now" growing moves the rows below it. */}
                     <div>
+                    <ListSlot at="top" />
                     {isEmpty ? (
                         <MascotEmpty
                             title={i18n.t('No channels yet')}
@@ -2004,7 +2002,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                                     const collapsed = !!collapsedCats[cat.category_id];
                                     const catKey  = `cat:${cat.category_id}`;
                                     const itemKeys = items.map(i => i.key);
-                                    const calls = collapsed ? foldedCallsOf(items) : null;
                                     // A channel / divider in the header's top strip lands
                                     // ABOVE the category (drop line); lower down, inside it.
                                     const dropInto = !!activeId && !activeId.startsWith('cat:') && overId === catKey && overPlace !== 'before';
@@ -2058,7 +2055,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                                                             rolled={collapsed ? rolledUnread(channelsIn(items)) : null}
                                                             muted={mute.isMuted(cat.category_id)}
                                                         />
-                                                        {calls && <FoldedCallsMark live={calls.live} />}
                                                         {canManage && (
                                                             <HoverActions
                                                                 // Out of the layout until hover / focus (categoryHeadingStyle.ts).
@@ -2083,7 +2079,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                                                             </SortableContext>
                                                         </div>
                                                     )}
-                                                    {calls?.mine.map(ch => renderCallRow(ch))}
                                                 </div>
                                             )}
                                         </SortableSection>
@@ -2103,6 +2098,7 @@ const ServerChannelListBody: React.FC<Props> = ({
                             </SortableContext>
                         </>
                     )}
+                    <ListSlot at="bottom" />
                     </div>
                 </div>
                 {offscreen.above && (
@@ -2113,7 +2109,7 @@ const ServerChannelListBody: React.FC<Props> = ({
                     </div>
                 )}
                 {offscreen.below && (
-                    <div className="absolute inset-x-0 z-40 flex justify-center pointer-events-none" style={{ bottom: 'calc(8px + var(--cl-calldock-h, 0px))' }}>
+                    <div className="absolute inset-x-0 z-40 flex justify-center pointer-events-none" style={{ bottom: 8 }}>
                         <span className="pointer-events-auto flex">
                             <OffscreenUnreadPill direction="below" summary={offscreen.below} onJump={offscreen.jump} />
                         </span>
@@ -2123,20 +2119,11 @@ const ServerChannelListBody: React.FC<Props> = ({
 
                 {/* Drag overlay — ghost of the item being dragged */}
                 <DragOverlay dropAnimation={null}>
-                    <MovingPersonChip />
-                    {activeChannel && (isCall(activeChannel) ? (
-                        // The line alone: who is in the call stays in the list.
-                        <div className="opacity-80 pointer-events-none shadow-2xl bg-cl-deep rounded-[9px]">
-                            <div className={channelRowCls(activeChannel.channel_id, false)}>
-                                {activeChannel.icon_name ? <ChannelIconRenderer name={activeChannel.icon_name} size={16} className="shrink-0 text-cl-faint" /> : <Volume2 size={16} className="shrink-0 text-cl-faint" />}
-                                <span className="truncate flex-1">{activeChannel.name}</span>
-                            </div>
-                        </div>
-                    ) : (
+                    {activeChannel && (
                         <div className="opacity-80 pointer-events-none shadow-2xl">
                             {renderChannelRow(activeChannel)}
                         </div>
-                    ))}
+                    )}
                     {activeDivider && (
                         <div className="opacity-80 pointer-events-none shadow-2xl bg-cl-deep rounded-md">
                             <ChannelDividerVisual divider={activeDivider} />
@@ -2271,18 +2258,6 @@ const ServerChannelListBody: React.FC<Props> = ({
                 />
             )}
 
-            {moveAsk && (
-                <ConfirmDialog
-                    title={moveAsk.title}
-                    message={moveAsk.lines.map(l => <div key={l}>{l}</div>)}
-                    confirmLabel={i18n.t('Move it')}
-                    tone="default"
-                    icon={<Volume2 size={18} strokeWidth={2.2} />}
-                    onConfirm={() => { moveAsk.commit(); setMoveAsk(null); }}
-                    onCancel={() => { restoreBackup(); setMoveAsk(null); }}
-                />
-            )}
-
             {pendingConfirm && (
                 <ConfirmDialog
                     {...pendingConfirm}
@@ -2294,6 +2269,11 @@ const ServerChannelListBody: React.FC<Props> = ({
             {ctx.menu}
             {createMenu.menu}
             {serverMenu.menu}
+            {boostFor === server.server_id && token && (
+                <React.Suspense fallback={null}>
+                    <ServerBoostDialog serverId={server.server_id} serverName={server.name} token={token} onClose={() => setBoostFor(null)} />
+                </React.Suspense>
+            )}
         </div>
     );
 };
@@ -2303,11 +2283,11 @@ const MemoBody = React.memo(ServerChannelListBody);
 type FnProp = (...args: unknown[]) => unknown;
 /**
  * The list, drawn again only when its own data changes. The Dashboard around it draws on every message, presence change
- * and join, and hands over new inline functions each time; with 200 channels and 50 live calls each of those redraws cost
- * a dropped frame or more. So every function prop gets ONE identity here and always runs the latest version. An absent
+ * and join, and hands over new inline functions each time; with 200 channels each of those redraws cost a dropped frame
+ * or more. So every function prop gets ONE identity here and always runs the latest version. An absent
  * function stays absent (the menus leave its row out).
  */
-export const ServerChannelList: React.FC<Props> = (props) => {
+export const ServerChannelList: React.FC<Props> = ({ topSlot, bottomSlot, ...props }) => {
     const latest = useRef(props);
     useLayoutEffect(() => { latest.current = props; });
     const [stable] = useState(() => new Map<string, FnProp>());
@@ -2317,7 +2297,7 @@ export const ServerChannelList: React.FC<Props> = (props) => {
         if (!fn) stable.set(key, fn = (...args) => (latest.current as unknown as Record<string, FnProp | undefined>)[key]?.(...args));
         return [key, fn];
     })) as unknown as Props;
-    return <MemoBody {...own} />;
+    return <ListSlots.Provider value={{ top: topSlot, bottom: bottomSlot }}><MemoBody {...own} /></ListSlots.Provider>;
 };
 
 export default ServerChannelList;

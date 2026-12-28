@@ -1,0 +1,23 @@
+/* The box that confirms a plan change (PlanPlusCard in the apps, PlanPlus on the website):
+   what you pay, the renewal terms, the box to tick, the buttons, each set off by a divider. */
+.plan-confirm { margin-top: 14px; border: 1px solid var(--cl-border); border-radius: 14px; background: var(--cl-surface); color: var(--cl-text); overflow: hidden; text-align: left; }
+.plan-confirm > * { padding: 14px 16px; }
+.plan-confirm > * + * { border-top: 1px solid var(--cl-border); }
+.plan-confirm p { margin: 0; }
+.plan-confirm p + p { margin-top: 8px; }
+.plan-confirm-sum { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.plan-confirm-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.plan-confirm-row dt { font-size: 13px; font-weight: 700; color: var(--cl-muted); }
+.plan-confirm-row dd { margin: 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.plan-confirm-note { font-size: 13px; line-height: 1.5; color: var(--cl-muted); }
+/* The consent block brings its own two paragraphs and the tick; it divides them itself. */
+.plan-confirm > .plan-confirm-consent { padding: 0; }
+.plan-confirm .ckt-consent { margin: 0; }
+.plan-confirm-terms, .plan-confirm .ckt-consent > p { padding: 0 16px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 68ch; }
+.plan-confirm-terms:first-of-type, .plan-confirm .ckt-consent > p:first-of-type { padding-top: 14px; }
+.plan-confirm-terms:last-of-type, .plan-confirm .ckt-consent > p:last-of-type { margin-bottom: 14px; }
+.plan-confirm-tick, .plan-confirm .ckt-consent-check {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin: 0;
+  border-top: 1px solid var(--cl-border); font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--cl-text); cursor: pointer;
+}
+.plan-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

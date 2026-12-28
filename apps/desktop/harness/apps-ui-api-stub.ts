@@ -17,7 +17,8 @@ export const appsApi = {
     releaseServerApp: async () => ({}),
     devices: async () => ({ root_pub_b64: 'ROOT', devices: [{ device_id: '00000000-0000-4000-8000-000000000099', identity_pub_b64: 'i', prekey_pub_b64: 'p', prekey_sig_b64: 's', cert_b64: 'c', cert_created_at: 1 }] }),
     invoke: async () => ({ id: id() }),
-    autocomplete: async () => ({ id: id() }),
+    // ?ac=1 (apps-ui-main): the bot answers, so the command form's suggestion list can be shot.
+    autocomplete: async () => { const r = { id: id() }; (window as unknown as { __acReply?: (i: string) => void }).__acReply?.(r.id); return r; },
     pending: async () => ({ items: [] }),
     ack: async () => ({}),
     epoch: async () => ({ epoch: 3, fingerprint_b64: 'FP', inbox_pub_b64: 'PUB' }),

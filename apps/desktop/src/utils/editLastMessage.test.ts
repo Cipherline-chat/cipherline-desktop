@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     isOwnMessage,
     isEditableOwnMessage,
-    findLastEditableOwnMessage,
+    findLastEditableOwnMessage, findLastOwnMessage,
     shouldOpenEditorOnArrowUp,
     type ArrowUpContext,
     type EditableMessageLike,
@@ -213,5 +213,20 @@ describe('shouldOpenEditorOnArrowUp', () => {
         expect(shouldOpenEditorOnArrowUp(at({
             hasEditableCandidate: !!findLastEditableOwnMessage(chList, ctx),
         }))).toBe(true);
+    });
+});
+
+describe('findLastOwnMessage', () => {
+    const ctx = { myUserId: 'me', myDeviceIds: new Set<string>() };
+    it('takes my newest message even when it cannot be edited (a file)', () => {
+        const list = [
+            { id: '1', sender_user_id: 'me', content: { type: 'text' } },
+            { id: '2', sender_user_id: 'me', content: { type: 'file' } },
+            { id: '3', sender_user_id: 'other', content: { type: 'text' } },
+        ];
+        expect(findLastOwnMessage(list, ctx)?.id).toBe('2');
+    });
+    it('is null with none of mine', () => {
+        expect(findLastOwnMessage([], ctx)).toBeNull();
     });
 });

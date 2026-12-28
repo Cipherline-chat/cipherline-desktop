@@ -156,7 +156,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
                 refresh().catch(() => { /* statusError is recorded by the context */ });
                 if (welcome && !celebrated.current) {
                     celebrated.current = true;
-                    celebratePro();
+                    celebratePro(res.gift.plan);
                 }
             };
             if (res.already) {
@@ -187,7 +187,10 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
     const otherName = view ? nameFor(view.other_user_id) : null;
     const copy = giftCardCopy(shownKind, view, { senderName: isMine ? null : senderName, otherName });
     const art: GiftBoxState = unwrapping ? 'unwrapping' : giftArtFor(kind);
-    const label = isMine ? i18n.t('Cipherline Pro gift you sent') : i18n.t('Cipherline Pro gift');
+    const ultra = view?.plan === 'plus';
+    const label = ultra
+        ? (isMine ? i18n.t('Cipherline Ultra gift you sent') : i18n.t('Cipherline Ultra gift'))
+        : (isMine ? i18n.t('Cipherline Pro gift you sent') : i18n.t('Cipherline Pro gift'));
 
     return (
         <div
@@ -196,14 +199,22 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
             aria-label={label}
             aria-busy={kind === 'loading' || undefined}
             data-kind={shownKind}
+            data-ultra={ultra || undefined}
             data-muted={copy.muted ? 'true' : 'false'}
             data-reveal={reveal ? 'true' : undefined}
             data-testid="gift-card"
         >
             <div className="gft-stage">
+                {ultra && !copy.muted && (
+                    <>
+                        <span className="gft-aurora" aria-hidden="true" />
+                        <span className="gft-ribbon-tag" aria-hidden="true">{i18n.t('ULTRA')}</span>
+                        {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`gft-spark gft-spark-${i}`} aria-hidden="true" />)}
+                    </>
+                )}
                 {kind === 'loading'
                     ? <ClSkeleton style={{ width: 84, height: 84, borderRadius: 20, marginBottom: 10 }} />
-                    : <GiftBox state={art} size={112} onUnwrapped={finishUnwrap} />}
+                    : <GiftBox state={art} size={ultra ? 132 : 112} ultra={ultra} onUnwrapped={finishUnwrap} />}
             </div>
             <div className="gft-body">
                 {kind === 'loading' ? (

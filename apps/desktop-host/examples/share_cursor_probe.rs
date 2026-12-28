@@ -45,7 +45,7 @@ fn main() {
             }
             p2.fetch_max(best, Ordering::SeqCst);
         }),
-        Box::new(|| eprintln!("capture closed")),
+        Box::new(|why| eprintln!("capture ended: {}", why.code())),
     )
     .expect("start_video");
     std::thread::sleep(std::time::Duration::from_secs(secs));

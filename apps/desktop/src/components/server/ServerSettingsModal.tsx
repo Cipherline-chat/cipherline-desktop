@@ -46,6 +46,7 @@ import {
     Smile, Sticker as StickerIcon, Upload, Pencil, HardDrive,
     ShieldAlert, ShieldCheck, Search, Inbox, Bot, HandHeart, CalendarClock, Compass, ArrowLeft,
     LayoutGrid, Zap, Webhook, ArrowRight,
+    Rocket,
 } from 'lucide-react';
 import type { ServerInfo } from '../../hooks/useServers';
 import { useAttachments } from '../../hooks/useAttachments';
@@ -55,6 +56,8 @@ import { AVATAR_OUTPUT, BANNER_OUTPUT, cssAspectRatio } from '../../utils/imageC
 import { insightsSections, serverSettingsTabVisibility, type ServerSettingsTab } from '../../utils/serverSettingsAccess';
 import { ServerAppsTab } from '../apps/ServerAppsTab';
 import { ServerAppsPage } from '../../miniapps/ui/ServerAppsPage';
+import { ServerBoostsPage } from './boosts/ServerBoostsPage';
+import { useServerBoosts } from '../../hooks/useServerBoosts';
 import { useAppsUsable } from '../apps/useApps';
 import { useMiniappsUsable } from '../../miniapps/usable';
 import { WebhooksPanel } from './webhooks/WebhooksPanel';
@@ -90,6 +93,8 @@ import type { ReadinessTarget } from '../discover/discoveryApi';
 import { requestOpenSettings } from '../../utils/openSettingsRequest';
 import { ServerTemplatesSection } from './templates/TemplatesBackupCard';
 import { ServerRulesTab, type RulesPage } from './ServerRulesTab';
+import { BlockedMark, BlockedNotes } from './BlockedNotes';
+import { useServerBlocked } from '../../utils/serverBlocked';
 import { openServerPage } from './menu/serverPages';
 import { useSlurPrompt } from '../../hooks/useSlurPrompt';
 import { AutomationsTab } from './community/AutomationsTab';
@@ -196,7 +201,7 @@ type Tab = ServerSettingsTab;
  *  they do on the vessel: steering it, managing who crews it, and the ship's
  *  papers. Grouping only; tab ids/labels/permission gating are unchanged. */
 const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
-    { get name() { return i18n.t('Server'); },                ids: ['overview', 'storage'] },
+    { get name() { return i18n.t('Server'); },                ids: ['overview', 'storage', 'boosts'] },
     { get name() { return i18n.t('People'); },                ids: ['members', 'roles', 'invites'] },
     { get name() { return i18n.t('Customize'); },             ids: ['emojis', 'stickers'] },
     // Moderation UX (SPEC 1.1): five moderation destinations, not nine. Bans are a Members filter chip (UX-1).
@@ -214,6 +219,7 @@ const OWN_HEADER_TABS: ReadonlySet<ServerSettingsTab> = new Set<ServerSettingsTa
 const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: string }[] = [
     { id: 'overview',  get label() { return i18n.t('Overview'); },   icon: <Server size={18} />,        get description() { return i18n.t('Server identity, icon & banner'); } },
     { id: 'storage',   get label() { return i18n.t('Storage'); },    icon: <HardDrive size={18} />,     get description() { return i18n.t('Saved storage, emojis & limits'); } },
+    { id: 'boosts',    get label() { return i18n.t('Boosts'); },     icon: <Rocket size={18} />,        get description() { return i18n.t('Boost level and what it gives'); } },
     { id: 'roles',     get label() { return i18n.t('Roles'); },      icon: <Shield size={18} />,        get description() { return i18n.t('Hierarchy, permissions & members'); } },
     { id: 'members',   get label() { return i18n.t('Members'); },    icon: <Users size={18} />,         get description() { return i18n.t('Browse, moderate, ban, assign roles'); } },
     { id: 'invites',   get label() { return i18n.t('Invites'); },    icon: <Link size={18} />,          get description() { return i18n.t('Every invite, active and past'); } },
@@ -1564,7 +1570,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
     const appsOn = useAppsUsable();
     // Apps: their own page, independent of the bot platform (the miniapps probe decides).
     const builtinAppsOn = useMiniappsUsable(token).enabled;
-    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }), ...(builtinAppsOn ? {} : { miniapps: false }), ...(appsOn ? {} : { apps: false, webhooks: false }) };
+    const boostsOn = useServerBoosts(server.server_id, token).data?.enabled === true;
+    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }), ...(builtinAppsOn ? {} : { miniapps: false }), ...(boostsOn ? {} : { boosts: false }), ...(appsOn ? {} : { apps: false, webhooks: false }) };
     // Insights & activity: which halves this viewer may use, and which one is showing (search and the Welcome note pick one).
     const insightsAccess = insightsSections(myPermissions, isOwner);
     const [insightsView, setInsightsView] = useState<InsightsView>('activity');
@@ -1599,6 +1606,12 @@ export const ServerSettingsModal: React.FC<Props> = ({
     useEffect(() => { if (activeTab !== 'safety') setSafetyTargetReq(undefined); }, [activeTab]);
     const attention = modInbox.byKind.joinRequests + modInbox.byKind.lockdown + modInbox.byKind.pausedAutomations + modInbox.byKind.runnerErrors + modInbox.byKind.lowSchedules + (slurPrompt.show ? 1 : 0);
     const navBadge = (id: Tab): number => (id === 'safety' ? attention : 0);
+    // Something stopped that this person can allow again: "!" on its page (it wins over the count), notes on top of it.
+    const blocked = useServerBlocked(server.server_id, token, true);
+    // A page this window does not have (bots off on this host) shows its note on the first page instead.
+    const blockedShown = blocked.map(b => (tabVisibility[b.tab] ? b : { ...b, tab: (visibleTabs[0]?.id ?? 'overview') as typeof b.tab }));
+    const navBlocked = (id: Tab): boolean => blockedShown.some(b => b.tab === id);
+    const firstBlockedTab = blockedShown[0]?.tab;
 
     // Find a setting. Results replace the grouped rail while there is a query; picking one navigates (through the unsaved-changes guard).
     const [query, setQuery] = useState('');
@@ -1727,6 +1740,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
         setBeadBox({ top: btn.offsetTop, height: btn.offsetHeight });
     }, [activeTab]);
     useLayoutEffect(measureBead, [measureBead, visibleTabs.length]);
+    // The "!" may be below the fold of the rail: bring it into sight.
+    useEffect(() => { if (firstBlockedTab) railBtnRefs.current[firstBlockedTab]?.scrollIntoView?.({ block: 'nearest' }); }, [firstBlockedTab]);
     useEffect(() => {
         const onResize = () => measureBead();
         window.addEventListener('resize', onResize);
@@ -1898,7 +1913,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                             <span className="text-cl-faint shrink-0">{t.icon}</span>
                                                         )}
                                                         <span className="truncate flex-1">{t.label}</span>
-                                                        {navBadge(t.id) > 0 && <span className="ms-navbadge" aria-label={i18n.t('{id} need attention', { id: navBadge(t.id) })} data-testid={`navbadge-${t.id}`}>{navBadge(t.id)}</span>}
+                                                        {navBlocked(t.id) ? <BlockedMark label={i18n.t('Something here is stopped')} /> : navBadge(t.id) > 0 && <span className="ms-navbadge" aria-label={i18n.t('{id} need attention', { id: navBadge(t.id) })} data-testid={`navbadge-${t.id}`}>{navBadge(t.id)}</span>}
                                                     </button>
                                                 );
                                             })}
@@ -1956,6 +1971,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                             slot (it manages its own internal scroll and needs a
                             real height to lay out against); every other tab keeps
                             the shared padded/scrolling wrapper below. */}
+                        <BlockedNotes serverId={server.server_id} token={token} tab={activeTab} items={blockedShown} />
                         <div className="flex-1 min-h-0 flex flex-col" style={{ position: 'relative', zIndex: 1 }}>
                             <AnimatePresence mode="wait">
                                 {activeTab === 'audit' ? (
@@ -2026,6 +2042,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                     </div>
                                                 </div>
                                             )}
+                                            {activeTab === 'boosts' && token && <ServerBoostsPage serverId={server.server_id} serverName={server.name} token={token} />}
                                             {activeTab === 'miniapps'  && <ServerAppsPage serverId={server.server_id} serverName={server.name} token={token} ownerUserId={server.owner_user_id} currentUserId={userId ?? null} myPermissions={myPermissions} />}
                                             {activeTab === 'apps'      && <ServerAppsTab serverId={server.server_id} token={token} />}
                                             {activeTab === 'webhooks'  && <WebhooksPanel serverId={server.server_id} token={token} canSwitchPlain={canManageServer} />}

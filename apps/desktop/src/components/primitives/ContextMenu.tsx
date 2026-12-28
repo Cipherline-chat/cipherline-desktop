@@ -620,7 +620,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose
             const next = calcMenuPos(anchor, realH, width);
             return prev.top === next.top && prev.left === next.left ? prev : next;
         });
-    }, [anchor, width]);
+        // `items`: rows that arrive while the menu is open must not push it out of the window.
+    }, [anchor, width, items]);
 
     // Auto-focus first non-disabled item on open.
     React.useEffect(() => {

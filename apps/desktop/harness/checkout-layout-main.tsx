@@ -5,8 +5,9 @@ import '../src/index.css';
 import '../src/styles/cl-kit.css';
 import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
-import { loadWebFonts } from '../src/utils/webFonts';
 import { InAppCheckout } from '../src/components/billing/InAppCheckout';
+import { UpdateCardModal } from '../src/components/billing/UpdateCardModal';
+import { BuyBoostsDialog } from '../src/components/server/boosts/BuyBoostsDialog';
 
 /**
  * The real InAppCheckout over a stand-in app.
@@ -14,7 +15,6 @@ import { InAppCheckout } from '../src/components/billing/InAppCheckout';
  *   ?tax=0           the quote has no tax (Pay goes straight through)
  * window.__chk: { closed, success } for harness/checkout-layout-shots.mjs.
  */
-loadWebFonts();
 const chk = { closed: 0, success: 0 };
 (window as any).__chk = chk;
 const fill = '#1C2542', line = '#2A3558';
@@ -30,7 +30,9 @@ const App = () => {
                 <button id="opener" onClick={() => setOpen(true)} style={{ width: 120, height: 36 }}>Upgrade</button>
                 {Array.from({ length: 8 }, (_, i) => <b key={i} style={{ height: 12, borderRadius: 6, background: fill, width: `${30 + (i * 29) % 55}%` }} />)}
             </main>
-            {open && <InAppCheckout context="upgrade" authToken="harness" onSuccess={() => { chk.success++; }} onClose={() => { chk.closed++; setOpen(false); }} />}
+            {new URLSearchParams(location.search).get('modal') === 'change' ? <UpdateCardModal open onClose={() => {}} onUpdated={() => {}} paypalAvailable />
+            : new URLSearchParams(location.search).get('modal') === 'boosts' ? <BuyBoostsDialog token="harness" onClose={() => {}} />
+            : open && <InAppCheckout context="upgrade" authToken="harness" onSuccess={() => { chk.success++; }} onClose={() => { chk.closed++; setOpen(false); }} />}
         </div>
     );
 };

@@ -75,7 +75,7 @@ export const BLUEPRINT_JSON_SCHEMA = {
                 rules: { type: 'array', maxItems: 25, items: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: { type: 'string', maxLength: 120 }, detail: { type: 'string', maxLength: 300 } } } },
             },
         },
-        moderation: { type: 'object', propertyNames: { enum: ['ladder', 'honeypot', 'protected_roles', 'mod_settings', 'join_checks', 'logs'] } },
+        moderation: { type: 'object', propertyNames: { enum: ['ladder', 'honeypot', 'protected_roles', 'mod_settings', 'join_checks', 'logs', 'spam', 'landing', 'automod'] } },
         rules: {
             type: 'object', additionalProperties: false,
             properties: {

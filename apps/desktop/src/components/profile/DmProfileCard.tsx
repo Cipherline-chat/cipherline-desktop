@@ -12,6 +12,7 @@ import { buildProfileCardData } from './buildProfileCardData';
 import type { ProfileFullTab } from './profileCardData';
 import { ProfilePresence, ProfileAvatarBadge } from './ProfilePresence';
 import { t } from '../../i18n';
+import { shownGame } from '../../utils/richPresence';
 
 /**
  * The profile card in the RIGHT-HAND panel of a DM: the SAME card the preview
@@ -72,7 +73,7 @@ export const DmProfileCard: React.FC<{
         on_mobile: profile?.on_mobile ?? false,
     }, [status, profile]);
     const onMobile = entry.status !== 'offline' && !!entry.on_mobile;
-    const playingNow = !!entry.current_game && entry.status !== 'offline' && !onMobile;
+    const playingNow = !!shownGame(entry) && entry.status !== 'offline';
     const lastSeen = entry.status === 'offline' ? formatLastSeen(profile?.last_seen_at ?? null) : null;
     const activities = useProfileActivity({ userId, isSelf: false, profile, liveGame: playingNow ? entry.current_game ?? null : null, liveGameDetail: playingNow ? entry.current_game_detail ?? null : null, status: entry.status });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { pushEscapeLayer, type EscapeHandler } from '../utils/escapeStack';
+import { useViewWindow } from '../contexts/ViewWindowContext';
 
 /**
  * Make Escape back out of this surface while `active` is true.
@@ -18,9 +19,10 @@ import { pushEscapeLayer, type EscapeHandler } from '../utils/escapeStack';
 export function useEscape(handler: EscapeHandler, active: boolean = true): void {
     const handlerRef = useRef(handler);
     useEffect(() => { handlerRef.current = handler; });
+    const view = useViewWindow();
 
     useEffect(() => {
         if (!active) return;
-        return pushEscapeLayer((event) => handlerRef.current(event));
-    }, [active]);
+        return pushEscapeLayer((event) => handlerRef.current(event), view);
+    }, [active, view]);
 }

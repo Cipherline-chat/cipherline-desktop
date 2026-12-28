@@ -90,14 +90,13 @@ export function describeCollection(category: DiagnosticCategory): string[] {
 
 /**
  * Highest screen-share fps this account may pick. The picker
- * (ScreenSharePickerModal) offers 15 / 30 / 60 / 90 to everyone who can share
+ * (ScreenSharePickerModal) offers 15 / 30 / 60 / 90 / 120 to everyone who can share
  * at all; screen sharing itself is gated on `canPublishVideo` (Pro or trial —
  * ControlBar routes a free account to the upgrade sheet, and the LiveKit token
- * allows audio only). So the ceiling is 90 when canPublishVideo, else 0. The
- * annotation pins 90 to the picker's own frameRate union: if the top choice
- * ever changes, this stops compiling instead of silently reporting a stale 90.
+ * allows audio only). So the ceiling is 120 when canPublishVideo, else 0. The
+ * annotation ties it to the picker's own frameRate union.
  */
-export const TOP_SCREEN_SHARE_FPS: ScreenShareOptions['frameRate'] = 90;
+export const TOP_SCREEN_SHARE_FPS: ScreenShareOptions['frameRate'] = 120;
 export function maxScreenShareFps(canPublishVideo: boolean): number {
     return canPublishVideo ? TOP_SCREEN_SHARE_FPS : 0;
 }

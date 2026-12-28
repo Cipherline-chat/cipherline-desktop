@@ -1,5 +1,7 @@
+import { windowOf } from '../../contexts/ViewWindowContext';
+import { botOf } from '../../utils/apps/botPeople';
 import React, { useCallback, useState } from 'react';
-import { MicOff, Monitor, Eye, EyeOff, Users, AudioLines, VideoOff, MonitorOff, HeadphoneOff, Check, PencilOff, PenLine, Flag, PhoneOff, X, Music, Maximize, Minimize } from 'lucide-react';
+import { MicOff, Monitor, Eye, EyeOff, Users, AudioLines, VideoOff, MonitorOff, HeadphoneOff, Check, PencilOff, PenLine, Flag, PhoneOff, X, Music, Maximize, Minimize, SquareArrowOutUpRight, PictureInPicture2 } from 'lucide-react';
 import { ResetSlider } from '../ResetSlider';
 import { MAX_PER_USER_VOLUME, DEFAULT_PER_USER_VOLUME, formatPerUserVolume } from '../../utils/volumeLimits';
 import { VolumeCeilingWatch } from '../moments/VolumeCeilingWatch';
@@ -16,6 +18,9 @@ import {
 import { t } from '../../i18n';
 import { portalEventWall } from './portalEventWall';
 import { popoverFitTop, POPOVER_VIEWPORT_MARGIN } from './popoverFit';
+import type { FocusedStream } from '../../contexts/CallContext';
+import { usePopoutRows } from './popout/usePopoutRows';
+import { useAppInFront } from './popout/useAppInFront';
 
 /**
  * PopoverMenu — the right-click / click menu on a call participant. Shared
@@ -114,6 +119,8 @@ export interface PopoverMenuProps {
      */
     isFilled?: boolean;
     onToggleFill?: () => void;
+    /** The video this menu is on: adds "Pop Out". */
+    stream?: FocusedStream;
 }
 
 /** Plain action row — matches ContextMenu.tsx's MenuRow markup exactly
@@ -140,6 +147,17 @@ const FillRow: React.FC<{ isFilled?: boolean; onToggle: () => void }> = ({ isFil
         onClick={onToggle}
     />
 );
+
+/** "Pop Out", and the floating video's way back once it was hidden for this call. */
+const PopoutRows: React.FC<{ stream?: FocusedStream; onClose?: () => void }> = ({ stream, onClose }) => {
+    const { popOut, floatAgain } = usePopoutRows(stream);
+    return (
+        <>
+            {popOut && <ActionRow icon={<SquareArrowOutUpRight size={15} />} label={t('Pop Out')} onClick={() => { popOut(); onClose?.(); }} />}
+            {floatAgain && <ActionRow icon={<PictureInPicture2 size={15} />} label={t('Show Floating Video')} onClick={() => { floatAgain(); onClose?.(); }} />}
+        </>
+    );
+};
 
 /** Checkbox row — the menuitemcheckbox pattern from ContextMenu.tsx's
  *  MenuRow, reused here for local toggles (Mute, Noise Suppression,
@@ -168,7 +186,7 @@ export const CheckRow: React.FC<{
 
 /** "Disconnect" with an inline confirm: the first click swaps the row for the
  *  question; nothing is sent until the second. Escape / Cancel backs out. */
-const DisconnectRow: React.FC<{
+export const DisconnectRow: React.FC<{
     displayName: string;
     onConfirm: () => void;
 }> = ({ displayName, onConfirm }) => {
@@ -227,7 +245,7 @@ function useFitInViewport(external: React.Ref<HTMLDivElement>): React.RefCallbac
         if (!el) return;
         const top = parseFloat(el.style.top);
         if (!Number.isFinite(top)) return;
-        const next = popoverFitTop(top, el.offsetHeight, window.innerHeight);
+        const next = popoverFitTop(top, el.offsetHeight, windowOf(el).innerHeight);
         if (next !== top) el.style.top = `${next}px`;
     }, [external]);
 }
@@ -249,14 +267,15 @@ export const PopoverMenu = ({
     serverMutedAudio = false, serverMutedVideo = false, serverMutedScreenShare = false, serverDeafened = false,
     onServerMuteAudio, onServerMuteVideo, onServerMuteScreenShare, onServerDeafen,
     onClose,
-    isFilled, onToggleFill,
+    isFilled, onToggleFill, stream,
 }: PopoverMenuProps) => {
     useEscape(() => onClose?.(), !!onClose);
     const fitRef = useFitInViewport(popoverRef);
     const openProfile = useOpenProfile();
     const callServerCtx = useCallServerCtx();
     const openReport = useReportOpen();
-    const canViewProfile = !!userId && !!openProfile;
+    const appInFront = useAppInFront();
+    const canViewProfile = !!userId && !!openProfile && !botOf(userId);
     // Per-person switch for THEIR entrance sound (listener side, this device only).
     const entranceMuted = useEntranceMuted(userId);
     // No isSelf check needed: every caller of this menu (ParticipantCard,
@@ -309,6 +328,7 @@ export const PopoverMenu = ({
                 <div className="ctxm-sep" />
 
                 {onToggleFill && <FillRow isFilled={isFilled} onToggle={onToggleFill} />}
+                <PopoutRows stream={stream} onClose={onClose} />
 
                 <CheckRow icon={<MicOff size={15} />} label={t('Mute')} checked={isLocalMuted} onChange={onMuteChange} />
 
@@ -353,6 +373,7 @@ export const PopoverMenu = ({
                                 serverId: callServerCtx.serverId,
                                 canSetNickname: callServerCtx.canManageNick,
                             } : undefined;
+                            appInFront();
                             openProfile!(userId!, { x: e.clientX, y: e.clientY }, roleCtx);
                             onViewProfile?.();
                         }}
@@ -455,6 +476,7 @@ export const PopoverMenu = ({
                                 // here instead of adding a dedicated onReport
                                 // prop just to dismiss this one.
                                 window.dispatchEvent(new Event('close-all-popovers'));
+                                appInFront();
                                 openReport!(userId!, displayName);
                             }}
                         />
@@ -474,7 +496,7 @@ export const PopoverMenu = ({
  * Everything here is local to this client. "Hide" takes your preview off your own
  * screen and nothing else: the share keeps going out exactly as it was.
  */
-export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShareChange, isFilled, onToggleFill, popoverRef, style, onClose }: {
+export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShareChange, isFilled, onToggleFill, stream, popoverRef, style, onClose }: {
     displayName: string;
     streamRes?: string;
     /** What the share row should offer, or null for no row. */
@@ -482,6 +504,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
     onHideOwnShareChange?: (hide: boolean) => void;
     isFilled?: boolean;
     onToggleFill?: () => void;
+    stream?: FocusedStream;
     popoverRef: React.Ref<HTMLDivElement>;
     style: React.CSSProperties;
     onClose: () => void;
@@ -506,6 +529,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
                     </div>
                 )}
                 {onToggleFill && <FillRow isFilled={isFilled} onToggle={() => { onToggleFill(); onClose(); }} />}
+                <PopoutRows stream={stream} onClose={onClose} />
                 {ownShare && onHideOwnShareChange && (
                     <ActionRow
                         icon={ownShare === 'hide' ? <EyeOff size={15} /> : <Monitor size={15} />}
@@ -519,7 +543,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
 };
 
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
-export function calcPopoverPos(rect: DOMRect): { top: number; left: number } {
+export function calcPopoverPos(rect: DOMRect, view: Pick<Window, 'innerWidth' | 'innerHeight'> = window): { top: number; left: number } {
     const popoverWidth = 200;
     // Conservative max-height matching the modal's content (volume slider +
     // up to ~6 menu rows = ~300 px on the densest popovers). If the actual
@@ -527,7 +551,7 @@ export function calcPopoverPos(rect: DOMRect): { top: number; left: number } {
     const popoverMaxHeight = 320;
     const VIEWPORT_MARGIN = 16;
 
-    const maxLeft = window.innerWidth - popoverWidth - VIEWPORT_MARGIN;
+    const maxLeft = view.innerWidth - popoverWidth - VIEWPORT_MARGIN;
     const left = Math.max(VIEWPORT_MARGIN, Math.min(rect.left - (popoverWidth / 2) + (rect.width / 2), maxLeft));
 
     // Vertical: prefer placing BELOW the avatar (rect.bottom + 8). If that
@@ -536,12 +560,12 @@ export function calcPopoverPos(rect: DOMRect): { top: number; left: number } {
     // ABOVE instead. As a last resort (popover taller than the entire
     // viewport) clamp to the top of the screen.
     let top = rect.bottom + 8;
-    if (top + popoverMaxHeight > window.innerHeight - VIEWPORT_MARGIN) {
+    if (top + popoverMaxHeight > view.innerHeight - VIEWPORT_MARGIN) {
         // Try flipping above
         const flipped = rect.top - popoverMaxHeight - 8;
         top = flipped >= VIEWPORT_MARGIN
             ? flipped
-            : Math.max(VIEWPORT_MARGIN, window.innerHeight - popoverMaxHeight - VIEWPORT_MARGIN);
+            : Math.max(VIEWPORT_MARGIN, view.innerHeight - popoverMaxHeight - VIEWPORT_MARGIN);
     }
     return { top, left };
 }

@@ -20,6 +20,7 @@
  * Module state only, nothing leaves the device except the `idle_ms` integer the
  * callers attach to read events and heartbeats.
  */
+import { listenAllWindows } from './viewWindows';
 
 /** Auto read-receipts need real input at most this long ago (server cancels the
  *  phone's escalation on the same bound). */
@@ -115,9 +116,13 @@ const LOCAL_INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 't
  * Track trusted input in this window. Idempotent per target; returns the remover.
  * `scroll` is captured too (it does not bubble). Cheap: one timestamp write per event.
  */
-export function installLocalInputTracking(target: Document | undefined = typeof document !== 'undefined' ? document : undefined): () => void {
-    if (!target) return () => {};
+export function installLocalInputTracking(target?: Document): () => void {
     const onInput = (e: Event) => { if (e.isTrusted) noteLocalInput(); };
+    if (!target) {
+        // Every window this app draws in: using the call window is being here.
+        const offs = [...LOCAL_INPUT_EVENTS, 'scroll' as const].map(ev => listenAllWindows(ev, onInput, { capture: true, passive: true }));
+        return () => { for (const off of offs) off(); };
+    }
     for (const ev of LOCAL_INPUT_EVENTS) target.addEventListener(ev, onInput, { capture: true, passive: true });
     target.addEventListener('scroll', onInput, { capture: true, passive: true });
     return () => {

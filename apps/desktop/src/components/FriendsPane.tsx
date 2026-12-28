@@ -31,8 +31,12 @@ import { EMPTY_FRIENDS, type FriendsPayload, type FriendsLoadStatus } from '../u
 import { HoverPlayRow } from './server/HoverPlayRow';
 import { STATUS_CONFIG } from '../utils/userStatusModel';
 import { friendRequestTiming, expiryLabel, daysAgoLabel } from '../utils/friendRequestTiming';
+import { messageIfBot } from '../utils/apps/botPeople';
+import { AppTag } from './apps/AppIdentity';
+import { BotFriendAvatar } from './apps/BotFriendAvatar';
 import '../styles/friends-pane.css';
 import { t, tx } from '../i18n';
+import { shownGame } from '../utils/richPresence';
 
 interface FriendsPaneProps {
     onStartChat: (chat: { id: string, title?: string, type?: string, other_user_id?: string }) => void;
@@ -296,6 +300,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     const handleMessageFriend = async (friend: any) => {
+        if (messageIfBot(friend.user_id)) return;
         try {
             const res = await axios.post(`${API_BASE}/conversations/dm`, {
                 other_user_id: friend.user_id
@@ -335,8 +340,10 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     };
 
     const pendingCount = friends.pending_incoming.length + friends.pending_outgoing.length;
-    const filteredFriends = friends.accepted.filter(f =>
-        f.username.toLowerCase().includes(search.toLowerCase())
+    // Bot friends are listed with everyone else (they are kept apart only so nothing offers them a group or a call).
+    const everyone = friends.bots?.length ? [...friends.accepted, ...friends.bots] : friends.accepted;
+    const filteredFriends = everyone.filter(f =>
+        `${f.username} ${f.bot?.name ?? ''}`.toLowerCase().includes(search.toLowerCase())
     );
 
     // Presence picks the group (Online / Offline); names sort within it. The
@@ -347,14 +354,14 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
         String(a.username ?? '').localeCompare(String(b.username ?? ''), undefined, { sensitivity: 'base' });
     const onlineFriends = filteredFriends.filter(f => statusOf(f.user_id) !== 'offline').sort(byName);
     const offlineFriends = filteredFriends.filter(f => statusOf(f.user_id) === 'offline').sort(byName);
-    const onlineTotal = friends.accepted.filter(f => statusOf(f.user_id) !== 'offline').length;
+    const onlineTotal = everyone.filter(f => statusOf(f.user_id) !== 'offline').length;
 
     // Requests that have come IN are what needs attention, so they get the red
     // unread pill (the same look as the rail's badges). Requests you sent are
     // only waiting on someone else: a plain count, shown when nothing is incoming.
     const incomingCount = friends.pending_incoming.length;
     const tabs: { id: SubTab; label: string; icon: React.ReactNode; badge?: number; unread?: number }[] = [
-        { id: 'all', label: t('All friends'), icon: <UserCheck size={16} />, badge: friends.accepted.length },
+        { id: 'all', label: t('All friends'), icon: <UserCheck size={16} />, badge: everyone.length },
         {
             id: 'pending', label: t('Pending'), icon: <Clock size={16} />,
             unread: incomingCount || undefined,
@@ -372,9 +379,14 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     const openFriendMenu = (f: any, at: React.MouseEvent | { clientX: number; clientY: number }) => {
         const anchor = { x: at.clientX, y: at.clientY };
         friendMenu.open(at, [
-            { icon: <User />, label: t('Profile'), onSelect: () => openProfileAt(f.user_id, anchor) },
-            { icon: <PhoneCall />, label: t('Call'), onSelect: () => onStartCall?.(f.user_id) },
-            { icon: <MessagesSquare />, label: t('Add to Group Chat'), onSelect: () => onAddToGroup?.(f) },
+            ...(f.bot ? [] : [{ icon: <User />, label: t('Profile'), onSelect: () => openProfileAt(f.user_id, anchor) }]),
+            // A bot is messaged, never rung or put in a group.
+            ...(f.bot ? [
+                { icon: <MessageSquare />, label: t('Message'), onSelect: () => { void handleMessageFriend(f); } },
+            ] : [
+                { icon: <PhoneCall />, label: t('Call'), onSelect: () => onStartCall?.(f.user_id) },
+                { icon: <MessagesSquare />, label: t('Add to Group Chat'), onSelect: () => onAddToGroup?.(f) },
+            ]),
             { divider: true },
             { icon: <UserMinus />, label: t('Remove Friend'), danger: true, onSelect: () => handleRemoveFriend(f) },
             { icon: <Ban />, label: t('Block'), danger: true,
@@ -405,9 +417,9 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
         // The phone glyph replaces the dot while this friend is present on
         // phones only (the server's on_mobile — one bit, same audience as the
         // dot itself, hidden by "appear offline"). Games are a desktop signal,
-        // so on_mobile wins.
+        // so on_mobile wins over one; an app's status can come from a phone.
         const onMobile = status !== 'offline' && !!fs?.on_mobile;
-        const game = onMobile ? null : (fs?.current_game ?? null);
+        const game = shownGame(fs);
         const showController = !!game && status !== 'offline';
         const quiet = quietStatusLabel(status, onMobile);
         const entrance = rowEntrance(i);
@@ -421,10 +433,11 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                 className={`fp-row${status === 'offline' ? ' fp-row--offline' : ''} ${entrance.className}`}
                 onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button, a, input')) return;
-                    openProfileAt(f.user_id, { x: e.clientX, y: e.clientY });
+                    if (f.bot) void handleMessageFriend(f);
+                    else openProfileAt(f.user_id, { x: e.clientX, y: e.clientY });
                 }}
                 onContextMenu={(e) => openFriendMenu(f, e)}
-                onKeyDown={(e) => rowKeyDown(e, at => openProfileAt(f.user_id, at), at => openFriendMenu(f, at))}
+                onKeyDown={(e) => rowKeyDown(e, at => { if (f.bot) void handleMessageFriend(f); else openProfileAt(f.user_id, at); }, at => openFriendMenu(f, at))}
             >
                 {(playing) => (
                     <>
@@ -433,7 +446,9 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 payload carries it; an older API that omits the fields is completed from the session profile cache. */}
                             <AvatarDecoration {...decorationLook(f, peekProfile(f.user_id))} block compact className="w-full h-full">
                                 <div className="fp-avimg">
-                                    <EncryptedAvatar attachmentId={f.avatar_url} userId={f.user_id} token={token} className="w-full h-full" fallbackSize={16} playing={playing} />
+                                    {f.bot
+                                        ? <BotFriendAvatar appId={f.bot.application_id} name={f.bot.name} />
+                                        : <EncryptedAvatar attachmentId={f.avatar_url} userId={f.user_id} token={token} className="w-full h-full" fallbackSize={16} playing={playing} />}
                                 </div>
                             </AvatarDecoration>
                             <span className={`fp-presence${showController ? ' fp-presence--game' : ''}`}>
@@ -442,9 +457,9 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                         </div>
                         <div className="fp-text">
                             <div className="fp-nameline">
-                                <span className="fp-name">{f.username}</span>
-                                <ProfileBadgeRow badges={f.badges} size="sm" />
-                                {tagOf(f.discriminator)}
+                                <span className="fp-name">{f.bot?.name || f.username}</span>
+                                {f.bot ? <AppTag kind="app" /> : <ProfileBadgeRow badges={f.badges} size="sm" />}
+                                {f.bot ? null : tagOf(f.discriminator)}
                             </div>
                             <div className="fp-sub">
                                 <StatusLine
@@ -460,7 +475,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             <RowAction label={t('Message')} className="fp-act--msg" onClick={() => handleMessageFriend(f)}>
                                 <MessageSquare size={16} />
                             </RowAction>
-                            {onStartCall && (
+                            {onStartCall && !f.bot && (
                                 <RowAction label={t('Call')} className="fp-act--call" onClick={() => onStartCall(f.user_id)}>
                                     <PhoneCall size={16} />
                                 </RowAction>
@@ -500,9 +515,9 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             <h1 className="fp-title">{t('Friends')}</h1>
                             <p className="fp-summary">
                                 {!loaded ? ' '
-                                    : friends.accepted.length === 0 ? t('No friends yet')
-                                    : onlineTotal === 0 ? t('{count, plural, one {# friend, nobody online right now} other {# friends, nobody online right now}}', { count: friends.accepted.length })
-                                    : <>{tx('{count, plural, one {<b>{onlineTotal}</b> online of # friend} other {<b>{onlineTotal}</b> online of # friends}}', { onlineTotal, count: friends.accepted.length }, { b: (chunks) => <b>{chunks}</b> })}</>}
+                                    : everyone.length === 0 ? t('No friends yet')
+                                    : onlineTotal === 0 ? t('{count, plural, one {# friend, nobody online right now} other {# friends, nobody online right now}}', { count: everyone.length })
+                                    : <>{tx('{count, plural, one {<b>{onlineTotal}</b> online of # friend} other {<b>{onlineTotal}</b> online of # friends}}', { onlineTotal, count: everyone.length }, { b: (chunks) => <b>{chunks}</b> })}</>}
                             </p>
                         </div>
                         <div className="fp-headacts">
@@ -519,7 +534,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             <ClButton
                                 variant="ghost"
                                 className="fp-hide-narrow"
-                                disabled={friends.accepted.length === 0}
+                                disabled={everyone.length === 0}
                                 onClick={() => onStartGroupChat?.()}
                             >
                                 <MessagesSquare size={15} />
@@ -568,7 +583,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 ),
                             }))}
                         />
-                        {loaded && subTab === 'all' && friends.accepted.length > 0 && (
+                        {loaded && subTab === 'all' && everyone.length > 0 && (
                             <div className="fp-search">
                                 <ClSearch
                                     icon={<Search size={14} />}
@@ -644,7 +659,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             </div>
                         )}
 
-                        {friends.accepted.length === 0 ? (
+                        {everyone.length === 0 ? (
                             <MascotEmpty
                                 title={t('Your circle is quiet for now')}
                                 sub={t('Add people you trust. Every message is end-to-end encrypted — just you and them.')}

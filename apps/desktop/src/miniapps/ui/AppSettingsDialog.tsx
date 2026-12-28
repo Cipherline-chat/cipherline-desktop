@@ -40,12 +40,13 @@ import { roleColorHex } from '../runtime/accessView';
 import { UpdateModeRow, UpdatedLine } from './autoUpdate';
 import { useAppUpdates } from './useAppUpdates';
 import { AppSettingsFrame } from './AppSettingsFrame';
+import { IdentitySettingsRow } from './IdentityNotice';
 import { PlatformPill } from './PlatformPill';
 import { appRunsOnDesktop, platformChangeWords, platformDiff } from '../platforms';
 import { WhoCanDoList, type WhoSubject } from './WhoCanDoList';
 import { changeFor, whoCanDo, type WhoInput, type WhoRow } from './whoCanDo';
 import { describeFailures, saveOverrideDiff } from '../../components/server/channelPerms/saveOverrides';
-import { miniappsApi, MiniappsApiError, type AppAccessView, type InstallRow, type ReleaseRecord } from '../api';
+import { miniappsApi, MiniappsApiError, releaseUnlessGone, withdrawnManifest, type AppAccessView, type InstallRow, type ReleaseRecord } from '../api';
 import { invalidateInstall, loadInstall } from '../runtime/installData';
 import { capabilityRows } from './consent';
 import { AppTrustBadge } from './TrustBadge';
@@ -84,7 +85,7 @@ interface Props {
     onChanged?: () => void;
 }
 
-type Loaded = { row: InstallRow; release: ReleaseRecord; pending: ReleaseRecord | null };
+type Loaded = { row: InstallRow; release: ReleaseRecord; pending: ReleaseRecord | null; withdrawn: boolean };
 type Settings = Record<string, boolean | number | string>;
 /** How long the app's page has to say that it draws the declared settings itself, before this dialog draws them. */
 const OWN_SETTINGS_WAIT_MS = 2_500;
@@ -136,10 +137,13 @@ export const AppSettingsDialog: React.FC<Props> = ({
             const row = installs.find(i => i.install_id === installId);
             if (!row) { setLoadErr(t('This app is gone, or you can no longer see it.')); return; }
             const [release, pending] = await Promise.all([
-                miniappsApi.release(token, row.release_id),
+                releaseUnlessGone(miniappsApi.release(token, row.release_id)),
                 row.pending_release_id ? miniappsApi.release(token, row.pending_release_id).catch(() => null) : Promise.resolve(null),
             ]);
-            setLoaded({ row, release, pending });
+            setLoaded({
+                row, pending, withdrawn: !release,
+                release: release ?? { release_id: row.release_id, app_id: row.app_id, version: '', bundle_hash: '', manifest: withdrawnManifest(row, pending?.manifest) },
+            });
             setSettingsDraft({ ...row.settings });
             setCapDraft(capValue(row.storage_cap_bytes));
         } catch (e) { setLoadErr(errText(e)); }
@@ -232,11 +236,11 @@ export const AppSettingsDialog: React.FC<Props> = ({
     // The app's own page saved its settings (`settings.set`): show them, unless the member is editing those fields here.
     useEffect(() => onInstallChanged(id => { if (id === installId && !settingsDirty && !capDirty) void load(); }), [installId, settingsDirty, capDirty, load]);
 
-    const canManageApp = accessView?.me.manage ?? loaded?.row.can_manage ?? false;
+    const canManageApp = !loaded?.row.disabled && (accessView?.me.manage ?? loaded?.row.can_manage ?? false);
     const canRemove = canManageApplications(myPermissions) || (!!currentUserId && currentUserId === ownerUserId);
     // The app's own settings page is part of the app: where the app does not run, only what Cipherline draws is offered.
     const runsHere = appRunsOnDesktop(manifest?.platforms);
-    const hasSettings = !!manifest && Miniapps.hasSettingsTab(runsHere ? manifest : { ...manifest, settings_page: undefined });
+    const hasSettings = !!manifest && !loaded?.withdrawn && Miniapps.hasSettingsTab(runsHere ? manifest : { ...manifest, settings_page: undefined });
     const hasFields = (manifest?.settings?.length ?? 0) > 0;
     // An app without settings has no tab of its own: a request for it lands on Overview.
     const tab: AppSettingsTab = loaded && !hasSettings && tabState === 'settings' ? 'overview' : tabState;
@@ -395,7 +399,11 @@ export const AppSettingsDialog: React.FC<Props> = ({
                             <PlatformPill platforms={manifest.platforms} />
                         </div>
                         <div className="app-card-sub">{manifest.description}</div>
-                        <div className="app-card-sub">{t('Version {v}', { v: loaded.release.version })}</div>
+                        {row.disabled
+                            ? <div className="app-card-quarantine" role="status">{t('This app has been turned off. You can remove it.')}</div>
+                            : loaded.withdrawn
+                            ? <div className="app-card-quarantine" role="status">{loaded.pending ? t('The maker took this version back. Version {v} is waiting for your approval.', { v: loaded.pending.version }) : t('The maker took this version back. Remove the app, or wait for a new version.')}</div>
+                            : <div className="app-card-sub">{t('Version {v}', { v: loaded.release.version })}</div>}
                         {trust?.tier === 'unreviewed' && (
                             <div className="app-card-sub mapp-set-trust">
                                 <AppTrustBadge tier="unreviewed" />
@@ -427,9 +435,9 @@ export const AppSettingsDialog: React.FC<Props> = ({
                                     <li key={a.id}>{a.default === 'everyone' ? t('New permission: {label}. Everyone has it at first.', { label: a.label }) : t('New permission: {label}. Only people who manage the app have it at first.', { label: a.label })}</li>
                                 ))}
                             </ul>
-                            <div className="app-card-sub">{updateRow?.waiting?.covered && (updateRow.mode === 'always' || (updateRow.mode === 'follow' && updates.view?.auto_update))
+                            {!loaded.withdrawn && <div className="app-card-sub">{updateRow?.waiting?.covered && (updateRow.mode === 'always' || (updateRow.mode === 'follow' && updates.view?.auto_update))
                                 ? t('It installs by itself shortly. Press Update to have it now.')
-                                : t('It stays on version {v} until you approve.', { v: loaded.release.version })}</div>
+                                : t('It stays on version {v} until you approve.', { v: loaded.release.version })}</div>}
                         </div>
                         <ClButton size="sm" disabled={busy || !canManageApp} onClick={() => void act(() => miniappsApi.update(token!, installId, { approve_release_id: loaded.pending!.release_id, ...(pendingDomains.length ? { approve_domains: pendingDomains } : {}) }), () => { const to = loaded.pending!.release_id; void load(); void loadInstall(token!, installId).then(d => { if (d.me.release_id === to) miniappsStore.moveToRelease(installId, to); }).catch(() => { /* the header offers Reload */ }); })}>{t('Update')}</ClButton>
                     </div>
@@ -462,6 +470,10 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     </div>
                 )}
 
+                {token && !loaded.withdrawn && manifest.kind === 'connected' && manifest.capabilities.includes('identity') && (
+                    <IdentitySettingsRow token={token} installId={installId} release={loaded.release} />
+                )}
+
                 {updateRow && (
                     <div className="mapp-admin-block">
                         <div className="app-section-label">{t('Updates')}</div>
@@ -483,7 +495,7 @@ export const AppSettingsDialog: React.FC<Props> = ({
                     {whoRows && <WhoCanDoList compact rows={whoRows} roles={pickRoles} everyoneRoleId={everyoneRoleId} members={whoMembers} colors={roleColors} onChange={null} />}
                 </div>
 
-                {canManageApp && token && manifest.capabilities.includes('helper') && (
+                {canManageApp && token && !loaded.withdrawn && manifest.capabilities.includes('helper') && (
                     <HelperSection installId={installId} token={token} appName={appName}
                         calls={(manifest as { helper?: { calls: Array<{ name: string; label: string }> } }).helper?.calls ?? []}
                         nameOf={(id) => data.members.find(m => m.user_id === id)?.name} />

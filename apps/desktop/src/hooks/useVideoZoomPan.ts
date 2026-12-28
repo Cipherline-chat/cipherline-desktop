@@ -41,6 +41,7 @@
  *            annotation layer's normalised (0-1) coordinates stay valid with
  *            no annotation-side maths at all.
  */
+import { windowOf } from '../contexts/ViewWindowContext';
 import { useEffect, useRef } from 'react';
 import { contentRect, type FitMode } from '../utils/annotationGeometry';
 import {
@@ -173,6 +174,8 @@ export function useVideoZoomPan({
         const layer = layerRef.current;
         const clip = clipRef.current;
         if (!root || !layer) return;
+        // The tile's own window: in the call pop-out that is not the global one.
+        const window = windowOf(root);
         const reducedMotion = () =>
             typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let viewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -251,7 +254,7 @@ export function useVideoZoomPan({
                 : '';
         };
         const schedule = () => {
-            if (rafRef.current == null) rafRef.current = requestAnimationFrame(paint);
+            if (rafRef.current == null) rafRef.current = window.requestAnimationFrame(paint);
         };
         const commit = (next: ZoomState) => {
             const prev = stateRef.current;
@@ -410,7 +413,7 @@ export function useVideoZoomPan({
             // transform itself did not change (resize at fit, new metadata).
             schedule();
         };
-        const ro = new ResizeObserver(reclamp);
+        const ro = new window.ResizeObserver(reclamp);
         ro.observe(root);
         const video = videoRef.current;
         video?.addEventListener('loadedmetadata', reclamp);
@@ -448,7 +451,7 @@ export function useVideoZoomPan({
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp);
             window.removeEventListener('blur', onBlur);
-            if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+            if (rafRef.current != null) window.cancelAnimationFrame(rafRef.current);
             rafRef.current = null;
             if (viewTimer != null) clearTimeout(viewTimer);
             if (viewReported) onViewChangeRef.current?.(null);

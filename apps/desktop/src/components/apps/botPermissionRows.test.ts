@@ -19,6 +19,7 @@ describe('bot consent rows mirror packages/shared/bot-consent.ts', () => {
         const rows = permissionRows((1n << 17n) | (1n << 5n) | (1n << 60n));
         expect(rows.map((r) => r.id)).toEqual(['ban_members', 'send_messages']);
         expect(rows[0].danger).toBe(true);
-        expect(scopeRows(['voice.state'])[0]).toMatchObject({ id: 'voice-state', label: 'Who is in calls' });
+        expect(scopeRows(['voice.state'])[0]).toMatchObject({ id: 'voice-state', label: 'See who is in calls' });
+        for (const s of BotConsent.SCOPE_INFO) expect(scopeRows([s.scope])[0].label).toMatch(/^See /);
     });
 });

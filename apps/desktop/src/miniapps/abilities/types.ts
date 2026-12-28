@@ -23,6 +23,8 @@ export interface AbilityDeps {
     scope(): RecordScope;
     /** The member pressed inside the app a moment ago. For a question asked from a method that is not a press method. */
     pressed(): boolean;
+    /** The member pressed a key they set for this app: it counts like a press inside it. */
+    press?(): void;
     /** The member's keyboard is in this app's frame right now, in the app's own channel. */
     hasKeyboard?(): boolean;
 }

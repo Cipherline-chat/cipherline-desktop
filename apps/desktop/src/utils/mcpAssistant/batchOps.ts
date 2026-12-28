@@ -85,7 +85,7 @@ async function templatesGet(d: McpBatchDeps, id: unknown): Promise<McpExecEnvelo
 }
 
 function validate(doc: unknown, live: readonly string[] | undefined) {
-    return validateBlueprint(doc, { where: 'client', ...(live ? { liveFeatures: live } : {}) });
+    return validateBlueprint(doc, { where: 'client', assistantDraft: true, ...(live ? { liveFeatures: live } : {}) });
 }
 
 /** Plain-language lines for a plan (server-derived names inside: main wraps them as untrusted). */

@@ -6,23 +6,23 @@
  * this file only draws the result. The name, avatar, APP / WEBHOOK tag and time are the app's own chrome ABOVE the
  * card, so a card_style box (MessageCard, contained) can never cover or fake them.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { CornerDownRight, EyeOff, Flag, Loader2, AlertTriangle, X, ShieldAlert, SmilePlus, Trash2 } from 'lucide-react';
 import { normalizeCardStyle } from '@cipherline/shared';
 import { MessageCard } from '../messageCard/MessageCard';
 import { ChromeText } from '../primitives/ChromeText';
 import { cardModeFor, resolveCard, type CardRenderContext } from '../../utils/cardStyle/cardStyleReact';
-import { appRow, dismissEphemeral, dismissPending, listEphemerals, listPending, type EphemeralMessage } from '../../utils/apps/appsClient';
-import { safeAppName } from '../../utils/apps/appMessageModel';
+import { appRow, APP_ROW_NO_KEY, dismissEphemeral, dismissPending, listEphemerals, listPending, type EphemeralMessage, type PendingInteraction } from '../../utils/apps/appsClient';
+import { ruleTextOfBody, safeAppName } from '../../utils/apps/appMessageModel';
 import { appDmsUsable, requestOpenAppDm } from '../../utils/apps/appDms';
 import { AppAvatar, AppTag, KnownAppAvatar } from './AppIdentity';
 import { appIconSource } from './useAppImage';
-import { AppProfilePopover } from './AppProfilePopover';
 import { WebhookAvatar } from '../server/webhooks/WebhookAvatar';
 import { AppMessageBody } from './AppMessageBody';
+import { HiddenByRule } from '../server/HiddenByRule';
 import type { AppTextNames } from './AppText';
 import { chooseOptions, failureText, pressButton, type RowCtx } from './appActions';
-import { useAppsVersion, usePickerDirectory } from './useApps';
+import { isSettled, useAppsVersion, usePickerDirectory, type PrivateItem } from './useApps';
 import { formatHourMinute } from '../../utils/messageTimeFormat';
 import { t } from '../../i18n';
 import './apps.css';
@@ -35,6 +35,8 @@ export interface AppRowProps {
     names?: AppTextNames;
     /** Shown time, formatted like the rest of the chat. */
     timeLabel: (ms: number) => string;
+    /** Right-click on the post (the bots' message commands). */
+    onContextMenu?: (e: React.MouseEvent) => void;
     /** Report this post (opens the standard report dialog). */
     onReport?: (r: { botUserId: string | null; appName: string; snippet: string; messageId: string }) => void;
     /** The reaction chips under the post (drawn by the chat, like any message's). */
@@ -43,22 +45,21 @@ export interface AppRowProps {
     onReact?: (anchor: HTMLElement) => void;
     /** Bot gap 12: a moderator (MANAGE_MESSAGES here) removes this post for everyone. `shiftKey` skips the confirm. */
     onDelete?: (activation: { keyboard: boolean; shiftKey: boolean }) => void;
-    /** Bot gap 12: clicking a BOT's name opens its profile (where Report User, Block and the member actions live). */
-    onOpenProfile?: (botUserId: string) => void;
+    /** The server's word rules, run on this device over the post's words; non-null = hide it (with "Show"). */
+    hiddenByRule?: (post: { botUserId: string | null; createdAt: string; editedAt: string | null; text: string }) => { reasonText: string | null } | null;
+    onShowHidden?: () => void;
 }
 
 function snippetOf(content: string, embedsText: string): string {
     return (content || embedsText).replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
-export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverId, cardCtx, names, timeLabel, onReport, reactions, onReact, onDelete, onOpenProfile }) => {
+export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverId, cardCtx, names, timeLabel, onReport, reactions, onReact, onDelete, hiddenByRule, onShowHidden, onContextMenu }) => {
     useAppsVersion();
     const view = appRow(channelId, rowId);
     const directory = usePickerDirectory(serverId);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [plain, setPlain] = useState(false);
-    const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
-    const closeProfile = useCallback(() => setProfileAnchor(null), []);
     // A bot's reaction marker shows on its target message, never as a row of its own.
     if (!view || view.reaction) return null;
     const { raw, body } = view;
@@ -71,20 +72,19 @@ export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverI
     const invoker = raw.invoker_user_id ? (names?.user?.(raw.invoker_user_id) ?? t('Someone')) : null;
     const card = body?.cardStyle ? resolveCard(normalizeCardStyle(body.cardStyle), cardModeFor(cardCtx, plain)) : null;
 
+    const hidden = body ? hiddenByRule?.({ botUserId: raw.app?.bot_user_id ?? null, createdAt: raw.created_at, editedAt: raw.edited_at ?? null, text: ruleTextOfBody(body) }) ?? null : null;
+
     const run = async (id: string | null, f: () => Promise<void>) => {
         setBusyId(id);
         try { await f(); } finally { setBusyId(null); }
     };
 
     return (
-        <div id={`msg-${raw.message_id}`} className="cl-msg-row cl-msg-row--head app-msg group relative flex gap-3 py-0.5 pr-2 pl-3 hover:bg-white/[0.015]" data-app-row="">
+        <div id={`msg-${raw.message_id}`} onContextMenu={onContextMenu} className="cl-msg-row cl-msg-row--head app-msg group relative flex gap-3 py-0.5 pr-2 pl-3 hover:bg-white/[0.015]" data-app-row="">
             <div className="app-msg-gutter">
                 {invoker && <span className="app-used-spine" aria-hidden="true" />}
                 {raw.app ? (
-                    <button type="button" className="app-who mt-0.5" aria-label={t('Open {app} profile', { app: appName })} aria-haspopup="dialog" aria-expanded={!!profileAnchor}
-                        onClick={(e) => setProfileAnchor(profileAnchor ? null : e.currentTarget)}>
-                        <AppAvatar id={avatarId} name={appName} image={raw.app.icon} source={appIconSource(raw.app.id)} />
-                    </button>
+                    <AppAvatar id={avatarId} name={appName} image={raw.app.icon} source={appIconSource(raw.app.id)} className="mt-0.5" />
                 ) : raw.webhook
                     ? <WebhookAvatar hook={{ ...raw.webhook, id: avatarId, name: appName }} serverId={serverId} className="mt-0.5" />
                     : <AppAvatar id={avatarId} name={appName} className="mt-0.5" />}
@@ -100,11 +100,7 @@ export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverI
                 <div className="cl-msg-head app-msg-head">
                     {raw.app && appDmsUsable() ? (
                         <button type="button" className="app-msg-name app-msg-name--link" title={t('Message {bot}', { bot: appName })} onClick={() => requestOpenAppDm(raw.app!.id, appName)}>{appName}</button>
-                    ) : onOpenProfile && raw.app?.bot_user_id
-                        ? <button type="button" className="app-msg-name app-msg-name--link" onClick={() => onOpenProfile(raw.app!.bot_user_id!)}>{appName}</button>
-                    : raw.app
-                        ? <span className="app-msg-name"><button type="button" className="app-name-btn" aria-haspopup="dialog" onClick={(e) => setProfileAnchor(profileAnchor ? null : e.currentTarget)}>{appName}</button></span>
-                        : <span className="app-msg-name">{appName}</span>}
+                    ) : <span className="app-msg-name">{appName}</span>}
                     <AppTag kind={isWebhook ? 'webhook' : 'app'} verified={raw.app?.verified} />
                     {Number.isFinite(createdMs) && <span className="app-msg-time">{timeLabel(createdMs)}</span>}
                     {raw.edited_at && (
@@ -123,9 +119,12 @@ export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverI
                 {view.state === 'failed' && !body && (
                     <div className="app-failed"><ShieldAlert size={14} aria-hidden="true" />{view.error === 'ROOT_CHANGED'
                         ? t('{app} changed its security key, so this message is not shown until you check it.', { app: appName })
-                        : t('This message could not be checked, so it is not shown.')}</div>
+                        : view.error === APP_ROW_NO_KEY
+                            ? t('Waiting for this channel’s key. The message opens by itself when another member sends it.')
+                            : t('This message could not be checked, so it is not shown.')}</div>
                 )}
-                {body && (
+                {hidden && <HiddenByRule reason={hidden.reasonText} onShow={() => onShowHidden?.()} />}
+                {body && !hidden && (
                     <MessageCard resolved={card}>
                         <AppMessageBody
                             body={body}
@@ -188,9 +187,6 @@ export const AppMessageRow: React.FC<AppRowProps> = ({ channelId, rowId, serverI
                     )}
                 </div>
             )}
-            {profileAnchor && raw.app && (
-                <AppProfilePopover appId={raw.app.id} name={appName} verified={raw.app.verified} icon={raw.app.icon} anchor={profileAnchor} onClose={closeProfile} />
-            )}
         </div>
     );
 };
@@ -250,35 +246,56 @@ const EphemeralRow: React.FC<{ e: EphemeralMessage; channelId: string; serverId:
     );
 };
 
-/** The rows only this member sees, at the bottom of the open channel. */
-export const AppChannelTail: React.FC<{ channelId: string; serverId?: string | null; names?: AppTextNames }> = ({ channelId, serverId = null, names }) => {
+const PendingRow: React.FC<{ p: PendingInteraction }> = ({ p }) => (
+    <div className={`app-pending app-pending--${p.status}`}>
+        <KnownAppAvatar appId={p.appId} name={p.appName} size={24} />
+        {p.status === 'waiting' || p.status === 'thinking' ? (
+            <span className="app-thinking">
+                <span className="app-pending-name">{p.appName}</span>
+                {p.status === 'thinking' ? t('is thinking') : t('is working on it')}
+                <span className="app-dots" aria-hidden="true"><i /><i /><i /></span>
+            </span>
+        ) : (
+            <span className="app-pending-err">
+                <AlertTriangle size={14} aria-hidden="true" />
+                {failureText(p.status === 'no_response' ? 'no_response' : p.error, p.appName)}
+            </span>
+        )}
+        {isSettled(p) && (
+            <button type="button" className="app-icon-btn app-pending-x" aria-label={t('Dismiss')} title={t('Dismiss')} onClick={() => dismissPending(p.id)}><X size={14} /></button>
+        )}
+    </div>
+);
+
+type PrivateProps = { channelId: string; serverId?: string | null; names?: AppTextNames };
+
+/** Private rows that are older than a message below them. */
+export const AppPrivateRows: React.FC<PrivateProps & { items: PrivateItem[] }> = ({ items, channelId, serverId = null, names }) => (
+    <div className="app-tail">
+        {items.map((i) => ('reply' in i
+            ? <EphemeralRow key={i.id} e={i.reply} channelId={channelId} serverId={serverId} names={names} />
+            : <PendingRow key={i.id} p={i.pending} />))}
+    </div>
+);
+
+/** The rows only this member sees that are newer than every message, at the bottom of the open channel. */
+export const AppChannelTail: React.FC<PrivateProps & { placed?: ReadonlySet<string> }> = ({ channelId, serverId = null, names, placed }) => {
     useAppsVersion();
-    const pend = listPending(channelId);
-    const eph = listEphemerals(channelId);
+    const pend = listPending(channelId).filter((p) => !placed?.has(p.id));
+    const eph = listEphemerals(channelId).filter((e) => !placed?.has(e.id));
     if (!pend.length && !eph.length) return null;
+    // Replies and failures keep time order; a command still waiting ("is thinking") is always last, like typing.
+    const waiting = pend.filter((p) => !isSettled(p));
+    const dated: PrivateItem[] = [
+        ...eph.map((e) => ({ id: e.id, at: e.at, reply: e })),
+        ...pend.filter(isSettled).map((p) => ({ id: p.id, at: p.startedAt, pending: p })),
+    ].sort((a, b) => a.at - b.at);
     return (
         <div className="app-tail" aria-live="polite">
-            {pend.map((p) => (
-                <div key={p.id} className={`app-pending app-pending--${p.status}`}>
-                    <KnownAppAvatar appId={p.appId} name={p.appName} size={24} />
-                    {p.status === 'waiting' || p.status === 'thinking' ? (
-                        <span className="app-thinking">
-                            <span className="app-pending-name">{p.appName}</span>
-                            {p.status === 'thinking' ? t('is thinking') : t('is working on it')}
-                            <span className="app-dots" aria-hidden="true"><i /><i /><i /></span>
-                        </span>
-                    ) : (
-                        <span className="app-pending-err">
-                            <AlertTriangle size={14} aria-hidden="true" />
-                            {failureText(p.status === 'no_response' ? 'no_response' : p.error, p.appName)}
-                        </span>
-                    )}
-                    {(p.status === 'no_response' || p.status === 'failed') && (
-                        <button type="button" className="app-icon-btn app-pending-x" aria-label={t('Dismiss')} title={t('Dismiss')} onClick={() => dismissPending(p.id)}><X size={14} /></button>
-                    )}
-                </div>
-            ))}
-            {eph.map((e) => <EphemeralRow key={e.id} e={e} channelId={channelId} serverId={serverId} names={names} />)}
+            {dated.map((i) => ('reply' in i
+                ? <EphemeralRow key={i.id} e={i.reply} channelId={channelId} serverId={serverId} names={names} />
+                : <PendingRow key={i.id} p={i.pending} />))}
+            {waiting.map((p) => <PendingRow key={p.id} p={p} />)}
         </div>
     );
 };

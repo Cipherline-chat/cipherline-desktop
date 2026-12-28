@@ -96,10 +96,10 @@ describe('settings.set, access.get and the opens need Manage (§5.5)', () => {
         await h['ui.openPermissions']({ action: 'forms.manage' });
         expect(opened).toEqual([['settings', undefined], ['permissions', 'forms.manage']]);
     });
-    it('ui.unsaved and ui.ownSettings are taken outside the settings page too, and does nothing there', async () => {
+    it('ui.unsaved and ui.ownSettings are refused outside the settings page, where nothing would happen', async () => {
         const { h, opened } = open();
-        await expect(h['ui.unsaved']({ unsaved: true })).resolves.toBeUndefined();
-        await expect(h['ui.ownSettings']({})).resolves.toBeUndefined();
+        await expect(h['ui.unsaved']({ unsaved: true })).rejects.toMatchObject({ code: 'MINIAPP_UNSUPPORTED', reason: 'not_here' });
+        await expect(h['ui.ownSettings']({})).rejects.toMatchObject({ code: 'MINIAPP_UNSUPPORTED', reason: 'not_here' });
         expect(opened).toEqual([]);
     });
 });

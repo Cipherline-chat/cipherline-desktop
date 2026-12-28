@@ -29,12 +29,19 @@
  *      can show a loading/error state instead of a false empty one.
  */
 
+import { noteBot } from './apps/botRegistry';
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- untyped REST payload rows; modelling them is tracked typing debt */
 export interface FriendsPayload {
     pending_incoming: any[];
     pending_outgoing: any[];
     accepted: any[];
     blocked: any[];
+    /**
+     * Friends that are bots. Kept out of `accepted` so that nothing built for a person (groups, calls, invites, gifts,
+     * forwarding) offers one; only the Friends view and "is this my friend" read them.
+     */
+    bots?: any[];
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -84,7 +91,10 @@ export function parseFriendsPayload(data: unknown): FriendsPayload | null {
     ));
     return {
         ...data,
-        accepted: named(data.accepted),
+        accepted: named(data.accepted).filter(r => !r.bot),
+        // A cached payload arrives already split.
+        bots: [...(Array.isArray(data.bots) ? named(data.bots) : []), ...named(data.accepted).filter(r => r.bot)]
+            .map(r => { noteBot(r.user_id, r.bot); return r; }),
         pending_incoming: named(pending_incoming),
         pending_outgoing: named(pending_outgoing),
         blocked: named(blocked),

@@ -342,6 +342,15 @@ const DM_ENV: Record<string, { su: string; sd: string; dm: string; c: unknown; s
     },
 } };
 
+// ?ac=1: /ticket open's "topic" asks the bot for suggestions (a long list, so it has to scroll).
+if (q.get('ac') === '1') {
+    (window as any).__appsHarness.palette.applications[0].commands[0].options[0].options[0].autocomplete = true;
+    (window as any).__acReply = (iid: string) => setTimeout(() => {
+        replyQueue.push({ choices: ['Voice keeps dropping', 'Cannot upload a file', 'Someone is spamming the channel', 'Notifications are late', 'Screen share is black', 'Lost my recovery key', 'Billing question', 'Something else entirely'].map((name) => ({ name, value: name })) });
+        void client.handleReply({ interaction_id: iid, application_id: TICKET, channel_id: CH, kind: 'autocomplete', sealed_reply: {} });
+    }, 150);
+}
+
 const appRaw = (id: string, over: Record<string, unknown> = {}) => ({
     kind: 'app', message_id: id, channel_id: CH, server_id: SERVER, created_at: '2026-12-11T10:00:00.000Z', sealed_post: { epoch: 3 }, declared: {},
     app: { id: TICKET, name: 'Ticketbot', avatar: null, verified: true, bot_user_id: U(20) }, webhook_id: null, interaction_id: null, invoker_user_id: null,
@@ -547,7 +556,8 @@ const Composer: React.FC = () => {
     const [text, setText] = useState(scene === 'palette' || (scene === 'obots' && (OVIEW === 'palette' || OVIEW === 'form')) ? '/' : '');
     const [el, setEl] = useState<HTMLElement | null>(null);
     const cmd = useCommandComposer({
-        serverId: SERVER, channelId: CH, text, clearText: () => setText(''), anchorEl: el,
+        serverId: SERVER, channelId: CH, text, clearText: () => setText(''), setText, lastOwnMessageId: () => null, anchorEl: el,
+        focusInput: () => (document.querySelector('[data-testid=composer]') as HTMLElement | null)?.focus(),
         lists: { members: [{ id: ME, name: 'Dawn' }, { id: U(81), name: 'Rook' }], roles: [{ id: U(82), name: 'Moderator' }], channels: [{ id: CH, name: 'support' }] },
     });
     return (

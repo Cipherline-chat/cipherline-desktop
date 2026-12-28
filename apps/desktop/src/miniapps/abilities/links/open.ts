@@ -52,10 +52,10 @@ export interface LinkRequest {
 /** Resolves true once it was handed to the system. */
 export async function openAppLinkForMember(r: LinkRequest): Promise<boolean> {
     // The status list's Join comes here without the bridge, so the switch is asked here too.
-    if (isAbilityOff('links')) throw new MiniappError('MINIAPP_UNSUPPORTED', 'links are switched off');
+    if (isAbilityOff('links')) throw new MiniappError('MINIAPP_UNSUPPORTED', 'links are switched off', 'switched_off');
     const q = readLink(r.url);
     if (!q) throw new MiniappError('MINIAPP_LINK_REFUSED', 'this kind of link is not opened');
-    if (!linkBridge()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'links cannot be opened here');
+    if (!linkBridge()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'links cannot be opened here', 'not_here');
     const state = take(r.installId, Date.now());
     const said = (o: OpenOutcome): boolean => {
         if (o === 'opened' && q.kind === 'game') r.toast(t('Opening {program}. Nothing happening? Check that it is installed.', { program: q.link.programName }));

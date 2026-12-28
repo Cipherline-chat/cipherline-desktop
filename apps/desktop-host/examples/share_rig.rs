@@ -119,7 +119,7 @@ fn main() {
     };
     let shared = Arc::new(Shared::new(fps.round() as u32, bps, sink));
     let sh2 = shared.clone();
-    let cap = share::start_native(&source, cfg, shared.clone(), Box::new(move || sh2.source_ended("source_closed"))).expect("start_native");
+    let cap = share::start_native(&source, cfg, shared.clone(), Box::new(move |why| sh2.source_ended(why.code()))).expect("start_native");
     eprintln!("rig: capturing {source} {}x{} for {secs}s", cap.src_size.0, cap.src_size.1);
     let started = Instant::now();
     while started.elapsed().as_secs_f64() < secs && !shared.dead.load(std::sync::atomic::Ordering::SeqCst) {

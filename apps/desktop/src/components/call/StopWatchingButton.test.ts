@@ -214,7 +214,9 @@ describe('wiring (source pins)', () => {
         // every other VideoTile (cameras, local share) carries no handler
         expect((sidebar.match(/onStopWatching=/g) ?? []).length).toBe(2);
         expect(sidebar).toMatch(/<FocusedStreamBanner[\s\S]*?onStopWatchingScreenshare=\{handleStopWatchingScreenshare\}/);
-        expect(sidebar).toMatch(/<FullscreenOverlay[\s\S]*?onStopWatchingScreenshare=\{handleStopWatchingScreenshare\}/);
+        // stageProps: the full screen view, the call's own window and the floating video get the same handlers
+        expect(sidebar).toMatch(/const stageProps[\s\S]*?onStopWatchingScreenshare: handleStopWatchingScreenshare,[\s\S]*?\};/);
+        expect(sidebar).toContain('<FullscreenOverlay {...stageProps} />');
         expect(banner).toMatch(/onStopWatching=\{onStopWatchingScreenshare \?/);
         expect(overlay).toMatch(/onStopWatching: onStopWatchingScreenshare \?/);
     });

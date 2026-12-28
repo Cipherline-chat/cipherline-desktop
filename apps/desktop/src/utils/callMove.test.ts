@@ -63,6 +63,12 @@ describe('announceForceMove — the moved user hears and sees it, once', () => {
         expect(h.playMovedCue).not.toHaveBeenCalled();
     });
 
+    it('names the call as its card does (a game most people in it play)', () => {
+        const h = harness();
+        announceForceMove(ev(), { ...h.deps, callTitle: (id, stored) => (id === ev().call_id && stored === "Modly's Call" ? 'Elden Ring' : stored) });
+        expect(h.pushToast.mock.calls[0][0].message).toContain('You were moved to Elden Ring by ');
+    });
+
     it('falls back to the local roster name, then to "a moderator"', () => {
         const h1 = harness();
         announceForceMove(ev({ moved_by_name: undefined }), { ...h1.deps, lookupName: uid => (uid === MOD ? 'Nick' : undefined) });

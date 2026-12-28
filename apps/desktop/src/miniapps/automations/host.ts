@@ -57,7 +57,7 @@ export function createAutomationHandlers(d: AutomationHostDeps): Record<string, 
         'automations.edit': async p => {
             const ref = refOf(p);
             const list = await readList(d);
-            if (!list || list.can_edit === false) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage this server can set this up');
+            if (!list || list.can_edit === false) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage this server can set this up', 'no_action');
             return { saved: await openAutomationSheet({ serverId: d.serverId, installId: d.installId, appName: d.appName, ref, token: d.token, userId: d.userId() }) };
         },
     };

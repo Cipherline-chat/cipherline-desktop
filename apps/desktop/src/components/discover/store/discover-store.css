@@ -130,6 +130,30 @@
 .dst-facts dt { color: var(--cl-faint); }
 .dst-facts dd { margin: 0; color: var(--cl-text); text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
+/* ── Banner and screenshots ──────────────────────────────────────────────── */
+.dst-pic { display: block; overflow: hidden; background: color-mix(in srgb, var(--cl-border) 45%, var(--cl-surface)); }
+.dst-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dst-card-banner { flex: none; aspect-ratio: 1200 / 630; margin: -16px -16px 2px; border-radius: 13px 13px 0 0; pointer-events: none; }
+.dst-hero--art { flex-wrap: wrap; overflow: hidden; }
+.dst-hero--art .dst-hero-banner { flex: 0 0 calc(100% + 48px); aspect-ratio: 1200 / 630; max-height: 360px; margin: -22px -24px 0; position: relative; z-index: 1; pointer-events: none; }
+.dst-page-banner { flex: none; align-self: flex-start; width: 100%; max-width: 680px; aspect-ratio: 1200 / 630; border-radius: 14px; }
+.dst-shots { min-width: 0; }
+.dst-shot-row { list-style: none; margin: 0; padding: 2px 2px 8px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; }
+.dst-shot-row li { flex: none; height: 180px; max-width: 100%; scroll-snap-align: start; }
+.dst-shot { display: block; width: 100%; height: 100%; padding: 0; border: 1px solid color-mix(in srgb, var(--cl-border) 80%, transparent); border-radius: 12px; overflow: hidden; background: transparent; cursor: zoom-in; }
+.dst-shot:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
+.dst-shot .dst-pic { width: 100%; height: 100%; }
+.dst-viewer { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
+.dst-viewer-bar { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--cl-muted); }
+.dst-viewer-stage { display: flex; align-items: center; justify-content: center; height: min(62vh, 640px); min-width: 0; }
+.dst-viewer-stage .dst-pic { width: 100%; height: 100%; background: transparent; }
+.dst-viewer-stage img { object-fit: contain; }
+.dst-viewer-caption { margin: 0; text-align: center; font-size: 13px; color: var(--cl-text); overflow-wrap: anywhere; }
+.dst-viewer-nav { display: flex; justify-content: center; gap: 12px; }
+.dst-viewer-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgb(var(--cl-bright-rgb, 255 255 255) / .06); color: var(--cl-text); cursor: pointer; }
+.dst-viewer-btn:hover { background: rgb(var(--cl-bright-rgb, 255 255 255) / .12); }
+.dst-viewer-btn:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
+
 /* ── Bots tab: the store browser fills the page and scrolls itself ───────── */
 .dst-bots { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
@@ -160,3 +184,23 @@
   .dst-main { padding: 16px 16px 32px; }
   .dst-grid { grid-template-columns: 1fr; }
 }
+
+/* "Add to <server>" + the arrow that picks another one. A long server name is cut, never pushed outside the card. */
+.dst-add-split{display:inline-flex;align-items:stretch;gap:4px;max-width:100%;min-width:0}
+.dst-add-split>*{min-width:0}
+.dst-add-split .cap{max-width:100%;min-width:0;overflow:hidden}
+.dst-add-split>:first-child .cap{padding-left:14px;padding-right:14px}
+.dst-add-split>.dst-add-more{flex:none;min-width:0}
+.dst-add-split>.dst-add-more .cap{min-width:0;padding-left:10px;padding-right:10px}
+.dst-add-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The two buttons do not fit beside the platform line in a narrow card: they take their own row. */
+.dst-card-foot{flex-wrap:wrap}
+.dst-card-add{min-width:0;max-width:100%}
+/* The bot page's side panel is narrow: the button takes its width and a long server name wraps inside it. */
+.bdir-side .dst-add{align-items:stretch}
+.bdir-side .dst-add-anchor{display:flex}
+.bdir-side .dst-add-anchor:not(.dst-add-split)>*{flex:1;min-width:0}
+.bdir-side .dst-add-split{display:flex}
+.bdir-side .dst-add-split>:first-child{flex:1}
+.bdir-side .dst-add-split>:first-child .cap{width:100%;justify-content:center;white-space:normal}
+.bdir-side .dst-add-label{white-space:normal;overflow-wrap:anywhere;line-height:1.25}

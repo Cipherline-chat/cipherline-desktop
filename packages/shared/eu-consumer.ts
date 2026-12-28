@@ -11,6 +11,7 @@
  * version. A second, feature-detected withdrawal consent leaves U.S. buyers and
  * older clients untouched.
  */
+import type { PlanTier } from './plans';
 
 /** The 27 EU member states (ISO 3166-1 alpha-2; Greece is GR, not EL). */
 export const EU_MEMBER_STATES: readonly string[] = [
@@ -60,6 +61,8 @@ export function priceDisplayIncludesTax(country: string | null | undefined): boo
 
 /** Bump whenever ANY user-visible wording in withdrawalDisclosure() changes. */
 export const WITHDRAWAL_DISCLOSURE_VERSION = 'wd-2026-12-01';
+/** The same words naming Ultra. */
+export const ULTRA_WITHDRAWAL_DISCLOSURE_VERSION = 'wd-ultra-2026-12-28';
 
 /** Length of the statutory withdrawal period, in days. */
 export const WITHDRAWAL_PERIOD_DAYS = 14;
@@ -80,19 +83,66 @@ export interface WithdrawalDisclosure {
  * next to the renewal disclosure. en-GB/en-US neutral English; no amounts, so
  * the text (and its hash) is the same for every price and interval.
  */
-export function withdrawalDisclosure(): WithdrawalDisclosure {
+export function withdrawalDisclosure(plan: PlanTier = 'pro'): WithdrawalDisclosure {
+    const name = plan === 'plus' ? 'Ultra' : 'Pro';
     const heading = 'Your right to withdraw';
     const body =
         `You can withdraw from this subscription within ${WITHDRAWAL_PERIOD_DAYS} days of subscribing, ` +
         `without giving a reason, using "Withdraw from contract here" at cipherline.chat/account ` +
-        `or by telling us at hello@cipherline.chat. Because Pro starts as soon as you pay, if you ` +
+        `or by telling us at hello@cipherline.chat. Because ${name} starts as soon as you pay, if you ` +
         `withdraw you pay only for the days you used, and we refund the rest within 14 days to ` +
         `your original payment method.`;
     const consentLabel =
-        `I ask for Cipherline Pro to start immediately, during the ${WITHDRAWAL_PERIOD_DAYS}-day ` +
+        `I ask for Cipherline ${name} to start immediately, during the ${WITHDRAWAL_PERIOD_DAYS}-day ` +
         `withdrawal period, and I understand that if I withdraw I will pay for the days I have used.`;
     return {
-        version: WITHDRAWAL_DISCLOSURE_VERSION,
+        version: plan === 'plus' ? ULTRA_WITHDRAWAL_DISCLOSURE_VERSION : WITHDRAWAL_DISCLOSURE_VERSION,
+        heading,
+        body,
+        consentLabel,
+        text: [heading, body, consentLabel].join('\n'),
+    };
+}
+
+/** Bump whenever ANY user-visible wording in hostingWithdrawalDisclosure() changes. */
+export const HOSTING_WITHDRAWAL_DISCLOSURE_VERSION = 'wd-hosting-2026-12-26';
+
+/**
+ * The same information for a Cipherline hosting plan (third-party apps and bots, developer portal). The portal shows
+ * exactly these strings and the API records the hash of `text`, so the record matches what the buyer saw.
+ */
+export function hostingWithdrawalDisclosure(): WithdrawalDisclosure {
+    const heading = 'Your right to withdraw';
+    const body =
+        `You can withdraw within ${WITHDRAWAL_PERIOD_DAYS} days of buying, without giving a reason, by writing to ` +
+        `hello@cipherline.chat. Because hosting starts as soon as you pay, if you withdraw you pay only for the days ` +
+        `you used, and we refund the rest within 14 days to your original payment method.`;
+    const consentLabel =
+        `I ask for hosting to start immediately, during the ${WITHDRAWAL_PERIOD_DAYS}-day withdrawal period, and I ` +
+        `understand that if I withdraw I will pay for the days I have used.`;
+    return {
+        version: HOSTING_WITHDRAWAL_DISCLOSURE_VERSION,
+        heading,
+        body,
+        consentLabel,
+        text: [heading, body, consentLabel].join('\n'),
+    };
+}
+
+export const BOOST_WITHDRAWAL_DISCLOSURE_VERSION = 'wd-boost-2026-12-26';
+
+/** The same information for server boosts. The website shows exactly these strings and the API records their hash. */
+export function boostWithdrawalDisclosure(): WithdrawalDisclosure {
+    const heading = 'Your right to withdraw';
+    const body =
+        `You can withdraw within ${WITHDRAWAL_PERIOD_DAYS} days of buying, without giving a reason, by writing to ` +
+        `hello@cipherline.chat. Because boosts start as soon as you pay, if you withdraw you pay only for the days ` +
+        `you had them, and we refund the rest within 14 days to your original payment method.`;
+    const consentLabel =
+        `I ask for my boosts to start immediately, during the ${WITHDRAWAL_PERIOD_DAYS}-day withdrawal period, and I ` +
+        `understand that if I withdraw I will pay for the days I have used.`;
+    return {
+        version: BOOST_WITHDRAWAL_DISCLOSURE_VERSION,
         heading,
         body,
         consentLabel,
@@ -107,8 +157,8 @@ export interface WithdrawalConsentPayload {
     disclosure_version: string;
 }
 
-export function withdrawalConsentPayload(): WithdrawalConsentPayload {
-    return { accepted: true, disclosure_version: WITHDRAWAL_DISCLOSURE_VERSION };
+export function withdrawalConsentPayload(plan: PlanTier = 'pro'): WithdrawalConsentPayload {
+    return { accepted: true, disclosure_version: withdrawalDisclosure(plan).version };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

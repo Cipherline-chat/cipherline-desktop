@@ -20,7 +20,9 @@ import { appsApi, AppsApiError } from './appsApi';
 import { appsAccess, appsSession, appsUsable, botDevices, bridge, subscribeApps } from './appsClient';
 import { buildRenderBody, safeAppName, type RenderBody } from './appMessageModel';
 import { secureLocalStore } from '../secureLocalStore';
+import { parseAppImage, type AppImage } from './appImages';
 import { t } from '../../i18n';
+import { requestAgePrompt } from '../ageDeclare';
 
 // ── store ──────────────────────────────────────────────────────────────────
 
@@ -60,31 +62,44 @@ export interface AppDmThread {
     name: string;
     verified: boolean;
     botUserId: string | null;
+    icon?: AppImage | null;
+    banner?: AppImage | null;
+    description?: string | null;
     messages: AppDmMessage[];
     loading: boolean;
     error: string | null;
     /** null until known. true = this member blocked the bot. */
     blocked: boolean | null;
     unread: number;
+    /** From the server: when the member opened the DM, and its newest stored message (times only). */
+    openedAt?: string | null;
+    lastMessageAt?: string | null;
 }
 
 const threads = new Map<string, AppDmThread>();
 const MAX_KEPT = 300;
-const profileCache = new Map<string, { name: string; verified: boolean; botUserId: string | null }>();
+interface BotProfile { name: string; verified: boolean; botUserId: string | null; icon: AppImage | null; banner: AppImage | null; description: string | null }
+const profileCache = new Map<string, BotProfile>();
 
 export const listAppDmThreads = (): AppDmThread[] =>
-    [...threads.values()].filter((t) => t.dmId).sort((a, b) => lastAt(b) - lastAt(a));
+    [...threads.values()].filter((t) => t.dmId).sort((a, b) => appDmActivityAt(b) - appDmActivityAt(a));
 export const appDmThread = (appId: string): AppDmThread | null => threads.get(appId) ?? null;
 export const appDmsUsable = (): boolean => appsUsable() && !!appsAccess()?.dm;
 export const appDmUnreadTotal = (): number => [...threads.values()].reduce((n, t) => n + t.unread, 0);
 
-function lastAt(t: AppDmThread): number {
+/**
+ * Where the DM sorts in the list: its newest message, on this device or on the server (one that arrived while the app
+ * was closed is not opened yet). A DM with no message sorts by when it was opened, like a person's by when it was made.
+ * Never "now": that pinned every bot DM without a local message to the top.
+ */
+export function appDmActivityAt(t: AppDmThread): number {
     const m = t.messages[t.messages.length - 1];
-    return m ? Date.parse(m.at) || 0 : 0;
+    const newest = Math.max(m ? Date.parse(m.at) || 0 : 0, Date.parse(t.lastMessageAt ?? '') || 0);
+    return newest || Date.parse(t.openedAt ?? '') || 0;
 }
 
 export function renderDmBody(m: AppDmMessage): RenderBody | null {
-    return m.raw ? buildRenderBody(m.raw, { renderCardStyle: false }) : null;
+    return m.raw ? buildRenderBody(m.raw, { renderCardStyle: true }) : null;
 }
 
 // ── local plaintext (encrypted at rest by secureLocalStore, per account) ──
@@ -107,6 +122,40 @@ function keep(userId: string, t: AppDmThread): void {
     try { secureLocalStore.setItem(storeKey(userId, t.dmId), JSON.stringify(kept)); } catch { /* store locked: memory only */ }
 }
 
+// Messages removed on this device (delete, retention). The server keeps envelopes for 30 days and the engine opens each
+// only once, so a removed id must be remembered or the next sync brings it back as unreadable.
+const goneKey = (userId: string, dmId: string) => `cipherline_appdm_gone_${userId}_${dmId}`;
+function goneIds(userId: string, dmId: string): Set<string> {
+    try {
+        const v = JSON.parse(secureLocalStore.getItem(goneKey(userId, dmId)) ?? '[]') as unknown;
+        return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+        return new Set();
+    }
+}
+
+/** Remove messages from this device's copy of a bot DM. */
+export function removeAppDmMessages(appId: string, ids: readonly string[]): void {
+    const s = appsSession();
+    const th = threads.get(appId.toLowerCase());
+    if (!s || !th?.dmId || !ids.length) return;
+    const drop = new Set(ids);
+    th.messages = th.messages.filter((m) => !drop.has(m.id));
+    const gone = goneIds(s.userId, th.dmId);
+    for (const id of drop) if (!id.startsWith('local-')) gone.add(id);
+    try { secureLocalStore.setItem(goneKey(s.userId, th.dmId), JSON.stringify([...gone].slice(-2000))); } catch { /* store locked: memory only */ }
+    keep(s.userId, th);
+    emit();
+}
+
+/** The retention rule for a bot DM: drop what is older than `beforeMs`, keeping saved and pinned messages. */
+export function pruneAppDm(appId: string, beforeMs: number, keepIds: ReadonlySet<string>): void {
+    const th = threads.get(appId.toLowerCase());
+    if (!th) return;
+    const old = th.messages.filter((m) => m.state !== 'sending' && !keepIds.has(m.id) && (Date.parse(m.at) || Infinity) < beforeMs);
+    removeAppDmMessages(appId, old.map((m) => m.id));
+}
+
 // ── helpers ────────────────────────────────────────────────────────────────
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -117,7 +166,7 @@ function thread(appId: string): AppDmThread {
     let th = threads.get(appId);
     if (!th) {
         const p = profileCache.get(appId);
-        th = { appId, dmId: null, name: p?.name ?? t('Bot'), verified: p?.verified ?? false, botUserId: p?.botUserId ?? null, messages: [], loading: false, error: null, blocked: null, unread: 0 };
+        th = { appId, dmId: null, name: p?.name ?? t('Bot'), verified: p?.verified ?? false, botUserId: p?.botUserId ?? null, icon: p?.icon ?? null, banner: p?.banner ?? null, description: p?.description ?? null, messages: [], loading: false, error: null, blocked: null, unread: 0 };
         threads.set(appId, th);
     }
     return th;
@@ -135,13 +184,13 @@ function code(e: unknown): string {
     return b ? b[1] : 'ERROR';
 }
 
-async function profile(appId: string): Promise<{ name: string; verified: boolean; botUserId: string | null }> {
+async function profile(appId: string): Promise<BotProfile> {
     const c = profileCache.get(appId);
     if (c) return c;
     const s = appsSession();
     if (!s) throw new AppsApiError('UNAVAILABLE', null);
     const p = await appsApi.publicProfile(s.token, appId);
-    const v = { name: safeAppName(p.name, 'Bot'), verified: p.verified === true, botUserId: lower(rec(p.bot)?.id) };
+    const v = { name: safeAppName(p.name, 'Bot'), verified: p.verified === true, botUserId: lower(rec(p.bot)?.id), icon: parseAppImage(p.icon), banner: parseAppImage(p.banner), description: str(p.description) };
     profileCache.set(appId, v);
     return v;
 }
@@ -244,6 +293,30 @@ function merge(t: AppDmThread, m: AppDmMessage): void {
 
 // ── public API ─────────────────────────────────────────────────────────────
 
+// ── alerts and the read cursor (a bot DM alerts and counts like a member's DM) ──
+
+/** Fires the sound / toast for a new bot message and says whether it counts as unread (Dashboard owns the rules). */
+type ArrivalHandler = (t: AppDmThread, m: AppDmMessage) => boolean;
+let onArrival: ArrivalHandler | null = null;
+export function setAppDmArrivalHandler(h: ArrivalHandler | null): void { onArrival = h; }
+
+const onScreen = (appId: string): boolean => activeAppDm === appId && typeof document !== 'undefined' && document.hasFocus();
+
+/** DMs whose read cursor is still to be sent. A burst of messages costs one request (the route is rate limited). */
+const pendingRead = new Map<string, ReturnType<typeof setTimeout>>();
+function sendRead(t: AppDmThread): void {
+    const dmId = t.dmId;
+    if (!dmId || pendingRead.has(dmId)) return;
+    pendingRead.set(dmId, setTimeout(() => {
+        pendingRead.delete(dmId);
+        const s = appsSession();
+        if (s) void appsApi.readDm(s.token, dmId, s.deviceId).catch((e) => console.warn('[apps] DM read not saved', code(e)));
+    }, 1000));
+}
+
+// Coming back to the window with a bot chat open reads it.
+if (typeof window !== 'undefined') window.addEventListener('focus', () => { if (activeAppDm) markAppDmRead(activeAppDm); });
+
 /** The DMs this member has open (the sidebar list). Profiles are fetched once per app. */
 export async function refreshAppDms(): Promise<void> {
     const s = appsSession();
@@ -259,7 +332,11 @@ export async function refreshAppDms(): Promise<void> {
         seen.add(appId);
         const t = thread(appId);
         t.dmId = dmId;
+        t.openedAt = str(o?.opened_at);
+        t.lastMessageAt = str(o?.last_message_at);
         if (!t.messages.length) t.messages = loadKept(s.userId, dmId);
+        // The server's count, so messages that arrived while this app was closed (or were read elsewhere) show right.
+        if (typeof o?.unread_count === 'number') t.unread = onScreen(appId) || pendingRead.has(dmId) ? 0 : o.unread_count;
         try { Object.assign(t, await profile(appId)); } catch { /* a suspended app: keep the old name */ }
     }
     for (const [appId, t] of threads) if (!seen.has(appId) && !t.loading) t.dmId = null;
@@ -272,7 +349,13 @@ export async function openAppDm(appId: string, hint?: { name?: string }): Promis
     const id = appId.toLowerCase();
     const t = thread(id);
     if (hint?.name && t.name === 'Bot') t.name = safeAppName(hint.name, 'Bot');
-    if (!s || !appDmsUsable()) { t.error = 'UNAVAILABLE'; emit(); return t; }
+    // Say why honestly: an account that uses apps but may not message bots is under 18 (or has not said its age).
+    if (!s || !appDmsUsable()) {
+        t.error = s && appsUsable() ? 'AGE_ADULT_REQUIRED' : 'UNAVAILABLE';
+        if (t.error === 'AGE_ADULT_REQUIRED') requestAgePrompt(); // asks for the date of birth if it was never given
+        emit();
+        return t;
+    }
     t.loading = true;
     t.error = null;
     t.unread = 0;
@@ -286,7 +369,9 @@ export async function openAppDm(appId: string, hint?: { name?: string }): Promis
         const ch = rec(await appsApi.openDm(s.token, id));
         t.dmId = lower(ch?.id);
         if (!t.dmId) throw new AppsApiError('ERROR', null);
+        t.openedAt = str(ch?.opened_at) ?? t.openedAt;
         if (!t.messages.length) t.messages = loadKept(s.userId, t.dmId);
+        sendRead(t);
         await syncHistory(t);
     } catch (e) {
         t.error = code(e);
@@ -301,7 +386,7 @@ async function syncHistory(t: AppDmThread): Promise<void> {
     const s = appsSession();
     if (!s || !t.dmId) return;
     const page = await appsApi.dmMessages(s.token, t.dmId);
-    const known = new Set(t.messages.map((m) => m.id));
+    const known = new Set([...t.messages.map((m) => m.id), ...goneIds(s.userId, t.dmId)]);
     for (const raw of Array.isArray(page.messages) ? page.messages : []) {
         const w = parseWire(raw);
         if (!w || known.has(w.id)) continue;
@@ -402,20 +487,28 @@ export async function handleAppDmEvent(data: unknown, activeAppId: string | null
     const t = thread(appId);
     if (!t.dmId) t.dmId = lower(o?.channel_id);
     if (!t.messages.length && t.dmId) t.messages = loadKept(s.userId, t.dmId);
-    if (t.messages.some((m) => m.id === w.id)) return;
+    if (t.messages.some((m) => m.id === w.id) || (t.dmId && goneIds(s.userId, t.dmId).has(w.id))) return;
     try { Object.assign(t, await profile(appId)); } catch { /* keep what we have */ }
-    merge(t, await openFor(t, w));
-    if (w.direction === 'to_user' && activeAppId !== appId) t.unread++;
+    const msg = await openFor(t, w);
+    merge(t, msg);
+    if (w.direction === 'to_user') {
+        // The judge also fires the sound and the toast; muted and already-on-screen messages do not count.
+        const counts = onArrival ? onArrival(t, msg) : activeAppId !== appId;
+        if (counts) t.unread++;
+        else if (onScreen(appId)) sendRead(t);
+    }
     keep(s.userId, t);
     emit();
 }
 
 export function markAppDmRead(appId: string): void {
     const t = threads.get(appId.toLowerCase());
-    if (t && t.unread) { t.unread = 0; emit(); }
+    if (t && t.unread) { t.unread = 0; sendRead(t); emit(); }
 }
 
 export function resetAppDms(): void {
+    for (const h of pendingRead.values()) clearTimeout(h);
+    pendingRead.clear();
     threads.clear();
     profileCache.clear();
     ownIds = null;
@@ -430,7 +523,7 @@ export function __resetAppDmsForTests(): void {
     resetAppDms();
 }
 
-// ── which bot DM is on screen (Dashboard shows AppDmPane for it) ─────────────
+// ── which bot DM is on screen (Dashboard shows that chat) ─────────────
 
 export const OPEN_APP_DM_EVENT = 'cipherline:open-app-dm';
 let activeAppDm: string | null = null;

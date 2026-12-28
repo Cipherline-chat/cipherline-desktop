@@ -47,7 +47,7 @@ export const appsApi = {
     updateServerApp: (token: string, serverId: string, appId: string, body: { permissions?: string; scopes?: string[] }) =>
         call<unknown>(axios.patch(apiUrl`/servers/${serverId}/apps/${appId}`, body, auth(token))),
     removeServerApp: (token: string, serverId: string, appId: string) => call<unknown>(axios.delete(apiUrl`/servers/${serverId}/apps/${appId}`, auth(token))),
-    releaseServerApp: (token: string, serverId: string, appId: string) => call<unknown>(axios.post(apiUrl`/servers/${serverId}/apps/${appId}/release`, {}, auth(token))),
+    releaseServerApp: (token: string, serverId: string, appId: string) => call<{ ok?: boolean; still_frozen?: boolean }>(axios.post(apiUrl`/servers/${serverId}/apps/${appId}/release`, {}, auth(token))),
     publicProfile: (token: string, appId: string) => call<Record<string, unknown>>(axios.get(apiUrl`/applications/${appId}/public`, auth(token))),
     devices: (token: string, appId: string) => call<Record<string, unknown>>(axios.get(apiUrl`/applications/${appId}/devices`, auth(token))),
     invoke: (token: string, body: Record<string, unknown>) => call<{ id: string }>(axios.post(apiUrl`/interactions`, body, auth(token))),
@@ -114,6 +114,7 @@ export const appsApi = {
         call<{ ok: boolean }>(axios.delete(apiUrl`/store-reviews/reviews/${reviewId}/reply`, auth(token))),
     // ── DMs with a bot (plan 5.6, contract 9.2): envelopes only, the server never sees what they say ──
     listDms: (token: string) => call<unknown[]>(axios.get(apiUrl`/app-dms`, auth(token))),
+    readDm: (token: string, dmId: string, deviceId: string) => call<unknown>(axios.post(apiUrl`/app-dms/${dmId}/read`, { device_id: deviceId }, auth(token))),
     closeDm: (token: string, appId: string) => call<unknown>(axios.delete(apiUrl`/app-dms/open/${appId}`, auth(token))),
     dmMessages: (token: string, dmId: string) => call<{ channel_id: string; messages: unknown[] }>(axios.get(apiUrl`/app-dms/${dmId}/messages`, auth(token))),
     sendDm: (token: string, dmId: string, body: { sender_device_id: string; envelope_b64: string }) =>

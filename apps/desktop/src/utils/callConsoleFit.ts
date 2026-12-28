@@ -1,11 +1,11 @@
 /**
  * Geometry of the docked call controls (ControlBar / JoiningControlBar's `.cl-console-inner`, the "Call strip"
- * block in index.css) as plain arithmetic, so "every control fits at every panel and list width" is testable without a
+ * block in index.css) as plain arithmetic, so "every control fits at every panel width" is testable without a
  * browser. The CSS is the source of truth for what paints; this mirrors it, and callConsoleFit.test.ts pins the
  * two together (and to Dashboard's RIGHT_PANEL_MIN_PX).
  *
  * A 5-column grid in two rows (owner, 2026-12-12), flat in the panel it sits in and smaller since 2026-12-24:
- *   row 1: the ping readout and the noise switch (columns 1-3) and Leave with its label (right-aligned in columns 4-5);
+ *   row 1: the ping readout, the noise switch and the pop-out button (columns 1-3) and Leave with its label (right-aligned in columns 4-5);
  *   row 2: mic, deafen, camera, share, fullscreen, one equal cell each.
  * A live share swaps the share cell for stop + chevron and that column becomes 1.56 cells wide.
  * (The fullscreen stage sizes the same two rows itself: utils/fullscreenCallLayout.ts.)
@@ -13,9 +13,6 @@
 
 /** Below this console width the strip uses its tighter gap (CSS: `@container (max-width: 251.98px)`). */
 export const NARROW_TIER_BELOW_PX = 252;
-/** Below this one, only reached under a narrow channel list, Leave is its icon and the gap is smallest (CSS: `@container (max-width: 211.98px)`). */
-export const TINY_TIER_BELOW_PX = 212;
-export const LEAVE_ICON_PX = 34;
 /** Smallest control width the dock may render: the minimum hit target. */
 export const MIN_CONTROL_PX = 28;
 /** Control heights (CSS --cs): 34px, 38px from a 380px console (`@container (min-width: 380px)`). */
@@ -40,16 +37,17 @@ export const NS_SWITCH_ICON_PX = 26;
 export const NS_SWITCH_LABEL_PX = 69;
 export const NS_LABEL_FROM_PX = 300;
 export const NS_GAP_PX = 6;
+/** The "open in its own window" button right of the noise switch (call/popout/PopoutButton.tsx). */
+export const POPOUT_BUTTON_PX = 28;
 export const CITY_FROM_PX = 400;
 /** The live share's chevron share of its column (CSS: `.cl-share-chev { flex: 0 0 36% }`), and the 1px seam. */
 export const SHARE_CHEVRON_FRACTION = 0.36;
 
-/** Horizontal space around the console: the 1px border of the panel or list column, and the strip's own padding (`.cl-calldock`). */
+/** Horizontal space around the console: the 1px border of the panel, and the strip's own padding (`.cl-calldock`). */
 export const consoleWidthForPanel = (panelPx: number) => panelPx - 1 - STRIP_PAD_X_PX;
-export const consoleWidthForList = consoleWidthForPanel;
 
 export interface DockGeometry {
-    tier: 'base' | 'narrow' | 'tiny';
+    tier: 'base' | 'narrow';
     /** gap between cells and rows */
     cg: number;
     /** the dock's own width */
@@ -67,8 +65,7 @@ export interface DockGeometry {
 /** `consoleW` is the `.cl-console` container's inline size. */
 export function dockGeometry(consoleW: number, liveShare: boolean): DockGeometry {
     const narrow = consoleW < NARROW_TIER_BELOW_PX;
-    const tiny = consoleW < TINY_TIER_BELOW_PX;
-    const cg = tiny ? 4 : narrow ? 5 : 6;
+    const cg = narrow ? 5 : 6;
     const dockW = Math.min(consoleW, DOCK_MAX_PX);
     const units = liveShare ? 5.56 : 5;
     const cell = (dockW - 4 * cg) / units;
@@ -76,6 +73,6 @@ export function dockGeometry(consoleW: number, liveShare: boolean): DockGeometry
     const shareStop = liveShare ? shareCol - 1 - SHARE_CHEVRON_FRACTION * shareCol : 0;
     const height = consoleW >= ROOMY_FROM_PX ? CONTROL_HEIGHT_ROOMY_PX : CONTROL_HEIGHT_PX;
     const ns = consoleW >= NS_LABEL_FROM_PX ? NS_SWITCH_LABEL_PX : NS_SWITCH_ICON_PX;
-    const statusSlack = dockW - PING_READOUT_MAX_PX - NS_GAP_PX - ns - (tiny ? LEAVE_ICON_PX : LEAVE_PILL_PX) - cg;
-    return { tier: tiny ? 'tiny' : narrow ? 'narrow' : 'base', cg, dockW, cell, height, shareStop, statusSlack };
+    const statusSlack = dockW - PING_READOUT_MAX_PX - NS_GAP_PX - ns - NS_GAP_PX - POPOUT_BUTTON_PX - LEAVE_PILL_PX - cg;
+    return { tier: narrow ? 'narrow' : 'base', cg, dockW, cell, height, shareStop, statusSlack };
 }

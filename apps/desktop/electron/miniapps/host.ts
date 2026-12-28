@@ -129,7 +129,8 @@ export class MiniappsHost {
             const m = this.env.processMetrics(pid);
             if (!m) continue;
             const why = this.monitor.sample(f.frameId, { cpuPct: m.cpuPct, memBytes: m.memBytes, visible: f.visible }, now);
-            if (why) this.stop(f.frameId, why);
+            if (why === 'busy') this.env.notifyStopped(f.wcId, f.frameId, why); // a warning: the frame stays
+            else if (why) this.stop(f.frameId, why);
         }
     }
 }

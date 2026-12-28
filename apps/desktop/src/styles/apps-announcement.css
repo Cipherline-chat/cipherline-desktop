@@ -1,0 +1,135 @@
+/* "Apps and bots are here" (components/appsAnnouncement/). Animations run once;
+   transform and opacity only; none under reduced motion. */
+
+.mcard.dlg-card.aan-card { max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); }
+
+.aan-tone--lume  { --aan-tone: var(--cl-lume);  --aan-tone-text: var(--cl-lume-text); }
+.aan-tone--glow  { --aan-tone: var(--cl-glow);  --aan-tone-text: var(--cl-glow-text); }
+.aan-tone--flash { --aan-tone: var(--cl-flash); --aan-tone-text: var(--cl-flash-text); }
+.aan-tone--info  { --aan-tone: var(--cl-info-text); --aan-tone-text: var(--cl-info-text); }
+
+.aan-stage {
+  position: relative;
+  height: 176px;
+  margin: 0 0 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  isolation: isolate;
+  flex: none;
+  background-color: color-mix(in srgb, var(--cl-lume) 9%, var(--cl-deep));
+  background-image: radial-gradient(color-mix(in srgb, var(--cl-lume) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-lume) 18%, transparent);
+}
+
+.aan-tile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  color: var(--aan-tone-text);
+  background: var(--cl-deep);
+  box-shadow: inset 0 0 0 2px var(--aan-tone), 0 8px 18px rgb(0 0 0 / .22);
+  transform: rotate(var(--r));
+  animation: aan-pop 620ms cubic-bezier(.34, 1.56, .64, 1) calc(240ms + var(--i) * 90ms) backwards;
+}
+/* Placed from the middle, so the group stays together at any width. */
+.aan-tile--a { left: calc(50% - 184px); top: 22px; --r: -10deg; }
+.aan-tile--b { left: calc(50% - 132px); top: 98px; --r: 8deg; }
+.aan-tile--c { left: calc(50% - 102px); top: 30px; --r: 6deg; width: 46px; height: 46px; }
+.aan-tile--d { left: calc(50% - 200px); top: 104px; --r: -6deg; width: 42px; height: 42px; }
+
+.aan-keys {
+  position: absolute;
+  left: calc(50% - 42px);
+  bottom: 30px;
+  animation: aan-rise 560ms cubic-bezier(.16, 1, .3, 1) 120ms backwards;
+}
+
+.aan-bot {
+  position: absolute;
+  left: min(calc(50% + 88px), calc(100% - 100px));
+  bottom: 26px;
+  width: 84px;
+  color: var(--cl-info-text);
+  animation: aan-pop 620ms cubic-bezier(.34, 1.56, .64, 1) 520ms backwards;
+}
+.aan-bot svg { display: block; width: 84px; height: 80px; }
+.aan-say {
+  position: absolute;
+  left: 58px;
+  top: -16px;
+  padding: 5px 11px;
+  border-radius: 12px 12px 12px 3px;
+  font: 800 13px/1.2 var(--cl-font-mono, ui-monospace, monospace);
+  color: var(--cl-text);
+  background: var(--cl-deep);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cl-flash) 60%, transparent);
+  animation: aan-pop 420ms cubic-bezier(.34, 1.56, .64, 1) 900ms backwards;
+}
+
+.aan-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.aan-door {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  color: var(--cl-text);
+  cursor: pointer;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--aan-tone) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aan-tone) 28%, transparent);
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.aan-door:hover {
+  background: color-mix(in srgb, var(--aan-tone) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aan-tone) 60%, transparent);
+  transform: translateY(-2px);
+}
+.aan-door:focus-visible { outline: 2px solid var(--aan-tone); outline-offset: 2px; }
+.aan-door:active { transform: translateY(0); }
+.aan-door-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--aan-tone-text);
+  background: color-mix(in srgb, var(--aan-tone) 16%, transparent);
+}
+.aan-door-name { font-size: 16px; font-weight: 800; }
+.aan-door-text { font-size: 13px; line-height: 1.45; color: var(--cl-muted); flex: 1; }
+.aan-door-cta { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--aan-tone-text); }
+
+.aan-hint { margin-right: auto; font-size: 12px; color: var(--cl-faint); align-self: center; }
+
+@keyframes aan-pop {
+  0%   { opacity: 0; transform: scale(.4) rotate(0); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--r, 0deg)); }
+}
+@keyframes aan-rise {
+  0%   { opacity: 0; transform: translateY(40px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .aan-doors { grid-template-columns: 1fr; }
+  .aan-tile--a, .aan-tile--d { display: none; }
+  .aan-hint { display: none; }
+  .aan-say { left: 24px; top: -32px; }
+  .aan-keys { left: calc(50% - 62px); }
+}
+
+.aan-stage.is-still *, .aan-stage.is-still { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aan-stage, .aan-stage * { animation: none; }
+  .aan-door { transition: none; }
+  .aan-door:hover { transform: none; }
+}

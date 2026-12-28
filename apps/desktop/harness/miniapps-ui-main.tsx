@@ -21,7 +21,7 @@ import { setMiniappsHostForTests, type MiniappsPlatformHost } from '../src/minia
 import { miniappsStore, useMiniapps } from '../src/miniapps/store';
 import { MiniappFrameLayer } from '../src/miniapps/FrameLayer';
 import { MiniappChannelView } from '../src/miniapps/ui/MiniappChannelView';
-import { MiniappRightPanel } from '../src/miniapps/ui/MiniappRightPanel';
+import { MiniappPanelChat, MiniappRightPanel } from '../src/miniapps/ui/MiniappRightPanel';
 import { stagePlacement } from '../src/miniapps/stage';
 import { AppChannelRow } from '../src/miniapps/ui/AppChannelRow';
 import { ServerAppsPage as BuiltinAppsSection } from '../src/miniapps/ui/ServerAppsPage';
@@ -215,6 +215,7 @@ const Shell: React.FC = () => {
                 <div className="hx-cat">Online — 4</div>
                 {['Riley', 'Sam', 'Jordan', 'You'].map(n => <div key={n} className="hx-row">{n}</div>)}
                 <MiniappRightPanel token={TOKEN} activeServerId={SERVER} pane4={at?.pane4 ?? null} />
+                <MiniappPanelChat token={TOKEN} activeServerId={SERVER} pane4={at?.pane4 ?? null} call={false} />
             </aside>
             <MiniappFrameLayer token={TOKEN} />
             {scene === 'install' && <InstallConsentSheet open manifest={MANIFESTS.sound} busy={false} error={null} onCancel={() => undefined} onInstall={() => undefined} />}

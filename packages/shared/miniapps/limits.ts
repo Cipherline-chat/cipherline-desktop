@@ -7,8 +7,8 @@ export const MINIAPP_MANIFEST_VERSION = 1;
 
 export const MiniappLimits = {
     // §3.1 bundle
-    BUNDLE_MAX_FILES: 400,
-    BUNDLE_MAX_BYTES: 25 * 1024 * 1024,
+    BUNDLE_MAX_FILES: 2000,
+    BUNDLE_MAX_BYTES: 200 * 1024 * 1024,
     BUNDLE_PATH_MAX: 128,
     // §3.4 cache
     CACHE_DEFAULT_BYTES: 200 * 1024 * 1024,
@@ -20,7 +20,8 @@ export const MiniappLimits = {
     BRIDGE_BINARY_BYTES: 25 * 1024 * 1024,  // all ArrayBuffer/typed-array fields of one request together (= FILE_UPLOAD_INPUT_BYTES)
     BRIDGE_REQUESTS_PER_SECOND: 100,
     BRIDGE_REQUEST_BURST: 200,
-    FRAME_MEMORY_BYTES: 512 * 1024 * 1024,
+    FRAME_MEMORY_WARN_BYTES: 1536 * 1024 * 1024, // the member is told, nothing closes
+    FRAME_MEMORY_BYTES: 4 * 1024 * 1024 * 1024, // a runaway: closed so the PC and Cipherline stay usable
     FRAME_CPU_VISIBLE_PERCENT: 90,
     FRAME_CPU_VISIBLE_SECONDS: 20,
     FRAME_CPU_HIDDEN_PERCENT: 10,

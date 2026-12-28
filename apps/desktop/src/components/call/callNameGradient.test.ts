@@ -27,8 +27,9 @@ describe('call participant names use the gradient role rendering', () => {
     // every place a call name is drawn must pass / apply the gradient.
     it('row + tile shells apply the gradient class to the name', () => {
         const s = src('./ParticipantCard.tsx');
-        expect(s.match(/roleNameStyle\(roleColor, roleSecondary/g)?.length).toBe(2);
-        expect(s.match(/ns\?\.className/g)?.length).toBe(2);
+        // callNameInk keeps roleNameStyle's class and both stops (callNameInk.test.ts).
+        expect(s.match(/callNameInk\(roleColor, roleSecondary/g)?.length).toBe(2);
+        expect(s.match(/ns\.className/g)?.length).toBe(2);
     });
 
     it('call sidebar passes roleSecondary to all three ParticipantCard sites', () => {
@@ -36,8 +37,9 @@ describe('call participant names use the gradient role rendering', () => {
         expect(s.match(/roleSecondary=\{memberRoleSecondary\[p\.identity\]\}/g)?.length).toBe(3);
     });
 
-    it('the people under a call and the chip of a moved person apply the gradient', () => {
-        const s = src('../server/calls/CallPeople.tsx');
-        expect(s.match(/ns\?\.className/g)).toHaveLength(2);
+    it('right-panel call rows and the move chip apply the gradient', () => {
+        const s = src('../server/ServerContextPanel.tsx');
+        expect(s).toContain('callNs?.className');
+        expect(s).toContain('moveNs?.className');
     });
 });

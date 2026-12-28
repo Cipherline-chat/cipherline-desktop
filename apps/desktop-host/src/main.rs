@@ -13,6 +13,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod annot_host;
+mod call_popout_host;
+mod paypal_host;
+mod pay_window_host;
 mod snapshot_host;
 mod power_host;
 mod taskbar;
@@ -42,6 +45,7 @@ mod smoke_host;
 mod storage_host;
 mod storage_shell;
 mod miniapps_host;
+mod youtube_referer;
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
@@ -165,7 +169,7 @@ static HOLD_KEYS: HoldKeys = HoldKeys::new();
 /// `renderer-crashes.jsonl` rotates at this size.
 const RENDERER_CRASH_LOG_MAX: u64 = 256 * 1024;
 /// The last setGlobalHoldKey result per slot (None = no key set), for `getHoldKeyDiagnostics`.
-static HOLD_RESULTS: Mutex<[Option<Value>; 2]> = Mutex::new([None, None]);
+static HOLD_RESULTS: Mutex<[Option<Value>; hotkeys::HOLD_SLOTS.len()]> = Mutex::new([const { None }; hotkeys::HOLD_SLOTS.len()]);
 /// Elevated-foreground monitor (global-ptt.ts ForegroundElevationMonitor): blocked now, last game answer.
 static HOLD_ELEVATION: Mutex<(bool, Option<&'static str>)> = Mutex::new((false, None));
 /// Registered global shortcuts: accelerator → renderer action id.
@@ -216,7 +220,7 @@ fn queue_reply(app: &AppHandle, conv_id: String, text: String) {
 /// 10 ms poll of the hold keys while any is armed (parked otherwise); emits `cl:hold-state` on every edge.
 fn spawn_hold_poller(app: AppHandle) {
     std::thread::spawn(move || {
-        let mut was = [false, false];
+        let mut was = [false; hotkeys::HOLD_SLOTS.len()];
         let mut elevation_tick = 150u32;
         loop {
             let keys = HOLD_KEYS.snapshot();
@@ -571,6 +575,9 @@ async fn cl_near_key() -> Result<tauri::ipc::Response, String> {
 fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -> Result<Value, String> {
     let lock = || engine.lock().map_err(|_| "engine poisoned".to_string());
     let win = || main_window(app).ok_or_else(|| "no window".to_string());
+    if let Some(r) = call_popout_host::action(app, action, args).or_else(|| paypal_host::action(app, action, args)).or_else(|| pay_window_host::action(app, action)) {
+        return r;
+    }
     if action == "getCurrentGameArt" {
         return Ok(game_art_host::current_art());
     }
@@ -660,6 +667,7 @@ fn host_action(app: &AppHandle, engine: &Shared, action: &str, args: &[Value]) -
         "setContentProtection" => {
             // Electron allows turning it OFF only for a deliberate "allow screenshots" setting.
             let on = args.first().and_then(Value::as_bool).unwrap_or(true);
+            call_popout_host::set_content_protected(app, on);
             win()?.set_content_protected(on).map(|_| Value::Null).map_err(|e| e.to_string())
         }
 
@@ -1879,6 +1887,8 @@ fn main() {
             let (bg_r, bg_g, bg_b) = cl_host::theme::parse_hex_rgb(&theme_colors.window_background).unwrap_or((0x0B, 0x0F, 0x1E));
             let init_script = format!("{}{}{theme_boot}{SHIM}", host_platform_script(), smoke_host::init_script());
             let engine_for_load = engine_for_setup.clone();
+            let app_for_windows = app.handle().clone();
+            let app_for_redirects = app.handle().clone();
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("Cipherline");
             // Windows: frameless, like Electron's `frame:false` + titleBarOverlay: the renderer's
@@ -1907,8 +1917,16 @@ fn main() {
                 // Electron's will-navigate + setWindowOpenHandler(deny): the window never leaves its own origin and
                 // never opens a popup. Nothing is opened in the browser from here either: links go through the
                 // renderer's `openExternal` (after its leaving-Cipherline warning), never around it.
-                .on_navigation(move |u| u.origin() == origin)
-                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+                .on_navigation(move |u| {
+                    let own = u.origin() == origin;
+                    // A payment method's redirect gets a window of its own; this one stays (src/pay_window_host.rs).
+                    if !own {
+                        pay_window_host::redirect(&app_for_redirects, u);
+                    }
+                    own
+                })
+                // One exception, by a one-time ticket: the empty page the call is drawn into (src/call_popout_host.rs).
+                .on_new_window(move |u, f| call_popout_host::decide(&app_for_windows, &u, f))
                 .on_page_load(move |_w, p| {
                     if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
                         cl_host::hlog!("page loaded {} ms after start", started.elapsed().as_millis());
@@ -1927,6 +1945,8 @@ fn main() {
                         // A reloaded page holds no app frames (Electron: closeFramesOf on did-start-navigation).
                         miniapps_host::on_page_load();
                         miniapps_host::web::page_gone();
+                        // The page that draws into the call window is going, and so is the window.
+                        call_popout_host::close(_w.app_handle(), "the app reloaded");
                         // A reloaded page has no call, share or camera (Electron: did-navigate).
                         boost_host::set_in_call(false);
                         boost_host::set_sharing(false);
@@ -1981,7 +2001,9 @@ fn main() {
             // Interface size: minimum + grow for the stored scale FIRST, then the zoom (ui-scale.ts rule 5).
             theme_host::apply_ui_scale(app.handle(), &engine_for_setup, "init");
             grant_own_origin_permissions(&w, origin_str, engine_for_setup.clone());
+            call_popout_host::watch(&w);
             miniapps_host::watch(&w);
+            youtube_referer::watch(&w);
             no_form_memory(&w);
             lock_browser_input(&w);
             process_host::watch(&w);

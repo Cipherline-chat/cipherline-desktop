@@ -42,6 +42,8 @@ pub fn note_transfer(on: bool) {
 /// own-device transfer. A call alone is not on this list (see the top of this file); `IN_CALL` is kept for the log.
 fn media_live() -> bool {
     SHARING.load(Ordering::SeqCst) || CAMERA.load(Ordering::SeqCst) || TRANSFER.load(Ordering::SeqCst)
+        // The call window is drawn by this renderer: with the app minimized it still shows the videos.
+        || crate::call_popout_host::is_open()
 }
 
 /// The decision, on its own so it is unit-tested: LOW only after the window has been out of sight for `HIDDEN_FOR` and

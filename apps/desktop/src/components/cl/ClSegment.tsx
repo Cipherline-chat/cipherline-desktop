@@ -3,6 +3,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 export interface ClSegmentOption<T extends string> {
     value: T;
     label: React.ReactNode;
+    /** Shown greyed out and not selectable; `title` says why. */
+    disabled?: boolean;
+    title?: string;
 }
 
 interface ClSegmentProps<T extends string> {
@@ -70,6 +73,8 @@ export function ClSegment<T extends string>({
                         aria-selected={value === o.value}
                         className={value === o.value ? 'on' : ''}
                         onClick={() => onChange(o.value)}
+                        disabled={o.disabled}
+                        title={o.title}
                     >
                         {o.label}
                     </button>

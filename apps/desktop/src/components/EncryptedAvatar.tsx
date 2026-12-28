@@ -6,6 +6,7 @@ import { mayBeAnimated, SPEAKING_PLAY_LINGER_MS, useHeldOn, useStillGate } from 
 import { safeImageSrc } from '../utils/safeMediaUrl';
 import { userColor } from '../utils/avatarColor';
 import { useOpenProfile } from '../contexts/ProfileOpenContext';
+import { botOf } from '../utils/apps/botPeople';
 import { useIsFriendOrSelf } from '../contexts/FriendshipContext';
 import { scheduleProfilePrefetch } from '../utils/profileCache';
 
@@ -135,7 +136,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
     // Avatar is clickable iff it represents a concrete user AND a profile-open
     // handler is in context AND the caller hasn't opted out. Groups never open
     // profiles (there's no single user to show).
-    const clickable = !!userId && !isGroup && !!openProfile && !disableClickProfile;
+    const clickable = !!userId && !isGroup && !!openProfile && !disableClickProfile && !botOf(userId);
     const handleClick = clickable
         ? (e: React.MouseEvent) => {
               e.stopPropagation();

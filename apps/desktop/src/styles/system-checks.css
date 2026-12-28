@@ -1,0 +1,59 @@
+/* Every checkbox and radio in the apps and on the website wears Cipherline's look (ClCheckbox / ClRadio in
+   cl-kit.css), including plain <input>s, so the system's own never shows. Loaded once by each main.tsx. */
+html input[type='checkbox'],
+html input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box !important;
+  display: inline-block;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px;
+  flex: 0 0 20px;
+  margin: 0;
+  padding: 0 !important;
+  vertical-align: -5px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--cl-surface, #1C2542) center / 14px 14px no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--cl-muted, #9AA5C4), 0 2px 0 rgba(0, 0, 0, .35);
+  cursor: pointer;
+  transition: background-color .2s, box-shadow .2s, transform .12s;
+}
+html input[type='radio'] { border-radius: 50%; }
+html input[type='checkbox']:hover:not(:disabled),
+html input[type='radio']:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--cl-lume, #25E0C8), 0 2px 0 rgba(0, 0, 0, .35); }
+html input[type='checkbox']:active:not(:disabled),
+html input[type='radio']:active:not(:disabled) { transform: translateY(2px); }
+html input[type='checkbox']:checked,
+html input[type='checkbox']:indeterminate {
+  position: relative;
+  background-color: var(--cl-lume, #25E0C8);
+  box-shadow: inset 0 0 0 1.5px var(--cl-lume, #25E0C8), 0 2px 0 var(--cl-lume-deep, #0E8F7C);
+}
+/* The tick takes the theme's own ink, so it reads on any theme's accent. */
+html input[type='checkbox']:checked::after,
+html input[type='checkbox']:indeterminate::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: var(--cl-on-lume, #06251F);
+  clip-path: polygon(8% 52%, 22% 38%, 40% 56%, 80% 14%, 94% 28%, 40% 84%);
+}
+html input[type='checkbox']:indeterminate::after { clip-path: inset(40% 8%); }
+html input[type='radio']:checked { box-shadow: inset 0 0 0 6px var(--cl-lume, #25E0C8), 0 2px 0 var(--cl-lume-deep, #0E8F7C); }
+html input[type='checkbox']:focus-visible,
+html input[type='radio']:focus-visible { outline: 2px solid var(--cl-lume, #25E0C8); outline-offset: 2px; }
+html input[type='checkbox']:disabled,
+html input[type='radio']:disabled { opacity: .4; cursor: not-allowed; }
+@supports (-moz-appearance: none) {
+  html input[type='checkbox'] { -moz-appearance: auto; appearance: auto; accent-color: var(--cl-lume, #25E0C8); }
+  html input[type='checkbox']::after { content: none; }
+}
+@media (forced-colors: active) {
+  html input[type='checkbox'], html input[type='radio'] { -webkit-appearance: auto; appearance: auto; }
+  html input[type='checkbox']::after { content: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html input[type='checkbox'], html input[type='radio'] { transition: none; }
+}

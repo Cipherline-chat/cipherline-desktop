@@ -5,7 +5,7 @@ import {
     preloadSettingsScreen, preloadServerSettingsModal, preloadCreateServerModal, preloadProfileModal,
     preloadStartDmModal, preloadCreateGroupModal,
     preloadDiscoverPane, preloadServerPagesHost, preloadLockdownDialogHost, preloadTrialEndingPrompt, preloadDiscordImportHost,
-    preloadAppDmPane, preloadAgeGatePane, preloadSafetyWizard, preloadGifPicker, preloadReportModal, preloadAuthScreen,
+    preloadAgeGatePane, preloadSafetyWizard, preloadGifPicker, preloadReportModal, preloadAuthScreen,
 } from '../components/lazyScreens';
 
 /**
@@ -34,7 +34,7 @@ export function scheduleBootPrefetch(): void {
         preloadCreateGroupModal, preloadCreateServerModal,
         // invisible-speed-4: the panes/hosts split out of the first-load chunk, so a first open never waits for code.
         preloadDiscoverPane, preloadServerPagesHost, preloadLockdownDialogHost, preloadTrialEndingPrompt,
-        preloadDiscordImportHost, preloadAppDmPane, preloadAgeGatePane, preloadSafetyWizard,
+        preloadDiscordImportHost, preloadAgeGatePane, preloadSafetyWizard,
         preloadGifPicker, preloadReportModal, preloadAuthScreen,
         prefetchEmojiPicker, prefetchRnnoiseSources,
     ];

@@ -33,8 +33,13 @@
  * or free space — otherwise it is trimmed back to 100 MB at the deadline.
  */
 
+import { NO_BOOSTS, type ServerBoostStorage } from './boosts';
+
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
+
+/** Smallest paid-owner step once server boosts are on (owner 2026-12-26: 500 MB -> 250 MB). */
+export const PRO_BASE_STORAGE_BYTES = 250 * MB;
 
 export interface StorageTier {
     /** Inclusive lower bound on member count this tier applies to. */
@@ -71,8 +76,12 @@ export type ServerStoragePlan = 'flat25' | 'ladder';
  * Anything that is not exactly 'ladder' resolves to the flat free quota, so a
  * missing/garbled plan fails closed (matching getEntitlements).
  */
-export function storageLimitForServer(memberCount: number, plan: ServerStoragePlan): number {
-    return plan === 'ladder' ? storageLimitForMembers(memberCount) : FREE_OWNER_STORAGE_BYTES;
+export function storageLimitForServer(memberCount: number, plan: ServerStoragePlan, boost: ServerBoostStorage = NO_BOOSTS): number {
+    const base = plan === 'ladder' ? storageLimitForMembers(memberCount) : FREE_OWNER_STORAGE_BYTES;
+    if (!boost.active) return base;
+    // With boosts on, the smallest Pro step shrinks to 250 MB and boosts add on top.
+    const sized = plan === 'ladder' && base === STORAGE_TIERS[0].bytes ? PRO_BASE_STORAGE_BYTES : base;
+    return sized + Math.max(0, boost.bonusBytes);
 }
 
 /** Tier label for the Settings UI, owner-plan aware. */

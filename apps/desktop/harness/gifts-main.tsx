@@ -2,13 +2,13 @@
 import { createRoot } from 'react-dom/client';
 import React, { useState } from 'react';
 import axios from 'axios';
+import '../src/styles/brand-fonts.css';
 import '../src/index.css';
 import '../src/styles/cl-kit.css';
 import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/settings-descent.css';
 import '../src/styles/checkout.css';
-import { loadWebFonts } from '../src/utils/webFonts';
 import type { GiftConfig, GiftListResponse, GiftView } from '@cipherline/shared';
 import { GiftActionsProvider, type GiftActions } from '../src/components/billing/gifts/GiftActionsContext';
 import { GiftCardEmbed } from '../src/components/billing/gifts/GiftCardEmbed';
@@ -30,13 +30,12 @@ import { ProWelcome } from '../src/components/ProWelcome';
  * window.__gifts: { seek(ms, rootSelector?), redeemCalls, sendCalls, emit(id) }
  */
 const q = new URLSearchParams(location.search);
-loadWebFonts();
 
 const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
 const G = {
     unopened: id(1), unopened12: id(2), openedTime: id(3), openedCredit: id(4),
     sentWaiting: id(5), sentAccepted: id(6), refunded: id(7), missing: id(8), broken: id(9), loading: id(10),
-    expired: id(11), expiredSent: id(12),
+    expired: id(11), expiredSent: id(12), ultra: id(13),
 };
 const base = (over: Partial<GiftView>): GiftView => ({
     gift_id: id(0), months: 1, status: 'paid', role: 'recipient', other_user_id: 'u-alex',
@@ -47,6 +46,7 @@ const base = (over: Partial<GiftView>): GiftView => ({
 const views: Record<string, GiftView> = {
     [G.unopened]: base({ gift_id: G.unopened }),
     [G.unopened12]: base({ gift_id: G.unopened12, months: 12 }),
+    [G.ultra]: base({ gift_id: G.ultra, months: 12, plan: 'plus' }),
     [G.openedTime]: base({ gift_id: G.openedTime, status: 'redeemed', redemption_kind: 'time', grant_end: '2026-12-17T15:00:00Z', redeemed_at: '2026-11-17T16:00:00Z' }),
     [G.openedCredit]: base({ gift_id: G.openedCredit, months: 12, status: 'redeemed', redemption_kind: 'credit', credit_amount: 4999, currency: 'usd' }),
     [G.sentWaiting]: base({ gift_id: G.sentWaiting, role: 'sender', other_user_id: 'u-sam', amount_subtotal: 499, amount_tax: 35, amount_total: 534, currency: 'usd' }),
@@ -61,6 +61,7 @@ const config: GiftConfig = {
     refund_after_days: 90,
     publishable_key: 'pk_test_harness',
     offers: [{ months: 1, amount: 499, currency: 'usd' }, { months: 12, amount: 4999, currency: 'usd' }],
+    plus_offers: [{ months: 1, amount: 999, currency: 'usd' }, { months: 12, amount: 9999, currency: 'usd' }],
     automatic_tax: true,
     payment_method_types: ['card', 'link'],
 };
@@ -174,6 +175,14 @@ const UnwrapCard = () => (q.get('side') === 'sender'
     ? <Msg who="Robin" mine><GiftCardEmbed giftId={G.sentWaiting} isMine senderName="Robin" /></Msg>
     : <Msg who="Alex"><GiftCardEmbed giftId={G.unopened} isMine={false} senderName="Alex" /></Msg>);
 
+/** A short chat with an Ultra gift in it. */
+const UltraChat = () => (
+    <div style={{ padding: '18px 24px' }}>
+        <Msg who="Alex"><span style={{ fontSize: 14.5, color: 'var(--cl-text)' }}>happy birthday!! 🎁</span></Msg>
+        <Msg who="Alex"><GiftCardEmbed giftId={G.ultra} isMine={false} senderName="Alex" /></Msg>
+    </div>
+);
+
 const Unwrap = () => (q.get('welcome') === '1' ? (
     // A stand-in of the app around the card, so the welcome covers something real-sized.
     <div style={{ position: 'fixed', inset: 0, display: 'flex', background: '#0B0F1E' }}>
@@ -227,7 +236,8 @@ const Success = () => {
 const scene = q.get('scene') ?? 'cards';
 const App = () => (
     <GiftActionsProvider value={actions}>
-        {scene === 'cards' ? <Cards />
+        {scene === 'ultra' ? <UltraChat />
+            : scene === 'cards' ? <Cards />
             : scene === 'unwrap' ? <Unwrap />
             : scene === 'section' ? <Section />
             : scene === 'pick' ? <Pick />

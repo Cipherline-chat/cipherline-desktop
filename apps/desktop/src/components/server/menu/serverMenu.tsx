@@ -1,4 +1,5 @@
-import { BookOpen, Tags, Trophy, Bell, IdCard, HardDrive, UserPlus, ShieldAlert, Settings, LogOut } from 'lucide-react';
+import { BookOpen, Tags, Trophy, Bell, IdCard, HardDrive, UserPlus, ShieldAlert, Settings, LogOut, Rocket } from 'lucide-react';
+import type React from 'react';
 import type { ContextMenuItem } from '../../primitives/ContextMenu';
 import { SERVER_PAGE_TITLE } from './serverPages';
 import { t } from '../../../i18n';
@@ -23,10 +24,14 @@ export interface ServerMenuActions {
     onStorage?: () => void;
     /** Only when this member may create invites. */
     onInvite?: () => void;
+    /** Only when boosts are open for this server. */
+    onBoost?: () => void;
     /** Only for people who can use the moderation screen (today: the Mod inbox). */
     onModeration?: () => void;
     /** Only for people who can open Server settings. */
     onServerSettings?: () => void;
+    /** The "!" shown on Server settings while something there is stopped and waiting for this person. */
+    settingsMark?: React.ReactNode;
     /** Leave this server. The owner cannot: for them the row says so, disabled, like the right-click menu. */
     onLeave?: () => void;
     isOwner: boolean;
@@ -40,6 +45,7 @@ export const SERVER_MENU_LABEL = {
     get profile() { return t('My profile here'); },
     get storage() { return t('Storage'); },
     get invite() { return t('Invite people'); },
+    get boost() { return t('Boost server'); },
     get moderation() { return t('Moderation'); },
     get settings() { return t('Server settings'); },
     get leave() { return t('Leave server'); },
@@ -60,12 +66,14 @@ export function buildServerMenuItems(a: ServerMenuActions): ContextMenuItem[] {
     ];
     const staff: ContextMenuItem[] = [
         ...(a.onModeration ? [{ icon: <ShieldAlert />, label: SERVER_MENU_LABEL.moderation, onSelect: a.onModeration }] : []),
-        ...(a.onServerSettings ? [{ icon: <Settings />, label: SERVER_MENU_LABEL.settings, onSelect: a.onServerSettings }] : []),
+        ...(a.onServerSettings ? [{ icon: <Settings />, label: SERVER_MENU_LABEL.settings, accessory: a.settingsMark, onSelect: a.onServerSettings }] : []),
     ];
     return [
         ...pages,
         ...(mine.length ? [...(pages.length ? [{ divider: true as const }] : []), ...mine] : []),
-        ...(a.onInvite ? [{ divider: true as const }, { icon: <UserPlus />, label: SERVER_MENU_LABEL.invite, onSelect: a.onInvite }] : []),
+        ...(a.onInvite || a.onBoost ? [{ divider: true as const }] : []),
+        ...(a.onInvite ? [{ icon: <UserPlus />, label: SERVER_MENU_LABEL.invite, onSelect: a.onInvite }] : []),
+        ...(a.onBoost ? [{ icon: <Rocket />, label: SERVER_MENU_LABEL.boost, onSelect: a.onBoost }] : []),
         ...(staff.length ? [{ divider: true as const }, ...staff] : []),
         ...leaveRow(a),
     ];

@@ -86,7 +86,7 @@ export const RoomInviteCard: React.FC<RoomInviteCardProps> = (p) => {
     const { row, status } = view;
     const mine = !!row && row.me !== 'none';
     const full = !!row && !mine && row.members >= row.max_members;
-    const state: RoomWhy | null = status === 'ended' || status === 'stale' || status === 'noaccess' || status === 'off' ? status : view.removed && !mine ? 'removed' : full ? 'full' : null;
+    const state: RoomWhy | null = status === 'ended' || status === 'stale' || status === 'noaccess' || status === 'off' || status === 'withdrawn' ? status : view.removed && !mine ? 'removed' : full ? 'full' : null;
     const title = view.card?.title || p.title;
     const over = gameOver(p.appId, view.card?.data);
     const titleSeen = Miniapps.plainEmojiText(title);

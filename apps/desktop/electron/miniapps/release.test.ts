@@ -68,9 +68,9 @@ describe('M7: only signed, hash-matching releases run', () => {
         const bad = { ...rec, files: [...rec.files, { path: '../x.js', sha256: 'a'.repeat(64), bytes: 1 }] };
         expect(code(() => verifyReleaseRecord(resign(k.priv, bad), opts))).toBe('MINIAPP_BAD_RELEASE');
     });
-    it('bundle over 25 MB', () => {
+    it('bundle over 200 MB', () => {
         const { rec } = buildRelease(k.priv);
-        const big = { ...rec, files: rec.files.map((f, i) => i === 0 ? { ...f, bytes: 26 * 1024 * 1024 } : f) };
+        const big = { ...rec, files: rec.files.map((f, i) => i === 0 ? { ...f, bytes: 201 * 1024 * 1024 } : f) };
         big.bundle_hash = computeBundleHash(big.files);
         expect(code(() => verifyReleaseRecord(resign(k.priv, big), opts))).toBe('MINIAPP_TOO_LARGE');
     });

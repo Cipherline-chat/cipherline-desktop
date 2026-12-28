@@ -16,6 +16,8 @@ export type MiniappErrorCode =
     | 'MINIAPP_BAD_RECORD'
     | 'MINIAPP_TOO_MANY_FRAMES'
     | 'MINIAPP_FETCH_FAILED'
+    /** A self-hosted app's files would come from a host the member has not agreed to (hosting.md section 2). */
+    | 'MINIAPP_HOST_CONSENT'
     /** S5: an unreviewed install's release is signed by a different key than the one pinned on this device. */
     | 'MINIAPP_KEY_CHANGED'
     /** S5: a connected app lists a domain the server's admin did not approve. */

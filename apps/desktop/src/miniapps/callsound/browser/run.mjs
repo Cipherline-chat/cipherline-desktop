@@ -24,13 +24,14 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? proce
 const url = arg('--url', 'ws://127.0.0.1:7880');
 const envFile = arg('--env', resolve(desktop, '../../.env'));
 const req = createRequire(join(desktop, 'package.json'));
-const { AccessToken } = req('livekit-server-sdk');
+const { AccessToken, RoomServiceClient } = req('livekit-server-sdk');
 const { chromium } = createRequire(import.meta.url)(arg('--pw'));
 
 const stub = join(here, 'stubs.ts');
 const out = await build({
     entryPoints: [join(here, 'page.ts')], bundle: true, write: false, format: 'iife', target: 'chrome120', logLevel: 'error',
     nodePaths: [join(desktop, 'node_modules'), resolve(desktop, '../../node_modules')],
+    alias: { '@cipherline/shared': resolve(desktop, '../../packages/shared/index.ts') },
     plugins: [{ name: 'stub', setup(b) { b.onResolve({ filter: /utils\/secureLocalStore$|utils\/audioOutput$|\.\.\/\.\.\/i18n$/ }, () => ({ path: stub })); } }],
 });
 const js = out.outputFiles[0].text;
@@ -48,13 +49,13 @@ const freeTok = (id, sources) => {
 const tok = async (id) => {
     if (free && id.startsWith('speaker')) return freeTok(id, process.argv.includes('--free-broken') ? ['microphone'] : ['microphone', 'unknown']);
     const t = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, { identity: id, ttl: 300 });
-    t.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true });
+    t.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canUpdateOwnMetadata: true });
     return t.toJwt();
 };
 
 const srv = http.createServer((q, r) => {
     if (q.url === '/e2ee.worker.mjs') { r.setHeader('content-type', 'text/javascript'); r.end(readFileSync(join(desktop, '../../node_modules/livekit-client/dist/livekit-client.e2ee.worker.mjs'))); return; }
-    if (q.url === '/page.js') { r.setHeader('content-type', 'text/javascript'); r.end(js); return; }
+    if (q.url === '/page.js') { r.setHeader('content-type', 'text/javascript; charset=utf-8'); r.end(js); return; }
     r.setHeader('content-type', 'text/html'); r.end('<!doctype html><script src="/page.js"></script>');
 }).listen(0, '127.0.0.1');
 await new Promise((r) => srv.once('listening', r));
@@ -73,29 +74,45 @@ await wait(2500);
 let s = await B.evaluate(() => window.state());
 check('listener hears the speaker', s.microphone?.subscribed && s.microphone.level > HEARD, s);
 
+await A.evaluate(() => window.play());
+await wait(1500);
+s = await B.evaluate(() => window.state());
+check('app sound: the sound arrives on its own miniapp_sound track', s.miniapp_sound?.subscribed && s.miniapp_sound.level > HEARD, s);
+check('app sound: the speaker is still heard', s.microphone?.level > HEARD, s);
+
+
+// The app in the call: everyone sees it, it lights while it plays, and each way of turning it down works.
+await wait(2500);
 await B.evaluate(() => window.setVol(100));
-await A.evaluate(() => window.play());
-await wait(1500);
-s = await B.evaluate(() => window.state());
-check('Soundboard 100: the sound arrives on its own miniapp_sound track', s.miniapp_sound?.subscribed && s.miniapp_sound.level > HEARD, s);
-check('Soundboard 100: the speaker is still heard', s.microphone?.level > HEARD, s);
-
-await wait(2500);
-await B.evaluate(() => window.setVol(0));
+await A.evaluate(() => window.announce(false));
 await wait(500);
+let a = await B.evaluate(() => window.apps());
+check('the app is in the call, not lit', a.apps[0]?.name === 'ab.race' && a.playing.length === 0, a);
+await A.evaluate(() => window.announce(true));
 await A.evaluate(() => window.play());
-await wait(1500);
-s = await B.evaluate(() => window.state());
-check('Soundboard off: the sound track is not received', s.miniapp_sound && !s.miniapp_sound.subscribed, s);
-check('Soundboard off: the speaker is still heard', s.microphone?.subscribed && s.microphone.level > HEARD, s);
-
-await wait(2500);
-await B.evaluate(() => window.setVol(60));
-await wait(300);
-await A.evaluate(() => window.play());
-await wait(1500);
-s = await B.evaluate(() => window.state());
-check('Soundboard back to 60: the sound is received again', s.miniapp_sound?.subscribed && s.miniapp_sound.level > HEARD, s);
+await wait(800);
+a = await B.evaluate(() => window.apps());
+let g = await B.evaluate(() => window.gainNow());
+check('playing: lit, at full volume', a.playing[0] === 'ab.race' && g[0] === 1, { a, g });
+await B.evaluate(() => window.appVol(0.3)); g = await B.evaluate(() => window.gainNow());
+check('app volume 30 %', Math.abs(g[0] - 0.3) < 0.01, g);
+await B.evaluate(() => window.appVol(2)); await wait(500);
+await A.evaluate(() => window.play()); await wait(300);
+const loud = await B.evaluate(() => window.boostNow());
+check('app volume 200 % is really louder', loud.gain === 2 && loud.muted === true && loud.out > loud.in * 1.6, loud);
+await B.evaluate(() => window.appVol(0.3));
+await B.evaluate(() => window.appMute(true)); g = await B.evaluate(() => window.gainNow());
+check('app muted for me', g[0] === 0, g);
+await B.evaluate(() => window.appMute(false));
+const rs = new RoomServiceClient(url.replace(/^ws/, 'http'), env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+await rs.updateRoomMetadata(room, JSON.stringify({ muted_apps: ['ab.race'] }));
+await wait(500);
+g = await B.evaluate(() => window.gainNow());
+check('server muted: silent', g[0] === 0, g);
+await rs.updateRoomMetadata(room, JSON.stringify({ muted_apps: [] }));
+await wait(500);
+g = await B.evaluate(() => window.gainNow());
+check('server mute lifted: heard again', g[0] > 0, g);
 
 await A.evaluate(() => window.room.disconnect());
 await B.evaluate(() => window.room.disconnect());

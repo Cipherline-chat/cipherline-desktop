@@ -99,3 +99,11 @@ describe('live cards (§42)', () => {
         for (const live of [{ name: 'Bad Name' }, { name: 'a', helper: 'x y' }, 'a', null]) expect(parseMiniappCard({ ...card, live })?.live).toBeUndefined();
     });
 });
+
+describe('app keys', () => {
+    it('are not offered, and publishing answers off, where the device cannot watch a key', async () => {
+        const deps = { manifest: { capabilities: [] }, owner: {}, emit: vi.fn() } as unknown as AbilityDeps;
+        expect(smallAbility.features(deps)).not.toContain('keys');
+        expect(await smallAbility.handlers(deps)['keys.set']({ keys: [{ id: 'a', label: 'A' }] })).toEqual({ on: false });
+    });
+});

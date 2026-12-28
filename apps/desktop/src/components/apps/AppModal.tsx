@@ -5,7 +5,7 @@
  *
  * Submitting sends a type 5 interaction (ModalSubmit) sealed to the bot, in Discord's data shape.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Bots } from '@cipherline/shared';
 import { FileText, KeyRound } from 'lucide-react';
 import { ClButton, ClField, ClFilterMenu, ClInput, ClModal, ClSelect, ClTextarea } from '../cl';
@@ -18,6 +18,9 @@ import { AppEntityPicker } from './AppEntityPicker';
 import { usePickerDirectory } from './useApps';
 import { t } from '../../i18n';
 import './apps.css';
+
+/** How long Submit waits before it gives the button back. */
+const SEND_LIMIT_MS = 30_000;
 
 export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
     const parsed = useMemo(() => parseModal(req.modal), [req.modal]);
@@ -35,23 +38,43 @@ export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
         }
         : {};
     const invalid = Object.values(errors).some(Boolean);
+    const formRef = useRef<HTMLFormElement>(null);
+    /** The fields still wanting something, by the label on screen, in the form's order. */
+    const missing = (parsed?.order ?? []).filter((o) => errors[o.customId]).map((o) => ({
+        id: o.customId,
+        label: (o.kind === 'select' ? parsed!.selects : parsed!.fields).find((x) => x.customId === o.customId)!.label,
+    }));
 
     const submit = async () => {
         if (!parsed) return;
         setTouched(true);
-        if (invalid) return;
+        if (invalid) {
+            // Submit stays usable: each press shows where to go.
+            const field = [...(formRef.current?.querySelectorAll<HTMLElement>('[data-field]') ?? [])].find((el) => el.dataset.field === missing[0]?.id);
+            field?.scrollIntoView?.({ block: 'nearest' });
+            field?.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]')?.focus();
+            return;
+        }
         setSending(true);
         setErr(null);
-        const args = {
-            serverId: req.guildId, channelId: req.channelId, appId: req.appId, appName: req.appName,
-            type: Bots.InteractionType.ModalSubmit, data: modalSubmitData(parsed, values, picks, directory),
-            messageId: req.messageId ?? undefined, messageEphemeral: !!req.messageEphemeral, label: parsed.title,
-        };
-        const r = await invoke(args);
-        setSending(false);
-        if (r.ok) closeModal();
-        else if (r.code === 'RATE_LIMITED' || r.code === 'OFFLINE') setErr(failureText(r.code, req.appName));
-        else { recordFailure(args, r.code); closeModal(); }
+        let limit: ReturnType<typeof setTimeout> | undefined;
+        try {
+            const args = {
+                serverId: req.guildId, channelId: req.channelId, appId: req.appId, appName: req.appName,
+                type: Bots.InteractionType.ModalSubmit, data: modalSubmitData(parsed, values, picks, directory),
+                messageId: req.messageId ?? undefined, messageEphemeral: !!req.messageEphemeral, label: parsed.title,
+            };
+            const late = new Promise<{ ok: false; code: string }>((done) => { limit = setTimeout(() => done({ ok: false, code: 'no_response' }), SEND_LIMIT_MS); });
+            const r = await Promise.race([invoke(args), late]);
+            if (r.ok) closeModal();
+            else if (r.code === 'RATE_LIMITED' || r.code === 'OFFLINE' || r.code === 'no_response') setErr(failureText(r.code, req.appName));
+            else { recordFailure(args, r.code); closeModal(); }
+        } catch {
+            setErr(failureText(null, req.appName));
+        } finally {
+            clearTimeout(limit);
+            setSending(false);
+        }
     };
 
     return (
@@ -59,16 +82,18 @@ export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
             <DialogHeader icon={<FileText size={18} />} title={parsed?.title ?? req.appName} subtitle={t('A form from {app}', { app: req.appName })} />
             <DialogBody className="dlg-body--fields">
                 {parsed ? (
-                    <form className="app-modal-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+                    <form ref={formRef} className="app-modal-form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
                         {parsed.order.map((o, i) => {
                             const id = `app-modal-${i}`;
                             if (o.kind === 'select') {
                                 const sf = parsed.selects.find((x) => x.customId === o.customId)!;
                                 const e = touched ? errors[sf.customId] : null;
                                 return (
-                                    <ClField key={sf.customId} htmlFor={id} label={<>{sf.label}{sf.required && <span className="app-req" aria-hidden="true"> *</span>}</>} error={e ?? undefined} note={sf.description ?? undefined}>
-                                        <FormSelect id={id} f={sf} value={picks[sf.customId] ?? []} invalid={!!e} dir={directory} onChange={(v) => setPicks((p) => ({ ...p, [sf.customId]: v }))} />
-                                    </ClField>
+                                    <div key={sf.customId} data-field={sf.customId}>
+                                        <ClField htmlFor={id} label={<>{sf.label}{sf.required && <span className="app-req" aria-hidden="true"> *</span>}</>} error={e ?? undefined} note={sf.description ?? undefined}>
+                                            <FormSelect id={id} f={sf} value={picks[sf.customId] ?? []} invalid={!!e} dir={directory} onChange={(v) => setPicks((p) => ({ ...p, [sf.customId]: v }))} />
+                                        </ClField>
+                                    </div>
                                 );
                             }
                             const f = parsed.fields.find((x) => x.customId === o.customId)!;
@@ -82,9 +107,11 @@ export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
                                 onChange: (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((v) => ({ ...v, [f.customId]: ev.target.value })),
                             };
                             return (
-                                <ClField key={f.customId} htmlFor={id} label={<>{f.label}{f.required && <span className="app-req" aria-hidden="true"> *</span>}</>} error={e ?? undefined} note={f.description ?? undefined}>
-                                    {f.paragraph ? <ClTextarea {...common} rows={4} /> : <ClInput {...common} autoFocus={parsed.order[0]?.customId === f.customId} />}
-                                </ClField>
+                                <div key={f.customId} data-field={f.customId}>
+                                    <ClField htmlFor={id} label={<>{f.label}{f.required && <span className="app-req" aria-hidden="true"> *</span>}</>} error={e ?? undefined} note={f.description ?? undefined}>
+                                        {f.paragraph ? <ClTextarea {...common} rows={4} /> : <ClInput {...common} autoFocus={parsed.order[0]?.customId === f.customId} />}
+                                    </ClField>
+                                </div>
                             );
                         })}
                         <button type="submit" hidden />
@@ -93,10 +120,11 @@ export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
                     <div className="app-modal-bad">{t('{app} sent a form Cipherline can not show.', { app: req.appName })}</div>
                 )}
             </DialogBody>
+            {touched && missing.length > 0 && <div data-testid="app-modal-missing"><DialogError>{t('Still needed: {fields}', { fields: missing.map((m) => m.label).join(', ') })}</DialogError></div>}
             {err && <DialogError>{err}</DialogError>}
             <DialogFooter hint={<span className="app-pw-warn"><KeyRound size={13} aria-hidden="true" />{t('{app} reads what you type. Never enter a password here.', { app: req.appName })}</span>}>
                 <ClButton variant="ghost" size="sm" onClick={closeModal}>{t('Cancel')}</ClButton>
-                <ClButton size="sm" disabled={!parsed || sending || (touched && invalid)} onClick={() => void submit()}>{sending ? t('Sending…') : t('Submit')}</ClButton>
+                <ClButton size="sm" disabled={!parsed || sending} onClick={() => void submit()}>{sending ? t('Sending…') : t('Submit')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

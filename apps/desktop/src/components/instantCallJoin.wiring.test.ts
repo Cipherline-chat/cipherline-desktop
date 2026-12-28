@@ -188,8 +188,8 @@ describe('handover to the real controls', () => {
     it('Dashboard swaps the joining controls out in the same commit the room connects', () => {
         expect(dash).toContain('onRoomConnected={() => { callTransitions.markConnected(call.id); setRoomConnectedCallId(call.id); }}');
         expect(dash).toContain('const joiningControls = callPaneActive && joinPending ? (');
-        // wherever the call's controls are (utils/callPlacement): under the channel list, or in the right panel
-        expect(dash.match(/\{joiningControls\}/g)).toHaveLength(2);
+        // one place: where the call's controls are, in the right panel (utils/callPlacement)
+        expect(dash.match(/\{joiningControls\}/g)).toHaveLength(1);
         expect(dash).toMatch(/const joinPhase = deriveCallJoinPhase\(\{\s*isStartingCall,\s*activeCallId: activeCall\?\.id \?\? null,\s*keyGateKind: callsChannelGate\.kind,\s*roomConnectedCallId,/);
         // a stale "connected" never applies to a different call
         expect(dash).toContain('if (roomConnectedCallId !== null && roomConnectedCallId !== (activeCall?.id ?? null)) setRoomConnectedCallId(null);');

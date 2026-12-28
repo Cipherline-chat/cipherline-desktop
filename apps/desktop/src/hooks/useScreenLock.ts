@@ -1,3 +1,4 @@
+import { listenAllWindows, viewWindows } from '../utils/viewWindows';
 import secureLocalStore from '../utils/secureLocalStore';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deriveBackupKey } from '../utils/crypto';
@@ -172,17 +173,18 @@ export function useScreenLock() {
 
         const thresholdMs = settings.timeoutMinutes * 60_000;
         let lastActiveAt = Date.now();
-        const markActive = () => { if (document.hasFocus()) lastActiveAt = Date.now(); };
+        // Using the call window is using Cipherline.
+        const markActive = (_e: Event, from: Window) => { if (from.document.hasFocus()) lastActiveAt = Date.now(); };
 
-        for (const evt of ACTIVITY_EVENTS) window.addEventListener(evt, markActive, { passive: true });
+        const stop = ACTIVITY_EVENTS.map(evt => listenAllWindows(evt, markActive, { passive: true }));
 
         const id = window.setInterval(() => {
-            if (isWatchingVideo(document)) lastActiveAt = Date.now();
+            if (viewWindows().some(w => isWatchingVideo(w.document))) lastActiveAt = Date.now();
             if (Date.now() - lastActiveAt >= thresholdMs) lockNow();
         }, ACTIVITY_POLL_MS);
 
         return () => {
-            for (const evt of ACTIVITY_EVENTS) window.removeEventListener(evt, markActive);
+            for (const off of stop) off();
             window.clearInterval(id);
         };
     }, [settings.enabled, settings.timeoutMinutes, isLocked, lockNow]);

@@ -47,10 +47,12 @@
    "media.youtube.load",
    "media.youtube.makeRoom",
    "media.youtube.pause",
+   "media.youtube.place",
    "media.youtube.play",
    "media.youtube.rate",
    "media.youtube.seek",
    "media.youtube.thumbs",
+   "media.youtube.volume",
    "members.actions",
    "members.get",
    "members.list",
@@ -174,8 +176,11 @@
    "inbox",
    "inbox.docs",
    "inbox.labels",
+   "media.youtube.cue",
    "media.youtube.makeRoom",
+   "media.youtube.place",
    "media.youtube.thumbs",
+   "media.youtube.volume",
    "members.list",
    "members.look",
    "mentions",
@@ -213,7 +218,7 @@
    "web.page"
   ],
   "manifest_fields": [
-      "chat",
+   "chat",
    "manifest_version",
    "id",
    "name",
@@ -260,6 +265,7 @@
  },
  "missing": {
   "methods": {
+   "faces.set": "not built on the phones yet: they do not show faces for a shared-session app",
    "access.mine": "being built on this branch",
    "access.pick": "being built on this branch",
    "access.remove": "being built on this branch",
@@ -299,9 +305,11 @@
    "status.clear": "being built on this branch",
    "status.set": "being built on this branch",
    "ui.copy": "being built on this branch",
-   "ui.openLink": "being built on this branch"
+   "ui.openLink": "being built on this branch",
+   "keys.set": "A phone has no keyboard to bind: app keys are for computers."
   },
   "events": {
+   "layout.changed": "phones have one place for an app, so there is nothing to switch",
    "access.changed": "being built on this branch",
    "account.changed": "being built on this branch",
    "call.people": "being built on this branch",
@@ -313,9 +321,13 @@
    "helper.job": "being built on this branch",
    "helper.state": "being built on this branch",
    "message.picked": "being built on this branch",
-   "transfer.progress": "being built on this branch"
+   "transfer.progress": "being built on this branch",
+   "keys.state": "A phone has no keyboard to bind: app keys are for computers."
   },
   "features": {
+   "email.why": "not built on the phones yet: email.status there does not say why the box is not offered",
+   "faces.set": "not built on the phones yet: they do not show faces for a shared-session app",
+   "layout.changed": "phones have one place for an app, so there is nothing to switch",
    "automations": "the editor comes to phones as a page of the computer editor; being built on this branch",
    "notify.mine": "with the phone agents (phone-apps, phone-apps-ios)",
    "ui.unsaved": "with the phone agents (phone-apps, phone-apps-ios)",
@@ -345,7 +357,8 @@
    "gamepad": "being built on this branch",
    "card.live": "being built on this branch",
    "ui.saveFile.calendar": "being built on this branch",
-   "status": "being built on this branch"
+   "status": "being built on this branch",
+   "keys": "A phone has no keyboard to bind: app keys are for computers."
   },
   "capabilities": {
    "files.pick": "being built on this branch",

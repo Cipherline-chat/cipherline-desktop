@@ -1,5 +1,5 @@
 /**
- * What a bot can do, can see and can never see: the read-only consent list (owner 2026-12-11, same contract as the
+ * What a bot is allowed to do and see (one "Permissions" list, owner 12-25) and what it can never see: the read-only consent list (owner 2026-12-11, same contract as the
  * website install page, apps/website/src/developers/ConsentPanel.tsx). No switches: unticking a permission would only
  * break the bot, so the list shows what it asks for and each row has an (i) with a one-line explanation. Bits the
  * installer doesn't hold in this server are struck through: the server never grants them (I5).
@@ -7,7 +7,7 @@
  * Used by the install review (cap = what the installer can hand out) and the directory detail (cap = null).
  */
 import React, { useId, useState } from 'react';
-import { AlertTriangle, Check, Eye, EyeOff, Info } from 'lucide-react';
+import { AlertTriangle, Check, EyeOff, Info } from 'lucide-react';
 import { neverRows, permissionRows, scopeRows, type ConsentRow } from './botPermissionRows';
 import { t } from '../../i18n';
 import './bot-directory.css';
@@ -47,21 +47,18 @@ export const BotConsentList: React.FC<{ botName: string; requested: bigint; scop
     const doRows = permissionRows(requested);
     const missing = cap != null && doRows.some((r) => r.bit != null && (cap & r.bit) !== r.bit);
     const anyDanger = doRows.some((r) => r.danger);
+    const rows = [...doRows, ...scopeRows(scopes)];
     return (
         <div className="bcs">
             <section className="bcs-block">
-                <div className="bcs-head"><Check size={14} aria-hidden="true" /> {t('Can do')}{doRows.length > 0 && <span className="bcs-n">{doRows.length}</span>}</div>
-                {doRows.length === 0
+                <div className="bcs-head"><Check size={14} aria-hidden="true" /> {t('Permissions')}{rows.length > 0 && <span className="bcs-n">{rows.length}</span>}</div>
+                {rows.length === 0
                     ? <div className="bcs-empty">{t('Nothing beyond adding its commands.')}</div>
-                    : <Rows rows={doRows} icon={<Check size={12} />} cap={cap} />}
+                    : <Rows rows={rows} icon={<Check size={12} />} cap={cap} />}
                 {anyDanger && (
                     <div className="bcs-note bcs-note--danger" role="note"><AlertTriangle size={13} aria-hidden="true" /> {t('High risk ones let {bot} change or remove things. Raid protection still watches what it does.', { bot: botName })}</div>
                 )}
                 {missing && <div className="bcs-note" role="note">{t('Parts of {bot} may not work here, because you can\'t give it everything it asks for.', { bot: botName })}</div>}
-            </section>
-            <section className="bcs-block">
-                <div className="bcs-head"><Eye size={14} aria-hidden="true" /> {t('Can see')} <span className="bcs-sub">{t('server info, never what people write')}</span></div>
-                {scopes.length === 0 ? <div className="bcs-empty">{t('Only the server layout.')}</div> : <Rows rows={scopeRows(scopes)} icon={<Eye size={12} />} />}
             </section>
             <section className="bcs-block">
                 <div className="bcs-head"><EyeOff size={14} aria-hidden="true" /> {t('Can never see')} <span className="bcs-sub">{t('end-to-end encryption')}</span></div>

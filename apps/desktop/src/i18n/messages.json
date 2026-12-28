@@ -382,6 +382,11 @@
    "src/components/call/StreamStatsHud.tsx"
   ]
  },
+ "+{size} storage": {
+  "files": [
+   "src/components/server/boosts/BoostTimeline.tsx"
+  ]
+ },
  ", capped at {captureLogMaxBytes}, and deleted when this is off. Takes effect after a restart.": {
   "files": [
    "src/components/AdvancedSettings.tsx"
@@ -544,6 +549,11 @@
    "src/components/server/safety/HomeParts.tsx"
   ]
  },
+ "1 person in this call hasn’t pressed Turn on yet.": {
+  "files": [
+   "src/miniapps/abilities/proximity/ui.tsx"
+  ]
+ },
  "1 role": {
   "files": [
    "src/components/apps/CommandPermissionsDialog.tsx"
@@ -658,6 +668,11 @@
    "src/components/settings/panes/ReadabilityCards.tsx"
   ]
  },
+ "120 FPS": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
  "15 fps": {
   "files": [
    "src/components/ScreenSharePickerModal.tsx"
@@ -687,6 +702,16 @@
  "2 GB uploads": {
   "files": [
    "src/components/onboarding/ending/OnboardingEnding.tsx"
+  ]
+ },
+ "2 free boosts": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "2 free server boosts every month": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
   ]
  },
  "2 weeks": {
@@ -913,11 +938,6 @@
  "90 days": {
   "files": [
    "src/components/server/audit/modCopySettings.ts"
-  ]
- },
- "90 fps depends on your PC and upload speed — some setups will land nearer 60.": {
-  "files": [
-   "src/components/ShareFpsNote.tsx"
   ]
  },
  ": it is the only part you have permission for.": {
@@ -1434,8 +1454,7 @@
  },
  "A bot, not a person.": {
   "files": [
-   "src/components/apps/AppIdentity.tsx",
-   "src/components/apps/AppProfilePopover.tsx"
+   "src/components/apps/AppIdentity.tsx"
   ]
  },
  "A bright glassy tick": {
@@ -1714,7 +1733,7 @@
  },
  "A game": {
   "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "A gentle hint now and then during your first week, only while you're here. In-app only, never an email.": {
@@ -2031,6 +2050,7 @@
  "A moderator": {
   "files": [
    "src/components/modinbox/ModInboxDetail.tsx",
+   "src/components/server/BlockedNotes.tsx",
    "src/components/server/SafetyRecovery.tsx",
    "src/components/server/cases/CasesTab.tsx"
   ]
@@ -2123,6 +2143,11 @@
  "A one-time message has exactly one time.": {
   "files": [
    "src/components/server/community/scheduleModel.ts"
+  ]
+ },
+ "A one-time payment. Nothing renews.": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
   ]
  },
  "A pardoned warning stops counting.": {
@@ -2395,6 +2420,11 @@
    "src/utils/mcpAssistant/directOps.ts"
   ]
  },
+ "A test pass was made for {host}. Cipherline did not show or send it.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "A theme made from your {sourceName}'s colors": {
   "files": [
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
@@ -2542,6 +2572,7 @@
  },
  "APP": {
   "files": [
+   "src/components/call/CallAppCards.tsx",
    "src/miniapps/ui/AppIdentity.tsx"
   ]
  },
@@ -2791,7 +2822,8 @@
  },
  "Account security": {
   "files": [
-   "src/components/settings/panes/DevicesPane.tsx"
+   "src/components/settings/panes/DevicesPane.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Account under a day old": {
@@ -3052,7 +3084,8 @@
  },
  "Add Divider": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Add Divider Below": {
@@ -3062,7 +3095,8 @@
  },
  "Add Divider Here": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Add Friend": {
@@ -3113,6 +3147,11 @@
  "Add a banner or an avatar first": {
   "files": [
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
+  ]
+ },
+ "Add a boost": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
   ]
  },
  "Add a bot": {
@@ -3436,11 +3475,6 @@
    "src/components/apps/ServerAppsTab.tsx"
   ]
  },
- "Add card": {
-  "files": [
-   "src/components/billing/BillingTab.tsx"
-  ]
- },
  "Add divider": {
   "files": [
    "src/components/server/DividerFormDialog.tsx"
@@ -3486,6 +3520,11 @@
    "src/components/GameActivitySettings.tsx"
   ]
  },
+ "Add helpers to your server for polls, reminders, giveaways and more.": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
+  ]
+ },
  "Add level": {
   "files": [
    "src/components/server/community/ActivityPanel.tsx"
@@ -3499,6 +3538,11 @@
  "Add more pictures": {
   "files": [
    "src/components/emoji/BulkEmojiDialog.tsx"
+  ]
+ },
+ "Add one so your renewal can be charged.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Add only": {
@@ -3524,6 +3568,11 @@
  "Add passphrase": {
   "files": [
    "src/components/BackupReminderBanner.tsx"
+  ]
+ },
+ "Add payment method": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Add people": {
@@ -3656,7 +3705,8 @@
  },
  "Add to this category": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Add to this sub-category": {
@@ -3677,6 +3727,11 @@
  "Add two-factor authentication": {
   "files": [
    "src/components/OnboardingChecklist.tsx"
+  ]
+ },
+ "Add your birth date": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "Add yourself or a confirmed address to email.": {
@@ -3739,9 +3794,9 @@
  "Added": {
   "files": [
    "src/components/AddToGroupModal.tsx",
+   "src/components/apps/BotDirectory.tsx",
    "src/components/discover/store/AddToServerMenu.tsx",
-   "src/components/emoji/BulkEmojiDialog.tsx",
-   "src/components/server/community/automationBuilder/RecipeGallery.tsx"
+   "src/components/emoji/BulkEmojiDialog.tsx"
   ]
  },
  "Added \"{entryName}\" to My stickers.": {
@@ -4207,6 +4262,11 @@
    "src/utils/historyTransfer.ts"
   ]
  },
+ "All your boosts are in use.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "All your friends are already in this group": {
   "files": [
    "src/components/AddGroupMembersPicker.tsx"
@@ -4295,6 +4355,11 @@
  "Allow full motion": {
   "files": [
    "src/components/settings/panes/MotionEffectsCard.tsx"
+  ]
+ },
+ "Allow it again": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
   ]
  },
  "Allow plain webhooks": {
@@ -4585,7 +4650,7 @@
  },
  "American Express": {
   "files": [
-   "src/components/billing/BillingTab.tsx"
+   "src/components/billing/cardBrandLabel.ts"
   ]
  },
  "An If can sit inside one other If, not deeper.": {
@@ -5113,6 +5178,7 @@
  },
  "App Settings": {
   "files": [
+   "src/components/call/CallAppCards.tsx",
    "src/components/server/ServerChannelList.tsx"
   ]
  },
@@ -5124,6 +5190,16 @@
  "App chat": {
   "files": [
    "src/miniapps/ui/appPermissions.ts"
+  ]
+ },
+ "App disconnected from a call": {
+  "files": [
+   "src/components/server/auditLog.ts"
+  ]
+ },
+ "App keys": {
+  "files": [
+   "src/components/AppKeysCard.tsx"
   ]
  },
  "App language": {
@@ -5150,6 +5226,11 @@
  "App permissions are not switched on on this server yet.": {
   "files": [
    "src/miniapps/ui/appErrText.ts"
+  ]
+ },
+ "App server mute": {
+  "files": [
+   "src/components/server/auditLog.ts"
   ]
  },
  "App settings": {
@@ -5417,10 +5498,10 @@
  },
  "Apps": {
   "files": [
-   "src/components/discover/DiscoverPane.tsx",
-   "src/components/discover/store/DiscoverApps.tsx",
-   "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/settingsHelp.ts"
+   "src/components/ChatPane.tsx",
+   "src/components/apps/botContextMenu.tsx",
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "Apps <span>{bytes}</span>": {
@@ -5438,6 +5519,11 @@
    "src/components/server/ServerSettingsModal.tsx"
   ]
  },
+ "Apps and bots are here": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
+  ]
+ },
  "Apps are not available.": {
   "files": [
    "src/miniapps/cards/AppLinkChip.tsx",
@@ -5447,6 +5533,11 @@
  "Apps are not switched on for your account yet.": {
   "files": [
    "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
+ "Apps can’t be part of a setup file, so their channels were left out. Add the apps again after applying it.": {
+  "files": [
+   "src/utils/blueprint/exportSetup.ts"
   ]
  },
  "Apps could not be loaded.": {
@@ -5492,6 +5583,12 @@
  "Apps you can add": {
   "files": [
    "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
+ "Apps: {used} of {limit}": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx",
+   "src/components/server/boosts/ServerBoostsPage.tsx"
   ]
  },
  "Apr": {
@@ -5857,7 +5954,8 @@
   "files": [
    "src/components/server/ServerSettingsModal.tsx",
    "src/components/server/audit/AuditLogTab.tsx",
-   "src/components/server/settingsHelp.ts"
+   "src/components/server/settingsHelp.ts",
+   "src/components/server/settingsSearch.ts"
   ]
  },
  "Audit log entries": {
@@ -5924,6 +6022,11 @@
  "Auto (best your camera does)": {
   "files": [
    "src/utils/cameraQuality.ts"
+  ]
+ },
+ "Auto checks your mic the first time you talk in a call and then stays that way until you change mic. A mic with sound on only one side is sent as mono and heard in both ears. Stereo sends left and right exactly as they are. It needs Ultra, and turns off voice effects (noise suppression, echo cancellation, gain control, gate and EQ), so wear headphones.": {
+  "files": [
+   "src/components/VoiceVideoSettings.tsx"
   ]
  },
  "Auto gain control": {
@@ -6239,6 +6342,11 @@
  "Away": {
   "files": [
    "src/components/server/members/memberListModel.ts"
+  ]
+ },
+ "Awesome": {
+  "files": [
+   "src/components/server/boosts/BoostCelebration.tsx"
   ]
  },
  "BANNED": {
@@ -6730,6 +6838,11 @@
    "src/components/embeds/brands.ts"
   ]
  },
+ "Bank": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
+  ]
+ },
  "Banned": {
   "files": [
    "src/components/server/auditLog.ts",
@@ -6849,7 +6962,8 @@
  },
  "Basics": {
   "files": [
-   "src/components/settings/panes/ProfilePane.tsx"
+   "src/components/settings/panes/ProfilePane.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Bat halo": {
@@ -7120,11 +7234,6 @@
    "src/utils/rules/rulePresets.ts"
   ]
  },
- "Block {bot}?": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "Block {n}?": {
   "files": [
    "src/components/FriendActionDialog.tsx"
@@ -7235,6 +7344,56 @@
    "src/components/discover/discoveryApi.ts"
   ]
  },
+ "Boost level and what it gives": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
+  ]
+ },
+ "Boost levels": {
+  "files": [
+   "src/components/server/boosts/BoostTimeline.tsx"
+  ]
+ },
+ "Boost messages": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx"
+  ]
+ },
+ "Boost server": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx",
+   "src/components/server/menu/serverMenu.tsx",
+   "src/components/server/storageGraceActions.ts"
+  ]
+ },
+ "Boost this server. {counted}. {goal}": {
+  "files": [
+   "src/components/server/boosts/BoostBar.tsx"
+  ]
+ },
+ "Boost {serverName}": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
+  ]
+ },
+ "Boosts": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx",
+   "src/components/server/settingsHelp.ts",
+   "src/components/server/settingsSearch.ts"
+  ]
+ },
+ "Boosts cannot be bought in the app right now.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Boosts you pay for": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Border": {
   "files": [
    "src/components/messageCard/CardStyleEditor.tsx"
@@ -7264,13 +7423,8 @@
   "files": [
    "src/components/ChatPane.tsx",
    "src/components/apps/AppMessageRow.tsx",
-   "src/components/apps/AppProfilePopover.tsx",
-   "src/components/apps/BotDirectory.tsx"
-  ]
- },
- "Bot DM actions": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/apps/BotDirectory.tsx",
+   "src/components/apps/ServerAppsTab.tsx"
   ]
  },
  "Bot commands": {
@@ -7308,6 +7462,11 @@
    "src/components/NoiseSuppressionEngine.tsx"
   ]
  },
+ "Both plans": {
+  "files": [
+   "src/components/billing/CheckoutLayout.tsx"
+  ]
+ },
  "Both send silence while you are not talking. Light cleans the background under your voice. Strong uses a larger noise model and cleans deeper, but others hear you slightly later.": {
   "files": [
    "src/components/NoiseSuppressionEngine.tsx"
@@ -7315,8 +7474,8 @@
  },
  "Bots": {
   "files": [
-   "src/components/apps/AppDmList.tsx",
    "src/components/apps/BotDirectory.tsx",
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
    "src/components/discover/DiscoverPane.tsx",
    "src/components/server/ServerSettingsModal.tsx"
   ]
@@ -7346,14 +7505,14 @@
    "src/components/call/BotVoice.tsx"
   ]
  },
+ "Bots in this server": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx"
+  ]
+ },
  "Bots in this server, what they can do and see": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx"
-  ]
- },
- "Bots only see messages you send them. Never send a password.": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
   ]
  },
  "Bottom of the channel": {
@@ -7385,6 +7544,12 @@
  "Brightness, contrast and saturation of the video you send.": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "Bring back": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx",
+   "src/components/call/popout/CallPopoutLife.tsx"
   ]
  },
  "Bring one friend.": {
@@ -7435,7 +7600,13 @@
  },
  "Browse apps": {
   "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
    "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
+ "Browse bots": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
   ]
  },
  "Browse shared {tLabel}": {
@@ -7585,7 +7756,7 @@
  },
  "Buttons in DMs are not supported yet.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/apps/AppDmContent.tsx"
   ]
  },
  "Buttons on this card": {
@@ -7862,6 +8033,12 @@
    "src/components/server/CallNamingSection.tsx"
   ]
  },
+ "Call window": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx",
+   "src/components/call/popout/CallPopoutLife.tsx"
+  ]
+ },
  "Calling...": {
   "files": [
    "src/components/SidebarConference.tsx",
@@ -7920,6 +8097,11 @@
   "files": [
    "src/components/server/CategoryFormDialog.tsx",
    "src/components/server/ChannelSettingsDialog.tsx"
+  ]
+ },
+ "Calls, category": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Camera": {
@@ -8028,8 +8210,6 @@
  },
  "Can do": {
   "files": [
-   "src/components/apps/BotConsent.tsx",
-   "src/components/apps/ServerAppsTab.tsx",
    "src/miniapps/ui/consent.tsx"
   ]
  },
@@ -8052,12 +8232,6 @@
  "Can run a program": {
   "files": [
    "src/miniapps/abilities/files/SaveMany.tsx"
-  ]
- },
- "Can see": {
-  "files": [
-   "src/components/apps/BotConsent.tsx",
-   "src/components/apps/ServerAppsTab.tsx"
   ]
  },
  "Can't delete \"{inputName}\" yet": {
@@ -8111,7 +8285,8 @@
  },
  "Cancel anytime in Settings → Subscription": {
   "files": [
-   "src/components/billing/CheckoutLayout.tsx"
+   "src/components/billing/CheckoutLayout.tsx",
+   "src/components/billing/InAppCheckout.tsx"
   ]
  },
  "Cancel changes nothing": {
@@ -8134,6 +8309,11 @@
    "src/components/server/JoinServerModal.tsx"
   ]
  },
+ "Cancel one": {
+  "files": [
+   "src/components/server/boosts/MyBoostsHere.tsx"
+  ]
+ },
  "Cancel reply (Esc)": {
   "files": [
    "src/components/CrossChannelReply.tsx"
@@ -8151,7 +8331,9 @@
  },
  "Cancel subscription": {
   "files": [
-   "src/components/billing/BillingTab.tsx"
+   "src/components/billing/BillingTab.tsx",
+   "src/components/billing/BoostsSection.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Cancel this repeating message?": {
@@ -8189,6 +8371,21 @@
  "Canceled. You keep Pro until the end of the period you already paid for.": {
   "files": [
    "src/components/billing/BillingTab.tsx"
+  ]
+ },
+ "Canceled. You will not be charged again.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Canceled. Your {boosts} stay until {date}. You will not be charged again.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Canceled. Your {count, plural, one {# bought boost stays} other {# bought boosts stay}} until {date}. You will not be charged again.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
   ]
  },
  "Canceling…": {
@@ -8316,7 +8513,7 @@
  },
  "Card": {
   "files": [
-   "src/components/billing/BillingTab.tsx"
+   "src/components/billing/cardBrandLabel.ts"
   ]
  },
  "Card details go straight to Stripe, never to our servers": {
@@ -8337,11 +8534,6 @@
  "Card style: {cardLabel}. Edit": {
   "files": [
    "src/components/composer/FormatToolbar.tsx"
-  ]
- },
- "Card updated — your next renewal will use it.": {
-  "files": [
-   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Cards": {
@@ -8489,7 +8681,8 @@
  },
  "Category options": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Category permissions changed": {
@@ -8621,6 +8814,11 @@
    "src/miniapps/abilities/words.ts"
   ]
  },
+ "Change how many": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "Change icon": {
   "files": [
    "src/components/server/DiscordTemplateImport.tsx"
@@ -8669,6 +8867,14 @@
    "src/components/auth/ChangePasswordModal.tsx",
    "src/components/settings/panes/DevicesPane.tsx",
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Change payment method": {
+  "files": [
+   "src/components/billing/BillingTab.tsx",
+   "src/components/billing/TrialBanner.tsx",
+   "src/components/billing/UpdateCardModal.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Change resolution or frame rate": {
@@ -9133,6 +9339,11 @@
    "src/components/ChatPane.tsx"
   ]
  },
+ "Charged to {method}": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
+  ]
+ },
  "Chat": {
   "files": [
    "src/components/Dashboard.tsx",
@@ -9147,11 +9358,6 @@
  "Chat and joins locked": {
   "files": [
    "src/utils/lockdownPlan.ts"
-  ]
- },
- "Chat beside the app": {
-  "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
   ]
  },
  "Chat in {app}": {
@@ -9332,13 +9538,9 @@
    "src/components/Dashboard.tsx"
   ]
  },
- "Check your connection and try again, or subscribe from your account page on the website.": {
-  "files": [
-   "src/components/billing/InAppCheckout.tsx"
-  ]
- },
  "Check your connection and try again.": {
   "files": [
+   "src/components/billing/InAppCheckout.tsx",
    "src/components/billing/gifts/GiftProModal.tsx",
    "src/components/server/community/messages/ScheduledList.tsx",
    "src/utils/crossChannelReply.ts"
@@ -9355,6 +9557,11 @@
    "src/components/modinbox/ModInbox.tsx",
    "src/components/peoplePicker/MemberPicker.tsx",
    "src/components/server/members/ServerMembersPage.tsx"
+  ]
+ },
+ "Check your country and postal code.": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
   ]
  },
  "Check your email": {
@@ -9669,6 +9876,11 @@
    "src/components/settings/StorageLocationCard.tsx"
   ]
  },
+ "Choose another server": {
+  "files": [
+   "src/components/discover/store/AddToServerMenu.tsx"
+  ]
+ },
  "Choose at least one day of the week.": {
   "files": [
    "src/components/server/community/scheduleModel.ts"
@@ -9755,6 +9967,11 @@
    "src/components/ScreenLockSettings.tsx"
   ]
  },
+ "Choose your plan": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
  "Choose your roles": {
   "files": [
    "src/components/server/menu/ServerGuidePage.tsx"
@@ -9782,6 +9999,7 @@
  },
  "Christmas 2026": {
   "files": [
+   "src/utils/christmas.ts",
    "src/utils/profileCosmetics.ts"
   ]
  },
@@ -9811,6 +10029,11 @@
    "src/components/AdvancedSettings.tsx"
   ]
  },
+ "Cipherline Pro": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
  "Cipherline Pro gift": {
   "files": [
    "src/components/billing/gifts/GiftCardEmbed.tsx"
@@ -9821,10 +10044,35 @@
    "src/components/billing/gifts/GiftCardEmbed.tsx"
   ]
  },
+ "Cipherline Pro · {giftLengthLabel}": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
+  ]
+ },
  "Cipherline Store": {
   "files": [
    "src/components/apps/BotDirectory.tsx",
    "src/components/apps/ServerAppsTab.tsx"
+  ]
+ },
+ "Cipherline Ultra": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
+ "Cipherline Ultra gift": {
+  "files": [
+   "src/components/billing/gifts/GiftCardEmbed.tsx"
+  ]
+ },
+ "Cipherline Ultra gift you sent": {
+  "files": [
+   "src/components/billing/gifts/GiftCardEmbed.tsx"
+  ]
+ },
+ "Cipherline Ultra · {giftLengthLabel}": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
   ]
  },
  "Cipherline appears blank in OS screenshots and screen recorders. Fully effective on Windows; on macOS this blocks screenshots but not recordings (platform limitation).": {
@@ -9850,6 +10098,11 @@
  "Cipherline built this app and signs every version. Cipherline only runs a version it signed.": {
   "files": [
    "src/components/discover/store/DiscoverApps.tsx"
+  ]
+ },
+ "Cipherline call": {
+  "files": [
+   "src/components/call/popout/popoutWindow.ts"
   ]
  },
  "Cipherline can save there again. Restore from your backup to bring their contents back.": {
@@ -10057,6 +10310,11 @@
    "src/miniapps/ui/autoUpdate.tsx"
   ]
  },
+ "Cipherline has not reviewed this app, so part of it is only for members who are 18 or older.": {
+  "files": [
+   "src/miniapps/abilities/registry.ts"
+  ]
+ },
  "Cipherline has not reviewed this app. A helper lets it act on your computer and on what the helper controls. Connect one only if you trust whoever made the app and the plug-ins you run.": {
   "files": [
    "src/miniapps/ui/helper/HelperSection.tsx"
@@ -10077,9 +10335,24 @@
    "src/miniapps/ui/unreviewed.tsx"
   ]
  },
+ "Cipherline hasn't reviewed {app}, and apps that aren't reviewed can't confirm who members under 18 are.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
+ "Cipherline hasn't switched identity passes on for this server yet. There is nothing to fix on your side.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "Cipherline hit a snag": {
   "files": [
    "src/components/RootErrorBoundary.tsx"
+  ]
+ },
+ "Cipherline hosts this bot. Its keys are on a Cipherline machine, so what is sent to it can be read there.": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx"
   ]
  },
  "Cipherline is 1 month old!": {
@@ -10104,7 +10377,8 @@
  },
  "Cipherline is locked": {
   "files": [
-   "src/components/ScreenLockOverlay.tsx"
+   "src/components/ScreenLockOverlay.tsx",
+   "src/components/call/popout/CallPopoutLife.tsx"
   ]
  },
  "Cipherline is ready <span>·</span> <kbd>Enter</kbd> to continue": {
@@ -10551,7 +10825,7 @@
  },
  "Click to join": {
   "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Click to open verification.": {
@@ -10568,8 +10842,7 @@
  },
  "Click to start a call": {
   "files": [
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Click to start a new call in {name}": {
@@ -10619,8 +10892,7 @@
  },
  "Close DM": {
   "files": [
-   "src/components/ChatPane.tsx",
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/ChatPane.tsx"
   ]
  },
  "Close Moderation (Esc)": {
@@ -10711,15 +10983,9 @@
    "src/components/embeds/MusicEmbed.tsx"
   ]
  },
- "Close this DM?": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "Close this chat": {
   "files": [
-   "src/components/ChatPane.tsx",
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/components/ChatPane.tsx"
   ]
  },
  "Close this party?": {
@@ -10735,11 +11001,6 @@
  "Close this table?": {
   "files": [
    "src/miniapps/mini/MiniWindow.tsx"
-  ]
- },
- "Close this view": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
   ]
  },
  "Close what is on top": {
@@ -10869,8 +11130,7 @@
   "files": [
    "src/components/LongMessage.tsx",
    "src/components/embeds/ClipCard.tsx",
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Collapse announcement": {
@@ -11092,11 +11352,6 @@
    "src/components/ScreenLockSettings.tsx"
   ]
  },
- "Confirm your age": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "Confirm your age in Settings to add bots.": {
   "files": [
    "src/components/apps/ServerAppsTab.tsx",
@@ -11176,8 +11431,8 @@
   "files": [
    "src/components/BackupSection.tsx",
    "src/components/call/PingReadout.tsx",
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/call/popout/CallPopoutLife.tsx",
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Connection": {
@@ -11237,6 +11492,11 @@
  "Continue to Cipherline": {
   "files": [
    "src/components/AuthScreen.tsx"
+  ]
+ },
+ "Continue to PayPal — {total} with tax": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
   ]
  },
  "Continue with this key": {
@@ -11366,7 +11626,8 @@
  },
  "Copy Channel ID": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Copy GIF link": {
@@ -11446,6 +11707,11 @@
   "files": [
    "src/components/formatting/FormatParts.tsx",
    "src/components/settings/panes/CustomThemeShareDialog.tsx"
+  ]
+ },
+ "Copy code only": {
+  "files": [
+   "src/miniapps/ui/helper/HelperSection.tsx"
   ]
  },
  "Copy command": {
@@ -11755,6 +12021,11 @@
  "Could not check what needs attention.": {
   "files": [
    "src/components/server/safety/HomeParts.tsx"
+  ]
+ },
+ "Could not check who else turned it on. Trying again.": {
+  "files": [
+   "src/miniapps/abilities/proximity/ui.tsx"
   ]
  },
  "Could not check your Discord link.": {
@@ -12092,6 +12363,11 @@
    "src/contexts/SubscriptionContext.tsx"
   ]
  },
+ "Could not load. Check your connection and try again.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Could not mark {count} done. Try again.": {
   "files": [
    "src/components/modinbox/ModInbox.tsx"
@@ -12347,6 +12623,7 @@
  },
  "Could not start the payment. Please try again.": {
   "files": [
+   "src/components/billing/gifts/GiftProModal.tsx",
    "src/components/billing/gifts/giftPurchase.ts"
   ]
  },
@@ -12433,6 +12710,7 @@
  "Could not work out that change. Please try again.": {
   "files": [
    "src/components/billing/IntervalSwitch.tsx",
+   "src/components/billing/PlanPlusCard.tsx",
    "src/contexts/SubscriptionContext.tsx"
   ]
  },
@@ -12499,17 +12777,19 @@
  },
  "Couldn't delete that divider. It's back in the list.": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/useCallsDividers.ts"
   ]
  },
  "Couldn't delete {hName}. It's back in the list.": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Couldn't delete ‘{catName}’.": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Couldn't disconnect them": {
@@ -12611,7 +12891,8 @@
  },
  "Couldn't move that. It's back where it was.": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/useCallsReorder.ts"
   ]
  },
  "Couldn't move them": {
@@ -12637,6 +12918,11 @@
  "Couldn't open your chat with {username}. Check your connection, or make the group anyway.": {
   "files": [
    "src/components/CreateGroupModal.tsx"
+  ]
+ },
+ "Couldn't open your payment options. Please try again.": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Couldn't play the test sound (no audio device, or playback was blocked).": {
@@ -12682,6 +12968,11 @@
  "Couldn't remove this message from the server. Try again.": {
   "files": [
    "src/utils/channelSaveActions.ts"
+  ]
+ },
+ "Couldn't remove ‘{name}’.": {
+  "files": [
+   "src/components/server/ServerChannelList.tsx"
   ]
  },
  "Couldn't route audio to your selected output device - falling back to the system default.": {
@@ -12753,11 +13044,6 @@
  "Couldn't send your report. Try again.": {
   "files": [
    "src/miniapps/ui/reportApp.ts"
-  ]
- },
- "Couldn't start a card update. Please try again.": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Couldn't start a conversation to send the invite.": {
@@ -13333,6 +13619,11 @@
    "src/components/server/insights/ActivityHeatmapTab.tsx"
   ]
  },
+ "Country": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
+  ]
+ },
  "Counts member activity": {
   "files": [
    "src/utils/blueprint/changeTree.ts"
@@ -13402,19 +13693,14 @@
    "src/components/server/ChannelSettingsDialog.tsx"
   ]
  },
- "Create Call": {
+ "Create Calls Category": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
- "Create Call Below": {
+ "Create Calls Channel": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
-  ]
- },
- "Create Call Here": {
-  "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Create Calls category": {
@@ -13425,6 +13711,11 @@
  "Create Calls channel": {
   "files": [
    "src/components/server/ChannelSettingsDialog.tsx"
+  ]
+ },
+ "Create Calls channel here": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Create Category": {
@@ -13912,7 +14203,8 @@
  },
  "Customize per field": {
   "files": [
-   "src/components/settings/panes/ProfileVisibilitySection.tsx"
+   "src/components/settings/panes/ProfileVisibilitySection.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Customize your profile.": {
@@ -14374,7 +14666,7 @@
  },
  "Delete \"{hName}\"?": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Delete \"{inputName}\"?": {
@@ -14420,7 +14712,12 @@
  },
  "Delete Calls channel": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
+ "Delete Category": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Delete Channel": {
@@ -14430,7 +14727,8 @@
  },
  "Delete Divider": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Delete History": {
@@ -14448,6 +14746,11 @@
    "src/components/server/ServerSettingsModal.tsx"
   ]
  },
+ "Delete Sub-category": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "Delete account": {
   "files": [
    "src/components/settings/panes/DangerPane.tsx",
@@ -14462,11 +14765,6 @@
  "Delete and leave actions": {
   "files": [
    "src/theme/customTheme.ts"
-  ]
- },
- "Delete and pin other members’ messages.": {
-  "files": [
-   "src/components/apps/botPermissionRows.ts"
   ]
  },
  "Delete automation": {
@@ -14580,7 +14878,8 @@
  },
  "Delete the \"{dLabel}\" divider?": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Delete the automation {name}": {
@@ -14686,7 +14985,8 @@
  },
  "Delete this divider?": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Delete this level?": {
@@ -15225,11 +15525,6 @@
    "src/miniapps/cards/InviteDialog.tsx"
   ]
  },
- "Direct message with {bot}": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "Direct messages": {
   "files": [
    "src/components/Dashboard.tsx",
@@ -15273,7 +15568,7 @@
  "Discard": {
   "files": [
    "src/components/UndeliveredIndicator.tsx",
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/apps/AppDmContent.tsx",
    "src/components/apps/CommandPermissionsDialog.tsx",
    "src/components/primitives/UnsavedChangesDialog.tsx"
   ]
@@ -15617,6 +15912,11 @@
    "src/miniapps/verify/SetupConfirm.tsx"
   ]
  },
+ "Do more together, right inside Cipherline": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
+  ]
+ },
  "Do not capture or upload images for a child-safety report. Our team gets what it needs from the report itself.": {
   "files": [
    "src/components/ReportModal.tsx"
@@ -15830,6 +16130,11 @@
    "src/components/server/categoryDelete.ts"
   ]
  },
+ "Drag to change the height. Double-click for the usual size.": {
+  "files": [
+   "src/miniapps/ui/MiniappRightPanel.tsx"
+  ]
+ },
  "Drag to reorder": {
   "files": [
    "src/components/server/rules/RulesTextPanel.tsx"
@@ -15843,6 +16148,11 @@
  "Drag to reposition, scroll or pinch to zoom.": {
   "files": [
    "src/components/cl/ClImageCropper.tsx"
+  ]
+ },
+ "Drag to resize. Double-click to reset.": {
+  "files": [
+   "src/components/apps/useCommandFormSize.tsx"
   ]
  },
  "Draw its screen in its own channel": {
@@ -15925,6 +16235,11 @@
  "Drop to give the file to {app}": {
   "files": [
    "src/miniapps/abilities/files/FilesHost.tsx"
+  ]
+ },
+ "Due today": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "Duplicate": {
@@ -16014,11 +16329,6 @@
    "src/miniapps/abilities/words.ts"
   ]
  },
- "Each person is asked once before a video loads, because YouTube sees their IP address.": {
-  "files": [
-   "src/miniapps/ui/consent.tsx"
-  ]
- },
  "Each person is asked once for each website, because it sees their IP address. No signing in and no downloads; adult and harmful websites are refused.": {
   "files": [
    "src/miniapps/ui/consent.tsx"
@@ -16077,7 +16387,12 @@
  },
  "Edit Calls channel": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
+ "Edit Category": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Edit Channel": {
@@ -16087,12 +16402,18 @@
  },
  "Edit Divider": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Edit Profile": {
   "files": [
    "src/components/StatusPicker.tsx"
+  ]
+ },
+ "Edit Sub-category": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Edit and run again": {
@@ -16430,7 +16751,8 @@
  "Emojis": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/settingsHelp.ts"
+   "src/components/server/settingsHelp.ts",
+   "src/components/server/settingsSearch.ts"
   ]
  },
  "Emojis to upload": {
@@ -16521,17 +16843,17 @@
  },
  "Encrypted between you and {bot}. Its developer can read what you send here.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/Dashboard.tsx"
+  ]
+ },
+ "Encrypted by Stripe. We never see your full payment details.": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Encrypted by the sender. Cipherline cannot read its posts.": {
   "files": [
    "src/components/server/webhooks/WebhooksPanel.tsx"
-  ]
- },
- "Encrypted end to end by Stripe. We only ever see the last four digits.": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Encrypted file sharing — coming soon.": {
@@ -16631,6 +16953,7 @@
  },
  "End timeout": {
   "files": [
+   "src/components/server/BlockedNotes.tsx",
    "src/components/server/members/ServerMembersPage.tsx",
    "src/components/server/moderate/moderateModel.ts"
   ]
@@ -16644,8 +16967,7 @@
   "files": [
    "src/components/ChatPane.tsx",
    "src/components/call/PingInsights.tsx",
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "End-to-end encrypted messages and calls": {
@@ -17117,6 +17439,7 @@
  },
  "Every month": {
   "files": [
+   "src/components/UltraWelcome.tsx",
    "src/components/server/community/scheduleModel.ts"
   ]
  },
@@ -17246,7 +17569,7 @@
  },
  "Everyone in this channel": {
   "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "Everyone in this list joins the server now.": {
@@ -17388,6 +17711,12 @@
    "src/miniapps/automations/AutomationSheet.tsx"
   ]
  },
+ "Everything in Pro, and:": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/planBoxCopy.ts"
+  ]
+ },
  "Everything in the window. Shortcut: <kbd>Ctrl</kbd> <kbd2>+</kbd2> / <kbd3>−</kbd3>, <kbd4>Ctrl</kbd4> <kbd5>0</kbd5> resets.": {
   "files": [
    "src/components/settings/panes/AccessibilityPane.tsx"
@@ -17510,11 +17839,15 @@
    "src/components/call/ControlBar.tsx"
   ]
  },
+ "Exit full screen": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
+  ]
+ },
  "Expand": {
   "files": [
    "src/components/LongMessage.tsx",
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Expand announcement": {
@@ -18318,6 +18651,11 @@
    "src/components/LonelyChatPane.tsx"
   ]
  },
+ "Find one in the Cipherline Store.": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx"
+  ]
+ },
  "Find similar": {
   "files": [
    "src/components/modmode/RaidUserCard.tsx"
@@ -18369,6 +18707,11 @@
    "src/components/server/SafetyWizard.tsx"
   ]
  },
+ "Finish in the PayPal window…": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
+  ]
+ },
  "Finish in your browser": {
   "files": [
    "src/components/server/discordImport/ClaimSlot.tsx",
@@ -18401,6 +18744,11 @@
  "Finishing sign-in…": {
   "files": [
    "src/components/link/QrSignInPanel.tsx"
+  ]
+ },
+ "Finishing…": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
   ]
  },
  "Firewall": {
@@ -18543,6 +18891,11 @@
    "src/utils/achievements/catalog.ts"
   ]
  },
+ "Focus": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
+  ]
+ },
  "Focus Chat Input": {
   "files": [
    "src/hooks/useKeybinds.ts"
@@ -18550,7 +18903,8 @@
  },
  "Focus and links": {
   "files": [
-   "src/components/settings/panes/ReadabilityCards.tsx"
+   "src/components/settings/panes/ReadabilityCards.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Focus the message input box": {
@@ -18648,6 +19002,11 @@
  "For @mentions, #channels and :emoji:": {
   "files": [
    "src/utils/shortcutsSheet.ts"
+  ]
+ },
+ "For a helper with its own plug-in, run this in its project folder instead:": {
+  "files": [
+   "src/miniapps/ui/helper/HelperSection.tsx"
   ]
  },
  "For a page with no preview picture, your device loads the page in a locked-down hidden window to take a snapshot of it. The site's scripts run there for a few seconds. For a video with no good picture, your device reads a few seconds of the video to use one of its frames.": {
@@ -18887,7 +19246,9 @@
  },
  "Founding price": {
   "files": [
-   "src/components/billing/TrialEndingPrompt.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/TrialEndingPrompt.tsx",
+   "src/components/billing/planBoxCopy.ts"
   ]
  },
  "Four rising notes": {
@@ -19298,7 +19659,7 @@
  },
  "Full": {
   "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "Full House": {
@@ -19340,6 +19701,7 @@
  },
  "Full screen": {
   "files": [
+   "src/components/call/popout/CallPopout.tsx",
    "src/miniapps/ui/AppHeader.tsx"
   ]
  },
@@ -19548,6 +19910,17 @@
    "src/miniapps/cards/FiveResultCard.tsx"
   ]
  },
+ "Get Pro": {
+  "files": [
+   "src/components/billing/planBoxCopy.ts"
+  ]
+ },
+ "Get Ultra": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/planBoxCopy.ts"
+  ]
+ },
  "Get a bot token": {
   "files": [
    "src/components/server/DiscordGuildImport.tsx"
@@ -19556,6 +19929,13 @@
  "Get a template link from Discord": {
   "files": [
    "src/components/server/TemplateImportGuide.tsx"
+  ]
+ },
+ "Get boosts": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx",
+   "src/components/server/boosts/ServerBoostDialog.tsx"
   ]
  },
  "Get their code <strong>outside Cipherline</strong>: in person, or on a call. A code sent through the app proves nothing.": {
@@ -19614,17 +19994,17 @@
    "src/components/billing/gifts/giftCopy.ts"
   ]
  },
+ "Gift Cipherline": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
  "Gift Cipherline Pro": {
   "files": [
    "src/components/billing/gifts/GiftProModal.tsx"
   ]
  },
- "Gift Pro": {
-  "files": [
-   "src/components/billing/gifts/GiftsSection.tsx"
-  ]
- },
- "Gift Pro to a friend": {
+ "Gift Ultra or Pro to a friend": {
   "files": [
    "src/components/billing/gifts/GiftsSection.tsx"
   ]
@@ -19652,6 +20032,11 @@
  "Gifted Pro until {d}": {
   "files": [
    "src/components/billing/gifts/giftCopy.ts"
+  ]
+ },
+ "Gifts": {
+  "files": [
+   "src/components/billing/gifts/GiftsSection.tsx"
   ]
  },
  "Gifts aren’t available right now.": {
@@ -19853,6 +20238,11 @@
    "src/miniapps/mini/MiniWindow.tsx"
   ]
  },
+ "Go to Cipherline": {
+  "files": [
+   "src/components/call/popout/CallPopoutLife.tsx"
+  ]
+ },
  "Go to Home": {
   "files": [
    "src/components/modstate/MemberStateViews.tsx",
@@ -20037,6 +20427,11 @@
  "Greets new members in {channel}": {
   "files": [
    "src/utils/blueprint/changeTree.ts"
+  ]
+ },
+ "Grid": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
   ]
  },
  "Grooming or enticement of a minor": {
@@ -20232,7 +20627,8 @@
  },
  "Happening now": {
   "files": [
-   "src/components/HomeCallsTile.tsx"
+   "src/components/HomeCallsTile.tsx",
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "Happy Cipherversary.": {
@@ -20390,9 +20786,19 @@
    "src/components/settings/panes/CallPersonalizeCard.tsx"
   ]
  },
+ "Heard in stereo": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
  "Heavy is the head.": {
   "files": [
    "src/utils/keysPlay.ts"
+  ]
+ },
+ "Height of the chat window": {
+  "files": [
+   "src/miniapps/ui/MiniappRightPanel.tsx"
   ]
  },
  "Held back": {
@@ -20459,6 +20865,11 @@
  "Hi '{'user'}', just checking in. You have not picked up a role in '{'server'}' yet. Have a look at the rules and the welcome channel to get started.": {
   "files": [
    "src/utils/automationNotices.ts"
+  ]
+ },
+ "Hi! What do people do here?": {
+  "files": [
+   "src/components/composer/SayHiStarters.tsx"
   ]
  },
  "Hi, camera.": {
@@ -20542,6 +20953,11 @@
  "Hide custom colors": {
   "files": [
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
+  ]
+ },
+ "Hide for this call": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
   ]
  },
  "Hide from screenshots & recordings": {
@@ -20699,6 +21115,26 @@
  "High risk ones let {bot} change or remove things. Raid protection still watches what it does.": {
   "files": [
    "src/components/apps/BotConsent.tsx"
+  ]
+ },
+ "Higher bitrate": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "Higher call audio quality": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
+  ]
+ },
+ "Higher quality calls": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "Higher screen share bitrate": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
   ]
  },
  "Highest rated": {
@@ -20934,11 +21370,6 @@
    "src/components/VoiceVideoSettings.tsx"
   ]
  },
- "How loud other people's soundboard sounds play for you. Off stops them reaching you at all. Their voice is not affected.": {
-  "files": [
-   "src/components/VoiceVideoSettings.tsx"
-  ]
- },
  "How loud your mic is sent. Remembered per microphone.": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
@@ -21111,6 +21542,11 @@
    "src/components/server/rules/RulesTextPanel.tsx"
   ]
  },
+ "I agree to these terms.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "I already have one": {
   "files": [
    "src/components/server/SafetyWizard.tsx"
@@ -21234,6 +21670,11 @@
    "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
+ "Identity passes": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "Identity verified": {
   "files": [
    "src/components/SafetyVerificationModal.tsx"
@@ -21274,6 +21715,11 @@
  "If another moderator acted on the same person within this many minutes, ask first. 0 turns it off.": {
   "files": [
    "src/components/server/safety/WarningsCard.tsx"
+  ]
+ },
+ "If boosts run out, apps over the limit stop working and are removed after {apps} days. Saved items over the storage limit are deleted after {storage} days, oldest first. Pinned messages are kept.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
   ]
  },
  "If it isn’t opened within 90 days, you’ll be refunded automatically.": {
@@ -21696,6 +22142,11 @@
    "src/components/FriendsActivityPanel.tsx"
   ]
  },
+ "In apps Cipherline hasn't reviewed, passes only work for adults, their developers included.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "In call": {
   "files": [
    "src/components/HomeCallsTile.tsx",
@@ -21737,6 +22188,16 @@
    "src/miniapps/ui/appPermissions.ts"
   ]
  },
+ "In the call": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
+  ]
+ },
+ "In the call without video": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
+  ]
+ },
  "In the message box": {
   "files": [
    "src/utils/shortcutsSheet.ts"
@@ -21749,11 +22210,20 @@
  },
  "In this channel": {
   "files": [
-   "src/components/server/community/automationBuilderModel.ts"
+   "src/components/server/community/automationBuilderModel.ts",
+   "src/components/server/webhooks/WebhooksPanel.tsx"
+  ]
+ },
+ "In this server": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx",
+   "src/components/server/webhooks/WebhooksPanel.tsx",
+   "src/miniapps/ui/ServerAppsPage.tsx"
   ]
  },
  "In use": {
   "files": [
+   "src/components/billing/BoostsSection.tsx",
    "src/components/settings/AudioDeviceList.tsx",
    "src/components/themeShare/ThemeLinkEmbed.tsx"
   ]
@@ -22049,6 +22519,7 @@
   "files": [
    "src/components/ProfileCardParts.tsx",
    "src/components/settings/panes/ProfileExtrasSection.tsx",
+   "src/components/settings/settingsSearchIndex.ts",
    "src/utils/profileExtras.ts"
   ]
  },
@@ -22377,6 +22848,11 @@
    "src/components/server/community/MemberActivityCard.tsx"
   ]
  },
+ "It gets a message only when someone writes to it directly, uses one of its commands or buttons, or shares one with it. Replies and @mentions in a channel never reach it.": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
  "It gets its own channel in the Apps section, and runs on each person's computer or phone, sealed off from the chat.": {
   "files": [
    "src/miniapps/ui/consent.tsx"
@@ -22507,11 +22983,6 @@
    "src/utils/mcpAssistant/directOps.ts"
   ]
  },
- "It only gets a message when someone uses its command, replies to it, mentions it or shares one with it.": {
-  "files": [
-   "src/components/apps/botPermissionRows.ts"
-  ]
- },
  "It ran too often (more than 60 actions a minute across the server), so it was paused. Check what it does, then resume it.": {
   "files": [
    "src/components/server/community/automationsModel.ts"
@@ -22528,6 +22999,11 @@
    "src/miniapps/ui/autoUpdate.tsx"
   ]
  },
+ "It renews on this server every month. If you cancel it, it stays until the month ends.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
+  ]
+ },
  "It shows on your profile now.": {
   "files": [
    "src/components/integrations/ConnectionsPane.tsx"
@@ -22541,6 +23017,11 @@
  "It starts with no permissions, so automations can give it. Change its color and permissions later in Roles.": {
   "files": [
    "src/components/server/community/automationBuilder/CreateRoleDialog.tsx"
+  ]
+ },
+ "It stays here. Try again in a moment.": {
+  "files": [
+   "src/components/call/popout/CallPopoutLife.tsx"
   ]
  },
  "It stays on its version until somebody here approves an update.": {
@@ -22634,11 +23115,6 @@
    "src/components/server/callMoveCheck.ts"
   ]
  },
- "It will not be able to message you, and you will not be able to message it. Its posts in servers stay, like a blocked member's. You can unblock it later.": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "It will post at": {
   "files": [
    "src/components/server/community/messages/ScheduleDialog.tsx"
@@ -22659,6 +23135,11 @@
    "src/components/composer/formatTools.tsx"
   ]
  },
+ "Its Calls channels and dividers move to the top of the Calls panel, outside any category.": {
+  "files": [
+   "src/components/server/categoryDelete.ts"
+  ]
+ },
  "Its GIFs go back to Favorites.": {
   "files": [
    "src/components/GifPicker.tsx"
@@ -22677,6 +23158,11 @@
  "Its channel and everything it keeps go away for everyone, and the encrypted data is deleted from the server now. Installing it again starts empty.": {
   "files": [
    "src/miniapps/ui/AppSettingsDialog.tsx"
+  ]
+ },
+ "Its channel and everything it saved are deleted.": {
+  "files": [
+   "src/components/server/ServerChannelList.tsx"
   ]
  },
  "Its channels and dividers move up into ‘{value}’.": {
@@ -23072,7 +23558,8 @@
  "Join {callName}": {
   "files": [
    "src/components/HomeCallsTile.tsx",
-   "src/components/home/HomeSpotlight.tsx"
+   "src/components/home/HomeSpotlight.tsx",
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "Join {channelName} in {serverName}": {
@@ -23083,11 +23570,6 @@
  "Join {name}": {
   "files": [
    "src/miniapps/ui/JoinCallDialog.tsx"
-  ]
- },
- "Join {name}, {info}": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
   ]
  },
  "Join {server}": {
@@ -23260,6 +23742,16 @@
    "src/components/billing/InAppCheckout.tsx"
   ]
  },
+ "Just a moment while we switch Ultra on.": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "Just joined. What’s up?": {
+  "files": [
+   "src/components/composer/SayHiStarters.tsx"
+  ]
+ },
  "Just you and {name}. A DM does that without anyone having to come up with a group name.": {
   "files": [
    "src/utils/eggPools.ts"
@@ -23303,6 +23795,11 @@
   "files": [
    "src/components/billing/WithdrawContract.tsx",
    "src/components/server/storageGraceActions.ts"
+  ]
+ },
+ "Keep Ultra": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "Keep a copy of messages moderators remove": {
@@ -23383,7 +23880,8 @@
  },
  "Keep going": {
   "files": [
-   "src/components/server/discordImport/DiscordImportProgressView.tsx"
+   "src/components/server/discordImport/DiscordImportProgressView.tsx",
+   "src/miniapps/ui/MiniappChannelView.tsx"
   ]
  },
  "Keep going if I close the app": {
@@ -23393,10 +23891,10 @@
  },
  "Keep it": {
   "files": [
+   "src/components/server/boosts/MyBoostsHere.tsx",
    "src/components/server/community/messages/ScheduledList.tsx",
    "src/components/server/discordImport/DiscordImportProgressView.tsx",
-   "src/components/settings/CloudAiSettings.tsx",
-   "src/components/settings/panes/CustomEntranceSound.tsx"
+   "src/components/settings/CloudAiSettings.tsx"
   ]
  },
  "Keep it cryptic.": {
@@ -23439,6 +23937,12 @@
    "src/components/onboarding/steps/storageModel.ts"
   ]
  },
+ "Keep my boosts": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Keep my customized settings": {
   "files": [
    "src/components/server/safety/SafetyRoot.tsx"
@@ -23457,6 +23961,12 @@
  "Keep my subscription": {
   "files": [
    "src/components/billing/BillingTab.tsx"
+  ]
+ },
+ "Keep on top of other windows": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx",
+   "src/components/call/popout/CallPopoutLife.tsx"
   ]
  },
  "Keep people out of {serverName}, even if they never joined.": {
@@ -23668,6 +24178,7 @@
  },
  "Keys": {
   "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
    "src/components/christmas/ChristmasDialog.tsx"
   ]
  },
@@ -23709,6 +24220,11 @@
  "Keys would like his ears back.": {
   "files": [
    "src/utils/moments.ts"
+  ]
+ },
+ "Keys your apps offer. They work while the app is open, also while you are in a game. On macOS and Wayland only while Cipherline is focused. The app is told when you press one, never which key it is.": {
+  "files": [
+   "src/components/AppKeysCard.tsx"
   ]
  },
  "Keys, happy to be back": {
@@ -24570,6 +25086,7 @@
  "Let’s go": {
   "files": [
    "src/components/ProWelcome.tsx",
+   "src/components/UltraWelcome.tsx",
    "src/components/WhatsNewDialog.tsx"
   ]
  },
@@ -24598,6 +25115,11 @@
    "src/components/server/community/automationBuilderModel.ts",
    "src/utils/automationNotices.ts",
    "src/utils/levelUp.ts"
+  ]
+ },
+ "Level up!": {
+  "files": [
+   "src/components/server/boosts/BoostCelebration.tsx"
   ]
  },
  "Level with {levelName} for {rank}.": {
@@ -24794,6 +25316,7 @@
  },
  "Link": {
   "files": [
+   "src/components/billing/BillingTab.tsx",
    "src/components/composer/formatTools.tsx",
    "src/miniapps/cards/InviteDialog.tsx"
   ]
@@ -25035,7 +25558,8 @@
  "Live calls": {
   "files": [
    "src/components/HomeCallsTile.tsx",
-   "src/components/home/HomeSpotlight.tsx"
+   "src/components/home/HomeSpotlight.tsx",
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "Live diagnostics for the last call's noise suppression and auto gain, for when someone says you sound off.": {
@@ -25938,6 +26462,11 @@
    "src/utils/performanceOffer.ts"
   ]
  },
+ "Lower to {boosts}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Lower your camera to 720p to keep things smooth? You can change it back in Settings → Voice & Video.": {
   "files": [
    "src/utils/performanceOffer.ts"
@@ -26169,6 +26698,7 @@
  },
  "Manage": {
   "files": [
+   "src/components/apps/ServerAppsTab.tsx",
    "src/miniapps/ui/appPermissions.ts"
   ]
  },
@@ -26297,6 +26827,7 @@
  },
  "Manage {app}": {
   "files": [
+   "src/components/apps/ServerAppsTab.tsx",
    "src/miniapps/ui/whoCanDo.ts"
   ]
  },
@@ -26503,6 +27034,7 @@
  },
  "Maybe later": {
   "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
    "src/components/billing/UpgradePromptModal.tsx"
   ]
  },
@@ -26551,9 +27083,9 @@
  "Member": {
   "files": [
    "src/components/ProWelcome.tsx",
+   "src/components/UltraWelcome.tsx",
    "src/components/apps/CommandComposer.tsx",
-   "src/components/apps/CommandPermissionsDialog.tsx",
-   "src/components/call/FloatingHuddleCard.tsx"
+   "src/components/apps/CommandPermissionsDialog.tsx"
   ]
  },
  "Member actions": {
@@ -27128,6 +27660,11 @@
    "src/components/PinnedMessagesPanel.tsx"
   ]
  },
+ "Message not deleted": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
  "Message not delivered": {
   "files": [
    "src/utils/undeliveredSend.ts"
@@ -27179,7 +27716,8 @@
  "Message styles": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/settings/panes/MessageStylesSettings.tsx"
+   "src/components/settings/panes/MessageStylesSettings.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Message styles are turned off in this server": {
@@ -27230,7 +27768,7 @@
  },
  "Message {bot}": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/ChatPane.tsx",
    "src/components/apps/AppMessageRow.tsx"
   ]
  },
@@ -27374,7 +27912,7 @@
  },
  "Messaging bots is for adults.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/utils/apps/appDmChat.ts"
   ]
  },
  "Mic EQ": {
@@ -27405,6 +27943,11 @@
    "src/components/VoiceVideoSettings.tsx",
    "src/components/diagnostics/ReportPreview.tsx",
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Microphone channels": {
+  "files": [
+   "src/components/VoiceVideoSettings.tsx"
   ]
  },
  "Microphone level": {
@@ -27717,6 +28260,7 @@
  },
  "Mono": {
   "files": [
+   "src/components/VoiceVideoSettings.tsx",
    "src/theme/customPresets.ts",
    "src/utils/formatting/messageFont.ts"
   ]
@@ -27749,9 +28293,9 @@
  "More": {
   "files": [
    "src/components/FriendsPane.tsx",
-   "src/components/apps/AppDmPane.tsx",
    "src/components/modinbox/ModInboxDetail.tsx",
-   "src/components/server/HuddleCallCard.tsx"
+   "src/components/server/HuddleCallCard.tsx",
+   "src/components/server/community/automationBuilder/YoursList.tsx"
   ]
  },
  "More actions": {
@@ -27768,6 +28312,16 @@
  "More cases did not load.": {
   "files": [
    "src/components/server/cases/CasesTab.tsx"
+  ]
+ },
+ "More coming": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "More features are coming to Ultra.": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
   ]
  },
  "More for {name}": {
@@ -27887,7 +28441,8 @@
  },
  "Motion & effects": {
   "files": [
-   "src/components/settings/panes/MotionEffectsCard.tsx"
+   "src/components/settings/panes/MotionEffectsCard.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Motion is reduced right now.": {
@@ -27934,12 +28489,12 @@
  },
  "Move here": {
   "files": [
-   "src/components/server/calls/CallPeople.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Move it": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Move members between calls and disconnect them from calls.": {
@@ -28131,8 +28686,8 @@
   "files": [
    "src/components/Dashboard.tsx",
    "src/components/call/BotVoice.tsx",
-   "src/components/call/ControlBar.tsx",
-   "src/components/call/JoiningControlBar.tsx"
+   "src/components/call/CallAppCards.tsx",
+   "src/components/call/ControlBar.tsx"
   ]
  },
  "Mute / Unmute": {
@@ -28199,12 +28754,14 @@
  "Muted": {
   "files": [
    "src/components/server/ParticipantStatusIcons.tsx",
+   "src/components/server/ServerContextPanel.tsx",
    "src/components/server/ServerMemberOptionsModal.tsx",
    "src/components/server/muteMenu.tsx"
   ]
  },
  "Muted for you": {
   "files": [
+   "src/components/call/CallAppCards.tsx",
    "src/components/server/ParticipantStatusIcons.tsx"
   ]
  },
@@ -28512,6 +29069,21 @@
    "src/components/billing/TrialBanner.tsx"
   ]
  },
+ "Needs Ultra": {
+  "files": [
+   "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "Needs a boost.": {
+  "files": [
+   "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
+ "Needs a boost. It will be removed with its data on {date}.": {
+  "files": [
+   "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
  "Needs a code from your email": {
   "files": [
    "src/components/auth/TotpSettingsCard.tsx"
@@ -28604,7 +29176,8 @@
  },
  "Network proxy": {
   "files": [
-   "src/components/settings/NetworkProxyCard.tsx"
+   "src/components/settings/NetworkProxyCard.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Network proxy (SOCKS5)": {
@@ -29063,6 +29636,11 @@
    "src/components/settings/panes/MessageStylesSettings.tsx"
   ]
  },
+ "New things land here": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
  "New unreads": {
   "files": [
    "src/components/server/offscreenUnread.ts"
@@ -29145,6 +29723,11 @@
    "src/components/server/community/automationsModel.ts"
   ]
  },
+ "Next screenshot": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
+  ]
+ },
  "Next times": {
   "files": [
    "src/components/server/community/messages/ScheduleDialog.tsx"
@@ -29153,6 +29736,16 @@
  "Next you'll see 10 backup codes. Save them somewhere safe before closing.": {
   "files": [
    "src/components/auth/TotpSetupModal.tsx"
+  ]
+ },
+ "Next: unlimited apps": {
+  "files": [
+   "src/components/server/boosts/BoostBar.tsx"
+  ]
+ },
+ "Next: {apps} apps": {
+  "files": [
+   "src/components/server/boosts/BoostBar.tsx"
   ]
  },
  "Next: {map}": {
@@ -29248,14 +29841,14 @@
    "src/components/discover/store/DiscoverApps.tsx"
   ]
  },
- "No apps in this server yet.": {
-  "files": [
-   "src/miniapps/ui/ServerAppsPage.tsx"
-  ]
- },
  "No apps match “{q}”": {
   "files": [
    "src/components/discover/store/DiscoverApps.tsx"
+  ]
+ },
+ "No apps yet": {
+  "files": [
+   "src/miniapps/ui/ServerAppsPage.tsx"
   ]
  },
  "No assistant on the web is connected yet. Add Cipherline in Claude or ChatGPT with the steps above.": {
@@ -29298,6 +29891,11 @@
    "src/components/onboarding/steps/InviteStep.tsx"
   ]
  },
+ "No boosts": {
+  "files": [
+   "src/components/server/boosts/BoostTimeline.tsx"
+  ]
+ },
  "No bot found for that link.": {
   "files": [
    "src/components/apps/ServerAppsTab.tsx"
@@ -29308,11 +29906,6 @@
    "src/components/apps/BotDirectory.tsx"
   ]
  },
- "No bots in this server yet. Find one in the Cipherline Store.": {
-  "files": [
-   "src/components/apps/ServerAppsTab.tsx"
-  ]
- },
  "No bots match \"{q}\"": {
   "files": [
    "src/components/apps/BotDirectory.tsx"
@@ -29321,6 +29914,11 @@
  "No bots with commands in this server yet.": {
   "files": [
    "src/components/apps/CommandComposer.tsx"
+  ]
+ },
+ "No bots yet": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx"
   ]
  },
  "No buttons. Add one to send people to a web page.": {
@@ -29348,6 +29946,16 @@
    "src/components/server/HuddleButton.tsx"
   ]
  },
+ "No calls yet.": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
+ "No calls yet. Click + to add one.": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "No cap": {
   "files": [
    "src/components/server/community/RoleMenuBuilder.tsx"
@@ -29356,11 +29964,6 @@
  "No card needed.": {
   "files": [
    "src/components/onboarding/ending/endingTrial.ts"
-  ]
- },
- "No card on file": {
-  "files": [
-   "src/components/billing/BillingTab.tsx"
   ]
  },
  "No cases match.": {
@@ -29667,6 +30270,11 @@
   ]
  },
  "No helper is connected.": {
+  "files": [
+   "src/miniapps/ui/helper/HelperSection.tsx"
+  ]
+ },
+ "No helper.json file yet? Make a folder for the helper and in it run {command}, with the plug-ins you want.": {
   "files": [
    "src/miniapps/ui/helper/HelperSection.tsx"
   ]
@@ -29994,6 +30602,11 @@
  "No overrides": {
   "files": [
    "src/components/server/channelPerms/ChannelPermissionEditor.tsx"
+  ]
+ },
+ "No payment method saved": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "No payments yet.": {
@@ -30684,6 +31297,11 @@
    "src/components/server/safety/BanSyncPage.tsx"
   ]
  },
+ "None of {app}'s websites are approved in this server. Somebody who manages the app can approve them.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "None pinned yet": {
   "files": [
    "src/components/Dashboard.tsx"
@@ -30917,14 +31535,12 @@
  },
  "Not fully encrypted — someone in this call is on an older version of Cipherline and their audio and video are not end-to-end encrypted.": {
   "files": [
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Not fully encrypted — someone is on an older version": {
   "files": [
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Not great": {
@@ -31490,6 +32106,11 @@
    "src/components/apps/AppEntityPicker.tsx"
   ]
  },
+ "Nothing to pay now. From now it is {monthly} per month, and the unused part is credited on your next bill.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Nothing to purge": {
   "files": [
    "src/components/PurgeControls.tsx"
@@ -31611,7 +32232,8 @@
  },
  "Notifications that stay": {
   "files": [
-   "src/components/settings/panes/ReadabilityCards.tsx"
+   "src/components/settings/panes/ReadabilityCards.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Notify": {
@@ -32029,11 +32651,6 @@
    "src/components/settings/panes/ReadabilityCards.tsx"
   ]
  },
- "On the computer that will run the helper, run this command:": {
-  "files": [
-   "src/miniapps/ui/helper/HelperSection.tsx"
-  ]
- },
  "On the phone: open Cipherline → <b>Sign in with a QR code</b> → point it here.": {
   "files": [
    "src/components/link/PhoneLinkPanel.tsx"
@@ -32135,6 +32752,11 @@
    "src/components/BackupSection.tsx"
   ]
  },
+ "One fewer": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "One file, kept up to date: <span>{backupFileName}</span>": {
   "files": [
    "src/components/BackupSection.tsx"
@@ -32158,6 +32780,11 @@
  "One moment…": {
   "files": [
    "src/miniapps/mini/MiniWindow.tsx"
+  ]
+ },
+ "One more": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "One more for the pile.": {
@@ -32553,6 +33180,11 @@
    "src/miniapps/abilities/words.ts"
   ]
  },
+ "Only the divider goes; Calls channels stay where they are.": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "Only the divider goes; channels stay where they are.": {
   "files": [
    "src/components/server/ServerChannelList.tsx"
@@ -32621,11 +33253,6 @@
  "Only the roles and members you pick can see it.": {
   "files": [
    "src/miniapps/ui/AppSettingsDialog.tsx"
-  ]
- },
- "Only the server layout.": {
-  "files": [
-   "src/components/apps/BotConsent.tsx"
   ]
  },
  "Only the server owner can change the listing.": {
@@ -32762,6 +33389,11 @@
    "src/components/modstate/MemberStateViews.tsx"
   ]
  },
+ "Only you see this. Cipherline never tells the app why.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "Only you see this. It stays in Home → From your servers for 30 days.": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -32882,7 +33514,8 @@
  },
  "Open System Settings": {
   "files": [
-   "src/components/ScreenSharePickerModal.tsx"
+   "src/components/ScreenSharePickerModal.tsx",
+   "src/utils/macMediaPermission.ts"
   ]
  },
  "Open a channel you can post in to send it.": {
@@ -32908,6 +33541,11 @@
  "Open app": {
   "files": [
    "src/miniapps/ui/unreviewed.tsx"
+  ]
+ },
+ "Open app settings": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "Open as a panel next to the chat": {
@@ -32940,11 +33578,6 @@
    "src/components/StartDMModal.tsx",
    "src/miniapps/platforms.tsx",
    "src/utils/peoplePicker.ts"
-  ]
- },
- "Open cipherline.chat/account": {
-  "files": [
-   "src/components/billing/InAppCheckout.tsx"
   ]
  },
  "Open desktop shortcut settings": {
@@ -33086,9 +33719,19 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
+ "Open the app first, then try again.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "Open the audit log": {
   "files": [
    "src/components/server/community/automationBuilder/RunLog.tsx"
+  ]
+ },
+ "Open the chat and try again.": {
+  "files": [
+   "src/components/Dashboard.tsx"
   ]
  },
  "Open the file in the chat first.": {
@@ -33201,9 +33844,9 @@
    "src/miniapps/ui/AppSettingsFrame.tsx"
   ]
  },
- "Open {app} profile": {
+ "Open {app}?": {
   "files": [
-   "src/components/apps/AppMessageRow.tsx"
+   "src/miniapps/ui/hostConsent.tsx"
   ]
  },
  "Open {count}'s full profile": {
@@ -33254,6 +33897,11 @@
  "Opened": {
   "files": [
    "src/components/server/cases/CaseDetail.tsx"
+  ]
+ },
+ "Opening PayPal…": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
   ]
  },
  "Opening links": {
@@ -33309,7 +33957,8 @@
  },
  "Opening…": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/ChatPane.tsx",
+   "src/components/Dashboard.tsx",
    "src/miniapps/cards/RoomInviteCard.tsx"
   ]
  },
@@ -33345,6 +33994,7 @@
  },
  "Optional": {
   "files": [
+   "src/components/diagnostics/CrashPrompt.tsx",
    "src/components/diagnostics/ReportImagePicker.tsx",
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
@@ -34033,10 +34683,10 @@
  },
  "Paused": {
   "files": [
+   "src/components/apps/ServerAppsTab.tsx",
    "src/components/embeds/MusicEmbed.tsx",
    "src/components/server/community/RoleMenuBuilder.tsx",
-   "src/components/server/community/activityModel.ts",
-   "src/components/server/community/automationsModel.ts"
+   "src/components/server/community/activityModel.ts"
   ]
  },
  "Paused because it ran too many actions in a minute.": {
@@ -34099,6 +34749,16 @@
    "src/components/billing/gifts/GiftProModal.tsx"
   ]
  },
+ "Pay with PayPal": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
+  ]
+ },
+ "Pay with {method}": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
+  ]
+ },
  "Pay {offerPriceLabel}": {
   "files": [
    "src/components/billing/gifts/giftCopy.ts"
@@ -34107,6 +34767,26 @@
  "Pay {priceLabel}": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "Pay {price} now": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Pay {price} per month": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Pay {price} with {method}": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
+  ]
+ },
+ "PayPal did not finish. Please try again.": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
   ]
  },
  "Paying is turned off here": {
@@ -34122,7 +34802,8 @@
  "Payment did not complete. Please try again.": {
   "files": [
    "src/components/billing/InAppCheckout.tsx",
-   "src/components/billing/gifts/GiftProModal.tsx"
+   "src/components/billing/gifts/GiftProModal.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Payment failed": {
@@ -34141,6 +34822,11 @@
    "src/components/settings/settingsSearchIndex.ts"
   ]
  },
+ "Payment method updated — your next renewal will use it.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
+  ]
+ },
  "Payment received": {
   "files": [
    "src/components/billing/InAppCheckout.tsx",
@@ -34150,6 +34836,11 @@
  "Payment received, finishing up": {
   "files": [
    "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
+ "Payment received. Your boosts will show up in a moment.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Pearl string": {
@@ -34188,6 +34879,11 @@
  "People here have not joined yet and can see nothing in the server. You see their name and how old their account is, nothing more.": {
   "files": [
    "src/components/server/SafetyJoinRequests.tsx"
+  ]
+ },
+ "People in the call": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
   ]
  },
  "People joining per minute": {
@@ -34336,10 +35032,10 @@
  },
  "Permissions": {
   "files": [
+   "src/components/apps/BotConsent.tsx",
+   "src/components/apps/ServerAppsTab.tsx",
    "src/components/server/CategoryFormDialog.tsx",
-   "src/components/server/ChannelSettingsDialog.tsx",
-   "src/components/server/audit/auditDetail.ts",
-   "src/components/server/roles/RoleEditorPane.tsx"
+   "src/components/server/ChannelSettingsDialog.tsx"
   ]
  },
  "Permissions set to": {
@@ -35078,16 +35774,6 @@
    "src/components/embeds/PostEmbedCard.tsx"
   ]
  },
- "Play YouTube videos": {
-  "files": [
-   "src/miniapps/ui/consent.tsx"
-  ]
- },
- "Play YouTube videos in {app}?": {
-  "files": [
-   "src/miniapps/ui/consent.tsx"
-  ]
- },
  "Play a run to put yourself on the board.": {
   "files": [
    "src/components/FlappyLeaderboardPanel.tsx"
@@ -35161,6 +35847,16 @@
  "Play videos": {
   "files": [
    "src/miniapps/media/MediaSlot.tsx",
+   "src/miniapps/ui/consent.tsx"
+  ]
+ },
+ "Play videos from other sites": {
+  "files": [
+   "src/miniapps/ui/consent.tsx"
+  ]
+ },
+ "Play videos in {app}?": {
+  "files": [
    "src/miniapps/ui/consent.tsx"
   ]
  },
@@ -35367,6 +36063,11 @@
    "src/components/diagnostics/ReportPreview.tsx"
   ]
  },
+ "Plus everything in Pro": {
+  "files": [
+   "src/components/billing/CheckoutLayout.tsx"
+  ]
+ },
  "Points of light that catch and fade.": {
   "files": [
    "src/utils/profileCosmetics.ts"
@@ -35381,6 +36082,17 @@
   "files": [
    "src/components/apps/StoreReviews.tsx",
    "src/components/diagnostics/CallRatingCard.tsx"
+  ]
+ },
+ "Pop Out": {
+  "files": [
+   "src/components/call/PopoverMenu.tsx"
+  ]
+ },
+ "Pop out the call": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx",
+   "src/components/call/popout/PopoutButton.tsx"
   ]
  },
  "Pop-up duration": {
@@ -35550,6 +36262,11 @@
    "src/components/server/menu/ServerGuideEditor.tsx"
   ]
  },
+ "Postal code": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
+  ]
+ },
  "Postcard from {place}": {
   "files": [
    "src/miniapps/cards/dataLook.tsx"
@@ -35648,11 +36365,6 @@
  "Pre-release builds from the staging branch. Opt in to test before shipping.": {
   "files": [
    "src/components/AdvancedSettings.tsx"
-  ]
- },
- "Prefer Apple Pay or Google Pay?": {
-  "files": [
-   "src/components/billing/InAppCheckout.tsx"
   ]
  },
  "Preparing the full message…": {
@@ -35805,7 +36517,8 @@
  },
  "Preview as": {
   "files": [
-   "src/components/settings/panes/ProfilePane.tsx"
+   "src/components/settings/panes/ProfilePane.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Preview didn't load": {
@@ -35938,6 +36651,11 @@
    "src/components/DatePicker.tsx"
   ]
  },
+ "Previous screenshot": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
+  ]
+ },
  "Price": {
   "files": [
    "src/components/discover/store/DiscoverApps.tsx"
@@ -36034,6 +36752,11 @@
    "src/components/billing/BillingTab.tsx"
   ]
  },
+ "Pro from {date}": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
  "Pro member since {label} · {proDuration}": {
   "files": [
    "src/utils/proSince.ts"
@@ -36042,11 +36765,6 @@
  "Pro since {value}, {proDuration}.": {
   "files": [
    "src/components/ProfileBadgeRow.tsx"
-  ]
- },
- "Pro stays active while the charge is retried automatically over the next few days. If every retry fails, your account drops to the free tier — your messages, keys, and encrypted backups are not affected either way. The usual causes are an expired card, insufficient funds, or a bank block on online payments.": {
-  "files": [
-   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Pro until {until}": {
@@ -36389,6 +37107,13 @@
    "src/components/call/ControlBar.tsx"
   ]
  },
+ "Put the call back in Cipherline": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx",
+   "src/components/call/popout/CallPopoutLife.tsx",
+   "src/components/call/popout/PopoutButton.tsx"
+  ]
+ },
  "Put this inside {ifWords}": {
   "files": [
    "src/components/server/community/automationBuilderModel.ts"
@@ -36475,6 +37200,11 @@
    "src/components/diagnostics/ReportPreview.tsx"
   ]
  },
+ "Quit and reopen": {
+  "files": [
+   "src/components/ScreenSharePickerModal.tsx"
+  ]
+ },
  "Quit and reopen Cipherline to fix it.": {
   "files": [
    "src/components/diagnostics/GpuRestartPrompt.tsx"
@@ -36483,6 +37213,11 @@
  "Quit and reopen Cipherline to fix it. You’ll be able to rejoin this call right after.": {
   "files": [
    "src/components/diagnostics/GpuRestartPrompt.tsx"
+  ]
+ },
+ "Quitting leaves any call you are in. You can rejoin right after.": {
+  "files": [
+   "src/components/ScreenSharePickerModal.tsx"
   ]
  },
  "Quota grows automatically as your server gains members.": {
@@ -36636,6 +37371,11 @@
  "Reachability": {
   "files": [
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Reached": {
+  "files": [
+   "src/components/server/boosts/BoostTimeline.tsx"
   ]
  },
  "Reached step {step} of the warning ladder ({action})": {
@@ -37086,11 +37826,6 @@
    "src/components/RecoveryKeyCard.tsx"
   ]
  },
- "Recurring subscription — your payment method is charged $2.50/month plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.": {
-  "files": [
-   "src/components/billing/InAppCheckout.tsx"
-  ]
- },
  "Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
@@ -37301,6 +38036,11 @@
    "src/components/WhatsNewDialog.tsx"
   ]
  },
+ "Released, but its deletes are still paused. Ask the server owner to unfreeze it.": {
+  "files": [
+   "src/components/apps/ServerAppsTab.tsx"
+  ]
+ },
  "Reload": {
   "files": [
    "src/miniapps/ui/AppHeader.tsx"
@@ -37406,6 +38146,7 @@
  },
  "Remove app": {
   "files": [
+   "src/components/server/ServerChannelList.tsx",
    "src/miniapps/ui/AppSettingsDialog.tsx"
   ]
  },
@@ -37474,11 +38215,6 @@
  "Remove from My Emojis": {
   "files": [
    "src/components/useMyEmojiContextMenu.tsx"
-  ]
- },
- "Remove from call": {
-  "files": [
-   "src/components/call/BotVoice.tsx"
   ]
  },
  "Remove from favorites": {
@@ -37631,6 +38367,7 @@
  },
  "Remove server mute from {name}": {
   "files": [
+   "src/components/call/BotVoice.tsx",
    "src/components/modmode/RaidPanels.tsx"
   ]
  },
@@ -37870,6 +38607,11 @@
    "src/components/server/community/automationBuilder/BuilderTree.tsx"
   ]
  },
+ "Remove “{name}”?": {
+  "files": [
+   "src/components/server/ServerChannelList.tsx"
+  ]
+ },
  "Removed :{entryName}: from My Emojis.": {
   "files": [
    "src/components/useMyEmojiContextMenu.tsx"
@@ -37939,14 +38681,9 @@
  "Rename": {
   "files": [
    "src/components/Dashboard.tsx",
+   "src/components/server/ServerContextPanel.tsx",
    "src/components/server/ServerTextPromptDialogs.tsx",
-   "src/components/server/rules/ListsPanel.tsx",
-   "src/components/settings/panes/PersonalizePane.tsx"
-  ]
- },
- "Rename Call": {
-  "files": [
-   "src/components/server/ServerContextPanel.tsx"
+   "src/components/server/rules/ListsPanel.tsx"
   ]
  },
  "Rename call": {
@@ -38003,6 +38740,11 @@
  "Renames and edits, anything deleted, and anything done to a member. Each delete and each member action needs your OK. Done after the channels and roles are added.": {
   "files": [
    "src/components/mcp/changeReviewModel.ts"
+  ]
+ },
+ "Renewal terms": {
+  "files": [
+   "src/components/billing/RenewalConsent.tsx"
   ]
  },
  "Renews monthly until canceled. Canceling takes two clicks, not a phone call.": {
@@ -38219,6 +38961,11 @@
    "src/components/server/cases/CaseDetail.tsx"
   ]
  },
+ "Report App": {
+  "files": [
+   "src/components/call/CallAppCards.tsx"
+  ]
+ },
  "Report Message": {
   "files": [
    "src/components/ChatPane.tsx"
@@ -38246,8 +38993,10 @@
  },
  "Report bot": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
-   "src/components/call/BotVoice.tsx"
+   "src/components/ChatPane.tsx",
+   "src/components/Dashboard.tsx",
+   "src/components/call/BotVoice.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Report call quality…": {
@@ -38262,7 +39011,7 @@
  },
  "Report profile": {
   "files": [
-   "src/components/apps/AppProfilePopover.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Report reopened": {
@@ -38599,6 +39348,16 @@
    "src/components/AuthScreen.tsx"
   ]
  },
+ "Resize": {
+  "files": [
+   "src/components/apps/useCommandFormSize.tsx"
+  ]
+ },
+ "Resize height": {
+  "files": [
+   "src/components/apps/useCommandFormSize.tsx"
+  ]
+ },
  "Resize the participant strip": {
   "files": [
    "src/components/call/FullscreenOverlay.tsx"
@@ -38607,6 +39366,11 @@
  "Resize the small window": {
   "files": [
    "src/miniapps/mini/MiniWindow.tsx"
+  ]
+ },
+ "Resize the video": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
   ]
  },
  "Resolution": {
@@ -38866,6 +39630,11 @@
    "src/components/billing/BillingTab.tsx"
   ]
  },
+ "Resume your subscription to upgrade.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
  "Retention": {
   "files": [
    "src/components/server/ServerMemberOptionsModal.tsx"
@@ -38909,6 +39678,11 @@
    "src/components/billing/BillingTab.tsx"
   ]
  },
+ "Return": {
+  "files": [
+   "src/components/server/ServerHappeningNow.tsx"
+  ]
+ },
  "Return to call": {
   "files": [
    "src/components/PinnedMessagesPanel.tsx"
@@ -38917,6 +39691,11 @@
  "Return to surface": {
   "files": [
    "src/components/settings/SettingsScreen.tsx"
+  ]
+ },
+ "Return to {callName}": {
+  "files": [
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "Returning members get their roles back": {
@@ -39091,6 +39870,11 @@
  "Rich presence, detected locally, shared only if you say so.": {
   "files": [
    "src/components/settings/SettingsScreen.tsx"
+  ]
+ },
+ "Richer audio": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
   ]
  },
  "Right": {
@@ -39586,6 +40370,11 @@
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
   ]
  },
+ "Runs on Cipherline: what you send it can be read there.": {
+  "files": [
+   "src/components/apps/AppIdentity.tsx"
+  ]
+ },
  "Runs on Cipherline’s servers. Raid protection counts joins, never messages.": {
   "files": [
    "src/components/server/safety/SpamRaidsPage.tsx"
@@ -39621,7 +40410,8 @@
   "files": [
    "src/components/modinbox/modInboxModel.ts",
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/safety/safetyLogic.ts"
+   "src/components/server/safety/safetyLogic.ts",
+   "src/components/server/settingsSearch.ts"
   ]
  },
  "Safety & moderation": {
@@ -39727,6 +40517,11 @@
  "Same as inherited": {
   "files": [
    "src/components/server/channelPerms/ChannelPermissionEditor.tsx"
+  ]
+ },
+ "Same as welcome messages": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx"
   ]
  },
  "Same math, new file.": {
@@ -39878,11 +40673,6 @@
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
   ]
  },
- "Save card": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
-  ]
- },
  "Save changes": {
   "files": [
    "src/components/apps/CommandPermissionsDialog.tsx",
@@ -39940,6 +40730,11 @@
  "Save one now": {
   "files": [
    "src/components/server/SafetyRecovery.tsx"
+  ]
+ },
+ "Save payment method": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Save questions": {
@@ -40084,6 +40879,11 @@
  "Saved messages count toward this server’s storage: <b>{sizeLabel} of {sizeLabel2} used</b>.": {
   "files": [
    "src/components/server/discordImport/ImportKeepStep.tsx"
+  ]
+ },
+ "Saved payment method": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Saved storage, emojis & limits": {
@@ -40236,9 +41036,9 @@
    "src/components/server/discordImport/ImportKeepStep.tsx"
   ]
  },
- "Say hello": {
+ "Say hi": {
   "files": [
-   "src/components/apps/AppDmList.tsx"
+   "src/components/composer/SayHiStarters.tsx"
   ]
  },
  "Say hi. Only they can read it.": {
@@ -40415,6 +41215,7 @@
  "Screen share": {
   "files": [
    "src/components/ProWelcome.tsx",
+   "src/components/UltraWelcome.tsx",
    "src/components/call/LocalMediaStopGuard.tsx"
   ]
  },
@@ -40472,6 +41273,11 @@
  "Screen share turned off by a moderator": {
   "files": [
    "src/components/server/ParticipantStatusIcons.tsx"
+  ]
+ },
+ "Screen share up to 120 FPS": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
   ]
  },
  "Screen sharing": {
@@ -40537,7 +41343,8 @@
  "Screenshots": {
   "files": [
    "src/components/ReportModal.tsx",
-   "src/components/diagnostics/ReportImagePicker.tsx"
+   "src/components/diagnostics/ReportImagePicker.tsx",
+   "src/components/discover/store/StorePictureViews.tsx"
   ]
  },
  "Scroll only": {
@@ -40862,7 +41669,8 @@
  },
  "Sections on your card": {
   "files": [
-   "src/components/settings/panes/ProfileExtrasSection.tsx"
+   "src/components/settings/panes/ProfileExtrasSection.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Secure storage is locked on this computer, so a token can’t be saved safely. Unlock it and try again.": {
@@ -40901,14 +41709,34 @@
    "src/components/apps/AppsHost.tsx"
   ]
  },
+ "See Ultra and Pro": {
+  "files": [
+   "src/components/billing/UpgradePromptModal.tsx"
+  ]
+ },
+ "See activity counts": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
  "See all release notes": {
   "files": [
    "src/components/WhatsNewDialog.tsx"
   ]
  },
+ "See automations": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
  "See exactly which way it would go for one person. Nothing is changed.": {
   "files": [
    "src/components/server/community/automationBuilder/TryPanel.tsx"
+  ]
+ },
+ "See invites": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
   ]
  },
  "See it in Yours": {
@@ -40921,12 +41749,32 @@
    "src/components/server/community/automationBuilder/YoursList.tsx"
   ]
  },
+ "See members": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
+ "See messages you share with it": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
+ "See moderation": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
  "See my progress": {
   "files": [
    "src/components/server/community/MemberActivityCard.tsx"
   ]
  },
  "See reports and mod cases (never who reported).": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
+ "See server layout": {
   "files": [
    "src/components/apps/botPermissionRows.ts"
   ]
@@ -40995,6 +41843,11 @@
  "See which chats and servers take the most room, and clear old history.": {
   "files": [
    "src/components/StorageSettings.tsx"
+  ]
+ },
+ "See who is in calls": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
   ]
  },
  "See who would get it": {
@@ -41200,7 +42053,7 @@
  "Send": {
   "files": [
    "src/components/ChatPane.tsx",
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/apps/AppsHost.tsx",
    "src/components/diagnostics/CallRatingCard.tsx",
    "src/components/settings/panes/CustomThemeShareDialog.tsx"
   ]
@@ -41386,6 +42239,11 @@
    "src/components/settings/panes/PersonalizePane.tsx"
   ]
  },
+ "Send this message to {bot}?": {
+  "files": [
+   "src/components/apps/AppsHost.tsx"
+  ]
+ },
  "Send to": {
   "files": [
    "src/components/ReportModal.tsx"
@@ -41497,7 +42355,7 @@
   "files": [
    "src/components/AuthScreen.tsx",
    "src/components/ReportModal.tsx",
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/apps/AppDmContent.tsx",
    "src/components/apps/AppModal.tsx"
   ]
  },
@@ -41537,11 +42395,6 @@
    "src/components/billing/gifts/GiftsSection.tsx",
    "src/components/diagnostics/ReportPreview.tsx",
    "src/components/server/InviteFriendsList.tsx"
-  ]
- },
- "Sent a message": {
-  "files": [
-   "src/components/apps/AppDmList.tsx"
   ]
  },
  "Sent as you write it, after we automatically remove emails, links and file paths. Please don’t include passwords, messages or anything else private.": {
@@ -41697,6 +42550,7 @@
  },
  "Server Mute": {
   "files": [
+   "src/components/call/CallAppCards.tsx",
    "src/components/call/PopoverMenu.tsx"
   ]
  },
@@ -41729,6 +42583,16 @@
  "Server address: {address}": {
   "files": [
    "src/miniapps/abilities/links/LinkDialog.tsx"
+  ]
+ },
+ "Server boosted!": {
+  "files": [
+   "src/components/server/boosts/BoostCelebration.tsx"
+  ]
+ },
+ "Server boosts": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
   ]
  },
  "Server created": {
@@ -41810,6 +42674,7 @@
  },
  "Server mute": {
   "files": [
+   "src/components/call/BotVoice.tsx",
    "src/components/modmode/RaidPanels.tsx"
   ]
  },
@@ -41820,6 +42685,7 @@
  },
  "Server muted": {
   "files": [
+   "src/components/call/CallAppCards.tsx",
    "src/utils/serverVoiceModeration.ts"
   ]
  },
@@ -42201,6 +43067,7 @@
   "files": [
    "src/components/Dashboard.tsx",
    "src/components/diagnostics/ReportPreview.tsx",
+   "src/miniapps/ui/ServerAppsPage.tsx",
    "src/utils/blueprint/changeTree.ts"
   ]
  },
@@ -42478,7 +43345,7 @@
   "files": [
    "src/components/Dashboard.tsx",
    "src/components/diagnostics/ReportPreview.tsx",
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "Shared Folders": {
@@ -42587,6 +43454,11 @@
    "src/components/call/NativeSharePreview.tsx"
   ]
  },
+ "Sharper shares": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
  "Shell Shocked": {
   "files": [
    "src/utils/achievements/catalog.ts"
@@ -42649,6 +43521,11 @@
    "src/components/BackupSection.tsx",
    "src/components/explicit/ExplicitMedia.tsx",
    "src/components/profile/AchievementsPanel.tsx"
+  ]
+ },
+ "Show Floating Video": {
+  "files": [
+   "src/components/call/PopoverMenu.tsx"
   ]
  },
  "Show My Preview": {
@@ -42733,6 +43610,11 @@
   "files": [
    "src/components/PrivacySettings.tsx",
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Show everyone in a grid": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
   ]
  },
  "Show everything": {
@@ -42854,6 +43736,11 @@
    "src/components/server/cases/CasesTab.tsx"
   ]
  },
+ "Show one video large": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
+  ]
+ },
  "Show panel": {
   "files": [
    "src/components/server/ChatHeaderPanelControls.tsx"
@@ -42906,6 +43793,11 @@
    "src/components/server/menu/ServerGuideSwitch.tsx"
   ]
  },
+ "Show the call window": {
+  "files": [
+   "src/components/call/ControlBar.tsx"
+  ]
+ },
  "Show the first {min}": {
   "files": [
    "src/components/server/audit/AuditRows.tsx"
@@ -42939,6 +43831,11 @@
  "Show the raw document": {
   "files": [
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
+  ]
+ },
+ "Show the shared screen": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
   ]
  },
  "Show them": {
@@ -43032,14 +43929,14 @@
    "src/components/server/community/RoleMenuBuilder.tsx"
   ]
  },
+ "Show who is talking": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
+  ]
+ },
  "Show who joined": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx"
-  ]
- },
- "Show {count, plural, one {# more person} other {# more people}} in this call": {
-  "files": [
-   "src/components/server/calls/CallPeople.tsx"
   ]
  },
  "Show {count} more": {
@@ -43391,7 +44288,8 @@
  },
  "Since": {
   "files": [
-   "src/components/ProWelcome.tsx"
+   "src/components/ProWelcome.tsx",
+   "src/components/UltraWelcome.tsx"
   ]
  },
  "Sits in": {
@@ -43418,7 +44316,8 @@
  },
  "Skip": {
   "files": [
-   "src/components/ProWelcome.tsx"
+   "src/components/ProWelcome.tsx",
+   "src/components/UltraWelcome.tsx"
   ]
  },
  "Skip <kbd>Esc</kbd>": {
@@ -43476,9 +44375,19 @@
    "src/components/server/lockdown/LockdownSheet.tsx"
   ]
  },
+ "Skips slow mode. A bot cannot pin or delete other people’s messages.": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
+  ]
+ },
  "Skips {roles}": {
   "files": [
    "src/utils/rules/otherRules.ts"
+  ]
+ },
+ "Slash commands": {
+  "files": [
+   "src/components/apps/botPermissionRows.ts"
   ]
  },
  "Slate": {
@@ -43498,10 +44407,10 @@
  },
  "Slow down a little, then try again.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
    "src/components/apps/BotDirectory.tsx",
    "src/components/apps/ReportBotProfileDialog.tsx",
-   "src/components/apps/ServerAppsTab.tsx"
+   "src/components/apps/ServerAppsTab.tsx",
+   "src/components/apps/appActions.ts"
   ]
  },
  "Slow down a little. Try again in a few seconds.": {
@@ -43534,8 +44443,7 @@
  },
  "Slow down — wait {cooldownSecs}s": {
   "files": [
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
   ]
  },
  "Slow down: bulk actions are limited to 2 a minute.": {
@@ -43949,6 +44857,11 @@
    "src/components/ReportModal.tsx"
   ]
  },
+ "Something here is stopped": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
+  ]
+ },
  "Something in the app crashed while rendering. Your messages and keys are safe on disk — a reload usually fixes it. If it keeps happening, copy the details below and send them to support.": {
   "files": [
    "src/components/RootErrorBoundary.tsx"
@@ -43957,6 +44870,11 @@
  "Something is playing{value}, but “Include my browser” is off, so it is not shared. Turn it on to share YouTube and other sites.": {
   "files": [
    "src/utils/integrations/nowPlaying.ts"
+  ]
+ },
+ "Something is stopped here and needs you": {
+  "files": [
+   "src/components/server/ServerChannelList.tsx"
   ]
  },
  "Something look wrong?": {
@@ -44038,7 +44956,7 @@
  },
  "Something went wrong. Try again.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
+   "src/utils/apps/appDmChat.ts",
    "src/utils/discordImport/steps.ts",
    "src/utils/discordTemplate.ts"
   ]
@@ -44088,18 +45006,6 @@
   "files": [
    "src/components/embeds/brands.ts",
    "src/utils/integrations/listening.ts"
-  ]
- },
- "Soundboard": {
-  "files": [
-   "src/miniapps/cards/MiniappCardView.tsx"
-  ]
- },
- "Soundboard volume": {
-  "files": [
-   "src/components/VoiceVideoSettings.tsx",
-   "src/components/call/ControlBar.tsx",
-   "src/miniapps/callsound/SoundboardVolumeSlider.tsx"
   ]
  },
  "Sounds": {
@@ -44408,7 +45314,6 @@
  "Start": {
   "files": [
    "src/components/home/HomeSpotlight.tsx",
-   "src/components/server/calls/CallChannelRow.tsx",
    "src/components/server/safety/HomeParts.tsx",
    "src/miniapps/ui/JoinCallDialog.tsx"
   ]
@@ -44490,8 +45395,7 @@
  },
  "Start a new call": {
   "files": [
-   "src/components/server/ServerContextPanel.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "Start a new call (you don't have permission)": {
@@ -44573,7 +45477,7 @@
    "src/utils/peoplePicker.ts"
   ]
  },
- "Start it on its computer with: {command}": {
+ "Start it in its folder on its computer with: {command}": {
   "files": [
    "src/miniapps/ui/helper/HelperSection.tsx"
   ]
@@ -44694,7 +45598,8 @@
  },
  "Startup & window": {
   "files": [
-   "src/components/settings/panes/AppearancePane.tsx"
+   "src/components/settings/panes/AppearancePane.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Status": {
@@ -44862,6 +45767,21 @@
    "src/components/server/safety/WarningsCard.tsx"
   ]
  },
+ "Stereo": {
+  "files": [
+   "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "Stereo mic": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "Stereo microphone in calls": {
+  "files": [
+   "src/components/billing/plusCopy.ts"
+  ]
+ },
  "Sticker \"{name}\" is not available": {
   "files": [
    "src/components/stickers/StickerImage.tsx"
@@ -44908,7 +45828,8 @@
   "files": [
    "src/components/ChatPane.tsx",
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/settingsHelp.ts"
+   "src/components/server/settingsHelp.ts",
+   "src/components/server/settingsSearch.ts"
   ]
  },
  "Stickers for this server": {
@@ -44965,6 +45886,11 @@
  "Still locked after an hour? Email {SUPPORT_EMAIL} — your payment is safe and we’ll finish it by hand.": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "Still needed: {fields}": {
+  "files": [
+   "src/components/apps/AppModal.tsx"
   ]
  },
  "Still nothing.": {
@@ -45234,6 +46160,12 @@
    "src/components/StorageLockedScreen.tsx"
   ]
  },
+ "Storage limit: {size}": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx",
+   "src/components/server/boosts/ServerBoostsPage.tsx"
+  ]
+ },
  "Storage tiers": {
   "files": [
    "src/components/server/ServerStoragePanel.tsx"
@@ -45474,14 +46406,10 @@
    "src/components/ReportModal.tsx"
   ]
  },
- "Subscribe at cipherline.chat": {
-  "files": [
-   "src/components/billing/InAppCheckout.tsx"
-  ]
- },
  "Subscription": {
   "files": [
    "src/components/billing/BillingTab.tsx",
+   "src/components/billing/PlanPlusCard.tsx",
    "src/components/settings/DepthGauge.tsx",
    "src/components/settings/SettingsScreen.tsx"
   ]
@@ -45557,6 +46485,11 @@
    "src/components/ProfileBadgeRow.tsx"
   ]
  },
+ "Supports Cipherline with Ultra.": {
+  "files": [
+   "src/components/ProfileBadgeRow.tsx"
+  ]
+ },
  "Suppress when app is focused": {
   "files": [
    "src/components/NotificationsTab.tsx"
@@ -45609,6 +46542,11 @@
  "Switch on": {
   "files": [
    "src/components/server/rules/FiltersPanel.tsx"
+  ]
+ },
+ "Switch to Pro": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "Switch to monthly": {
@@ -45901,6 +46839,11 @@
    "src/components/diagnostics/ReportPreview.tsx"
   ]
  },
+ "Tax included.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Tech": {
   "files": [
    "src/components/discover/discoveryApi.ts"
@@ -46031,7 +46974,8 @@
  },
  "Terms": {
   "files": [
-   "src/components/apps/BotDirectory.tsx"
+   "src/components/apps/BotDirectory.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Terms of Service": {
@@ -46056,6 +47000,11 @@
   "files": [
    "src/components/server/ServerRulesTab.tsx",
    "src/components/server/settingsSearch.ts"
+  ]
+ },
+ "Test a pass": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "Test it": {
@@ -46181,7 +47130,8 @@
  },
  "Text, audio calls and servers stay free": {
   "files": [
-   "src/components/billing/CheckoutLayout.tsx"
+   "src/components/billing/CheckoutLayout.tsx",
+   "src/components/billing/InAppCheckout.tsx"
   ]
  },
  "Th": {
@@ -46307,11 +47257,6 @@
  "That card is not valid: {p}.": {
   "files": [
    "src/components/messageCard/infoCardModel.ts"
-  ]
- },
- "That card was not confirmed. Please try again.": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "That case no longer exists.": {
@@ -46458,6 +47403,16 @@
    "src/components/apps/storeReviewText.ts"
   ]
  },
+ "That did not work. Try again. (Error {code})": {
+  "files": [
+   "src/miniapps/ui/appErrText.ts"
+  ]
+ },
+ "That did not work: {reason} ({code})": {
+  "files": [
+   "src/miniapps/ui/appErrText.ts"
+  ]
+ },
  "That didn’t go through. Check your connection and try again.": {
   "files": [
    "src/utils/christmas.ts",
@@ -46467,7 +47422,9 @@
  "That didn’t work. Please try again.": {
   "files": [
    "src/components/billing/BillingTab.tsx",
-   "src/components/billing/IntervalSwitch.tsx"
+   "src/components/billing/IntervalSwitch.tsx",
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/contexts/SubscriptionContext.tsx"
   ]
  },
  "That doesn't match the code on the new device. Check the digits and try again.": {
@@ -46796,6 +47753,11 @@
    "src/components/BackupSection.tsx"
   ]
  },
+ "That payment method was not confirmed. Please try again.": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
+  ]
+ },
  "That person is not a member of this server (they may have left).": {
   "files": [
    "src/utils/mcpAssistant/directOps.ts"
@@ -46836,7 +47798,7 @@
    "src/components/settings/panes/AddEmojiDialog.tsx"
   ]
  },
- "That picture is too big. Bot pictures can be up to 10 MB.": {
+ "That picture is too big. Pictures can be up to 10 MB.": {
   "files": [
    "src/utils/apps/appImageCore.ts"
   ]
@@ -47339,9 +48301,19 @@
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
   ]
  },
+ "The automation “{name}” stopped itself.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
  "The bar below has no percentage. We would be guessing.": {
   "files": [
    "src/utils/loadingTips.ts"
+  ]
+ },
+ "The best Cipherline has. Open it.": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
   ]
  },
  "The bio is optional. The mystery is free.": {
@@ -47354,6 +48326,11 @@
    "src/utils/monthOne.ts"
   ]
  },
+ "The bot will be able to read it.": {
+  "files": [
+   "src/components/apps/AppsHost.tsx"
+  ]
+ },
  "The built-in list is empty in this version of the app": {
   "files": [
    "src/utils/discordImport/moderationPlan.ts"
@@ -47362,6 +48339,11 @@
  "The built-in list is empty in this version of the app.": {
   "files": [
    "src/utils/rules/rulePresets.ts"
+  ]
+ },
+ "The call could not pop out": {
+  "files": [
+   "src/components/call/popout/CallPopoutLife.tsx"
   ]
  },
  "The call ended.": {
@@ -47484,6 +48466,11 @@
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
   ]
  },
+ "The computer that will run the helper needs Node.js 22.2 or newer and the helper. It is installed once, with:": {
+  "files": [
+   "src/miniapps/ui/helper/HelperSection.tsx"
+  ]
+ },
  "The connection broke.": {
   "files": [
    "src/miniapps/abilities/files/FilesHost.tsx"
@@ -47517,6 +48504,11 @@
  "The device that wrote it was removed, so it could not be posted.": {
   "files": [
    "src/components/server/community/scheduleModel.ts"
+  ]
+ },
+ "The difference": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "The door spins both ways.": {
@@ -47831,6 +48823,23 @@
    "src/components/settings/SettingsScreen.tsx"
   ]
  },
+ "The maker took this version back. A server admin can approve the new one.": {
+  "files": [
+   "src/miniapps/ui/appErrText.ts"
+  ]
+ },
+ "The maker took this version back. Remove the app, or wait for a new version.": {
+  "files": [
+   "src/miniapps/ui/AppSettingsDialog.tsx",
+   "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
+ "The maker took this version back. Version {v} is waiting for your approval.": {
+  "files": [
+   "src/miniapps/ui/AppSettingsDialog.tsx",
+   "src/miniapps/ui/ServerAppsPage.tsx"
+  ]
+ },
  "The member had already left.": {
   "files": [
    "src/components/server/community/automationsModel.ts"
@@ -48039,7 +49048,7 @@
    "src/components/server/members/MemberRow.tsx"
   ]
  },
- "The owner of this video does not allow it to play outside YouTube.": {
+ "The owner of this video does not allow it to play outside {site}.": {
   "files": [
    "src/miniapps/media/MediaSlot.tsx"
   ]
@@ -48112,6 +49121,11 @@
  "The preview never starts on its own. Your camera is only on while the preview is showing.": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "The price changed. Nothing was charged. Check the amount on the button and press it again.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "The price or terms changed. Please close and reopen checkout to review them.": {
@@ -48539,6 +49553,21 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
+ "The top of Cipherline is yours.": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "The trap channel banned {name}. Unban it, then add it again in Bots.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
+ "The trap channel removed {name}. Add it again to use it.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
  "The trap channel was deleted. Pick another channel or create a new one.": {
   "files": [
    "src/components/server/safety/SpamRaidsPage.tsx"
@@ -48562,6 +49591,11 @@
  "The usual size": {
   "files": [
    "src/utils/formatting/messageSize.ts"
+  ]
+ },
+ "The usual way to capture your screen didn't work on this PC, so Cipherline switched to another one.": {
+  "files": [
+   "src/utils/shareCaptureNotice.ts"
   ]
  },
  "The warning ladder, protected roles and the moderator log.": {
@@ -48790,10 +49824,10 @@
  },
  "Then": {
   "files": [
+   "src/components/billing/PlanPlusCard.tsx",
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx",
    "src/components/server/community/automationBuilder/BuilderTree.tsx",
-   "src/components/server/kit/ModKit.tsx",
-   "src/components/server/rules/ListsPanel.tsx"
+   "src/components/server/kit/ModKit.tsx"
   ]
  },
  "Then <span>one after another. An If does different things in different cases.</span>": {
@@ -48804,6 +49838,11 @@
  "Then they are deleted on their own.": {
   "files": [
    "src/components/server/audit/LogsPanels.tsx"
+  ]
+ },
+ "Then, in the folder that has helper.json, run this command:": {
+  "files": [
+   "src/miniapps/ui/helper/HelperSection.tsx"
   ]
  },
  "Then: {then}, once switched on. For now it only counts what it would catch.": {
@@ -49321,6 +50360,16 @@
    "src/miniapps/cards/roomStore.ts"
   ]
  },
+ "This app has been turned off. You can remove it.": {
+  "files": [
+   "src/miniapps/ui/AppSettingsDialog.tsx"
+  ]
+ },
+ "This app is downloaded from {host}. Its maker can see your internet address.": {
+  "files": [
+   "src/miniapps/ui/hostConsent.tsx"
+  ]
+ },
  "This app is for adults only.": {
   "files": [
    "src/miniapps/ui/AppSettingsDialog.tsx"
@@ -49353,6 +50402,11 @@
   ]
  },
  "This app link does not work. It may have been removed.": {
+  "files": [
+   "src/miniapps/ui/appErrText.ts"
+  ]
+ },
+ "This app needs a boost. Boost the server to use it again.": {
   "files": [
    "src/miniapps/ui/appErrText.ts"
   ]
@@ -49475,7 +50529,7 @@
  },
  "This call is full": {
   "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/ServerHappeningNow.tsx"
   ]
  },
  "This call is on a call server your version of Cipherline can't reach yet. Update the app to join.": {
@@ -49616,7 +50670,8 @@
  },
  "This channel will be permanently removed.": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "This channel's key hasn't arrived yet": {
@@ -50216,7 +51271,7 @@
  },
  "This message could not be checked, so it is not shown.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
+   "src/components/apps/AppDmContent.tsx",
    "src/components/apps/AppMessageRow.tsx"
   ]
  },
@@ -50340,7 +51395,7 @@
    "src/components/server/community/roleMenuModel.ts"
   ]
  },
- "This picture can't be used. Everyone sees a bot's picture, so explicit images aren't allowed.": {
+ "This picture can't be used. Everyone sees it, so explicit images aren't allowed.": {
   "files": [
    "src/utils/apps/appImageCore.ts"
   ]
@@ -50350,7 +51405,7 @@
    "src/utils/explicitBlur/sharedAssets.ts"
   ]
  },
- "This picture could not be checked on this device, so it was not uploaded. Bot pictures are always checked first. Try again in a moment.": {
+ "This picture could not be checked on this device, so it was not uploaded. These pictures are always checked first. Try again in a moment.": {
   "files": [
    "src/utils/apps/appImageCore.ts"
   ]
@@ -50522,6 +51577,11 @@
    "src/utils/modState/copy.ts"
   ]
  },
+ "This server has all the apps it can run. Boost the server to add more.": {
+  "files": [
+   "src/miniapps/ui/appErrText.ts"
+  ]
+ },
  "This server has extra requirements for new accounts, and yours doesn’t meet them. Servers keep the details private, so we can’t say which.": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -50571,6 +51631,11 @@
  "This server has reached the maximum of {MAX_STICKERS_PER_SERVER} stickers. Remove one to add another.": {
   "files": [
    "src/components/stickers/ServerStickersTab.tsx"
+  ]
+ },
+ "This server has reached the top level.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx"
   ]
  },
  "This server has the most automations it can have. Delete one to add another.": {
@@ -50956,6 +52021,22 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
+ "Tick the box above first.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Tick the box below first, then click PayPal again.": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Tick the box below first.": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
  "Tick the box to confirm": {
   "files": [
    "src/components/server/CategoryDeleteDialog.tsx"
@@ -51216,6 +52297,11 @@
    "src/components/settings/StorageLocationCard.tsx"
   ]
  },
+ "To add boosts, press \"Keep my boosts\" first.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "To change this, contact support@cipherline.chat.": {
   "files": [
    "src/utils/ageDeclare.ts"
@@ -51246,9 +52332,19 @@
    "src/components/settings/StorageLocationCard.tsx"
   ]
  },
+ "To move this channel, press Shift and Space, use the arrow keys, then Space to drop it or Escape to cancel.": {
+  "files": [
+   "src/components/server/ServerChannelList.tsx"
+  ]
+ },
  "To show it: in Steam, open your profile, then Edit Profile > Privacy Settings, and set <b>My profile</b> and <b2>Game details</b2> to Public. {STEAM_PRIVACY_CACHE_NOTE}": {
   "files": [
    "src/components/integrations/SteamShowcase.tsx"
+  ]
+ },
+ "To use one, open a server's menu and pick Boost server.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
   ]
  },
  "To whom": {
@@ -51278,10 +52374,10 @@
  },
  "Today": {
   "files": [
+   "src/components/ChatPane.tsx",
    "src/components/FriendsActivityPanel.tsx",
    "src/components/onboarding/steps/storageModel.ts",
-   "src/components/server/audit/AuditLogTab.tsx",
-   "src/components/server/audit/auditModel.ts"
+   "src/components/server/audit/AuditLogTab.tsx"
   ]
  },
  "Today 9:41": {
@@ -51328,6 +52424,11 @@
  "Today only": {
   "files": [
    "src/utils/monthOne.ts"
+  ]
+ },
+ "Today you pay {price} for the rest of this month. Then {monthly} per month.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Today's word": {
@@ -51729,9 +52830,9 @@
  "Try again": {
   "files": [
    "src/components/AuthScreen.tsx",
+   "src/components/Dashboard.tsx",
    "src/components/FlappyLeaderboardPanel.tsx",
-   "src/components/FriendsPane.tsx",
-   "src/components/GifPicker.tsx"
+   "src/components/FriendsPane.tsx"
   ]
  },
  "Try again after {until}.": {
@@ -51741,6 +52842,7 @@
  },
  "Try again in a moment.": {
   "files": [
+   "src/components/ChatPane.tsx",
    "src/components/settings/panes/ProfileSteamSection.tsx"
   ]
  },
@@ -51885,6 +52987,11 @@
    "src/components/modinbox/ModInboxDetail.tsx"
   ]
  },
+ "Turn back on": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
  "Turn camera off": {
   "files": [
    "src/components/call/ControlBar.tsx"
@@ -51956,6 +53063,16 @@
  "Turn on \"Count my activity\" below to start again from zero.": {
   "files": [
    "src/components/server/community/MemberActivityCard.tsx"
+  ]
+ },
+ "Turn on Cipherline under Privacy & Security → Camera, then quit and reopen Cipherline.": {
+  "files": [
+   "src/utils/macMediaPermission.ts"
+  ]
+ },
+ "Turn on Cipherline under Privacy & Security → Microphone, then quit and reopen Cipherline.": {
+  "files": [
+   "src/utils/macMediaPermission.ts"
   ]
  },
  "Turn on GIF search": {
@@ -52058,19 +53175,9 @@
    "src/components/apps/CommandPermissionsDialog.tsx"
   ]
  },
- "Turn voice off": {
-  "files": [
-   "src/components/call/BotVoice.tsx"
-  ]
- },
  "Turn your camera on in calls with Cipherline Pro. Audio calls are always free.": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
-  ]
- },
- "Turn {name} back on": {
-  "files": [
-   "src/components/call/BotVoice.tsx"
   ]
  },
  "Turned away": {
@@ -52279,6 +53386,31 @@
    "src/components/DmTypingOrPreview.tsx"
   ]
  },
+ "ULTRA": {
+  "files": [
+   "src/components/billing/gifts/GiftCardEmbed.tsx"
+  ]
+ },
+ "Ultra gift · {length}": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
+  ]
+ },
+ "Ultra is billed monthly. The unused part of your year counts toward it.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
+ "Ultra isn’t available while your account is complimentary.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
+ "Ultra until {until}": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
+  ]
+ },
  "Ultra-wide display": {
   "files": [
    "src/components/ScreenSharePickerModal.tsx"
@@ -52302,6 +53434,7 @@
  },
  "Unban": {
   "files": [
+   "src/components/server/BlockedNotes.tsx",
    "src/components/server/ServerSettingsModal.tsx",
    "src/components/server/cases/casesModel.ts"
   ]
@@ -52314,8 +53447,8 @@
  "Unblock": {
   "files": [
    "src/components/ChatPane.tsx",
-   "src/components/FriendsPane.tsx",
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/Dashboard.tsx",
+   "src/components/FriendsPane.tsx"
   ]
  },
  "Unblock Failed": {
@@ -52458,6 +53591,7 @@
  },
  "Unfreeze": {
   "files": [
+   "src/components/server/BlockedNotes.tsx",
    "src/components/server/SafetyRecovery.tsx"
   ]
  },
@@ -52484,7 +53618,7 @@
    "src/components/BackupSection.tsx",
    "src/components/Dashboard.tsx",
    "src/components/apps/AppEntityPicker.tsx",
-   "src/components/server/ServerSettingsModal.tsx"
+   "src/components/call/CallPeopleLine.tsx"
   ]
  },
  "Unknown Chat": {
@@ -52498,7 +53632,7 @@
    "src/components/server/ChannelMessageSearch.tsx",
    "src/components/server/ServerMemberStrip.tsx",
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/calls/CallPeople.tsx"
+   "src/utils/senderDisplayName.ts"
   ]
  },
  "Unknown change \"{tool}\".": {
@@ -52539,6 +53673,13 @@
  "Unknown platform": {
   "files": [
    "src/utils/deviceApprovalEvents.ts"
+  ]
+ },
+ "Unlimited apps": {
+  "files": [
+   "src/components/server/boosts/BoostBar.tsx",
+   "src/components/server/boosts/BoostCelebration.tsx",
+   "src/components/server/boosts/BoostTimeline.tsx"
   ]
  },
  "Unlink": {
@@ -52936,11 +54077,6 @@
    "src/utils/updateTile.ts"
   ]
  },
- "Update card": {
-  "files": [
-   "src/components/billing/BillingTab.tsx"
-  ]
- },
  "Update channel": {
   "files": [
    "src/components/AdvancedSettings.tsx",
@@ -52998,15 +54134,9 @@
    "src/components/modstate/MemberStateViews.tsx"
   ]
  },
- "Update payment": {
+ "Update permissions": {
   "files": [
-   "src/components/billing/TrialBanner.tsx"
-  ]
- },
- "Update payment method": {
-  "files": [
-   "src/components/billing/BillingTab.tsx",
-   "src/components/billing/UpdateCardModal.tsx"
+   "src/components/apps/BotDirectory.tsx"
   ]
  },
  "Update required": {
@@ -53080,9 +54210,24 @@
    "src/components/billing/TrialBanner.tsx"
   ]
  },
+ "Upgrade now": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
  "Upgrade to Cipherline Pro": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "Upgrade to Cipherline Ultra": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "Upgrade to Ultra": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "Upgrade — {plan_amount}": {
@@ -53275,6 +54420,11 @@
  "Use animated image": {
   "files": [
    "src/components/settings/panes/AnimatedImageDialog.tsx"
+  ]
+ },
+ "Use another payment method": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
   ]
  },
  "Use authenticator app": {
@@ -53909,6 +55059,11 @@
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
+ "Video popped out": {
+  "files": [
+   "src/components/call/popout/CallPopout.tsx"
+  ]
+ },
  "Video previews are off": {
   "files": [
    "src/components/invite/InvitePicture.tsx"
@@ -53986,6 +55141,11 @@
  "View channels": {
   "files": [
    "src/components/apps/botPermissionRows.ts"
+  ]
+ },
+ "View larger: {name}": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
   ]
  },
  "View only": {
@@ -54085,6 +55245,11 @@
    "src/components/server/ChannelIconPicker.tsx"
   ]
  },
+ "Voice Channels": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "Voice and call triggers only.": {
   "files": [
    "src/components/server/community/automationBuilderModel.ts"
@@ -54118,13 +55283,9 @@
  "Volume": {
   "files": [
    "src/components/call/BotVoice.tsx",
+   "src/components/call/CallAppCards.tsx",
    "src/components/call/PopoverMenu.tsx",
    "src/components/diagnostics/ReportPreview.tsx"
-  ]
- },
- "Volume for {name}": {
-  "files": [
-   "src/components/call/BotVoice.tsx"
   ]
  },
  "Volume normalization": {
@@ -54254,6 +55415,11 @@
  "Waiting for this channel's key": {
   "files": [
    "src/utils/crossChannelReply.ts"
+  ]
+ },
+ "Waiting for this channel’s key. The message opens by itself when another member sends it.": {
+  "files": [
+   "src/components/apps/AppMessageRow.tsx"
   ]
  },
  "Waiting for you to pick a folder, then checking it (a test write, free space and drive type)…": {
@@ -54477,6 +55643,11 @@
    "src/components/discover/store/storeApps.ts"
   ]
  },
+ "Watch videos together, play games and plan events, right in your chats and calls.": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
+  ]
+ },
  "Watch with me in {app}": {
   "files": [
    "src/miniapps/mini/words.ts"
@@ -54691,6 +55862,7 @@
  },
  "Webhook": {
   "files": [
+   "src/components/ChatPane.tsx",
    "src/components/apps/AppMessageRow.tsx"
   ]
  },
@@ -54709,7 +55881,7 @@
    "src/components/server/ChannelSettingsDialog.tsx",
    "src/components/server/ServerSettingsModal.tsx",
    "src/components/server/settingsHelp.ts",
-   "src/components/server/webhooks/WebhooksPanel.tsx"
+   "src/components/server/settingsSearch.ts"
   ]
  },
  "Webhooks are in an early preview and not open to your account yet.": {
@@ -55058,6 +56230,7 @@
  },
  "What happened?": {
   "files": [
+   "src/components/diagnostics/CrashPrompt.tsx",
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
@@ -55294,6 +56467,7 @@
  },
  "What were you doing right before it closed? Anything you can remember helps.": {
   "files": [
+   "src/components/diagnostics/CrashPrompt.tsx",
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
@@ -55690,6 +56864,11 @@
    "src/components/server/kit/ModKit.tsx"
   ]
  },
+ "Where \"boosted the server\" is posted when someone adds a boost.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx"
+  ]
+ },
  "Where it is listed. It changes nothing about what the automation does.": {
   "files": [
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
@@ -55759,7 +56938,8 @@
  },
  "Where your data is kept": {
   "files": [
-   "src/components/settings/StorageLocationCard.tsx"
+   "src/components/settings/StorageLocationCard.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Where your points come from": {
@@ -55800,6 +56980,11 @@
  "Which one do you want to keep?": {
   "files": [
    "src/miniapps/mini/MiniWindow.tsx"
+  ]
+ },
+ "Which plan?": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
   ]
  },
  "Which release stream this client follows. Most people belong on Stable.": {
@@ -55929,7 +57114,8 @@
  },
  "Who can see this": {
   "files": [
-   "src/components/settings/panes/ProfileVisibilitySection.tsx"
+   "src/components/settings/panes/ProfileVisibilitySection.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Who can see this form": {
@@ -56076,7 +57262,8 @@
  },
  "Why?": {
   "files": [
-   "src/components/modstate/MemberStateViews.tsx"
+   "src/components/modstate/MemberStateViews.tsx",
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "Why? Each member sees this, and so do other moderators.": {
@@ -56148,6 +57335,11 @@
  "With Auto gain control on, raise this only if your mic is still too quiet.": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "With tax this is {total} per month. Nothing has been charged yet.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "With these settings you won’t be able to see {scopeLabel} yourself.": {
@@ -56280,6 +57472,11 @@
  "Working out the details…": {
   "files": [
    "src/components/billing/IntervalSwitch.tsx"
+  ]
+ },
+ "Working out the price": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Working…": {
@@ -56449,6 +57646,11 @@
    "src/components/settings/panes/ReadabilityCards.tsx"
   ]
  },
+ "Yes, add it": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
+  ]
+ },
  "Yes, cancel at period end": {
   "files": [
    "src/components/billing/BillingTab.tsx"
@@ -56466,6 +57668,7 @@
  },
  "Yesterday": {
   "files": [
+   "src/components/ChatPane.tsx",
    "src/components/server/audit/auditModel.ts"
   ]
  },
@@ -56581,8 +57784,14 @@
    "src/components/mcp/AiChangeReview.tsx"
   ]
  },
+ "You are connected": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "You are here": {
   "files": [
+   "src/components/server/boosts/BoostTimeline.tsx",
    "src/miniapps/cards/InviteDialog.tsx"
   ]
  },
@@ -56594,11 +57803,6 @@
  "You are in a party": {
   "files": [
    "src/miniapps/rooms/OneTableDialog.tsx"
-  ]
- },
- "You are in this call": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
   ]
  },
  "You are in.": {
@@ -56663,8 +57867,8 @@
  },
  "You are offline.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx",
-   "src/miniapps/cards/inviteSend.ts"
+   "src/miniapps/cards/inviteSend.ts",
+   "src/utils/apps/appDmChat.ts"
   ]
  },
  "You are offline. Check your connection and try again.": {
@@ -56732,7 +57936,7 @@
  },
  "You blocked {bot}. It can not message you, and you can not message it.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/ChatPane.tsx"
   ]
  },
  "You both get +7 trial days when they sign up with your code. Up to {maxRef} friends.": {
@@ -56835,6 +58039,11 @@
    "src/components/server/audit/AuditLogTab.tsx"
   ]
  },
+ "You can find them any time in Discover.": {
+  "files": [
+   "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx"
+  ]
+ },
  "You can finish from “Finish setting up” in Server Settings.": {
   "files": [
    "src/utils/blueprint/clientSteps.ts"
@@ -56843,6 +58052,11 @@
  "You can fix what the note says and send it again.": {
   "files": [
    "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "You can get Ultra once your gifted Pro ends.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "You can get ready now: the list below is what a listed server needs. Applying opens when Discover does.": {
@@ -56903,7 +58117,7 @@
  },
  "You can not message {bot} right now. It may have been removed from your servers, or one of you blocked the other.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/utils/apps/appDmChat.ts"
   ]
  },
  "You can only add yourself. Other managers add themselves.": {
@@ -57292,8 +58506,12 @@
  },
  "You don't have permission to connect": {
   "files": [
-   "src/components/server/HuddleButton.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleButton.tsx"
+  ]
+ },
+ "You don't have permission to connect to this channel": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "You don't have permission to enable video in this channel": {
@@ -57436,6 +58654,11 @@
    "src/components/settings/panes/CustomThemes.tsx"
   ]
  },
+ "You have Ultra. It includes everything in Pro, and:": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
  "You have a party waiting": {
   "files": [
    "src/miniapps/rooms/OneTableDialog.tsx"
@@ -57502,6 +58725,16 @@
    "src/components/stickers/AddStickerDialog.tsx"
   ]
  },
+ "You have {count, plural, one {# boost} other {# boosts}}.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
+ "You have {count, plural, one {# spare boost} other {# spare boosts}}, and {mine} on this server.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
+  ]
+ },
  "You haven't blocked anyone": {
   "files": [
    "src/components/FriendsPane.tsx"
@@ -57515,6 +58748,16 @@
  "You joined the call with it off. Check the device in Settings → Voice & Video, then turn it on from the call controls.": {
   "files": [
    "src/utils/callMediaDeviceErrors.ts"
+  ]
+ },
+ "You keep Ultra until {date}, then move to Pro.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
+ "You keep Ultra, with its free boosts, until then.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "You lead the board.": {
@@ -57647,6 +58890,21 @@
    "src/components/server/community/roleMenuModel.ts"
   ]
  },
+ "You now pay for {boosts}. The unused part is credited on your next bill.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "You pay for {boosts} now.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "You pay for {count, plural, one {# boost} other {# boosts}}: {price} a month plus tax. Renews {date}.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "You pick them in a Cipherline window. {app} only learns how many were picked.": {
   "files": [
    "src/miniapps/abilities/words.ts"
@@ -57680,7 +58938,7 @@
  },
  "You sent this from this device before it kept a copy.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/components/apps/AppDmContent.tsx"
   ]
  },
  "You shared your safety code": {
@@ -57843,6 +59101,11 @@
    "src/components/OnboardingChecklist.tsx"
   ]
  },
+ "You're all set:": {
+  "files": [
+   "src/utils/serverStorageGrace.ts"
+  ]
+ },
  "You're already in a call. Leave it and join <span>{channelName}</span>?": {
   "files": [
    "src/components/Dashboard.tsx"
@@ -57909,11 +59172,6 @@
    "src/miniapps/ui/reportApp.ts"
   ]
  },
- "You: {text}": {
-  "files": [
-   "src/components/apps/AppDmList.tsx"
-  ]
- },
  "You<span>outside the top 100</span>": {
   "files": [
    "src/components/FlappyLeaderboardPanel.tsx"
@@ -57933,21 +59191,6 @@
    "src/components/embeds/brands.ts"
   ]
  },
- "YouTube player": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
- "YouTube sees your IP address when a video loads. Nothing loads until you say yes, and we only ask once for this server.": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
- "YouTube stopped sending the video.": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
  "YouTube thumbnail": {
   "files": [
    "src/components/PinnedMessagesPanel.tsx"
@@ -57958,24 +59201,14 @@
    "src/components/embeds/YouTubeEmbed.tsx"
   ]
  },
- "YouTube video player": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
- "YouTube videos": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
- "YouTube videos are off for you, so you see the queue but not the video.": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
  "YouTube · privacy mode": {
   "files": [
    "src/components/announcementPopup/AnnouncementPopupDialog.tsx"
+  ]
+ },
+ "YouTube, Twitch, Vimeo and more. Each person is asked once per site before a video loads, because the site sees their IP address.": {
+  "files": [
+   "src/miniapps/ui/consent.tsx"
   ]
  },
  "YouTube: {title}": {
@@ -58231,6 +59464,26 @@
    "src/components/billing/planInterval.ts"
   ]
  },
+ "Your birth date is saved. Open the app again to use it.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
+ "Your boosts are ready!": {
+  "files": [
+   "src/components/server/boosts/BoostCelebration.tsx"
+  ]
+ },
+ "Your boosts are ready. Add them to a server from its menu or its boost bar.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Your boosts will keep renewing.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Your browser opens this page:": {
   "files": [
    "src/miniapps/abilities/links/LinkDialog.tsx"
@@ -58251,11 +59504,6 @@
    "src/utils/mediaSelfStop.ts"
   ]
  },
- "Your card details go straight to Stripe — they never touch Cipherline.": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
-  ]
- },
  "Your card opens the first four; the rest fold under “Show more”. Achievements and most played still appear after these when you leave them out.": {
   "files": [
    "src/components/settings/panes/ProfileExtrasSection.tsx"
@@ -58269,11 +59517,6 @@
  "Your card was declined for the last renewal.": {
   "files": [
    "src/components/billing/BillingTab.tsx"
-  ]
- },
- "Your card was saved": {
-  "files": [
-   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Your card, gift-wrapped with a golden ribbon and bow.": {
@@ -58515,7 +59758,7 @@
  },
  "Your game": {
   "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "Your game window is minimized, so Windows can’t send Cipherline new pictures of it. Games in exclusive fullscreen do this when you click away. Viewers are being told. Switch the game to borderless / “Windowed (Fullscreen)” to keep sharing while you use other windows.": {
@@ -58585,7 +59828,8 @@
  },
  "Your imported messages": {
   "files": [
-   "src/components/settings/panes/ProfileDiscordSection.tsx"
+   "src/components/settings/panes/ProfileDiscordSection.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Your invite": {
@@ -58783,7 +60027,7 @@
    "src/components/settings/panes/UsernameTagField.tsx"
   ]
  },
- "Your next renewal will use this card.": {
+ "Your next renewal will use it. Nothing is charged now.": {
   "files": [
    "src/components/billing/UpdateCardModal.tsx"
   ]
@@ -58834,9 +60078,19 @@
    "src/components/settings/panes/PersonalizePane.tsx"
   ]
  },
+ "Your payment details go straight to Stripe — they never touch Cipherline.": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
+  ]
+ },
  "Your payment didn’t go through": {
   "files": [
    "src/components/billing/BillingTab.tsx"
+  ]
+ },
+ "Your payment method was saved": {
+  "files": [
+   "src/components/billing/UpdateCardModal.tsx"
   ]
  },
  "Your phone asks for it before it approves. Nobody who only has a picture of the QR code can see this.": {
@@ -58893,6 +60147,16 @@
  "Your recovery key is in Settings. Keep a copy somewhere that is not this computer.": {
   "files": [
    "src/utils/loadingTips.ts"
+  ]
+ },
+ "Your renewals are charged to it.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
+  ]
+ },
+ "Your renewals are charged to your PayPal account.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Your reply": {
@@ -58959,6 +60223,11 @@
  "Your rules": {
   "files": [
    "src/components/server/SafetyWizard.tsx"
+  ]
+ },
+ "Your screen share ended because Windows didn't give Cipherline a picture of it. Try sharing a different screen or window.": {
+  "files": [
+   "src/utils/shareCaptureNotice.ts"
   ]
  },
  "Your screen share ended because the screen or window stopped being captured. Share again to continue.": {
@@ -59133,7 +60402,8 @@
  },
  "Your themes": {
   "files": [
-   "src/components/settings/panes/CustomThemes.tsx"
+   "src/components/settings/panes/CustomThemes.tsx",
+   "src/components/settings/settingsSearchIndex.ts"
   ]
  },
  "Your themes are loading…": {
@@ -59288,6 +60558,16 @@
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
+ "You’re <em>Ultra</em>, {trimmed}.": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
+ "You’re <em>Ultra</em>.": {
+  "files": [
+   "src/components/UltraWelcome.tsx"
+  ]
+ },
  "You’re a member": {
   "files": [
    "src/components/discover/DiscoverParts.tsx"
@@ -59424,6 +60704,11 @@
    "src/components/WhatsNewDialog.tsx"
   ]
  },
+ "You’re on Ultra.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
+  ]
+ },
  "You’re on hold during the lockdown": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -59442,6 +60727,11 @@
  "You’re on hold in {server}": {
   "files": [
    "src/utils/modState/copy.ts"
+  ]
+ },
+ "You’re staying on Ultra.": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "You’re the owner, above every role.": {
@@ -60149,11 +61439,6 @@
    "src/miniapps/ui/unreviewed.tsx"
   ]
  },
- "call": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
-  ]
- },
  "call · {activeParticipantCount} in voice": {
   "files": [
    "src/components/server/HuddleButton.tsx"
@@ -60644,6 +61929,11 @@
    "src/components/server/safety/SpamRaidsPage.tsx"
   ]
  },
+ "for {boosts}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "for {recipientName} · {offerPriceLabel}": {
   "files": [
    "src/components/billing/gifts/GiftProModal.tsx"
@@ -61090,11 +62380,6 @@
    "src/utils/blueprint/templateApplyModel.ts"
   ]
  },
- "locked": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
-  ]
- },
  "locked down": {
   "files": [
    "src/components/moderation/ModerationScreen.tsx"
@@ -61102,6 +62387,8 @@
  },
  "macOS blocked the capture. Turn on Cipherline under Privacy & Security → Screen Recording, then quit and reopen Cipherline.": {
   "files": [
+   "src/components/ScreenSharePickerModal.tsx",
+   "src/utils/macMediaPermission.ts",
    "src/utils/screenShareStartState.ts"
   ]
  },
@@ -61122,7 +62409,18 @@
  },
  "macOS needs permission to share your screen": {
   "files": [
-   "src/components/ScreenSharePickerModal.tsx"
+   "src/components/ScreenSharePickerModal.tsx",
+   "src/utils/macMediaPermission.ts"
+  ]
+ },
+ "macOS needs permission to use your camera": {
+  "files": [
+   "src/utils/macMediaPermission.ts"
+  ]
+ },
+ "macOS needs permission to use your microphone": {
+  "files": [
+   "src/utils/macMediaPermission.ts"
   ]
  },
  "manage channels": {
@@ -61254,6 +62552,11 @@
    "src/components/home/HomeSpotlight.tsx"
   ]
  },
+ "needs a boost": {
+  "files": [
+   "src/miniapps/ui/AppChannelRow.tsx"
+  ]
+ },
  "new / just joined": {
   "files": [
    "src/components/modmode/RaidBubbles.tsx"
@@ -61322,11 +62625,6 @@
  "nobody else in the call": {
   "files": [
    "src/utils/hevcNegotiation.ts"
-  ]
- },
- "nobody in it": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
   ]
  },
  "nobody saw that.": {
@@ -61572,6 +62870,17 @@
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
   ]
  },
+ "or pay another way": {
+  "files": [
+   "src/components/billing/PayPalAppButton.tsx"
+  ]
+ },
+ "or {price}": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/planBoxCopy.ts"
+  ]
+ },
  "or {yearly}": {
   "files": [
    "src/components/billing/UpgradePromptModal.tsx"
@@ -61752,6 +63061,11 @@
    "src/components/settings/ui/ColourPicker.tsx"
   ]
  },
+ "saved card": {
+  "files": [
+   "src/components/billing/SavedOrOther.tsx"
+  ]
+ },
  "seconds": {
   "files": [
    "src/components/server/rules/FiltersPanel.tsx",
@@ -61786,11 +63100,6 @@
  "sent messages too fast": {
   "files": [
    "src/components/server/auditLog.ts"
-  ]
- },
- "server info, never what people write": {
-  "files": [
-   "src/components/apps/BotConsent.tsx"
   ]
  },
  "set in Settings": {
@@ -62403,7 +63712,7 @@
  },
  "watching": {
   "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "webhook": {
@@ -62531,6 +63840,11 @@
  "your player": {
   "files": [
    "src/components/integrations/ConnectionsPane.tsx"
+  ]
+ },
+ "your renewal date": {
+  "files": [
+   "src/components/billing/PlanPlusCard.tsx"
   ]
  },
  "your server": {
@@ -63082,6 +64396,12 @@
    "src/components/profile/ProfilePopoutCard.tsx"
   ]
  },
+ "{apps} apps": {
+  "files": [
+   "src/components/server/boosts/BoostCelebration.tsx",
+   "src/components/server/boosts/BoostTimeline.tsx"
+  ]
+ },
  "{app} (app)": {
   "files": [
    "src/miniapps/FrameLayer.tsx"
@@ -63102,6 +64422,16 @@
    "src/miniapps/ui/AppHeader.tsx"
   ]
  },
+ "{app} banner": {
+  "files": [
+   "src/components/discover/store/DiscoverApps.tsx"
+  ]
+ },
+ "{app} can confirm who you are in this server.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
  "{app} can email your account's confirmed address when something you sent is received or reviewed. The email says only that it happened, plus a short note written by this server's admins. You can turn it off here or from any email.": {
   "files": [
    "src/miniapps/ui/consent.tsx"
@@ -63115,6 +64445,16 @@
  "{app} can show its players, and its website, who is in the call with whom.": {
   "files": [
    "src/miniapps/abilities/proximity/index.ts"
+  ]
+ },
+ "{app} can't confirm who you are because your account has no birth date. Cipherline hasn't reviewed this app, so only adults can use this.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
+ "{app} can't confirm who you are here.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "{app} changed its security key": {
@@ -63194,9 +64534,19 @@
    "src/miniapps/callsound/AppSoundNotice.tsx"
   ]
  },
+ "{app} is using a lot of your computer.": {
+  "files": [
+   "src/miniapps/ui/MiniappChannelView.tsx"
+  ]
+ },
  "{app} itself sees what you type into it.": {
   "files": [
    "src/miniapps/inbox/InboxSheets.tsx"
+  ]
+ },
+ "{app} needs a boost": {
+  "files": [
+   "src/miniapps/ui/AppChannelRow.tsx"
   ]
  },
  "{app} offers these settings. They apply to everyone on this server.": {
@@ -63219,25 +64569,34 @@
    "src/miniapps/abilities/account/AccountSheet.tsx"
   ]
  },
- "{app} plays videos from YouTube": {
-  "files": [
-   "src/miniapps/media/MediaSlot.tsx"
-  ]
- },
- "{app} plays videos from YouTube. YouTube sees your IP address when a video loads.": {
+ "{app} plays videos from sites such as YouTube and Twitch. A site sees your IP address when its video loads.": {
   "files": [
    "src/miniapps/ui/consent.tsx"
   ]
  },
+ "{app} plays videos from {site}": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
  "{app} profile": {
   "files": [
-   "src/components/apps/AppIdentity.tsx",
-   "src/components/apps/AppProfilePopover.tsx"
+   "src/components/apps/AppIdentity.tsx"
   ]
  },
  "{app} reads what you type. Never enter a password here.": {
   "files": [
    "src/components/apps/AppModal.tsx"
+  ]
+ },
+ "{app} screenshot {n}": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
+  ]
+ },
+ "{app} screenshots": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
   ]
  },
  "{app} sees what you type here": {
@@ -63290,6 +64649,11 @@
    "src/miniapps/abilities/files/SaveMany.tsx"
   ]
  },
+ "{app} was not downloaded": {
+  "files": [
+   "src/miniapps/ui/MiniappChannelView.tsx"
+  ]
+ },
  "{app} was not opened: the server offered an older version than you already used": {
   "files": [
    "src/miniapps/ui/MiniappChannelView.tsx"
@@ -63298,6 +64662,11 @@
  "{app} was updated. Reload to use the new version.": {
   "files": [
    "src/miniapps/ui/AppHeader.tsx"
+  ]
+ },
+ "{app} wasn't given permission to ask who you are in this server. Somebody who manages the app can change that.": {
+  "files": [
+   "src/miniapps/ui/IdentityNotice.tsx"
   ]
  },
  "{app} · set by people who manage this server": {
@@ -63515,14 +64884,9 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
- "{bot} can not write to you again until you open it. Messages kept on this device stay.": {
-  "files": [
-   "src/components/apps/AppDmPane.tsx"
-  ]
- },
  "{bot} changed its security key. Nothing is sent to it until you check the warning.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/utils/apps/appDmChat.ts"
   ]
  },
  "{bot} is in {server}.": {
@@ -63532,12 +64896,22 @@
  },
  "{bot} is not set up to receive messages yet.": {
   "files": [
-   "src/components/apps/AppDmPane.tsx"
+   "src/utils/apps/appDmChat.ts"
   ]
  },
  "{bot}: {summary}": {
   "files": [
    "src/components/apps/BotDirectory.tsx"
+  ]
+ },
+ "{bot}: {summary} (added)": {
+  "files": [
+   "src/components/apps/BotDirectory.tsx"
+  ]
+ },
+ "{buyer} sent you Cipherline Ultra": {
+  "files": [
+   "src/components/billing/gifts/giftCopy.ts"
   ]
  },
  "{c, plural, one {# day} other {# days}}": {
@@ -63580,6 +64954,11 @@
    "src/components/profile/ProfileIntegrationsSection.tsx"
   ]
  },
+ "{callName} is full": {
+  "files": [
+   "src/components/server/ServerHappeningNow.tsx"
+  ]
+ },
  "{callerName} is calling…": {
   "files": [
    "src/components/Dashboard.tsx"
@@ -63612,12 +64991,14 @@
  },
  "{catName}, category": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "{catName}, divider category": {
   "files": [
-   "src/components/server/ServerChannelList.tsx"
+   "src/components/server/ServerChannelList.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "{cfgLabel} · on mobile": {
@@ -63765,11 +65146,6 @@
    "src/components/server/templates/ApplyTemplateDialog.tsx"
   ]
  },
- "{cooldownSecs}s": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
-  ]
- },
  "{copied2, plural, one {{copied} message copied into <b>{serverName}</b>.} other {{copied} messages copied into <b>{serverName}</b>.}}": {
   "files": [
    "src/components/server/discordImport/DiscordImportProgressView.tsx"
@@ -63825,6 +65201,29 @@
    "src/components/discover/store/DiscoverApps.tsx"
   ]
  },
+ "{count, plural, one {# boost was given to you. It costs nothing, and anything you buy is added on top.} other {# boosts were given to you. They cost nothing, and anything you buy is added on top.}}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "{count, plural, one {# boost was given to you.} other {# boosts were given to you.}}": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
+ "{count, plural, one {# boost} other {# boosts}}": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx",
+   "src/components/server/boosts/BoostBadge.tsx",
+   "src/components/server/boosts/BoostBar.tsx",
+   "src/components/server/boosts/BoostCelebration.tsx"
+  ]
+ },
+ "{count, plural, one {# boost} other {# boosts}}. Top level!": {
+  "files": [
+   "src/components/server/boosts/BoostAnnouncement.tsx"
+  ]
+ },
  "{count, plural, one {# bot} other {# bots}}": {
   "files": [
    "src/components/apps/BotDirectory.tsx"
@@ -63832,18 +65231,12 @@
  },
  "{count, plural, one {# call live} other {# calls live}}": {
   "files": [
-   "src/components/HomePanel.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/HomePanel.tsx"
   ]
  },
- "{count, plural, one {# call} other {# calls}}": {
+ "{count, plural, one {# canceled. It stays until {date}, then you can use it elsewhere.} other {# canceled. They stay until {date}, then you can use them elsewhere.}}": {
   "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
-  ]
- },
- "{count, plural, one {# call} other {# calls}}, {people} in them": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/boosts/MyBoostsHere.tsx"
   ]
  },
  "{count, plural, one {# category} other {# categories}}": {
@@ -63919,11 +65312,6 @@
    "src/utils/mcpAssistant/directOps.ts"
   ]
  },
- "{count, plural, one {# installed} other {# installed}}": {
-  "files": [
-   "src/miniapps/ui/ServerAppsPage.tsx"
-  ]
- },
  "{count, plural, one {# matching role…} other {# matching roles…}}": {
   "files": [
    "src/components/server/roles/RoleListPane.tsx"
@@ -63964,6 +65352,11 @@
    "src/utils/mcpAssistant/directOps.ts"
   ]
  },
+ "{count, plural, one {# more boost reaches the next level.} other {# more boosts reach the next level.}}": {
+  "files": [
+   "src/components/server/boosts/ServerBoostsPage.tsx"
+  ]
+ },
  "{count, plural, one {# more call} other {# more calls}}": {
   "files": [
    "src/components/home/HomeSpotlight.tsx"
@@ -63984,6 +65377,11 @@
    "src/components/emoji/BulkEmojiDialog.tsx"
   ]
  },
+ "{count, plural, one {# new in the app} other {# new in the app}}": {
+  "files": [
+   "src/miniapps/ui/AppChannelRow.tsx"
+  ]
+ },
  "{count, plural, one {# new message} other {# new messages}}": {
   "files": [
    "src/components/HomePanel.tsx"
@@ -63992,6 +65390,11 @@
  "{count, plural, one {# of them can run a program on your computer.} other {# of them can run a program on your computer.}} Only save if you trust {app} and were expecting this.": {
   "files": [
    "src/miniapps/abilities/files/SaveMany.tsx"
+  ]
+ },
+ "{count, plural, one {# of your boosts renews here every month.} other {# of your boosts renew here every month.}}": {
+  "files": [
+   "src/components/server/boosts/MyBoostsHere.tsx"
   ]
  },
  "{count, plural, one {# other item} other {# other items}}": {
@@ -64032,7 +65435,7 @@
  },
  "{count, plural, one {# player} other {# players}}": {
   "files": [
-   "src/miniapps/ui/MiniappChannelView.tsx"
+   "src/miniapps/ui/sessionChoices.ts"
   ]
  },
  "{count, plural, one {# question when people join} other {# questions when people join}}": {
@@ -64201,6 +65604,11 @@
  "{count, plural, one {Blocked words: replaced with # word} other {Blocked words: replaced with # words}}": {
   "files": [
    "src/utils/blueprint/changeTree.ts"
+  ]
+ },
+ "{count, plural, one {Boost not used yet} other {Boosts not used yet}}": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
   ]
  },
  "{count, plural, one {Bring back # category} other {Bring back # categories}}": {
@@ -64633,6 +66041,11 @@
    "src/components/EggProgressHost.tsx"
   ]
  },
+ "{count} ending {date}": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "{count} entries": {
   "files": [
    "src/components/server/rules/ListsPanel.tsx"
@@ -64671,14 +66084,12 @@
  "{count} in call": {
   "files": [
    "src/components/Dashboard.tsx",
-   "src/components/server/HuddleCallCard.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleCallCard.tsx"
   ]
  },
  "{count} in call · you started this": {
   "files": [
-   "src/components/server/HuddleCallCard.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleCallCard.tsx"
   ]
  },
  "{count} in common": {
@@ -64721,14 +66132,14 @@
    "src/components/server/safety/safetyLogic.ts"
   ]
  },
- "{count} more": {
-  "files": [
-   "src/components/server/calls/CallPeople.tsx"
-  ]
- },
  "{count} more channels": {
   "files": [
    "src/components/mcp/AiChangeReview.tsx"
+  ]
+ },
+ "{count} more in the call: {names}": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
   ]
  },
  "{count} of {BAN_BY_ID_MAX} max": {
@@ -64816,6 +66227,17 @@
    "src/components/diagnostics/ReportImagePicker.tsx"
   ]
  },
+ "{count} of {next} boosts": {
+  "files": [
+   "src/components/server/boosts/BoostBar.tsx",
+   "src/components/server/boosts/BoostCelebration.tsx"
+  ]
+ },
+ "{count} of {next} boosts to the next level": {
+  "files": [
+   "src/components/server/boosts/BoostAnnouncement.tsx"
+  ]
+ },
  "{count} of {slots}": {
   "files": [
    "src/components/settings/panes/ProfileExtrasSection.tsx"
@@ -64846,6 +66268,11 @@
    "src/components/call/AnnotationRequestsMenu.tsx"
   ]
  },
+ "{count} people in this call haven’t pressed Turn on yet.": {
+  "files": [
+   "src/miniapps/abilities/proximity/ui.tsx"
+  ]
+ },
  "{count} people want to draw": {
   "files": [
    "src/components/call/AnnotationRequestsDock.tsx"
@@ -64854,6 +66281,11 @@
  "{count} picked": {
   "files": [
    "src/components/server/community/ChannelRoleMenus.tsx"
+  ]
+ },
+ "{count} playing": {
+  "files": [
+   "src/components/Dashboard.tsx"
   ]
  },
  "{count} posting together now": {
@@ -64947,14 +66379,12 @@
  },
  "{count}/{memberLimit} in call": {
   "files": [
-   "src/components/server/HuddleCallCard.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleCallCard.tsx"
   ]
  },
  "{count}/{memberLimit} in call · you started this": {
   "files": [
-   "src/components/server/HuddleCallCard.tsx",
-   "src/components/server/calls/CallChannelRow.tsx"
+   "src/components/server/HuddleCallCard.tsx"
   ]
  },
  "{created_at} · {value}{value2}{value3}": {
@@ -65144,13 +66574,15 @@
  },
  "{displayName}": {
   "files": [
-   "src/components/call/FloatingHuddleCard.tsx"
+   "src/components/call/FloatingHuddleCard.tsx",
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "{displayName} (you)": {
   "files": [
+   "src/components/call/CallPeopleLine.tsx",
    "src/components/call/FloatingHuddleCard.tsx",
-   "src/components/server/calls/CallPeople.tsx"
+   "src/components/server/ServerContextPanel.tsx"
   ]
  },
  "{displayName}'s profile": {
@@ -65248,6 +66680,11 @@
  "{d}. Only people with {required_role_id}.": {
   "files": [
    "src/components/server/community/RoleMenuBuilder.tsx"
+  ]
+ },
+ "{each} each. You save {saved}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "{eggCount, plural, one {# easter egg found} other {# easter eggs found}}": {
@@ -65410,6 +66847,16 @@
    "src/components/call/ControlBar.tsx"
   ]
  },
+ "{frameRate} fps depends on your PC and upload speed — some setups will land nearer 60.": {
+  "files": [
+   "src/components/ShareFpsNote.tsx"
+  ]
+ },
+ "{free} come free with Ultra.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "{friendsCount} of {count} friends only": {
   "files": [
    "src/components/settings/panes/ProfileVisibilitySection.tsx"
@@ -65461,6 +66908,11 @@
   ]
  },
  "{giftLengthLabel} of Cipherline Pro is waiting in your DM. {recipientName} can open it whenever they like.": {
+  "files": [
+   "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
+ "{giftLengthLabel} of Cipherline Ultra is waiting in your DM. {recipientName} can open it whenever they like.": {
   "files": [
    "src/components/billing/gifts/GiftProModal.tsx"
   ]
@@ -66608,6 +68060,11 @@
    "src/components/BackupProgressBars.tsx"
   ]
  },
+ "{name} boosted the server!": {
+  "files": [
+   "src/components/server/boosts/BoostAnnouncement.tsx"
+  ]
+ },
  "{name} can't move back any further. Position {value} of {count}.": {
   "files": [
    "src/components/HomePinsGrid.tsx"
@@ -66616,6 +68073,11 @@
  "{name} can't move forward any further. Position {value} of {count}.": {
   "files": [
    "src/components/HomePinsGrid.tsx"
+  ]
+ },
+ "{name} chat": {
+  "files": [
+   "src/miniapps/ui/MiniappChannelView.tsx"
   ]
  },
  "{name} doesn’t share their level with you.": {
@@ -66673,9 +68135,14 @@
    "src/components/home/HomeSpotlight.tsx"
   ]
  },
- "{name} is turned off": {
+ "{name} is server muted": {
   "files": [
    "src/components/call/BotVoice.tsx"
+  ]
+ },
+ "{name} is timed out and can’t post.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
   ]
  },
  "{name} joined from a new device you haven't verified": {
@@ -66708,6 +68175,31 @@
    "src/components/FriendsPane.tsx"
   ]
  },
+ "{name} was stopped by Cipherline staff. Only staff can allow it again.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
+ "{name} went over a moderator limit and is stopped.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
+ "{name} went over a safety limit and is stopped.": {
+  "files": [
+   "src/components/server/BlockedNotes.tsx"
+  ]
+ },
+ "{name}'s shared screen. Arrow keys move it.": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
+  ]
+ },
+ "{name}'s video. Arrow keys move it.": {
+  "files": [
+   "src/components/call/pip/TalkingVideo.tsx"
+  ]
+ },
  "{name}, a party you are in": {
   "files": [
    "src/miniapps/mini/words.ts"
@@ -66718,9 +68210,24 @@
    "src/miniapps/mini/words.ts"
   ]
  },
+ "{name}, deafened": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
+  ]
+ },
  "{name}, locked. {full}. Select to preview it.": {
   "files": [
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
+  ]
+ },
+ "{name}, muted": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
+  ]
+ },
+ "{name}, muted for you": {
+  "files": [
+   "src/components/call/CallPeopleLine.tsx"
   ]
  },
  "{name}, offline": {
@@ -66731,11 +68238,6 @@
  "{name}, open in the small window": {
   "files": [
    "src/miniapps/mini/words.ts"
-  ]
- },
- "{name}, the call you are in, {info}": {
-  "files": [
-   "src/components/server/calls/CallChannelRow.tsx"
   ]
  },
  "{name}, {members} members. Open the preview": {
@@ -66854,6 +68356,11 @@
    "src/miniapps/abilities/small/LiveCardLine.tsx"
   ]
  },
+ "{n} in call": {
+  "files": [
+   "src/components/server/ServerHappeningNow.tsx"
+  ]
+ },
  "{n} in {w} seconds": {
   "files": [
    "src/components/server/auditLog.ts"
@@ -66910,6 +68417,11 @@
    "src/components/apps/AppEntityPicker.tsx"
   ]
  },
+ "{n} of {total}": {
+  "files": [
+   "src/components/discover/store/StorePictureViews.tsx"
+  ]
+ },
  "{n} plays": {
   "files": [
    "src/components/embeds/MusicEmbed.tsx"
@@ -66938,11 +68450,6 @@
  "{n} turned down": {
   "files": [
    "src/components/modinbox/ModInbox.tsx"
-  ]
- },
- "{n} unread": {
-  "files": [
-   "src/components/apps/AppDmList.tsx"
   ]
  },
  "{oLabel} (not for every trigger)": {
@@ -67136,6 +68643,11 @@
    "src/components/server/discordImport/DiscordImportProgressView.tsx"
   ]
  },
+ "{plan} stays active while the charge is retried automatically over the next few days. If every retry fails, your account drops to the free tier — your messages, keys, and encrypted backups are not affected either way. The usual causes are an expired card, insufficient funds, or a bank block on online payments.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
+  ]
+ },
  "{platformLabel} link {l}": {
   "files": [
    "src/components/settings/panes/ProfileLinksEditor.tsx"
@@ -67164,6 +68676,36 @@
  "{posMs} of {totalMs}": {
   "files": [
    "src/components/voice/VoiceNotePlayer.tsx"
+  ]
+ },
+ "{price} a month": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "{price} a month each, less when you buy more": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "{price} a month until you cancel.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "{price} every month until you cancel.": {
+  "files": [
+   "src/components/billing/RenewalConsent.tsx"
+  ]
+ },
+ "{price} every year until you cancel.": {
+  "files": [
+   "src/components/billing/RenewalConsent.tsx"
+  ]
+ },
+ "{price} plus {tax} tax.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "{program} number {number}": {
@@ -67556,10 +69098,20 @@
    "src/components/server/discordImport/DiscordImportHost.tsx"
   ]
  },
+ "{serverName} lost boosts and is over its storage limit. The extra will be removed {when}: app data first if apps use the most, then the oldest saved messages that are not pinned.": {
+  "files": [
+   "src/utils/serverStorageGrace.ts"
+  ]
+ },
  "{serverName} rules": {
   "files": [
    "src/components/modstate/MemberStateViews.tsx",
    "src/components/server/JoinServerModal.tsx"
+  ]
+ },
+ "{serverName} was trimmed to fit its storage limit {when}. Pinned messages were kept.": {
+  "files": [
+   "src/utils/serverStorageGrace.ts"
   ]
  },
  "{serverName} would like to know. Your answers can give you roles. You can skip this for now.": {
@@ -67692,14 +69244,44 @@
    "src/components/messageCard/CardStyleEditor.tsx"
   ]
  },
+ "{site} player": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
  "{site} player: {title}": {
   "files": [
    "src/components/embeds/MusicEmbed.tsx"
   ]
  },
+ "{site} sees your IP address when a video loads. Nothing loads until you say yes, and we only ask once for this server.": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
+ "{site} stopped sending the video.": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
  "{site} video": {
   "files": [
    "src/components/embeds/PostEmbedCard.tsx"
+  ]
+ },
+ "{site} video player": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
+ "{site} videos": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
+  ]
+ },
+ "{site} videos are off for you, so you see the queue but not the video.": {
+  "files": [
+   "src/miniapps/media/MediaSlot.tsx"
   ]
  },
  "{site} · didn't fully load": {
@@ -67804,6 +69386,11 @@
   ]
  },
  "{target} free limit": {
+  "files": [
+   "src/components/server/ServerStorageGracePanel.tsx"
+  ]
+ },
+ "{target} limit": {
   "files": [
    "src/components/server/ServerStorageGracePanel.tsx"
   ]
@@ -67924,6 +69511,11 @@
    "src/components/server/community/AutomationsTab.tsx"
   ]
  },
+ "{total} playing": {
+  "files": [
+   "src/components/rail/RailHoverTip.tsx"
+  ]
+ },
  "{trial_days_left, plural, one {Ends {trial_ends_at} — # day left} other {Ends {trial_ends_at} — # days left}}": {
   "files": [
    "src/components/billing/BillingTab.tsx"
@@ -67979,9 +69571,20 @@
    "src/components/server/ServerStorageGracePanel.tsx"
   ]
  },
+ "{usage} used · {target} limit · {over} over": {
+  "files": [
+   "src/components/server/ServerStorageGracePanel.tsx"
+  ]
+ },
  "{used_bytes} / {limit_bytes} server storage": {
   "files": [
    "src/components/stickers/ServerStickersTab.tsx"
+  ]
+ },
+ "{used} apps, no limit": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx",
+   "src/components/server/boosts/ServerBoostsPage.tsx"
   ]
  },
  "{username} brought you in.": {
@@ -68768,6 +70371,11 @@
    "src/components/call/StreamStatsHud.tsx"
   ]
  },
+ "● Live": {
+  "files": [
+   "src/components/server/ServerContextPanel.tsx"
+  ]
+ },
  "✕ Cancel": {
   "files": [
    "src/components/ChatPane.tsx"
@@ -68776,6 +70384,11 @@
  "🎁 Sent you a gift": {
   "files": [
    "src/components/Dashboard.tsx"
+  ]
+ },
+ "👋 Hey everyone!": {
+  "files": [
+   "src/components/composer/SayHiStarters.tsx"
   ]
  },
  "📎 Attachment": {

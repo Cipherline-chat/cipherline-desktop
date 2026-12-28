@@ -286,14 +286,22 @@ export function diffBlueprint(current: BlueprintV1 | null, desired: BlueprintV1,
             const toCur = (v: unknown) => mapRefFields(v, (r, k) => (k === 'role' ? roleCur.get(r) : k === 'channel' ? chCur.get(r) : undefined) ?? r);
             const dm = toCur(desired.moderation) as Record<string, Record<string, unknown>>;
             const sections: string[] = [];
+            // `automod.allow_kick_ban` is owner-only and never applied from a file, so it is not a difference either.
+            const applied = (s: string, v: Record<string, unknown> | undefined) => {
+                if (s !== 'automod' || !v) return v;
+                const { allow_kick_ban: _ownerOnly, ...rest } = v;
+                return rest;
+            };
             for (const s of Object.keys(dm)) {
-                const cur = cm[s];
-                const untouched = !cur || same(cur, EMPTY_SECTION[s] ?? {}) || (s === 'ladder' && !(cur as { enabled?: boolean }).enabled) || s === 'logs';
-                if (!current || untouched) { if (!same(cur, dm[s])) sections.push(s); }
+                // The API's export leaves `automod` out while it is the default.
+                const cur = applied(s, cm[s] ?? (s === 'automod' ? EMPTY_SECTION.automod as Record<string, unknown> : undefined));
+                const want = applied(s, dm[s]);
+                const untouched = !cur || same(cur, applied(s, EMPTY_SECTION[s] as Record<string, unknown> | undefined) ?? {}) || (s === 'ladder' && !(cur as { enabled?: boolean }).enabled) || s === 'logs';
+                if (!current || untouched) { if (!same(cur, want)) sections.push(s); }
                 // An existing section is only replaced on an EXPLICIT per-section choice from the review ("Use the template's"), never by
                 // `merge.objects` alone: an assistant's batch plans with objects: 'use_template' and must still ask before overwriting these.
-                else if (!same(cur, dm[s]) && opts.choices?.[`moderation.${s}`] === 'use_template') sections.push(s);
-                else if (!same(cur, dm[s])) ops.push({ op: 'conflict', kind: 'moderation', ref: `moderation.${s}`, name: s, message: `Your ${MOD_SECTION_LABEL[s] ?? `${s.replace(/_/g, ' ')} settings are`} already set up differently.`, fields: [], resolution: 'keep_mine' });
+                else if (!same(cur, want) && opts.choices?.[`moderation.${s}`] === 'use_template') sections.push(s);
+                else if (!same(cur, want)) ops.push({ op: 'conflict', kind: 'moderation', ref: `moderation.${s}`, name: s, message: `Your ${MOD_SECTION_LABEL[s] ?? `${s.replace(/_/g, ' ')} settings are`} already set up differently.`, fields: [], resolution: 'keep_mine' });
             }
             if (sections.length) ops.push({ op: 'set_moderation', sections });
         }
@@ -358,6 +366,8 @@ const MOD_SECTION_LABEL: Record<string, string> = {
 /** What "never touched" looks like for a moderation section: the API's defaults, so a template may fill them without a conflict. */
 const EMPTY_SECTION: Record<string, unknown> = {
     protected_roles: { all: [], kick: [], ban: [], timeout: [], warn: [] },
+    landing: { channel_id: null },
+    automod: { allow_kick_ban: false, bypass_action: 'delete_timeout', bypass_timeout_s: 3600 },
 };
 
 function finish(ops: Op[], left: LeftAlone[], matched: Plan['matched'], warnings: string[]): Plan {

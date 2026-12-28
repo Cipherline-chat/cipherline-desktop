@@ -6,3 +6,7 @@
 export function isChristmas(d: Date = new Date()): boolean {
     return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
 }
+/** The words "Merry Christmas" stop after the 25th; the decorations and the claim card stay on their own dates. */
+export function saysMerryChristmas(d: Date = new Date()): boolean {
+    return isChristmas(d) && d.getDate() <= 25;
+}

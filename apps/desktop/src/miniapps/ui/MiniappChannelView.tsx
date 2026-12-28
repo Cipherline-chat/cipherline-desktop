@@ -12,9 +12,11 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { RotateCcw, X } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { ClButton } from '../../components/cl';
+import { sessionChoices } from './sessionChoices';
 import { AppHeader } from './AppHeader';
+import { EmojiText } from '../emoji/EmojiText';
 import { requestAppSettings } from './appSettingsRequest';
 import { useNotifyLevel } from '../notify/useNotifyLevel';
 import { AppsErrorBoundary } from './AppsErrorBoundary';
@@ -22,12 +24,14 @@ import { FrameSlot } from '../FrameLayer';
 import { Miniapps } from '@cipherline/shared';
 import { miniappsStore, useMiniapps, type OpenView, type StageApp } from '../store';
 import { canFloat } from '../mini/rules';
-import { appShapeOf, shapeLayout, stagePlacement } from '../stage';
-import { loadInstall, type InstallData } from '../runtime/installData';
+import { appShapeChosen, shapeLayout, stagePlacement, switchableLayouts } from '../stage';
+import { invalidateInstall, loadInstall, type InstallData } from '../runtime/installData';
+import { IdentityNotice } from './IdentityNotice';
 import { AppChatHeaderContext, useAppChatButton, useAppChatHost } from '../appChat';
 import { openAppReport } from './reportApp';
 import { useEscape } from '../../hooks/useEscape';
-import { miniappsApi, MiniappsApiError, type SessionRow } from '../api';
+import { isWithdrawn, miniappsApi, MiniappsApiError, type SessionRow } from '../api';
+import { withdrawnText } from './appErrText';
 import { FirstOpenGate, HeaderTrust, TrustBlockedNotice } from './unreviewed';
 import { firstOpenConsent, isTrustBlock } from './unreviewedRules';
 import { miniappsIdentity } from '../runtime/records';
@@ -35,7 +39,6 @@ import { onInstallChanged, onSessionsChanged } from '../runtime/wsBus';
 import { miniappsHost } from '../host';
 import { mentionsLinks } from '../mentions/host';
 import { t } from '../../i18n';
-import type { SessionChoice } from './AppHeader';
 import { noteWayIn } from '../bridge/keyboardHandover';
 import { frameKey, useFrameShown } from './frameBoot';
 import { appRunsOnDesktop, installRunsHere, OtherDeviceScreen } from '../platforms';
@@ -101,12 +104,13 @@ export const MiniappChannelView: React.FC<{
         return () => window.clearInterval(timer);
     }, [ownChat, target]);
     const closeChat = () => {
-        if (!ownChat) { miniappsStore.hideCompanion(); return; }
-        chats?.close();
-        window.setTimeout(() => document.querySelector<HTMLElement>('[data-app-chat]')?.focus(), 0);
+        if (ownChat) chats?.close(); else miniappsStore.hideCompanion();
+        // The keyboard goes back to what opens it again: the app's chat button, or the channel's row.
+        const back = ownChat ? '[data-app-chat]' : `[data-channel-id="${CSS.escape(channel?.channel_id ?? '')}"]`;
+        window.setTimeout(() => document.querySelector<HTMLElement>(back)?.focus(), 0);
     };
-    // Escape closes the app's chat, after whatever the message box has open (a reply, an edit, suggestions).
-    useEscape(closeChat, ownChat);
+    // Escape closes the chat window, after whatever the message box has open (a reply, an edit, suggestions).
+    useEscape(closeChat, !!stage && !!token && !away && !!target && s.companion);
     // An app channel reached some other way (a restored last channel, a link): it opens as the app.
     const appInstall = channel && isAppChannel(channel) ? channel.miniapp_install_id! : null;
     useEffect(() => {
@@ -120,19 +124,9 @@ export const MiniappChannelView: React.FC<{
         <>
             <AppsErrorBoundary resetKey={stage.installId}><AppStage token={token} stage={stage} place="main" /></AppsErrorBoundary>
             {at.pane4 === 'chat' && chat && target && createPortal(
-                <div className="mapp-companion" ref={paneRef}>
-                    {/* The app's own chat has one header, its own (ChatPane). A channel opened beside the app keeps the bar that says so. */}
-                    {!ownChat && (
-                        <div className="mapp-companion-bar">
-                            <span className="mapp-ellipsis">{t('Chat beside the app')}</span>
-                            <button type="button" className="mapp-icon-btn" aria-label={t('Close this chat')} title={t('Close this chat')} onClick={closeChat}>
-                                <X size={15} aria-hidden="true" />
-                            </button>
-                        </div>
-                    )}
-                    <div className="mapp-companion-body">
-                        <AppChatHeaderContext.Provider value={ownChat ? { appId: stage.appId, name: channel!.name, close: closeChat } : null}>{chat}</AppChatHeaderContext.Provider>
-                    </div>
+                <div className="mapp-companion" ref={paneRef} role="region" aria-label={t('{name} chat', { name: channel?.name ?? '' })}>
+                    {/* One header row, the chat's own (ChatPane): the app's or the channel's icon and name, and the X. */}
+                    <AppChatHeaderContext.Provider value={{ appId: ownChat ? stage.appId : null, name: channel?.name ?? '', close: closeChat }}>{chat}</AppChatHeaderContext.Provider>
                 </div>,
                 target,
             )}
@@ -148,22 +142,6 @@ function useSessions(token: string, installId: string, off: boolean) {
     }, [token, installId, off]);
     useEffect(() => { load(); return onSessionsChanged(id => { if (id === installId) load(); }); }, [load, installId]);
     return sessions;
-}
-
-/** `meId` is the member's own user id (session rows carry member ids; only the frame sees AppUserIds). */
-export function sessionChoices(sessions: SessionRow[], installId: string, meId: string | null): SessionChoice[] {
-    const out: SessionChoice[] = [{ id: installId, label: t('Shared'), detail: t('Everyone in this channel') }];
-    for (const s of sessions) {
-        if (s.session_id === installId || s.mode !== 'private') continue;
-        const mine = !!meId && s.players.includes(meId);
-        out.push({
-            id: s.session_id,
-            label: mine ? t('Your game') : t('A game'),
-            detail: t('{count, plural, one {# player} other {# players}}', { count: s.players.length }) + (mine ? '' : ` · ${t('watching')}`),
-            mine,
-        });
-    }
-    return out;
 }
 
 /**
@@ -184,6 +162,8 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
     /** The member clicked Open on the Not reviewed warning without "Don't ask again" (this view only). */
     const [okOnce, setOkOnce] = useState<string | null>(null);
     const [tooMany, setTooMany] = useState(false);
+    /** The installed version was taken back: it opens again once an admin approves the waiting one. */
+    const [withdrawn, setWithdrawn] = useState(false);
     // Made for phones only: nothing of it is loaded here (the channel list says so before anything is read; the signed
     // manifest says it again once the install is known, for a list that is behind an update).
     const elsewhere = !installRunsHere(installId) || (!!data && !appRunsOnDesktop(data.release.manifest.platforms));
@@ -195,16 +175,16 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
 
     useEffect(() => {
         let live = true;
-        setFailed(false); setBlocked(null);
+        setFailed(false); setBlocked(null); setWithdrawn(false);
         if (!installRunsHere(installId)) return;
         loadInstall(token, installId).then(d => {
             if (!live) return;
             setData(d);
-            miniappsStore.setStageShape(installId, appShapeOf(d.release.manifest));
+            miniappsStore.setStageShape(installId, appShapeChosen(d.release.manifest, miniappsStore.savedLayout(installId)));
         }).catch((e: unknown) => {
             if (!live) return;
             const code = e instanceof MiniappsApiError ? e.code : null;
-            if (isTrustBlock(code)) setBlocked(code); else setFailed(true);
+            if (isTrustBlock(code)) setBlocked(code); else if (isWithdrawn(e)) setWithdrawn(true); else setFailed(true);
         });
         return () => { live = false; };
     }, [token, installId, setData]);
@@ -216,7 +196,7 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
         const off = onInstallChanged(id => {
             if (id !== installId) return;
             window.clearTimeout(timer);
-            timer = window.setTimeout(() => { void loadInstall(token, installId).then(d => { if (live) setData(d); }).catch(() => { /* the running app says so itself */ }); }, Math.random() * 3000);
+            timer = window.setTimeout(() => { void loadInstall(token, installId).then(d => { if (live) { setWithdrawn(false); setData(d); } }).catch(() => { /* the running app says so itself */ }); }, Math.random() * 3000);
         });
         return () => { live = false; window.clearTimeout(timer); off(); };
     }, [token, installId, setData]);
@@ -230,8 +210,8 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
             installId, channelId: stage.channelId, serverId: stage.serverId, appId: d.me.app_id, releaseId: d.me.release_id,
             // Where the member was (their table, their game), also after the frame was unloaded; a room that has since
             // closed sends them to the lobby and says so (runtime/roomHandlers.ts).
-            sessionId: q?.sessionId ?? miniappsStore.get().views[installId]?.sessionId ?? (miniappsStore.get().stage?.installId === installId ? miniappsStore.get().stage!.sessionId : undefined) ?? installId,
-            layout: shapeLayout(appShapeOf(d.release.manifest)),
+            sessionId: q?.sessionId ?? miniappsStore.get().views[installId]?.sessionId ?? (miniappsStore.get().stage?.installId === installId ? miniappsStore.get().stage!.sessionId : undefined) ?? miniappsStore.roomBeforeReload(installId) ?? installId,
+            layout: shapeLayout(appShapeChosen(d.release.manifest, miniappsStore.savedLayout(installId))),
             name: d.release.manifest.name, roomy: canFloat(d.me) && d.me.rooms === true && Miniapps.hasRooms(d.release.manifest),
             ...(q?.payload ? { openPayload: q.payload } : {}),
         });
@@ -249,7 +229,9 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
     // An update made it a phone app while it was open: its frame goes.
     useEffect(() => { if (elsewhere && view) miniappsStore.dropView(installId); }, [elsewhere, view, installId]);
 
-    const choices = useMemo(() => sessionChoices(sessions, installId, miniappsIdentity()?.userId ?? null), [sessions, installId]);
+    const withRooms = !!data && data.me.rooms === true && Miniapps.hasRooms(data.release.manifest);
+    const only = withRooms ? view?.sessionId ?? installId : undefined;
+    const choices = useMemo(() => sessionChoices(sessions, installId, miniappsIdentity()?.userId ?? null, only), [sessions, installId, only]);
     const wrap = (node: React.ReactNode) => <div className={`mapp-view mapp-view--${place}`} data-testid={`mapp-stage-${place}`}>{node}</div>;
     const close = () => miniappsStore.closeStage();
 
@@ -271,6 +253,7 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
         );
     }
     if (blocked) return wrap(<TrustBlockedNotice code={blocked} onClose={close} />);
+    if (withdrawn) return wrap(<Notice title={t('This app could not be opened')} body={withdrawnText()} action={{ label: t('Try again'), run: () => { setWithdrawn(false); setData(null); void loadInstall(token, installId).then(setData).catch((e: unknown) => { if (isWithdrawn(e)) setWithdrawn(true); else setFailed(true); }); } }} onClose={close} />);
     if (failed) return wrap(<Notice title={t('This app could not be opened')} body={t('Check your connection, then try again.')} action={{ label: t('Try again'), run: () => { setFailed(false); setData(null); void loadInstall(token, installId).then(setData).catch(() => setFailed(true)); } }} onClose={close} />);
     if (!miniappsHost()) return wrap(<Notice title={t('This version of Cipherline can\'t open apps yet')} body={t('Update Cipherline to use apps.')} onClose={close} />);
     if (!data) return wrap(<div className="mapp-loading" role="status" aria-live="polite"><span className="mapp-spinner" aria-hidden="true" />{t('Opening the app…')}</div>);
@@ -298,27 +281,49 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
     const name = data.release.manifest.name;
     if (!view) return wrap(<div className="mapp-loading" role="status" aria-live="polite"><span className="mapp-spinner" aria-hidden="true" />{t('Opening {app}…', { app: name })}</div>);
     const current = choices.find(c => c.id === view.sessionId);
+    const given = miniappsStore.get().titles[installId];
+    const appTitle = given && given !== name ? given : null;
     const status = view.sessionId === installId ? t('For everyone here') : (current?.label ?? (Miniapps.hasRooms(data.release.manifest) && data.me.rooms ? t('For the people in this room') : t('Private game')));
     return wrap(
         <>
             <AppHeader
                 compact={place === 'panel'}
                 appId={view.appId} name={name} status={status} live={false}
+                title={appTitle ? <EmojiText text={appTitle} serverId={stage.serverId} /> : undefined}
                 badge={<HeaderTrust trust={data.me.trust} compact={place === 'panel'} />}
-                layout={view.layout} layouts={['center']} onLayout={() => { /* the manifest's shape decides where an app goes */ }}
+                layout={view.layout} layouts={switchableLayouts(data.release.manifest)}
+                onLayout={(l) => { miniappsStore.setLayout(installId, l); miniappsStore.setStageShape(installId, appShapeChosen(data.release.manifest, l)); }}
                 sessions={choices} sessionId={view.sessionId} onSession={(id) => miniappsStore.setSession(installId, id)}
                 talk={null}
                 onFullscreen={() => miniappsStore.setFullscreen(installId)}
                 onClose={() => miniappsStore.dismissStage()}
                 onUpdate={data.me.can_manage && data.me.pending_release_id ? () => requestAppSettings({ serverId: stage.serverId, installId, tab: 'overview' }) : null}
-                onReload={!view.stopped && data.me.release_id !== view.releaseId ? () => { miniappsStore.setStageShape(installId, appShapeOf(data.release.manifest)); miniappsStore.moveToRelease(installId, data.me.release_id); } : null}
+                onReload={!view.stopped && data.me.release_id !== view.releaseId ? () => { miniappsStore.setStageShape(installId, appShapeChosen(data.release.manifest, miniappsStore.savedLayout(installId))); miniappsStore.moveToRelease(installId, data.me.release_id); } : null}
                 notify={notify}
                 chat={chat}
                 onReport={data ? () => openAppReport(installId, data.release.manifest.name) : undefined}
             />
+            <IdentityNotice
+                key={installId}
+                data={data}
+                onSettings={() => requestAppSettings({ serverId: stage.serverId, installId, tab: 'overview' })}
+                onAgain={() => { invalidateInstall(installId); miniappsStore.dropView(installId); setData(null); void loadInstall(token, installId).then(setData).catch(() => setFailed(true)); }}
+            />
+            {view.busy && !view.stopped && (
+                <div className="mapp-idstrip" role="status">
+                    <span className="mapp-idstrip-text">{t('{app} is using a lot of your computer.', { app: name })}</span>
+                    <button type="button" className="mapp-idstrip-why" onClick={() => miniappsStore.dropView(installId)}>{t('Close app')}</button>
+                    <button type="button" onClick={() => miniappsStore.setBusy(installId, false)}>{t('Keep going')}</button>
+                </div>
+            )}
             <div className="mapp-body">
                 <FrameSlot installId={installId} className="mapp-main-slot" label={t('{app} app', { app: name })}>
-                    {view.stopped ? <StoppedNotice view={view} name={name} onReopen={() => { miniappsStore.dropView(installId); openView(data); }} />
+                    {view.stopped ? <StoppedNotice view={view} name={name} onReopen={() => {
+                        miniappsStore.dropView(installId);
+                        // A version taken back is never opened again: read what the server is on now.
+                        if (view.stopped === 'withdrawn') { invalidateInstall(installId); setData(null); void loadInstall(token, installId).then(setData).catch((e: unknown) => { if (isWithdrawn(e)) setWithdrawn(true); else setFailed(true); }); }
+                        else openView(data);
+                    }} />
                         : !shown && <div className="mapp-loading" role="status" aria-live="polite"><span className="mapp-spinner" aria-hidden="true" />{t('Opening {app}…', { app: name })}</div>}
                 </FrameSlot>
             </div>
@@ -333,9 +338,11 @@ export const StoppedNotice: React.FC<{ view: OpenView; name: string; onReopen: (
         navigated: t('This app was closed because it tried to leave its page'),
         keyboard: t('This app was closed because it kept taking your keyboard'),
         disabled: t('Cipherline turned this app off'),
+        withdrawn: withdrawnText(),
         older: t('{app} was not opened: the server offered an older version than you already used', { app: name }),
         failed: t('{app} did not start', { app: name }),
         unavailable: t('This version of Cipherline can\'t open apps yet'),
+        declined: t('{app} was not downloaded', { app: name }),
     };
     // A turned-off app can be turned on again, so it may be asked for again: the server still says no while it is off.
     const canReopen = view.stopped !== 'unavailable';

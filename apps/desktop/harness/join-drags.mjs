@@ -1,4 +1,4 @@
-// The joined channel list (calls and apps as rows + the drop-over-a-category fix): drags on the real component, pictures
+// The channel list with apps as rows (calls stand in the right panel) + the drop-over-a-category fix: drags on the real component, pictures
 // and what was actually written. Page: harness/calls-as-channels-main.tsx?apps=1.
 //   CC_PORT=5288 npx vite --config harness/calls-as-channels.vite.config.ts      (another shell)
 //   node harness/join-drags.mjs --out=<dir>
@@ -22,12 +22,13 @@ for (const [w, h] of [[1000, 720], [1366, 768]]) {
     let p = await open(w, h);
     await p.screenshot({ path: `${out}/${size}-0-list.png` });
     const ids = await p.evaluate(() => [...document.querySelectorAll('#list [data-channel-id]')].map(e => e.dataset.channelId));
-    for (const id of ['aw', 'ab', 'porch', 'hangout']) if (!ids.includes(id)) { console.log(`FAIL ${size}: row ${id} missing`); fail++; }
+    for (const id of ['aw', 'ab']) if (!ids.includes(id)) { console.log(`FAIL ${size}: row ${id} missing`); fail++; }
+    for (const id of ['porch', 'hangout']) if (ids.includes(id)) { console.log(`FAIL ${size}: the call ${id} is in the channel list`); fail++; }
     await p.close();
     // [name, what is dragged, the category header it is dropped on]
-    for (const [name, id, header] of [['text', null, '[aria-label="Community, category"]'], ['call', 'porch', '[aria-label="Community, category"]'], ['app', 'aw', '[aria-label="Community, category"]']]) {
+    for (const [name, id, header] of [['text', null, '[aria-label="Community, category"]'], ['app', 'aw', '[aria-label="Community, category"]']]) {
         p = await open(w, h);
-        const dragged = id ?? await p.evaluate(() => [...document.querySelectorAll('#list [data-channel-id]')].filter(e => !['porch', 'aw'].includes(e.dataset.channelId) && e.compareDocumentPosition(document.querySelector('#list [aria-label="Community, category"]')) & 4).at(-1).dataset.channelId);
+        const dragged = id ?? await p.evaluate(() => [...document.querySelectorAll('#list [data-channel-id]')].filter(e => !['aw'].includes(e.dataset.channelId) && e.compareDocumentPosition(document.querySelector('#list [aria-label="Community, category"]')) & 4).at(-1).dataset.channelId);
         const from = await p.locator(row(dragged)).first().boundingBox();
         const head = p.locator(header).first(); await head.scrollIntoViewIfNeeded();
         const to = await head.boundingBox();
@@ -46,12 +47,5 @@ for (const [w, h] of [[1000, 720], [1366, 768]]) {
         await p.screenshot({ path: `${out}/${size}-${name}-2-dropped.png` });
         await p.close();
     }
-    p = await open(w, h);
-    for (const c of ['Games', 'Community']) await p.locator(`#list [aria-label="${c}, category"]`).first().click();
-    await p.waitForTimeout(500);
-    await p.screenshot({ path: `${out}/${size}-collapsed.png` });
-    const kept = await p.evaluate(() => !!document.querySelector('#list [data-call-row="c2"], #list [data-channel-id="hangout"]'));
-    console.log(`${kept ? 'PASS' : 'FAIL'} ${size}: my call stays in a folded category`); if (!kept) fail++;
-    await p.close();
 }
 await b.close(); console.log(`${fail} failed`); process.exit(fail ? 1 : 0);

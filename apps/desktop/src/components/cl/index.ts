@@ -12,6 +12,7 @@ export { ClToggle } from './ClToggle';
 export { ClInput, ClTextarea, ClField, ClSearch } from './ClInput';
 export type { ClInputProps, ClTextareaProps } from './ClInput';
 export { ClCheckbox, ClRadio } from './ClCheckbox';
+export { ClCheck } from './ClCheck';
 export { ClSegment } from './ClSegment';
 export type { ClSegmentOption } from './ClSegment';
 export { ClSelect } from './ClSelect';

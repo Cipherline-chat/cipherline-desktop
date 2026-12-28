@@ -4,8 +4,8 @@ import { readEn } from '../test-support/enSource';
 
 const src = readEn(resolve(__dirname, './ChatPane.tsx'));
 const start = src.indexOf('const handleContextMenu = (e: React.MouseEvent, msg: any)');
-// 18000: the menu grew by the card-style items (Edit style, Show plain), 2026-11-17.
-const menu = src.slice(start, start + 18000);
+// 20000: the menu grew by the card-style items (2026-11-17) and the bots' Apps rows (2026-12-26).
+const menu = src.slice(start, start + 20000);
 
 describe('message right-click menu — KLIPY GIFs', () => {
     it('offers Copy GIF link (the KLIPY media URL) and Save GIF / Remove from saved GIFs', () => {

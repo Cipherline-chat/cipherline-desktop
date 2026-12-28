@@ -9,7 +9,7 @@ vi.mock('./secureLocalStore', () => ({
     },
 }));
 
-import { getNativeShareEnabled, setNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor, getNextNativeShareEnabled, setNextNativeShareEnabled, setNextNativeShareDefault, primeNextNativeShareDefault, hasNextNativeShareChoice } from './nativeSharePrefs';
+import { getNativeShareEnabled, setNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor, getNextNativeShareEnabled, setNextNativeShareEnabled, setNextNativeShareDefault, primeNextNativeShareDefault, forgetNextNativeShareAnswer, hasNextNativeShareChoice } from './nativeSharePrefs';
 
 describe('hardware screen share preference: on unless switched off', () => {
     beforeEach(() => store.clear());
@@ -72,6 +72,19 @@ describe('Next hardware share default: on only where direct NVENC opens, the per
     });
     it('untouched on an NVIDIA GPU where NVENC opens = ON', async () => {
         await primeNextNativeShareDefault({ probe: async () => ({ nvDirect: true }) });
+        expect(getNextNativeShareEnabled()).toBe(true);
+    });
+    it('after a hardware share failed the host is asked again: no by default, but a choice made in Settings still wins', async () => {
+        const probe = vi.fn(async () => ({ nvDirect: false }));
+        setNextNativeShareDefault(true);
+        await primeNextNativeShareDefault({ probe });
+        expect(probe).not.toHaveBeenCalled();   // answered already in this app run (the test above)
+        expect(getNextNativeShareEnabled()).toBe(true);
+        forgetNextNativeShareAnswer();
+        await primeNextNativeShareDefault({ probe });
+        expect(probe).toHaveBeenCalledTimes(1);
+        expect(getNextNativeShareEnabled()).toBe(false);
+        setNextNativeShareEnabled(true);
         expect(getNextNativeShareEnabled()).toBe(true);
     });
     it('NEGATIVE: an explicit OFF stays off even when NVENC opens', () => {

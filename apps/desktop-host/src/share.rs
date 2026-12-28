@@ -393,6 +393,29 @@ static WINDOW_FOCUSED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 /// Where a capture-method switch is reported (the binary hooks its Performance log in, so a
 /// diagnostic report says when the fullscreen-game trickle rule acted). Numbers and method names only.
 pub static CAPTURE_SWITCH_EVENT: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+/// Where the sharer is told, in one plain sentence, that the share runs on another capture method now. The code only
+/// (`capture_fallback`); the page has the words.
+pub static CAPTURE_NOTICE: std::sync::OnceLock<Box<dyn Fn(&'static str) + Send + Sync>> = std::sync::OnceLock::new();
+/// What did not work on this PC before (share_memory.rs). The binary sets it with the profile's file; without it, memory only.
+pub static MEMORY: std::sync::OnceLock<crate::share_memory::ShareMemory> = std::sync::OnceLock::new();
+
+/// Why a capture ended without being stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndReason {
+    /// The window was closed or the display went away.
+    SourceClosed,
+    /// The source is there, but no capture method got a picture of it. Starting the same share again would fail the same way.
+    CaptureFailed,
+}
+
+impl EndReason {
+    pub fn code(self) -> &'static str {
+        match self {
+            EndReason::SourceClosed => "source_closed",
+            EndReason::CaptureFailed => "capture_failed",
+        }
+    }
+}
 
 pub fn set_window_focused(on: bool) {
     WINDOW_FOCUSED.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -1245,8 +1268,10 @@ mod win {
     // own D3D11 device + converter, so a method on another GPU or on WARP is
     // self-contained) or, with no device at all, `Out::deliver_cpu`.
 
-    use crate::capture_plan::{self, Method, Observed, Watchdog};
-    use std::sync::atomic::{AtomicU64, AtomicU8};
+    use crate::capture_guard::{spawn_frame_worker, FrameWork, Health, Step};
+    use crate::capture_plan::{self, Method, Watchdog};
+    use crate::share_memory::{default_wgc_mode, ShareMemory, WgcMode};
+    use std::sync::atomic::AtomicU8;
     use std::time::{Duration, Instant};
 
     /// Test aid (Ctrl+Alt+Shift+F8): the method a NEW share tries first. 0 = automatic.
@@ -1303,7 +1328,7 @@ mod win {
         fn deliver_cpu(&mut self, cfg: &CaptureCfg, health: &Health, bgra: &[u8], w: u32, h: u32) {
             if let Some(n) = &self.native {
                 // No D3D11 device at all: nothing to encode on. The page restarts the share the normal way.
-                n.end("no_gpu");
+                health.while_live(|| n.end("no_gpu"));
                 return;
             }
             let (fw, fh) = (w & !1, h & !1);
@@ -1312,7 +1337,7 @@ mod win {
             }
             self.mark_sent(cfg, Instant::now());
             let ts = self.ts_us();
-            (self.sink)(Frame { width: fw, height: fh, format: FMT_BGRX, ts_us: ts, data: bgra, pitch: w as usize * 4 });
+            health.while_live(|| (self.sink)(Frame { width: fw, height: fh, format: FMT_BGRX, ts_us: ts, data: bgra, pitch: w as usize * 4 }));
             health.ok();
         }
     }
@@ -1350,40 +1375,6 @@ mod win {
     fn timing_poll(at: Duration, taken: bool, grab: Duration) {
         if let Ok(mut t) = TIMING.lock() {
             t.note_poll(at.as_micros() as u64, taken, grab.as_secs_f64() * 1000.0);
-        }
-    }
-
-    /// One method's health, read by the supervisor.
-    struct Health {
-        started: Instant,
-        frames: AtomicU64,
-        consecutive_errors: AtomicU64,
-        last_frame_us: AtomicU64, // since `started`, +1; 0 = never
-        fatal: AtomicBool,
-        closed: AtomicBool,
-    }
-
-    impl Health {
-        fn new() -> Arc<Self> {
-            Arc::new(Health { started: Instant::now(), frames: AtomicU64::new(0), consecutive_errors: AtomicU64::new(0), last_frame_us: AtomicU64::new(0), fatal: AtomicBool::new(false), closed: AtomicBool::new(false) })
-        }
-        fn ok(&self) {
-            self.frames.fetch_add(1, Ordering::SeqCst);
-            self.consecutive_errors.store(0, Ordering::SeqCst);
-            self.last_frame_us.store(self.started.elapsed().as_micros() as u64 + 1, Ordering::SeqCst);
-        }
-        fn err(&self) -> u64 {
-            self.consecutive_errors.fetch_add(1, Ordering::SeqCst) + 1
-        }
-        fn observed(&self) -> Observed {
-            let l = self.last_frame_us.load(Ordering::SeqCst);
-            Observed {
-                since_start: self.started.elapsed(),
-                frames: self.frames.load(Ordering::SeqCst),
-                consecutive_errors: self.consecutive_errors.load(Ordering::SeqCst),
-                fatal: self.fatal.load(Ordering::SeqCst),
-                last_frame_at: (l > 0).then(|| Duration::from_micros(l - 1)),
-            }
         }
     }
 
@@ -1532,7 +1523,12 @@ mod win {
         /// unless the fps cap says it is too soon (`force` skips the cap). Never waits for the GPU. Returns
         /// whether the frame was submitted.
         #[allow(clippy::too_many_arguments)] // the session's three shared handles + the frame
-        fn ingest(&mut self, out: &Mutex<Out>, health: &Health, cfg: &Mutex<CaptureCfg>, tex: &ID3D11Texture2D, cw: u32, ch: u32, force: bool) -> bool {
+        fn ingest(&mut self, out: &Mutex<Out>, health: &Arc<Health>, cfg: &Mutex<CaptureCfg>, tex: &ID3D11Texture2D, cw: u32, ch: u32, force: bool) -> bool {
+            if health.retired() {
+                return false; // another method has taken over
+            }
+            health.note_arrival();
+            let _step = health.enter(Step::Frame);
             let c = *cfg.lock().unwrap();
             let arrived = Instant::now();
             let (gated, ts, at) = {
@@ -1577,7 +1573,10 @@ mod win {
         /// Native session: scale + convert the stashed frame on the GPU (the same video processor as the normal
         /// path), copy it into a free encoder texture and hand it to the hardware encoder. No readback. `Ok(false)` =
         /// the encoder is behind (every pool texture busy): the frame is held like a readback that is behind.
-        fn native_submit(&mut self, sh: &Arc<crate::share_encode::Shared>, health: &Health, c: CaptureCfg) -> windows::core::Result<bool> {
+        ///
+        /// Everything it tells the session goes through `health.while_live`: a lane the supervisor has replaced (it may have been waiting for
+        /// its encoder all the while) must not end the session the next method keeps running.
+        fn native_submit(&mut self, sh: &Arc<crate::share_encode::Shared>, health: &Arc<Health>, c: CaptureCfg) -> windows::core::Result<bool> {
             use crate::share_encode::{encoder_short_name, Layer, LaneEncoder};
             if sh.dead.load(Ordering::SeqCst) {
                 return Ok(true); // ended: swallow frames until the host stops the capture
@@ -1603,7 +1602,7 @@ mod win {
             }
             if let Err(e) = self.conv.video_path(&self.g, cw, ch, ow, oh).and_then(|_| unsafe { self.conv.blit_to(&input, direct.as_ref().map(|d| &d.1)) }) {
                 // The normal path would fall back to BGRX; a native session has no such fallback.
-                sh.end(&format!("no_video_processor:{e}"));
+                health.while_live(|| sh.end(&format!("no_video_processor:{e}")));
                 return Err(e);
             }
             if ablate == 2 {
@@ -1619,19 +1618,28 @@ mod win {
                 self.conv.slot_views.clear();
                 nl.full = None; // a new size (or a dead encoder thread): a new encoder; the page sees a new format and an IDR
                 let open_t0 = Instant::now();
-                match LaneEncoder::new(&self.g.device, ow, oh, Layer::Full, sh.clone(), None) {
+                let opened = {
+                    let _step = health.enter(Step::Encoder);
+                    LaneEncoder::new(&self.g.device, ow, oh, Layer::Full, sh.clone(), None, health.clone())
+                };
+                match opened {
                     Ok(e) => {
-                        sh.enc_open_ms.store(open_t0.elapsed().as_millis().min(u32::MAX as u128) as u32, Ordering::Relaxed);
                         crate::hlog!("native share: encoder '{}' {}x{} on {} (direct NVENC: {})", e.name, ow, oh, gpu, e.nvenc);
                         // The truthful name: an NVIDIA GPU whose NVENC did not open runs Media Foundation, and says so.
                         let short = if e.nvenc { "nvenc" } else if vendor == 0x10de { "mft" } else { encoder_short_name(vendor) };
                         let why = crate::share_encode::NV_REASON.lock().unwrap().clone();
-                        *sh.backend.lock().unwrap() = (e.nvenc, e.name.clone(), why);
-                        sh.format((cw, ch), (ow, oh), short, &gpu);
+                        let announced = health.while_live(|| {
+                            sh.enc_open_ms.store(open_t0.elapsed().as_millis().min(u32::MAX as u128) as u32, Ordering::Relaxed);
+                            *sh.backend.lock().unwrap() = (e.nvenc, e.name.clone(), why);
+                            sh.format((cw, ch), (ow, oh), short, &gpu);
+                        });
+                        if announced.is_none() {
+                            return Ok(true); // replaced while it was opening: this encoder goes again
+                        }
                         nl.full = Some(e);
                     }
                     Err(e) => {
-                        sh.end(&format!("encoder_unavailable:{}", e.chars().take(120).collect::<String>()));
+                        health.while_live(|| sh.end(&format!("encoder_unavailable:{}", e.chars().take(120).collect::<String>())));
                         return Ok(true);
                     }
                 }
@@ -1669,15 +1677,20 @@ mod win {
                     let stale = nl.low.as_ref().map(|(s, e, r)| s.key != (cw, ch, lw, lh) || *r != lr || !e.alive()).unwrap_or(true);
                     if stale && !sh.low_failed.load(Ordering::SeqCst) {
                         nl.low = None;
-                        let made = Scaler::new(&self.g, cw, ch, lw, lh, DXGI_FORMAT_NV12)
-                            .map_err(|e| e.to_string())
-                            .and_then(|s| LaneEncoder::new(&self.g.device, lw, lh, Layer::Low, sh.clone(), Some(lr)).map(|e| (s, e)));
+                        let made = {
+                            let _step = health.enter(Step::Encoder);
+                            Scaler::new(&self.g, cw, ch, lw, lh, DXGI_FORMAT_NV12)
+                                .map_err(|e| e.to_string())
+                                .and_then(|s| LaneEncoder::new(&self.g.device, lw, lh, Layer::Low, sh.clone(), Some(lr), health.clone()).map(|e| (s, e)))
+                        };
                         match made {
                             Ok((s, e)) => {
-                                sh.event(serde_json::json!({ "event": "low", "state": "on", "reason": "asked", "w": lw, "h": lh }));
+                                health.while_live(|| sh.event(serde_json::json!({ "event": "low", "state": "on", "reason": "asked", "w": lw, "h": lh })));
                                 nl.low = Some((s, e, lr));
                             }
-                            Err(e) => sh.low_failed(if e.contains("no_hw_encoder") || e.contains("encoder_open") { "session_limit" } else { "open_error" }, &e),
+                            Err(e) => {
+                                health.while_live(|| sh.low_failed(if e.contains("no_hw_encoder") || e.contains("encoder_open") { "session_limit" } else { "open_error" }, &e));
+                            }
                         }
                     }
                     let due = nl.low_last.is_none_or(|t| t.elapsed() >= Duration::from_secs_f64(0.9 / lr.fps.max(1) as f64));
@@ -1762,19 +1775,20 @@ mod win {
         /// Sends every submitted frame the GPU has finished (all of them, waiting if `blocking`), then
         /// submits the held frame if the fps gate is open and a staging texture is free. Returns when to call
         /// again.
-        fn tick(&mut self, out: &Mutex<Out>, health: &Health, cfg: &Mutex<CaptureCfg>, blocking: bool) -> Wake {
+        ///
+        /// `out` is shared by every capture method of the share, so it is only ever held while a picture that is already in memory is handed
+        /// on, never while the GPU is asked for one: a device that does not answer then stops this method, not all of them.
+        fn tick(&mut self, out: &Mutex<Out>, health: &Arc<Health>, cfg: &Mutex<CaptureCfg>, blocking: bool) -> Wake {
+            let _step = health.enter(Step::Readback);
             let c = *cfg.lock().unwrap();
             loop {
-                let mut o = out.lock().unwrap();
                 let mut posted: Option<(f64, f64)> = None; // (copy ms, latency ms)
-                let r = {
-                    let o = &mut *o;
-                    self.conv.read_oldest(&self.g, blocking, |m, data, pitch| {
-                        let t0 = Instant::now();
-                        (o.sink)(Frame { width: m.w, height: m.h, format: m.fmt, ts_us: m.ts_us, data, pitch });
-                        posted = Some((t0.elapsed().as_secs_f64() * 1000.0, m.arrived.elapsed().as_secs_f64() * 1000.0));
-                    })
-                };
+                let r = self.conv.read_oldest(&self.g, blocking, |m, data, pitch| {
+                    let mut o = out.lock().unwrap();
+                    let t0 = Instant::now();
+                    health.while_live(|| (o.sink)(Frame { width: m.w, height: m.h, format: m.fmt, ts_us: m.ts_us, data, pitch }));
+                    posted = Some((t0.elapsed().as_secs_f64() * 1000.0, m.arrived.elapsed().as_secs_f64() * 1000.0));
+                });
                 match r {
                     Ok(Read::Done) => {
                         health.ok();
@@ -1782,18 +1796,9 @@ mod win {
                             t.note_readback(copy, lat);
                         }
                     }
-                    Ok(Read::NotReady) => {
-                        drop(o);
-                        return Wake::After(Duration::from_millis(1));
-                    }
-                    Ok(Read::Empty) => {
-                        drop(o);
-                        break;
-                    }
-                    Err(e) => {
-                        drop(o);
-                        self.frame_failed(&e, health, 0, 0);
-                    }
+                    Ok(Read::NotReady) => return Wake::After(Duration::from_millis(1)),
+                    Ok(Read::Empty) => break,
+                    Err(e) => self.frame_failed(&e, health, 0, 0),
                 }
             }
             // The held picture: only once no fresher one has replaced it for HOLD_GRACE (during motion a newer
@@ -1965,7 +1970,107 @@ mod win {
         })
     }
 
-    fn start_wgc(src: SourceRef, out: Arc<Mutex<Out>>, cfg: Arc<Mutex<CaptureCfg>>, health: Arc<Health>) -> Result<(Run, (u32, u32)), String> {
+    /// One WGC run's state, and what is done with each of its pictures: the same code whether the callback runs it (direct) or the worker
+    /// does (hand-off, capture_guard.rs).
+    struct WgcTaker {
+        lane: Mutex<Lane>,
+        out: Arc<Mutex<Out>>,
+        cfg: Arc<Mutex<CaptureCfg>>,
+        health: Arc<Health>,
+        pointer_on: AtomicBool,
+        pointer_session: GraphicsCaptureSession,
+        winrt: IDirect3DDevice,
+        pool_size: Mutex<(i32, i32)>,
+    }
+    // The device, the session and the pool are free-threaded objects; the lane is behind its lock.
+    unsafe impl Send for WgcTaker {}
+    unsafe impl Sync for WgcTaker {}
+
+    impl WgcTaker {
+        /// Takes the next waiting picture from `p`. None = none is waiting; Some(true) = the lane has something left to read back or send.
+        fn take(&self, p: &Direct3D11CaptureFramePool) -> Option<bool> {
+            let frame = match p.TryGetNextFrame() {
+                Ok(f) => f,
+                Err(e) if e.code().is_ok() => return None, // an empty pool is not an error
+                Err(e) => {
+                    if self.health.err() <= 3 { crate::hlog!("share: TryGetNextFrame failed ({e})"); }
+                    return None;
+                }
+            };
+            struct Note(Instant);
+            impl Drop for Note { fn drop(&mut self) { cb_note(self.0.elapsed().as_micros() as u64); } }
+            let _note = Note(Instant::now());
+            // Follow the system pointer: on while the player can see it, off while a game has hidden it. The
+            // flip applies to this frame's successors (a hidden pointer can show for one more frame at most).
+            let want = unsafe { pointer_visible() } && WGC_CURSOR.load(Ordering::SeqCst);
+            if self.pointer_on.swap(want, Ordering::Relaxed) != want {
+                let _ = self.pointer_session.SetIsCursorCaptureEnabled(want);
+            }
+            let cs = match frame.ContentSize() {
+                Ok(cs) => cs,
+                Err(e) => {
+                    if self.health.err() <= 3 { crate::hlog!("share: frame size unavailable ({e})"); }
+                    let _ = frame.Close();
+                    return Some(false);
+                }
+            };
+            // A new content size: re-size the pool, but only AFTER this frame is used —
+            // recreating first can invalidate its surface, and a window that then stays
+            // still never sends another one.
+            let resize = {
+                let ps = self.pool_size.lock().unwrap();
+                ((cs.Width, cs.Height) != *ps && cs.Width > 0 && cs.Height > 0).then_some(cs)
+            };
+            let tex: windows::core::Result<ID3D11Texture2D> = frame.Surface().and_then(|s| s.cast::<IDirect3DDxgiInterfaceAccess>()).and_then(|a| unsafe { a.GetInterface() });
+            let mut has_work = false;
+            match tex {
+                Ok(tex) => {
+                    let mut desc = D3D11_TEXTURE2D_DESC::default();
+                    unsafe { tex.GetDesc(&mut desc) };
+                    let cw = (cs.Width.max(2) as u32).min(desc.Width);
+                    let ch = (cs.Height.max(2) as u32).min(desc.Height);
+                    let mut l = self.lane.lock().unwrap();
+                    l.ingest(&self.out, &self.health, &self.cfg, &tex, cw, ch, resize.is_some());
+                    has_work = l.has_work();
+                }
+                Err(e) => {
+                    if self.health.err() <= 3 { crate::hlog!("share: frame surface unavailable ({e})"); }
+                }
+            }
+            let _ = frame.Close();
+            if let Some(cs) = resize {
+                if p.Recreate(&self.winrt, DirectXPixelFormat::B8G8R8A8UIntNormalized, WGC_POOL.load(Ordering::SeqCst), cs).is_ok() {
+                    *self.pool_size.lock().unwrap() = (cs.Width, cs.Height);
+                }
+            }
+            Some(has_work)
+        }
+
+        /// Sends what the GPU has finished; how long until it is worth looking again.
+        fn send_finished(&self) -> Duration {
+            match self.lane.lock().unwrap().tick(&self.out, &self.health, &self.cfg, false) {
+                Wake::Idle => Duration::from_millis(200),
+                Wake::After(d) => d.max(Duration::from_millis(1)),
+            }
+        }
+    }
+
+    /// The hand-off's worker: it alone touches the lane, so nothing the callback holds can be in its way.
+    struct WgcWork {
+        pool: Direct3D11CaptureFramePool,
+        taker: Arc<WgcTaker>,
+    }
+    unsafe impl Send for WgcWork {}
+    impl FrameWork for WgcWork {
+        fn take_frame(&mut self) -> bool {
+            self.taker.take(&self.pool).is_some()
+        }
+        fn tick(&mut self) -> Duration {
+            self.taker.send_finished()
+        }
+    }
+
+    fn start_wgc(src: SourceRef, out: Arc<Mutex<Out>>, cfg: Arc<Mutex<CaptureCfg>>, health: Arc<Health>, handoff: bool) -> Result<(Run, (u32, u32)), String> {
         if !GraphicsCaptureSession::IsSupported().unwrap_or(false) {
             return Err("not supported on this system".into());
         }
@@ -1977,7 +2082,7 @@ mod win {
         // The pointer is part of the capture only while the person at the PC can see one (`pointer_visible`): Windows
         // itself draws it into the frames even when a fullscreen game has hidden it. Re-checked on every frame below.
         let _ = session.SetIsCursorCaptureEnabled(unsafe { pointer_visible() } && WGC_CURSOR.load(Ordering::SeqCst));
-        let pointer_on = Arc::new(AtomicBool::new(unsafe { pointer_visible() } && WGC_CURSOR.load(Ordering::SeqCst)));
+        let pointer_on = AtomicBool::new(unsafe { pointer_visible() } && WGC_CURSOR.load(Ordering::SeqCst));
         // WGC delivers at most one frame per MinUpdateInterval, and its default is ~16.7 ms: a 165 Hz screen
         // shared at "90 fps" came out at 56-61 (report a08e252f, src_fps 59 with the encoder idle). Ask for the
         // frame period of the chosen fps, a little shorter so the fps gate (0.9 x period) still decides. Older
@@ -1996,30 +2101,32 @@ mod win {
             }
         }
         let stop = Arc::new(AtomicBool::new(false));
-        let pool_size = Arc::new(Mutex::new((size.Width, size.Height)));
-        {
-            struct SendDev(IDirect3DDevice);
-            unsafe impl Send for SendDev {}
-            impl SendDev {
-                fn get(&self) -> &IDirect3DDevice { &self.0 }
-            }
-            struct SendSession(GraphicsCaptureSession);
-            unsafe impl Send for SendSession {}
-            impl SendSession {
-                fn get(&self) -> &GraphicsCaptureSession { &self.0 }
-            }
-            let pointer_session = SendSession(session.clone());
-            let winrt = SendDev(g.winrt.clone());
-            let stop = stop.clone();
-            let health = health.clone();
-            let lane = Arc::new(Mutex::new(Lane::new(g, true)));
-            let pool_size = pool_size.clone();
+        let taker = Arc::new(WgcTaker {
+            winrt: g.winrt.clone(),
+            lane: Mutex::new(Lane::new(g, true)),
+            out,
+            cfg,
+            health: health.clone(),
+            pointer_on,
+            pointer_session: session.clone(),
+            pool_size: Mutex::new((size.Width, size.Height)),
+        });
+        if handoff {
+            // The callback only rings: Windows 10 calls it with the D3D11 device locked, and whatever waited in here for another thread
+            // that needs the device waited for good (capture_guard.rs has the whole story).
+            let bell = spawn_frame_worker("cl-share-wgc", stop.clone(), above_normal_priority, WgcWork { pool: pool.clone(), taker }).map_err(|e| e.to_string())?;
+            pool.FrameArrived(&TypedEventHandler::new(move |_: windows::core::Ref<Direct3D11CaptureFramePool>, _| {
+                bell.ring();
+                Ok(())
+            }))
+            .map_err(|e| e.to_string())?;
+        } else {
             // The readback runs here, off the capture callback: it sends each frame once the GPU has
             // finished it (about a millisecond after the callback returned) and the held frame once the
             // fps gate opens, so the callback itself never waits on the GPU or on the page.
             let (kick, kicked) = std::sync::mpsc::channel::<()>();
             {
-                let (lane, out, health, cfg, stop) = (lane.clone(), out.clone(), health.clone(), cfg.clone(), stop.clone());
+                let (taker, stop) = (taker.clone(), stop.clone());
                 std::thread::Builder::new()
                     .name("cl-share-readback".into())
                     .spawn(move || {
@@ -2031,66 +2138,19 @@ mod win {
                                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                             }
-                            wait = match lane.lock().unwrap().tick(&out, &health, &cfg, false) {
-                                Wake::Idle => Duration::from_millis(200),
-                                Wake::After(d) => d.max(Duration::from_millis(1)),
-                            };
+                            wait = taker.send_finished();
                         }
                     })
                     .map_err(|e| e.to_string())?;
             }
+            let stop = stop.clone();
             pool.FrameArrived(&TypedEventHandler::new(move |p: windows::core::Ref<Direct3D11CaptureFramePool>, _| {
                 if stop.load(Ordering::SeqCst) {
                     return Ok(());
                 }
                 let Some(p) = p.as_ref() else { return Ok(()) };
-                let cb_t0 = Instant::now();
-                struct CbNote(Instant);
-                impl Drop for CbNote { fn drop(&mut self) { cb_note(self.0.elapsed().as_micros() as u64); } }
-                let _cb = CbNote(cb_t0);
-                // Follow the system pointer: on while the player can see it, off while a game has hidden it. The
-                // flip applies to this frame's successors (a hidden pointer can show for one more frame at most).
-                let want = unsafe { pointer_visible() } && WGC_CURSOR.load(Ordering::SeqCst);
-                if pointer_on.swap(want, Ordering::Relaxed) != want {
-                    let _ = pointer_session.get().SetIsCursorCaptureEnabled(want);
-                }
-                let frame = match p.TryGetNextFrame() {
-                    Ok(f) => f,
-                    Err(e) => {
-                        if health.err() <= 3 { crate::hlog!("share: TryGetNextFrame failed ({e})"); }
-                        return Ok(());
-                    }
-                };
-                let cs = frame.ContentSize()?;
-                // A new content size: re-size the pool, but only AFTER this frame is used —
-                // recreating first can invalidate its surface, and a window that then stays
-                // still never sends another one.
-                let resize = {
-                    let ps = pool_size.lock().unwrap();
-                    ((cs.Width, cs.Height) != *ps && cs.Width > 0 && cs.Height > 0).then_some(cs)
-                };
-                let tex: windows::core::Result<ID3D11Texture2D> = frame.Surface().and_then(|s| s.cast::<IDirect3DDxgiInterfaceAccess>()).and_then(|a| unsafe { a.GetInterface() });
-                match tex {
-                    Ok(tex) => {
-                        let mut desc = D3D11_TEXTURE2D_DESC::default();
-                        unsafe { tex.GetDesc(&mut desc) };
-                        let cw = (cs.Width.max(2) as u32).min(desc.Width);
-                        let ch = (cs.Height.max(2) as u32).min(desc.Height);
-                        let mut l = lane.lock().unwrap();
-                        l.ingest(&out, &health, &cfg, &tex, cw, ch, resize.is_some());
-                        if l.has_work() {
-                            let _ = kick.send(());
-                        }
-                    }
-                    Err(e) => {
-                        if health.err() <= 3 { crate::hlog!("share: frame surface unavailable ({e})"); }
-                    }
-                }
-                let _ = frame.Close();
-                if let Some(cs) = resize {
-                    if p.Recreate(winrt.get(), DirectXPixelFormat::B8G8R8A8UIntNormalized, WGC_POOL.load(Ordering::SeqCst), cs).is_ok() {
-                        *pool_size.lock().unwrap() = (cs.Width, cs.Height);
-                    }
+                if taker.take(p) == Some(true) {
+                    let _ = kick.send(());
                 }
                 Ok(())
             }))
@@ -2475,10 +2535,45 @@ mod win {
         Ok((Box::new(ThreadRun(stop)), size))
     }
 
-    fn start_method(m: Method, src: SourceRef, out: &Arc<Mutex<Out>>, cfg: &Arc<Mutex<CaptureCfg>>) -> Result<Started, String> {
+    /// Rig switch for how WGC pictures are taken (`CL_SHARE_WGC_HANDOFF`: 1 = always by the worker, 0 = always in the callback).
+    fn forced_handoff() -> Option<bool> {
+        match std::env::var("CL_SHARE_WGC_HANDOFF").as_deref() {
+            Ok("1") => Some(true),
+            Ok("0") => Some(false),
+            _ => None,
+        }
+    }
+
+    fn windows_build() -> u32 {
+        static BUILD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        *BUILD.get_or_init(|| crate::winnative::windows_build().unwrap_or(0))
+    }
+
+    fn wall_ms() -> u64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    }
+
+    /// What this PC is known to have trouble with (share_memory.rs).
+    pub fn memory() -> &'static ShareMemory {
+        super::MEMORY.get_or_init(|| ShareMemory::new(None, env!("CARGO_PKG_VERSION"), windows_build()))
+    }
+
+    /// Stops a method without waiting for it: closing one that hangs could take as long as the hang.
+    fn stop_run(run: Run) {
+        let (done, gone) = std::sync::mpsc::channel::<()>();
+        let t = std::thread::Builder::new().name("cl-share-stop".into()).spawn(move || {
+            drop(run);
+            let _ = done.send(());
+        });
+        if t.is_ok() {
+            let _ = gone.recv_timeout(Duration::from_secs(1));
+        }
+    }
+
+    fn start_method(m: Method, src: SourceRef, out: &Arc<Mutex<Out>>, cfg: &Arc<Mutex<CaptureCfg>>, handoff: bool) -> Result<Started, String> {
         let health = Health::new();
         let r = match m {
-            Method::Wgc => start_wgc(src, out.clone(), cfg.clone(), health.clone()),
+            Method::Wgc => start_wgc(src, out.clone(), cfg.clone(), health.clone(), handoff),
             Method::Dxgi => start_dxgi(src, out.clone(), cfg.clone(), health.clone()),
             Method::Gdi => start_gdi(src, out.clone(), cfg.clone(), health.clone()),
         };
@@ -2572,12 +2667,12 @@ mod win {
 
     /// Starts capturing `source_id`. `sink` gets every frame; `on_closed` runs once
     /// if the source goes away (window closed, display unplugged) or no capture
-    /// method works any more.
+    /// method works any more (it says which).
     pub fn start_video(
         source_id: &str,
         cfg: CaptureCfg,
         sink: Box<dyn FnMut(Frame<'_>) + Send>,
-        on_closed: Box<dyn FnOnce() + Send>,
+        on_closed: Box<dyn FnOnce(EndReason) + Send>,
     ) -> Result<VideoCapture, String> {
         start_any(source_id, cfg, sink, None, on_closed)
     }
@@ -2585,7 +2680,7 @@ mod win {
     /// Starts a NATIVE (host-encoded) capture of `source_id`: the same capture methods and supervisor as
     /// `start_video`, but every frame goes to the hardware encoder of `native` (crate::share_encode) instead of
     /// being read back. Encoder failures end the session through `native` (`ended` event); `on_closed` as above.
-    pub fn start_native(source_id: &str, cfg: CaptureCfg, native: Arc<crate::share_encode::Shared>, on_closed: Box<dyn FnOnce() + Send>) -> Result<VideoCapture, String> {
+    pub fn start_native(source_id: &str, cfg: CaptureCfg, native: Arc<crate::share_encode::Shared>, on_closed: Box<dyn FnOnce(EndReason) + Send>) -> Result<VideoCapture, String> {
         start_any(source_id, cfg, Box::new(|_| {}), Some(native), on_closed)
     }
 
@@ -2594,11 +2689,27 @@ mod win {
         cfg: CaptureCfg,
         sink: Box<dyn FnMut(Frame<'_>) + Send>,
         native: Option<Arc<crate::share_encode::Shared>>,
-        on_closed: Box<dyn FnOnce() + Send>,
+        on_closed: Box<dyn FnOnce(EndReason) + Send>,
     ) -> Result<VideoCapture, String> {
         let src = parse_source_id(source_id).ok_or("unknown source")?;
         let is_screen = matches!(src, SourceRef::Screen(_));
-        let methods = capture_plan::chain(is_screen, forced_method());
+        let mode = memory().wgc_mode(default_wgc_mode(windows_build(), forced_handoff()), wall_ms());
+        let handoff = mode != WgcMode::Direct;
+        let mut methods = capture_plan::chain(is_screen, forced_method());
+        if mode == WgcMode::Last && forced_method().is_none() {
+            methods = capture_plan::demote(methods, Method::Wgc);
+        }
+        // Into the host log and the report's performance log: methods, fixed words and numbers only.
+        let switch_event = |line: String| {
+            crate::hlog!("share: {line}");
+            if let Some(f) = super::CAPTURE_SWITCH_EVENT.get() {
+                f(&line);
+            }
+        };
+        if mode == WgcMode::Last {
+            switch_event("wgc goes last: it gave no picture on this PC before".into());
+        }
+        let is_native = native.is_some();
         let out = Arc::new(Mutex::new(Out { sink, started: Instant::now(), pacer: FpsPacer::with_burst(if native.is_some() { 1 } else { 0 }), native }));
         if let Ok(mut t) = TIMING.lock() {
             t.reset(cfg.fps, None);
@@ -2610,10 +2721,10 @@ mod win {
             let Some(&m) = methods.get(idx) else {
                 return Err(format!("no capture method works: {}", errors.join("; ")));
             };
-            match start_method(m, src, &out, &cfg) {
+            match start_method(m, src, &out, &cfg, handoff) {
                 Ok(v) => break v,
                 Err(e) => {
-                    crate::hlog!("share: {} unavailable ({e})", m.name());
+                    switch_event(format!("{} unavailable ({e})", m.name()));
                     errors.push(format!("{}: {e}", m.name()));
                     idx += 1;
                 }
@@ -2649,12 +2760,9 @@ mod win {
                     let mut trickle_tried = false;
                     // Some((since, the WGC trickle fps it has to beat)) while Desktop Duplication is on trial.
                     let mut probe: Option<(Instant, f64)> = None;
-                    let switch_event = |line: String| {
-                        crate::hlog!("share: {line}");
-                        if let Some(f) = super::CAPTURE_SWITCH_EVENT.get() {
-                            f(&line);
-                        }
-                    };
+                    // Some((method, hung, why)) from the moment a method is to blame for having no first picture until another one delivers.
+                    let mut fell_from: Option<(Method, bool, String)> = None;
+                    let mut wgc_noted = false;
                     loop {
                         std::thread::sleep(Duration::from_millis(250));
                         if stop.load(Ordering::SeqCst) {
@@ -2662,8 +2770,9 @@ mod win {
                         }
                         if health.closed.load(Ordering::SeqCst) {
                             crate::hlog!("share: source closed");
-                            drop(run);
-                            on_closed();
+                            health.retire();
+                            stop_run(run);
+                            on_closed(EndReason::SourceClosed);
                             return;
                         }
                         let m = methods[idx];
@@ -2681,6 +2790,22 @@ mod win {
                             }
                         }
                         let o = health.observed();
+                        if o.frames > 0 {
+                            if let Some((from, hung, why)) = fell_from.take() {
+                                // The source was fine, so it was the method: remember it for this PC, and tell the sharer.
+                                if from == Method::Wgc {
+                                    memory().wgc_failed(handoff, hung, &why, wall_ms());
+                                }
+                                switch_event(format!("{} delivers in place of {} ({why})", m.name(), from.name()));
+                                if let Some(f) = super::CAPTURE_NOTICE.get() {
+                                    f("capture_fallback");
+                                }
+                            }
+                            if m == Method::Wgc && !wgc_noted {
+                                wgc_noted = true;
+                                memory().wgc_works(handoff);
+                            }
+                        }
                         if logged.elapsed() >= Duration::from_secs(5) {
                             logged = Instant::now();
                             let lat = TIMING.lock().map(|t| t.mean_latency_ms(120)).unwrap_or(0.0);
@@ -2697,10 +2822,11 @@ mod win {
                                     if !failed && capture_plan::probe_keeps(got, beat) {
                                         switch_event(format!("kept dxgi fps={got:.1} wgc_fps={beat:.1}"));
                                     } else if let Some(w) = wgc_at {
-                                        match start_method(Method::Wgc, src, &out, &cfg) {
+                                        match start_method(Method::Wgc, src, &out, &cfg, handoff) {
                                             Ok((r, _, h)) => {
                                                 switch_event(format!("back to wgc dxgi_fps={got:.1} wgc_fps={beat:.1} failed={}", failed as u8));
-                                                drop(std::mem::replace(&mut run, r));
+                                                health.retire();
+                                                stop_run(std::mem::replace(&mut run, r));
                                                 health = h;
                                                 idx = w;
                                                 note_method(Method::Wgc);
@@ -2719,10 +2845,11 @@ mod win {
                                 let beat = trickle.fps_over(capture_plan::TRICKLE_WINDOW).unwrap_or(0.0);
                                 if let Some(d) = dxgi_at {
                                     // Start the trial BEFORE stopping WGC, so a refusal leaves the share as it was.
-                                    match start_method(Method::Dxgi, src, &out, &cfg) {
+                                    match start_method(Method::Dxgi, src, &out, &cfg, handoff) {
                                         Ok((r, size, h)) => {
                                             switch_event(format!("trying dxgi why=game_trickle wgc_fps={beat:.1} size={}x{}", size.0, size.1));
-                                            drop(std::mem::replace(&mut run, r));
+                                            health.retire();
+                                            stop_run(std::mem::replace(&mut run, r));
                                             health = h;
                                             idx = d;
                                             note_method(Method::Dxgi);
@@ -2747,7 +2874,7 @@ mod win {
                             if last_try.elapsed() < Duration::from_secs(1) {
                                 continue;
                             }
-                            match start_method(m, src, &out, &cfg) {
+                            match start_method(m, src, &out, &cfg, handoff) {
                                 Ok((r, size, h)) => {
                                     switch_event(format!("restarted {} after {:.0}s size={}x{}", m.name(), since.elapsed().as_secs_f64(), size.0, size.1));
                                     run = r;
@@ -2771,8 +2898,9 @@ mod win {
                             if retry.allow(share_started.elapsed(), why, o.frames) {
                                 // GPU reset / display mode change / lock screen: a fresh run of the SAME method
                                 // first (capture_plan::SameMethodRetry), never straight down to a slower one.
-                                drop(run);
-                                match start_method(m, src, &out, &cfg) {
+                                health.retire();
+                                stop_run(run);
+                                match start_method(m, src, &out, &cfg, handoff) {
                                     Ok((r, size, h)) => {
                                         switch_event(format!("restarted {} why={why} size={}x{}", m.name(), size.0, size.1));
                                         run = r;
@@ -2789,26 +2917,41 @@ mod win {
                                 }
                                 continue;
                             }
-                            crate::hlog!("share: {} gave up ({why}) after {} frames; trying the next method", m.name(), o.frames);
+                            // Which step it is stuck in is the whole answer when a share does not start: it goes into the report.
+                            let hung = health.stuck_in();
+                            let at = match hung {
+                                Some(s) => format!("hung:{}", s.name()),
+                                None if o.frames > 0 => "delivered_before".into(),
+                                None if health.arrived() > 0 => "no_output".into(),
+                                None => "nothing_arrived".into(),
+                            };
+                            switch_event(format!(
+                                "{} gave up why={why} at={at} arrived={} frames={} after_ms={} handoff={} native={} build={}",
+                                m.name(), health.arrived(), o.frames, o.since_start.as_millis(), handoff as u8, is_native as u8, windows_build()
+                            ));
+                            if o.frames == 0 && fell_from.is_none() && capture_plan::method_to_blame(is_screen, hung.is_some(), health.arrived()) {
+                                fell_from = Some((m, hung.is_some(), at));
+                            }
                         }
-                        drop(run);
+                        health.retire();
+                        stop_run(run);
                         loop {
                             idx += 1;
                             let Some(&next) = methods.get(idx) else {
-                                crate::hlog!("share: no capture method left; ending the share");
-                                on_closed();
+                                switch_event("no capture method left; ending the share".into());
+                                on_closed(EndReason::CaptureFailed);
                                 return;
                             };
-                            match start_method(next, src, &out, &cfg) {
+                            match start_method(next, src, &out, &cfg, handoff) {
                                 Ok((r, size, h)) => {
-                                    crate::hlog!("share: switched to {} ({}x{})", next.name(), size.0, size.1);
+                                    switch_event(format!("switched to {} size={}x{}", next.name(), size.0, size.1));
                                     note_method(next);
                                     run = r;
                                     health = h;
                                     wd = Watchdog::new();
                                     break;
                                 }
-                                Err(e) => crate::hlog!("share: {} unavailable ({e})", next.name()),
+                                Err(e) => switch_event(format!("{} unavailable ({e})", next.name())),
                             }
                         }
                     }

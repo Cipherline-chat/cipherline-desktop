@@ -11,6 +11,9 @@ export const noteAppSize = (installId: string, width: number, height: number): v
 export const appSize = (installId: string): { width: number; height: number } | null => sizes.get(installId) ?? null;
 
 /** The apps showing a video of the host's player now: their small window is the player itself. */
-const videos = new Set<string>();
-export const noteAppVideo = (installId: string, on: boolean): void => { if (on) videos.add(installId); else videos.delete(installId); };
+type Size = { width: number; height: number };
+const videos = new Map<string, Size | null>();
+/** `min`: the smallest size the site's player allows, when it is bigger than the window's usual one. */
+export const noteAppVideo = (installId: string, on: boolean, min?: Size | null): void => { if (on) videos.set(installId, min ?? null); else videos.delete(installId); };
 export const appVideo = (installId: string): boolean => videos.has(installId);
+export const appVideoMin = (installId: string): Size | null => videos.get(installId) ?? null;

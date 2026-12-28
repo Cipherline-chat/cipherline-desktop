@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { realGame } from '../utils/richPresence';
+import type { CallTitleOf } from '../utils/callNaming';
 import { AppTile } from '../miniapps/ui/AppIdentity';
 import { StatusJoinButton } from '../miniapps/abilities/status/JoinButton';
 import { useAppStatusDetail } from '../miniapps/abilities/status/view';
@@ -59,6 +60,7 @@ export interface FriendsActivityPanelProps {
     entries: readonly FriendActivityEntry[];
     voiceParticipants: Record<string, readonly string[]>;
     huddleCalls: Record<string, readonly HuddleLike[]>;
+    callTitle?: CallTitleOf;
     channels: readonly ChannelLike[];
     servers: readonly ServerLike[];
     localCallSession: { voiceChannelId: string | null; huddleCallId: string | null } | null;
@@ -288,7 +290,7 @@ const Skeleton: React.FC = () => (
 
 export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     token, friends, blockedIds, loading, friendStatuses, presence, entries,
-    voiceParticipants, huddleCalls, channels, servers, localCallSession, onOpenProfile, onJoinCall, canJoinCall, now,
+    voiceParticipants, huddleCalls, channels, servers, localCallSession, onOpenProfile, onJoinCall, canJoinCall, now, callTitle,
 }) => {
     const [expanded, setExpanded] = useState(false);
     const byId = useMemo(() => new Map(friends.map(f => [f.user_id, f])), [friends]);
@@ -297,8 +299,8 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     const listeningVersion = React.useSyncExternalStore(listeningStore.subscribe, listeningStore.all, listeningStore.all);
 
     const calls = useMemo(
-        () => deriveFriendCalls(friendIds, voiceParticipants, huddleCalls, channels, servers, localCallSession),
-        [friendIds, voiceParticipants, huddleCalls, channels, servers, localCallSession],
+        () => deriveFriendCalls(friendIds, voiceParticipants, huddleCalls, channels, servers, localCallSession, callTitle),
+        [friendIds, voiceParticipants, huddleCalls, channels, servers, localCallSession, callTitle],
     );
     const active = useMemo(() => selectActiveNow(friends, {
         isPresent: id => resolveActiveStatus(id, friendStatuses, presence) !== 'offline',

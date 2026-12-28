@@ -25,7 +25,7 @@ import { Permissions, canManageApplications, canManageWebhooks, hasPermission } 
 
 export type ServerSettingsTab =
     | 'overview' | 'storage' | 'roles' | 'members' | 'invites' | 'audit' | 'emojis' | 'stickers' | 'moderation' | 'safety' | 'rules'
-    | 'welcome' | 'automations' | 'insights' | 'discovery' | 'miniapps' | 'apps' | 'webhooks';
+    | 'welcome' | 'automations' | 'insights' | 'discovery' | 'miniapps' | 'apps' | 'webhooks' | 'boosts';
 
 /**
  * Which tabs this permission set can act in.
@@ -53,6 +53,8 @@ export function serverSettingsTabVisibility(
         // as the API's non-member audience for GET storage-status (owner or
         // MANAGE_SERVER), so nobody lands on a meter the API won't fill.
         storage:  all || has(Permissions.MANAGE_SERVER),
+        // Boosts: the server's level and what more boosts give. The modal also hides it unless boosts are on here.
+        boosts:   all || has(Permissions.MANAGE_SERVER),
         roles:    all || has(Permissions.MANAGE_ROLES),
         members:  all
             || has(Permissions.KICK_MEMBERS)

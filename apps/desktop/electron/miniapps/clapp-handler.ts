@@ -33,12 +33,12 @@ const FILE_DRAG_JS = `(function(){var w=window;if(w===w.top)return;var p=w.paren
 
 export const PRELUDE_JS = NO_WEBRTC_JS + FILE_DRAG_JS + NET_GUARD_JS;
 
-/** Insert the prelude <script> after any BOM / comments / doctype, before everything else (never relying on <head>), and tame the page itself. */
+/**
+ * The host's own doctype and prelude <script> go first, always. No position inside the app's HTML is safe to look for:
+ * a browser also ends a comment at `<!-->` and `--!>`, and a script placed before the prelude keeps WebRTC.
+ */
 export function injectPrelude(html: string): string {
-    const tag = `<script src="/${PRELUDE_PATH}"></script>`;
-    const m = /^\uFEFF?(?:\s*<!--[\s\S]*?-->)*\s*(?:<!doctype[^>]*>)?/i.exec(html);
-    const at = m ? m[0].length : 0;
-    return tameHtml(html.slice(0, at)) + tag + tameHtml(html.slice(at));
+    return `<!doctype html><script src="/${PRELUDE_PATH}"></script>${tameHtml(html.replace(/^\uFEFF/, ''))}`;
 }
 const HOST_RE = /^[0-9a-f]{32}$/;
 
@@ -66,7 +66,7 @@ export function clappCsp(host: string, ancestors: readonly string[], domains: re
         `font-src ${self}`,
         // §34: the same approved hosts over `wss://`, default port. Never `ws:`.
         `connect-src ${self}${net}${net.replace(/https:\/\//g, 'wss://')}`,
-        "frame-src 'none'", "child-src 'none'", "worker-src 'none'", "object-src 'none'",
+        "frame-src 'none'", "child-src 'none'", "worker-src blob:", "object-src 'none'",
         "base-uri 'none'", "form-action 'none'",
         `frame-ancestors ${ancestors.length ? ancestors.join(' ') : "'none'"}`,
     ].join('; ');

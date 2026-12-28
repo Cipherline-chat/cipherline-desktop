@@ -57,6 +57,8 @@ export interface AnnounceForceMoveDeps {
     playMovedCue: () => void;
     pushToast: (t: { kind: 'info'; title: string; message: string }) => void;
     lookupName?: (userId: string) => string | undefined;
+    /** The title the call's card shows (utils/callNaming); without it, the name in the event. */
+    callTitle?: (callId: string, storedName: string) => string;
     /** Last nonce announced. A mutable ref-like so a re-run of the effect with
      *  the SAME event (StrictMode, dependency churn) cannot play twice. */
     lastNonce: { current: number | null };
@@ -75,7 +77,7 @@ export function announceForceMove(ev: ForceMoveEvent, deps: AnnounceForceMoveDep
     deps.pushToast({
         kind: 'info',
         title: i18n.t('You were moved'),
-        message: movedToastMessage(ev.call_name, moverLabel(ev, deps.lookupName)),
+        message: movedToastMessage(deps.callTitle?.(ev.call_id, ev.call_name) ?? ev.call_name, moverLabel(ev, deps.lookupName)),
     });
     return true;
 }

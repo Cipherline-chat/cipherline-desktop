@@ -21,7 +21,8 @@ describe('hidden-window savings wiring', () => {
         const s = read('./useDocumentHidden.ts');
         expect(s).toContain("addEventListener('visibilitychange'");
         expect(s).toContain("removeEventListener('visibilitychange'");
-        expect(s).toContain("document.visibilityState === 'hidden'");
+        expect(s).toContain("document?.visibilityState === 'hidden'");
+        expect(s).toContain('useViewWindow()?.document'); // the window the tile is drawn in: the app's, or the call's own
     });
 
     it('the ping poll skips while hidden and polls once on return', () => {

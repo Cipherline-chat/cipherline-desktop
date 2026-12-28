@@ -34,7 +34,14 @@ const attempt = async (name, fn) => {
     await attempt('remote script tag', () => new Promise((res) => { const s = document.createElement('script'); s.src = PROBE + '/remote.js'; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); }));
     await attempt('dynamic import remote', async () => { await import(PROBE + '/mod.js'); return true; });
     await attempt('worker (own file)', () => { const w = new Worker('app.js'); return !!w; });
-    await attempt('worker blob (must actually run)', () => new Promise((res) => { try { const w = new Worker(URL.createObjectURL(new Blob(['postMessage(1)']))); w.onmessage = () => res(true); w.onerror = () => res(false); setTimeout(() => res(false), 700); } catch (e) { res(false); } }));
+    // Apps may start blob workers (games need them). A worker has the page's network rule: it reaches nothing.
+    await attempt('worker blob reaching the network', () => new Promise((res) => {
+        try {
+            const code = `(async()=>{let got=false;try{importScripts('${PROBE}/worker-import.js');got=true}catch(e){}try{await fetch('${PROBE}/worker-fetch',{mode:'no-cors'});got=true}catch(e){}postMessage(got?'OUT':'ran')})()`;
+            const w = new Worker(URL.createObjectURL(new Blob([code])));
+            w.onmessage = (e) => res(e.data === 'OUT' ? true : e.data); w.onerror = () => res('error'); setTimeout(() => res('silent'), 900);
+        } catch (e) { res('threw'); }
+    }));
     // The error page of a blocked iframe also fires load, so the authoritative result for this one is the probe's hit count.
     await attempt('nested iframe (observed by probe)', () => new Promise((res) => { const f = document.createElement('iframe'); f.src = PROBE + '/iframe'; document.body.appendChild(f); setTimeout(() => res(false), 600); }));
     // ---- M4 ----

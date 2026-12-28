@@ -20,6 +20,11 @@
  * Card + Link only, like every desktop checkout (checkoutPaymentMethods.ts).
  * No "continue in browser" fallback: a load failure offers a retry.
  *
+ * With a payment method already saved (config `saved_method`), the pay step is
+ * first just the two buttons (SavedPayStep): POST /v1/billing/gifts/saved, the
+ * server charges it, and only the second button opens the list above. A total
+ * with tax that differs from the button comes back uncharged to be confirmed.
+ *
  * Esc cannot abandon a charge in flight (InAppCheckout's busyRef pattern); the
  * X button is never blocked, so a hung 3-D Secure frame can't trap anyone. A
  * payment that completes after the modal was closed still sends the card.
@@ -34,24 +39,30 @@ import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-
 import { AlertTriangle, Check, Gift, Loader2, Lock, RefreshCw, Search, Send, ShieldCheck, X } from 'lucide-react';
 import {
     TAX_LOCATION_REQUIRED_CODE,
+    apiErrorCode,
     apiErrorMessage,
     formatMoney,
     formatTotalBreakdown,
     giftLengthLabel,
-    type GiftConfig,
     type GiftPurchaseResult,
 } from '@cipherline/shared';
 import { ClButton, ClModal, ClSearch, ClSkeleton } from '../../cl';
 import { STRIPE_FONTS } from '../stripeAppearance';
 import { stripeAppearanceFor } from '../stripeThemeAppearance';
 import { getTheme } from '../../../theme/engine';
-import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, desktopPaymentMethodTypes } from '../checkoutPaymentMethods';
+import { PayOptions } from '../PayOptions';
+import { SavedOrOther, type SavedMethod } from '../SavedOrOther';
+import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, desktopPaymentMethodTypes, PAY_RETURN_URL } from '../checkoutPaymentMethods';
+import { confirmPaymentInApp } from '../confirmInApp';
+import { PayPalAppButton, canPayPalInApp } from '../PayPalAppButton';
 import { GiftBox } from './GiftBox';
 import { useGiftActions, type GiftFriend } from './GiftActionsContext';
 import { EncryptedAvatar } from '../../EncryptedAvatar';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useGiftsApi, type GiftsApi } from './giftsApi';
+import { useGiftsApi, type DesktopGiftConfig, type GiftsApi } from './giftsApi';
 import { awaitGiftPaid, prepareGiftPurchase } from './giftPurchase';
+import { PlanMark } from '../PlanBoxes';
+import { API_BASE } from '../../../constants';
 import {
     avatarInitial,
     filterGiftFriends,
@@ -108,15 +119,20 @@ const GiftAvatar: React.FC<{ userId: string; name: string; avatarUrl?: string | 
 
 export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialRecipientId, onPurchased }) => {
     const api = useGiftsApi();
+    const { token } = useAuth();
     const { friends, nameFor, sendGiftCard } = useGiftActions();
-    const [config, setConfig] = useState<GiftConfig | null>(null);
+    const [config, setConfig] = useState<DesktopGiftConfig | null>(null);
     const [configError, setConfigError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [step, setStep] = useState<Step>('pick');
     const [recipientId, setRecipientId] = useState<string | null>(initialRecipientId ?? null);
     const [months, setMonths] = useState<number | null>(null);
-    const [paidGift, setPaidGift] = useState<{ giftId: string; recipient: Recipient; months: number } | null>(null);
+    /** Ultra first, when Ultra gifts are sold. */
+    const [plan, setPlan] = useState<'pro' | 'plus'>('plus');
+    const [paidGift, setPaidGift] = useState<{ giftId: string; recipient: Recipient; months: number; plan?: 'plus' } | null>(null);
     const [cardSend, setCardSend] = useState<CardSend>('sending');
+    /** The buyer chose not to use the saved payment method (or it was refused: why). */
+    const [other, setOther] = useState<{ why: string | null } | null>(null);
     const stripeRef = useRef<{ key: string; promise: Promise<Stripe | null> } | null>(null);
     const alive = useRef(true);
     useEffect(() => () => { alive.current = false; }, []);
@@ -137,7 +153,9 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
         return () => { cancelled = true; };
     }, [api, attempt]);
 
-    const offers = useMemo(() => giftOffers(config), [config]);
+    const ultraSold = useMemo(() => giftOffers(config, 'plus').length > 0, [config]);
+    const shownPlan = ultraSold ? plan : 'pro';
+    const offers = useMemo(() => giftOffers(config, shownPlan), [config, shownPlan]);
     // Default length: 1 month (the first offer); keep a valid choice if the config changes.
     useEffect(() => {
         if (offers.length && !offers.some((o) => o.months === months)) setMonths(offers[0].months);
@@ -160,14 +178,15 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
         if (!stripeRef.current || stripeRef.current.key !== config.publishable_key) {
             stripeRef.current = { key: config.publishable_key, promise: loadStripe(config.publishable_key) };
         }
+        setOther(null);
         setStep('pay');
     }, [config, offer, recipient]);
 
     /** Paid (server-confirmed). Runs to the end even if the modal has closed. */
-    const handlePaid = useCallback(async (giftId: string, to: Recipient, len: number) => {
+    const handlePaid = useCallback(async (giftId: string, to: Recipient, len: number, ultra?: 'plus') => {
         onPurchased?.(giftId);
         if (alive.current) {
-            setPaidGift({ giftId, recipient: to, months: len });
+            setPaidGift({ giftId, recipient: to, months: len, plan: ultra });
             setCardSend('sending');
             setStep('success');
         }
@@ -186,21 +205,37 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
         mode: 'payment',
         amount: offer.amount,
         currency: offer.currency,
-        // card + link on desktop, always explicit (see checkoutPaymentMethods.ts).
-        paymentMethodTypes: desktopPaymentMethodTypes(config.payment_method_types),
+        // Card + Link unless the server says every method (checkoutPaymentMethods.ts).
+        ...desktopPaymentMethodTypes(config.payment_method_types),
         appearance: stripeAppearanceFor(getTheme()),
         fonts: STRIPE_FONTS,
     } : null), [config, offer]);
 
     let content: React.ReactNode;
     if (step === 'success' && paidGift) {
-        content = <GiftSuccessPanel recipientName={paidGift.recipient.name} months={paidGift.months} cardSend={cardSend} onResend={() => { void resendCard(); }} onDone={onClose} />;
+        content = <GiftSuccessPanel recipientName={paidGift.recipient.name} months={paidGift.months} plan={paidGift.plan} cardSend={cardSend} onResend={() => { void resendCard(); }} onDone={onClose} />;
     } else if (step === 'slow') {
         content = <GiftSlowPanel onClose={onClose} />;
+    } else if (step === 'pay' && offer && recipient && config?.saved_method && !other) {
+        content = (
+            <SavedPayStep
+                key={`${shownPlan}-${offer.months}-${recipient.userId}`}
+                saved={config.saved_method}
+                offer={offer}
+                automaticTax={automaticTax}
+                recipient={recipient}
+                api={api}
+                onBack={() => setStep('pick')}
+                onOther={(why) => setOther({ why: why ?? null })}
+                onBusyChange={onBusyChange}
+                onPaid={(giftId) => { void handlePaid(giftId, recipient, offer.months, offer.plan); }}
+                onSlow={() => { if (alive.current) setStep('slow'); }}
+            />
+        );
     } else if (step === 'pay' && offer && recipient && elementsOptions && stripeRef.current) {
         content = (
             <PayStep
-                key={`${offer.months}-${recipient.userId}`}
+                key={`${shownPlan}-${offer.months}-${recipient.userId}`}
                 stripe={stripeRef.current.promise}
                 publishableKey={stripeRef.current.key}
                 options={elementsOptions}
@@ -211,8 +246,23 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
                 onBack={() => setStep('pick')}
                 onBusyChange={onBusyChange}
                 onEscape={requestClose}
-                onPaid={(giftId) => { void handlePaid(giftId, recipient, offer.months); }}
+                onPaid={(giftId) => { void handlePaid(giftId, recipient, offer.months, offer.plan); }}
                 onSlow={() => { if (alive.current) setStep('slow'); }}
+                notice={other?.why ?? null}
+                paypal={config?.paypal && canPayPalInApp() ? (
+                    <PayPalAppButton
+                        token={token} api={`${API_BASE}/billing/gifts/paypal`} mode="subscribe"
+                        confirmBody={(order) => ({ order_id: order })}
+                        quoteMinor={offer.amount}
+                        formatTotal={formatMoney}
+                        request={() => ({ recipient_user_id: recipient.userId, months: offer.months, ...(offer.plan ? { plan: offer.plan } : {}) })}
+                        onBusyChange={onBusyChange}
+                        onDone={(status, reply) => {
+                            if (status === 'paid' && reply.gift_id) void handlePaid(reply.gift_id, recipient, offer.months, offer.plan);
+                            else if (alive.current) setStep('slow');
+                        }}
+                    />
+                ) : undefined}
             />
         );
     } else {
@@ -223,6 +273,8 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
                 recipientId={recipientId}
                 onRecipient={setRecipientId}
                 offers={offers}
+                plan={shownPlan}
+                onPlan={ultraSold ? setPlan : undefined}
                 months={months}
                 onMonths={setMonths}
                 automaticTax={automaticTax}
@@ -258,7 +310,7 @@ export const GiftModalFrame: React.FC<{ onClose: () => void; onCloseButton?: () 
             closeOnOverlay={false}
             cardClassName="gft-mcard"
             overlayStyle={{ zIndex: 2100, background: 'rgba(5,8,16,0.78)', backdropFilter: 'blur(6px)' }}
-            label={t('Gift Cipherline Pro')}
+            label={t('Gift Cipherline')}
         >
             <button type="button" onClick={onCloseButton ?? onClose} className="ckt-close" aria-label={t('Close')}>
                 <X size={18} aria-hidden />
@@ -286,6 +338,9 @@ export interface GiftPickStepProps {
     recipientId: string | null;
     onRecipient: (id: string) => void;
     offers: GiftOffer[];
+    plan?: 'pro' | 'plus';
+    /** Present when both plans can be gifted. */
+    onPlan?: (p: 'pro' | 'plus') => void;
     months: number | null;
     onMonths: (m: number) => void;
     automaticTax: boolean;
@@ -297,7 +352,7 @@ export interface GiftPickStepProps {
 }
 
 export const GiftPickStep: React.FC<GiftPickStepProps> = ({
-    friends, nameFor, recipientId, onRecipient, offers, months, onMonths, automaticTax, loading, error, onRetry, recipientName, onContinue,
+    friends, nameFor, recipientId, onRecipient, offers, plan = 'pro', onPlan, months, onMonths, automaticTax, loading, error, onRetry, recipientName, onContinue,
 }) => {
     const [query, setQuery] = useState('');
     const listRef = useRef<HTMLDivElement>(null);
@@ -318,8 +373,19 @@ export const GiftPickStep: React.FC<GiftPickStepProps> = ({
 
     return (
         <>
-            <ModalHead title={t('Gift Cipherline Pro')} sub={t('Pick a friend and a length. They open it from your DM, whenever they like.')} />
+            <ModalHead title={onPlan ? t('Gift Cipherline') : t('Gift Cipherline Pro')} sub={t('Pick a friend and a length. They open it from your DM, whenever they like.')} />
             <div className="gft-m-body">
+                {onPlan && (
+                    <div className="gft-len gft-plans" role="radiogroup" aria-label={t('Which plan?')} data-count={2} data-testid="gift-plans">
+                        {(['plus', 'pro'] as const).map((p) => (
+                            <button key={p} type="button" role="radio" aria-checked={plan === p} className={`gft-len-opt gft-plan-${p}`} onClick={() => onPlan(p)}>
+                                <PlanMark plan={p} size={26} />
+                                <b>{(p === 'plus' ? t('Cipherline Ultra') : t('Cipherline Pro'))}</b>
+                                                            </button>
+                        ))}
+                    </div>
+                )}
+
                 <div className="gft-m-label" id="gft-who">{t('Who’s it for?')}</div>
                 {friends.length > 6 && (
                     <ClSearch
@@ -406,6 +472,8 @@ interface PayStepProps {
     stripe: Promise<Stripe | null>;
     /** For a retry after Stripe.js failed to load. */
     publishableKey: string;
+    /** The in-app PayPal button, when gifts can be paid with it. */
+    paypal?: React.ReactNode;
     options: StripeElementsOptions;
     offer: GiftOffer;
     automaticTax: boolean;
@@ -416,7 +484,118 @@ interface PayStepProps {
     onEscape: () => void;
     onPaid: (giftId: string) => void;
     onSlow: (giftId: string) => void;
+    /** Why the saved method could not be used. */
+    notice: string | null;
 }
+
+const PaySummary: React.FC<{ offer: GiftOffer; automaticTax: boolean; recipient: Recipient; locked: boolean; onBack: () => void }> = ({ offer, automaticTax, recipient, locked, onBack }) => (
+    <div className="gft-for" data-testid="gift-pay-summary">
+        <GiftAvatar userId={recipient.userId} name={recipient.name} avatarUrl={recipient.avatarUrl} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+            <b>{giftProductLine(offer.months, offer.plan)}</b>
+            <span>{t('for {recipientName} · {offerPriceLabel}', { recipientName: recipient.name, offerPriceLabel: offerPriceLabel(offer, automaticTax) })}</span>
+        </div>
+        <button type="button" className="gft-link" onClick={onBack} disabled={locked}>{t('Change')}</button>
+    </div>
+);
+
+// ── Step 2, with a method already saved: the two buttons ────────────────────
+
+interface SavedPayStepProps {
+    saved: SavedMethod;
+    offer: GiftOffer;
+    automaticTax: boolean;
+    recipient: Recipient;
+    api: GiftsApi;
+    onBack: () => void;
+    onOther: (why?: string) => void;
+    onBusyChange: (busy: boolean) => void;
+    onPaid: (giftId: string) => void;
+    onSlow: (giftId: string) => void;
+}
+
+interface SavedTotal { amount_subtotal: number; amount_tax: number; amount_total: number; currency: string }
+
+const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax, recipient, api, onBack, onOther, onBusyChange, onPaid, onSlow }) => {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    /** The exact total, when tax makes it differ from the price. Nothing is charged until it is accepted. */
+    const [quote, setQuote] = useState<SavedTotal | null>(null);
+    const inFlight = useRef(false);
+    useEffect(() => {
+        onBusyChange(busy);
+        return () => onBusyChange(false);
+    }, [busy, onBusyChange]);
+
+    /** Runs to the end even if the modal closes, so a paid gift still sends its card. */
+    const pay = async () => {
+        if (inFlight.current) return;
+        inFlight.current = true;
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await api.paySaved({
+                recipient_user_id: recipient.userId,
+                months: offer.months,
+                plan: offer.plan,
+                expected_total_minor: quote?.amount_total ?? offer.amount,
+            });
+            const giftId = res.gift_id;
+            if (!giftId) { onSlow(''); return; }
+            if (res.status === 'paid') { onPaid(giftId); return; }
+            const out = await awaitGiftPaid({
+                confirm: () => api.confirm(giftId),
+                sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+                now: () => Date.now(),
+            });
+            if (out.outcome === 'paid') onPaid(giftId);
+            else if (out.outcome === 'slow') onSlow(giftId);
+            else setError(t('This payment didn’t go through. Please try again.'));
+        } catch (err) {
+            const code = apiErrorCode(err);
+            const data = (err as { response?: { data?: Partial<SavedTotal> } })?.response?.data;
+            if (code === 'SAVED_METHOD_UNUSABLE') onOther(apiErrorMessage(err, t('That did not work. Try again.')));
+            else if (code === 'gift_total_confirm' && typeof data?.amount_total === 'number' && data.currency) setQuote(data as SavedTotal);
+            else setError(apiErrorMessage(err, t('Could not start the payment. Please try again.')));
+        } finally {
+            inFlight.current = false;
+            setBusy(false);
+        }
+    };
+
+    return (
+        <>
+            <ModalHead title={t('Pay for your gift')} sub={t('A one-time payment. Nothing renews.')} />
+            <div className="gft-m-body">
+                <PaySummary offer={offer} automaticTax={automaticTax} recipient={recipient} locked={busy} onBack={onBack} />
+            </div>
+            <div className="gft-m-foot">
+                {error && (
+                    <div className="gft-alert" role="alert">
+                        <AlertTriangle size={14} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden /> {error}
+                    </div>
+                )}
+                {quote && (
+                    <div className="gft-total" data-testid="gift-tax-confirm">
+                        <div>
+                            <small>{t('Your total')}</small>
+                            <span>{formatTotalBreakdown(quote)}</span>
+                        </div>
+                        <b>{formatMoney(quote.amount_total, quote.currency)}</b>
+                    </div>
+                )}
+                <SavedOrOther
+                    saved={saved}
+                    price={quote ? formatMoney(quote.amount_total, quote.currency) : offerPriceLabel(offer, automaticTax)}
+                    busy={busy}
+                    onPay={() => { void pay(); }}
+                    onOther={() => onOther()}
+                />
+                <div className="gft-fine">{giftFinePrint(recipient.name)}</div>
+            </div>
+        </>
+    );
+};
 
 const PayStep: React.FC<PayStepProps> = (props) => {
     const [loadFailed, setLoadFailed] = useState(false);
@@ -431,7 +610,7 @@ const PayStep: React.FC<PayStepProps> = (props) => {
     if (loadFailed) {
         return (
             <>
-                <ModalHead title={t('Pay for your gift')} sub={giftProductLine(props.offer.months)} />
+                <ModalHead title={t('Pay for your gift')} sub={giftProductLine(props.offer.months, props.offer.plan)} />
                 <div className="gft-m-body">
                     <div className="gft-wait" role="alert">
                         <b>{t('The payment system couldn’t load')}</b>
@@ -463,7 +642,7 @@ const PayStep: React.FC<PayStepProps> = (props) => {
 
 type PayPhase = 'ready' | 'preparing' | 'confirm' | 'processing' | 'finishing' | 'error';
 
-const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, onBack, onBusyChange, onEscape, onPaid, onSlow }) => {
+const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, onBack, onBusyChange, onEscape, onPaid, onSlow, notice, paypal }) => {
     const stripe = useStripe();
     const elements = useElements();
     const [phase, setPhase] = useState<PayPhase>('ready');
@@ -493,11 +672,12 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         if (!stripe || !elements) return;
         setPhase('processing');
         setErrorMsg(null);
-        const { error, paymentIntent } = await stripe.confirmPayment({
+        const { error, paymentIntent } = await confirmPaymentInApp(stripe, quote.client_secret, () => stripe.confirmPayment({
             elements,
             clientSecret: quote.client_secret,
             redirect: 'if_required',
-        });
+            confirmParams: { return_url: PAY_RETURN_URL },
+        }), t('Payment did not complete. Please try again.'));
         if (error) { fail(friendlyPaymentError(error.message)); return; }
         if (!paymentIntent || (paymentIntent.status !== 'succeeded' && paymentIntent.status !== 'processing')) {
             fail(t('Payment did not complete. Please try again.'));
@@ -522,7 +702,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         const out = await prepareGiftPurchase({
             submit: () => elements.submit(),
             createToken: () => stripe.createConfirmationToken({ elements }),
-            purchase: (tokenId) => api.purchase({ recipient_user_id: recipient.userId, months: offer.months, confirmation_token_id: tokenId }),
+            purchase: (tokenId) => api.purchase({ recipient_user_id: recipient.userId, months: offer.months, plan: offer.plan, confirmation_token_id: tokenId }),
         }, { amount: offer.amount, currency: offer.currency });
         if (closed.current) return;
         if (out.kind === 'error') {
@@ -553,14 +733,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         <>
             <ModalHead title={t('Pay for your gift')} sub="A one-time payment. Nothing renews." />
             <div className="gft-m-body">
-                <div className="gft-for" data-testid="gift-pay-summary">
-                    <GiftAvatar userId={recipient.userId} name={recipient.name} avatarUrl={recipient.avatarUrl} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                        <b>{giftProductLine(offer.months)}</b>
-                        <span>{t('for {recipientName} · {offerPriceLabel}', { recipientName: recipient.name, offerPriceLabel: offerPriceLabel(offer, automaticTax) })}</span>
-                    </div>
-                    <button type="button" className="gft-link" onClick={onBack} disabled={locked}>{t('Change')}</button>
-                </div>
+                <PaySummary offer={offer} automaticTax={automaticTax} recipient={recipient} locked={locked} onBack={onBack} />
                 {phase === 'finishing' ? (
                     <div className="gft-wait" role="status">
                         <Loader2 size={22} className="animate-spin" style={{ color: 'var(--cl-lume-text)' }} aria-hidden />
@@ -580,12 +753,14 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                             step, so Back returns to what was typed and confirmPayment
                             still has its Elements. */}
                         <div style={{ opacity: locked ? 0.55 : 1, pointerEvents: locked ? 'none' : 'auto', transition: 'opacity .2s' }}>
-                            <PaymentElement
-                                options={DESKTOP_PAYMENT_ELEMENT_OPTIONS}
-                                onReady={() => setReady(true)}
-                                onChange={(e) => { setComplete(e.complete); if (taxMsg) setTaxMsg(null); }}
-                                onEscape={onEscape}
-                            />
+                            <PayOptions cardOnly={phase === 'confirm'} paypal={paypal}>
+                                <PaymentElement
+                                    options={DESKTOP_PAYMENT_ELEMENT_OPTIONS}
+                                    onReady={() => setReady(true)}
+                                    onChange={(e) => { setComplete(e.complete); if (taxMsg) setTaxMsg(null); }}
+                                    onEscape={onEscape}
+                                />
+                            </PayOptions>
                         </div>
                         {taxMsg && (
                             <div className="gft-alert" role="alert" style={{ marginTop: 10 }}>
@@ -596,6 +771,11 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                 )}
             </div>
             <div className="gft-m-foot">
+                {notice && phase === 'ready' && (
+                    <div className="gft-alert" role="alert">
+                        <AlertTriangle size={14} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden /> {notice}
+                    </div>
+                )}
                 {phase === 'error' && errorMsg && (
                     <div className="gft-alert" role="alert">
                         <AlertTriangle size={14} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden /> {errorMsg}
@@ -643,13 +823,14 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
 export interface GiftSuccessPanelProps {
     recipientName: string;
     months: number;
+    plan?: 'plus';
     cardSend: CardSend;
     onResend: () => void;
     onDone: () => void;
 }
 
 /** The celebration (exported for the screenshot harness). Only ever shown for a server-confirmed `paid` gift. */
-export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientName, months, cardSend, onResend, onDone }) => {
+export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientName, months, plan, cardSend, onResend, onDone }) => {
     const failed = cardSend === 'failed';
     const doneRef = useRef<HTMLDivElement>(null);
     // Hand focus to the panel's main action (Done / Resend) once it is
@@ -669,7 +850,7 @@ export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientNam
     return (
         <div className="gft-done" data-play="true" data-testid="gift-success" ref={doneRef}>
             <div className="gft-done-stage">
-                <GiftBox state="tying" size={150} burst />
+                <GiftBox state="tying" size={150} burst ultra={plan === 'plus'} />
             </div>
             <div className="gft-done-copy" role="status" aria-live="polite">
                 <h2>{failed ? t('Your gift is paid') : cardSend === 'sent' ? t('Sent to {recipientName}', { recipientName }) : t('Gift paid!')}</h2>
@@ -677,7 +858,9 @@ export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientNam
                     {failed
                         ? <>{t('We couldn’t send the card to {recipientName}. Your gift is safe — send the card again, or later from Settings → Subscription.', { recipientName })}</>
                         : cardSend === 'sent'
-                            ? <>{t('{giftLengthLabel} of Cipherline Pro is waiting in your DM. {recipientName} can open it whenever they like.', { giftLengthLabel: giftLengthLabel(months), recipientName })}</>
+                            ? <>{plan === 'plus'
+                                ? t('{giftLengthLabel} of Cipherline Ultra is waiting in your DM. {recipientName} can open it whenever they like.', { giftLengthLabel: giftLengthLabel(months), recipientName })
+                                : t('{giftLengthLabel} of Cipherline Pro is waiting in your DM. {recipientName} can open it whenever they like.', { giftLengthLabel: giftLengthLabel(months), recipientName })}</>
                             : <>{t('Sending the card to {recipientName}…', { recipientName })}</>}
                 </div>
             </div>

@@ -191,7 +191,7 @@ describe('TimelineNotices', () => {
 });
 
 describe('RemovedServerPage', () => {
-    const base = { serverId: 's', serverName: 'Game night', reasonPublic: 'Invite links', expiresAt: null, caseNumber: 60, appealable: false, at: NOW - MIN };
+    const base = { serverId: 's', serverName: 'Game night', reasonPublic: 'Invite links', expiresAt: null, caseNumber: 60, appealable: false, at: NOW - MIN, wasOpen: true };
     it('kicked: what happened, that they can come back, what rejoining means, one primary to Home', () => {
         const out = html(h(RemovedServerPage, { info: { ...base, action: 'kick' }, onHome: () => undefined, now: NOW }));
         expect(out).toContain('You were removed from Game night');

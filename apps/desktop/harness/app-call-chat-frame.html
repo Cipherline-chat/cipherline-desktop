@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>app</title>
+<style>html,body{margin:0;height:100%;background:#0b0f1e;overflow:hidden}img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}</style></head><body>
+<img id="p" alt="">
+<script>
+  // The app's side of the handshake (as miniapps-stub-frame.html); what it shows is a picture of the REAL app at this
+  // very size, taken in packages/miniapps-sdk/harness by app-call-chat-shots.mjs, which serves it as /__app/<name>.png.
+  let port = null;
+  const q = new URLSearchParams(location.search);
+  const show = () => { if (innerWidth && innerHeight) document.getElementById('p').src = `/__app/${q.get('app')}-${innerWidth}x${innerHeight}.png`; };
+  show(); addEventListener('resize', show);
+  addEventListener('message', (e) => {
+    if (!e.data || e.data.cl !== 'hello' || port) return;
+    port = e.ports[0];
+    port.onmessage = () => {};
+    port.postMessage({ cl: 'hello_ack', v: 1, sdk: 'stub-1' });
+    port.postMessage({ v: 1, id: 1, m: 'app.ready' });
+  });
+</script></body></html>

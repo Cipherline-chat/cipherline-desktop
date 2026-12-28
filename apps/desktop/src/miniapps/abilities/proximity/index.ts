@@ -18,7 +18,8 @@ import type { AbilityDeps, DesktopAbility } from '../types';
 import { ABILITY_WORDS_VERSION } from '../words';
 import { proximity } from './controller';
 
-export interface CallPeople { in_call: boolean; on: boolean; ids: string[]; others: number }
+/** `unchecked`: the server could not be asked who agreed, so nobody is named (not the same as nobody agreeing). */
+export interface CallPeople { in_call: boolean; on: boolean; ids: string[]; others: number; unchecked?: boolean }
 
 grants.onTaken((installId, what) => {
     if (what !== 'call.proximity') return;
@@ -36,6 +37,8 @@ const changed = new Map<string, number>();
 /** How long an answer about who agreed is used without asking again. */
 const AGREED_MS = 30_000;
 const ASK_MAX = 100;
+/** After a failed question about who agreed: ask once more this much later. */
+const RETRY_MS = 10_000;
 const NOTHING: CallPeople = { in_call: false, on: false, ids: [], others: 0 };
 
 /** The call, if this app may hear of it at all: my own yes first, and never another server's. */
@@ -53,8 +56,10 @@ function peopleOf(deps: AbilityDeps) {
     const ids = new Map<string, string>();
     let agreed: { of: string; at: number; gen: number; users: Set<string> } | null = null;
     let queue: Promise<unknown> = Promise.resolve();
+    let retry: ReturnType<typeof setTimeout> | null = null;
     const forget = () => { key = null; looked.clear(); ids.clear(); agreed = null; };
-    const whoAgreed = async (people: string[], room: string): Promise<Set<string>> => {
+    /** Null: it could not be asked. */
+    const whoAgreed = async (people: string[], room: string): Promise<Set<string> | null> => {
         const of = `${room}:${people.join()}`;
         const gen = changed.get(id) ?? 0;
         if (agreed && agreed.of === of && agreed.gen === gen && Date.now() - agreed.at < AGREED_MS) return agreed.users;
@@ -65,9 +70,12 @@ function peopleOf(deps: AbilityDeps) {
             }
         } catch (e) {
             // Taken back somewhere else: this device forgets its yes too. Anything else: nobody is named this time.
-            if ((e as { code?: string }).code === 'MINIAPP_PROXIMITY_NOT_AGREED') grants.take(id, WHAT);
+            const code = (e as { code?: string }).code;
             agreed = null;
-            return new Set();
+            if (code === 'MINIAPP_PROXIMITY_NOT_AGREED') { grants.take(id, WHAT); return new Set(); }
+            console.error(`[apps] proximity: could not check who agreed (${code ?? 'ERROR'})`);
+            retry ??= setTimeout(() => { retry = null; if (callFor(deps)) proximity.poke(); }, RETRY_MS);
+            return null;
         }
         agreed = { of, at: Date.now(), gen, users };
         return users;
@@ -84,14 +92,16 @@ function peopleOf(deps: AbilityDeps) {
         const members = new Set(ids.values());
         const mates = call.people.filter((u) => members.has(u));
         // Alone, or with nobody who could have agreed: nothing to ask.
-        const yes = mates.length ? await whoAgreed(mates, call.key) : new Set<string>();
+        const answer = mates.length ? await whoAgreed(mates, call.key) : new Set<string>();
+        const yes = answer ?? new Set<string>();
         // The call, or the yes, may have gone while we asked.
         const now = callFor(deps);
         if (!now || now.key !== call.key) { proximity.knows(deps.owner, new Map()); return NOTHING; }
         const here = new Set(now.people);
         const named = new Map([...ids].filter(([, u]) => here.has(u) && yes.has(u)).slice(0, Miniapps.ProximityLimits.PROXIMITY_PEOPLE_MAX));
-        proximity.knows(deps.owner, named);
-        return { in_call: true, on: proximity.on(deps.owner), ids: [...named.keys()], others: now.people.length - named.size };
+        // For the member's own screen only: members of this server in the call who have not pressed "Turn on".
+        proximity.knows(deps.owner, named, answer ? mates.filter((u) => here.has(u) && !yes.has(u)).length : null);
+        return { in_call: true, on: proximity.on(deps.owner), ids: [...named.keys()], others: now.people.length - named.size, ...(answer ? {} : { unchecked: true }) };
     };
     // One at a time, so that a slow lookup cannot answer after a newer one.
     return (): Promise<CallPeople> => {
@@ -139,7 +149,7 @@ export const proximityAbility: DesktopAbility = {
         return {
             'call.people': async () => { watch(); return answered(); },
             'call.proximity.start': async () => {
-                if (deps.surface === 'settings') throw new MiniappError('MINIAPP_UNSUPPORTED', 'not from the settings page');
+                if (deps.surface === 'settings') throw new MiniappError('MINIAPP_UNSUPPORTED', 'not from the settings page', 'not_here');
                 watch();
                 const id = deps.view.installId;
                 // Asked before anything is said about a call: "not in a call" is already an answer about one.

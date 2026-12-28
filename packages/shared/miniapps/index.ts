@@ -1,5 +1,6 @@
 /** Miniapps contract (docs/plans/apps/contract.md). Exported from `@cipherline/shared` as `./miniapps`. */
 export * from './ids';
+export * from './mediakey';
 export * from './limits';
 export * from './errors';
 export * from './sha256';
@@ -8,6 +9,7 @@ export * from './manifest';
 export * from './appchat';
 export * from './canonical';
 export * from './release';
+export * from './checks';
 export * from './chain';
 export * from './abilities';
 export * from './gamelinks';
@@ -30,3 +32,4 @@ export * from './explain';
 export * from './envelope-words';
 export * from './emojitext';
 export * from './livetext';
+export * from './medialayout';

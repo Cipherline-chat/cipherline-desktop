@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { COVER_ANSWER_MS, COVER_QUIET_MS, MediaSlotController, MediaSlotError, PLAYER_QUIET_MS, type MediaStateEvent } from './slotController';
 import { parseMediaRequest } from './mediaParams';
+import { playerFor } from './players';
 import { createConsentStore, consentKey, parseConsent } from './youtubeConsent';
 import { controlledPlayerSrc, readPlayerMessage, PLAYER_ORIGIN } from './youtubeProtocol';
 
@@ -337,5 +338,51 @@ describe('the cover: never a black box, never over a player that shows something
         q.wait(COVER_QUIET_MS + 1);
         expect(q.cover()).toBeNull();
         done(q);
+    });
+});
+
+describe('load without starting (media.youtube.load { play: false })', () => {
+    it('takes `play` as an optional boolean', () => {
+        expect(parseMediaRequest('media.youtube.load', { video_id: V, play: false })).toEqual({ m: 'media.youtube.load', p: { video_id: V, play: false } });
+        expect(parseMediaRequest('media.youtube.load', { video_id: V, play: 0 })).toBeNull();
+    });
+
+    it('mounts a player that does not autoplay, and never covers its own play button', async () => {
+        const r = rig({ granted: true });
+        await r.c.handle('media.youtube.load', { video_id: V, start: 30, play: false });
+        const v = r.c.snapshot().video!;
+        const src = new URL(r.c.player()!.src(v.id, 'http://localhost:5174', v.start, !v.held)!);
+        expect(src.searchParams.get('autoplay')).toBe('0');
+        r.c.attachFrame(r.frame);
+        r.fromPlayer({ event: 'onReady' });
+        r.fromPlayer({ event: 'infoDelivery', info: { playerState: 5 } });
+        r.tick(COVER_QUIET_MS + 1000);
+        r.fromPlayer({ event: 'infoDelivery', info: { currentTime: 30 } });
+        r.tick(COVER_QUIET_MS + 1000);
+        await r.c.handle('media.youtube.pause');
+        expect(r.c.snapshot().cover).toBeNull();
+        expect(r.sent.map((s) => (s.msg as { func?: string }).func)).not.toContain('playVideo');
+        await r.c.handle('media.youtube.play');
+        expect(r.sent.map((s) => (s.msg as { func?: string }).func)).toContain('playVideo');
+    });
+
+    it('cues the next video in the same player, and a plain load still starts it', async () => {
+        const r = rig({ granted: true });
+        await r.c.handle('media.youtube.load', { video_id: V });
+        r.c.attachFrame(r.frame);
+        r.fromPlayer({ event: 'onReady' });
+        await r.c.handle('media.youtube.load', { video_id: 'aqz-KE-bpKQ', play: false });
+        expect((r.sent.at(-1)!.msg as { func: string }).func).toBe('cueVideoById');
+        await r.c.handle('media.youtube.load', { video_id: V });
+        expect((r.sent.at(-1)!.msg as { func: string }).func).toBe('loadVideoById');
+    });
+
+    it('every site has a way to wait', () => {
+        const keys = ['twitch:v1', 'vimeo:76979871', 'soundcloud:forss/flickermood', 'streamable:moo', 'tiktok:6718335390845095173'];
+        for (const k of keys) {
+            const a = playerFor(k)!;
+            expect(a.src(k, 'http://127.0.0.1:1', 0, false)).not.toMatch(/(autoplay|auto_play)=(1|true)/);
+            expect(a.src(k, 'http://127.0.0.1:1', 0)).toMatch(/(autoplay|auto_play)=(1|true)/);
+        }
     });
 });

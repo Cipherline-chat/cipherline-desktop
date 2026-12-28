@@ -49,6 +49,8 @@ export function primeNextNativeShareDefault(api: { probe(args?: unknown): Promis
     nextPrime ??= api.probe({}).then((p) => { setNextNativeShareDefault(p?.nvDirect === true); }).catch(() => { nextPrime = null; });
     return nextPrime;
 }
+/** A hardware share failed: the host remembers what hung on this PC (share_memory.rs), so ask it again before the next share. */
+export function forgetNextNativeShareAnswer(): void { nextPrime = null; }
 /** True once the person chose (either way) in Settings. */
 export function hasNextNativeShareChoice(): boolean { const v = read(NEXT_KEY); return v === '1' || v === '0'; }
 /**

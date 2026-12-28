@@ -56,7 +56,7 @@ export const BOT_PERMISSIONS: readonly PermInfo[] = [
   { key: 'ATTACH_FILES', bit: P.ATTACH_FILES, label: 'Attach files', hint: 'Upload images and files (encrypted like everyone’s).', group: 'text', dangerous: false, discord: ['ATTACH_FILES'] },
   { key: 'ADD_REACTIONS', bit: P.ADD_REACTIONS, label: 'Add reactions', hint: 'React to messages.', group: 'text', dangerous: false, discord: ['ADD_REACTIONS'] },
   { key: 'MENTION_EVERYONE', bit: P.MENTION_EVERYONE, label: 'Mention @everyone', hint: 'Ping the whole server.', group: 'text', dangerous: false, discord: ['MENTION_EVERYONE'] },
-  { key: 'MANAGE_MESSAGES', bit: P.MANAGE_MESSAGES, label: 'Manage messages', hint: 'Delete and pin other members’ messages.', group: 'text', dangerous: false, discord: ['MANAGE_MESSAGES', 'PIN_MESSAGES'] },
+  { key: 'MANAGE_MESSAGES', bit: P.MANAGE_MESSAGES, label: 'Manage messages', hint: 'Skips slow mode. A bot cannot pin or delete other people’s messages.', group: 'text', dangerous: false, discord: ['MANAGE_MESSAGES', 'PIN_MESSAGES'] },
   { key: 'STYLE_MESSAGES', bit: P.STYLE_MESSAGES, label: 'Style messages', hint: 'Post messages with a card style.', group: 'text', dangerous: false, discord: [] },
 
   { key: 'CONNECT', bit: P.CONNECT, label: 'Join calls', hint: 'Join a call. Voice bots need this with Speak. It never hears anyone.', group: 'voice', dangerous: false, discord: ['CONNECT'] },
@@ -88,7 +88,7 @@ export const scopeInfo = (s: AppScope): ScopeInfo =>
 
 /** Always true for every bot, whatever it asks for. */
 export const NEVER_SEES: readonly { label: string; hint: string }[] = [
-  { label: 'Messages nobody sends it', hint: 'It only gets a message when someone uses its command, replies to it, mentions it or shares one with it.' },
+  { label: 'Messages nobody sends it', hint: 'It gets a message only when someone writes to it directly, uses one of its commands or buttons, or shares one with it. Replies and @mentions in a channel never reach it.' },
   { label: 'Reactions on other messages', hint: 'Only reactions on its own messages reach it.' },
   { label: 'Calls', hint: 'It can’t hear, see or record any call.' },
   { label: 'DMs between members', hint: 'Your private chats stay between you.' },

@@ -12,6 +12,7 @@
  * for it. A live or ringing call keeps the right panel for the call when nothing else is asked of it, as the
  * collapsible panel does (utils/rightPanelMode).
  */
+import { Miniapps } from '@cipherline/shared';
 import type { Layout } from './contract';
 
 /** Same values as `Miniapps.AppShape` in @cipherline/shared (manifest `shape`). */
@@ -50,6 +51,19 @@ export function appShapeOf(m: { layouts?: readonly string[]; shape?: unknown } |
     return m?.layouts?.[0] === 'right_panel' ? 'panel' : 'text';
 }
 
+/** The layouts the member may switch between: both only when the app's manifest lists both. */
+export function switchableLayouts(m: { layouts?: readonly string[] } | null | undefined): Array<'center' | 'right_panel'> {
+    return m?.layouts?.includes('center') && m.layouts.includes('right_panel') ? ['center', 'right_panel'] : ['center'];
+}
+
+/** The shape to draw: the manifest's, unless the app offers both and the member chose one. */
+export function appShapeChosen(m: { layouts?: readonly string[]; shape?: unknown } | null | undefined, saved: string | undefined): AppShape {
+    const own = appShapeOf(m);
+    if (switchableLayouts(m).length < 2) return own;
+    if (saved === 'right_panel') return 'panel';
+    return saved === 'center' && own === 'panel' ? 'text' : own;
+}
+
 /** The layout the app is told it is in (contract §7 `context.layout`). */
 export function shapeLayout(shape: AppShape): Exclude<Layout, 'call_stage'> {
     return shape === 'panel' ? 'right_panel' : 'center';
@@ -59,44 +73,6 @@ export function shapeLayout(shape: AppShape): Exclude<Layout, 'call_stage'> {
  *  more room than the member list does. */
 export const COMPANION_MIN_PX = 360;
 
-/** Media slot apps (Watch Party): where the video goes. `side`: the app is a sidebar `sideW` px wide to the right of the
- *  player (chosen when the player is then at least about as big as it would be above a 250px app); otherwise the
- *  player sits on top. `stageH`: the height of the player's box (16:9 inside it, never under 200px). */
-export function cinemaLayout(width: number, height: number): { side: boolean; sideW: number; stageH: number } {
-    const sideW = Math.round(Math.min(400, Math.max(320, width * 0.3)));
-    const aboveH = Math.max(200, Math.min(width * 9 / 16, height - 250));
-    const besideH = Math.min(height, (width - sideW) * 9 / 16);
-    const side = width >= 900 && height >= 420 && besideH >= aboveH * 0.95;
-    return { side, sideW, stageH: Math.round(side ? height : aboveH) };
-}
-
-export interface Box { left: number; top: number; width: number; height: number }
-
-/**
- * The video's box and where the app starts, for a slot of `width` x `height`. `roomy` (the app has a window of its own open): the app
- * gets as much height as there is, the video stays in sight at YouTube's smallest or better. Side by side when the app can have
- * 340 px or more beside a video of at least 340, otherwise on top at 200.
- *
- * `fit.need` (§24) is the height the app's controls need with the video above them. When the usual place would leave them less, the
- * video gets what is left (never under 200), or goes beside the app where that shows it larger; `fit.side` is where it is now, so
- * that a few pixels do not move it to and fro. The number is a wish: it can never take the video under 200.
- */
-export function mediaPlaces(width: number, height: number, roomy: boolean, fit?: { need?: number; side?: boolean }): { side: boolean; video: Box; app: { left: number; top: number } } {
-    let { side, sideW, stageH } = cinemaLayout(width, height);
-    if (roomy) {
-        side = width >= 680 && height > 260;
-        sideW = Math.round(Math.min(560, Math.max(340, width * 0.46), width - 340));
-        stageH = side ? height : Math.min(200, stageH);
-    } else if (!side && fit?.need && height - stageH < fit.need) {
-        const above = Math.max(200, Math.round(Math.min(width * 9 / 16, height - Math.max(250, fit.need))));
-        const column = Math.round(Math.min(400, Math.max(320, width * 0.3)));
-        const shown = (w: number, h: number) => Math.min(w, h * 16 / 9);
-        side = width - column >= 340 && height >= 260 && shown(width - column, height) > shown(width, above) * (fit.side ? 0.95 : 1.05);
-        // What the video cannot use beside itself is the app's.
-        if (side) sideW = Math.max(column, Math.min(560, width - Math.round(height * 16 / 9)));
-        stageH = side ? height : above;
-    }
-    return side
-        ? { side, video: { left: 0, top: 0, width: width - sideW, height }, app: { left: width - sideW, top: 0 } }
-        : { side, video: { left: 0, top: 0, width, height: stageH }, app: { left: 0, top: stageH } };
-}
+/** Where an app's video goes: shared with the developer kit's preview (packages/shared/miniapps/medialayout.ts). */
+export const { cinemaLayout, mediaPlaces, appBox, PLACE_MAX_RADIUS } = Miniapps;
+export type Box = Miniapps.MediaBox;

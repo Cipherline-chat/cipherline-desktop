@@ -6,6 +6,7 @@
  */
 import { ensureRelease, type FetchLike } from './fetcher';
 import { MiniappHostError } from './errors';
+import { createMakerFetch, type MakerFetch } from './maker-fetch';
 import { openRecord, sealRecord, type CryptoDeps, type RecordContext, type SealedRecord } from './crypto';
 import type { Inbox } from './inbox';
 import type { HelperCore } from './helper-core';
@@ -34,11 +35,28 @@ export interface MiniappsIpcDeps {
     allowedApiOrigins: readonly string[];
     /** Builds the authenticated fetch for an API origin and bearer token (net.fetch in production). */
     makeFetch: (token: string) => FetchLike;
+    /** Downloads from a self-hosted app's own server; the default sends nothing about the member (maker-fetch.ts). */
+    makerFetch?: MakerFetch;
     persistRevoked?: (ids: string[]) => void;
     /** S5: this device's developer-key pins for "Not reviewed" installs. */
     pins?: DeveloperKeyPins;
     /** The newest release each install ran on this device; checked whenever the renderer says which install it is for. */
     floor?: ReleaseFloor;
+}
+
+const RELEASE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Starts the GET of `url` now, runs `first` beside it, and hands that answer to the one later `fetch(url)`. */
+function alongside(net: FetchLike, url: string, releaseId: string, first: () => Promise<void> | undefined): { fetch: FetchLike; ready: Promise<void> } {
+    let early = RELEASE_ID_RE.test(releaseId) ? net(url) : null;
+    early?.catch(() => { /* reported by whoever asks for it */ });
+    const fetch: FetchLike = (u) => {
+        if (u !== url || !early) return net(u);
+        const p = early;
+        early = null;
+        return p;
+    };
+    return { fetch, ready: Promise.resolve(first()) };
 }
 
 const rec = (v: unknown): Record<string, unknown> => {
@@ -71,6 +89,7 @@ function ctxFrom(v: unknown): RecordContext {
 
 export function registerMiniappsIpc(ipc: IpcLike, d: MiniappsIpcDeps): void {
     const { host } = d;
+    const makerFetch = d.makerFetch ?? createMakerFetch();
 
     ipc.handle('miniapps:ensure-release', (_e, arg) => wrap(async () => {
         const a = rec(arg);
@@ -87,12 +106,17 @@ export function registerMiniappsIpc(ipc: IpcLike, d: MiniappsIpcDeps): void {
         }
         const approved = a.approved_domains === undefined ? [] : a.approved_domains;
         if (!Array.isArray(approved) || approved.length > 8 || !approved.every(isValidAppDomain)) throw new MiniappHostError('MINIAPP_BAD_INPUT', 'approved_domains');
-        const fetch = d.makeFetch(str(a.token, 'token', 4096));
+        const approvedHost = a.approved_host === undefined || a.approved_host === null ? undefined : str(a.approved_host, 'approved_host', 253);
+        const net = d.makeFetch(str(a.token, 'token', 4096));
         const base = `${origin}/v1/miniapps`;
-        await d.refreshChain?.(fetch, base);
+        const releaseId = str(a.release_id, 'release_id', 64);
+        // The release record is asked for while the key chain is being read (one wait instead of two). It is still only
+        // verified after the chain is in (`d.verify` below), and `ensureRelease` checks the id before it uses either.
+        const { fetch, ready } = alongside(net, `${base}/releases/${releaseId}`, releaseId, () => d.refreshChain?.(net, base));
+        await ready;
         const r = await ensureRelease({
-            releaseId: str(a.release_id, 'release_id', 64), base, fetch, cache: host.cache, verify: d.verify(true),
-            developerKey, approvedDomains: approved, floor: d.floor && installId !== undefined ? { installId, marks: d.floor } : undefined,
+            releaseId, base, fetch, cache: host.cache, verify: d.verify(true),
+            developerKey, approvedDomains: approved, makerFetch, approvedHost, floor: d.floor && installId !== undefined ? { installId, marks: d.floor } : undefined,
         });
         return { bundle_hash: r.bundle_hash, host: hostForBundle(r.bundle_hash), app_id: r.app_id, version: r.version, release_id: r.release_id };
     }));

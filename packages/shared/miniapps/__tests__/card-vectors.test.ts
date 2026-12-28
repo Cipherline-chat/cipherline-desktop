@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readCardData, DRAWING_LIMITS } from '../carddata';
+import { splitEmojiText, plainEmojiText, clipEmojiText } from '../emojitext';
 import { parseRoomInvite, roomInvitePayload, usesHostKey } from '../applink';
 
 const five = { kind: 'five', day: 20_000, no: 12, lang: 'en', rows: ['00120', '22222'], streak: 3 };
@@ -35,7 +36,11 @@ const INVITES: unknown[] = [
     { $room: room, c: 'short' }, { $room: room, c: `${code} ` }, { $room: 1, c: code }, { a: 1 }, { $other: 1 }, [], 'text', null,
 ];
 
+const T = '<:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>';
+const EMOJI: string[] = ['', 'plain', T, `Go ${T} now`, `${T}${T}`, '<:x:not-a-uuid>', `<a:${T.slice(2)}`, `${'x'.repeat(44)}${T}`, `${'x'.repeat(10)}${T} tail`, `${'é😀'.repeat(20)}`, `<: ${T}`];
+
 const made = {
+    emoji: EMOJI.map((s) => ({ in: s, parts: splitEmojiText(s).map((p) => ('token' in p ? { name: p.name, id: p.id } : p)), plain: plainEmojiText(s), clip45: clipEmojiText(s, 45) })),
     data: DATA.map((v) => ({ in: v, out: readCardData(v) })),
     invites: INVITES.map((v) => ({ in: v, room: parseRoomInvite(v), host_key: usesHostKey(v) })),
 };

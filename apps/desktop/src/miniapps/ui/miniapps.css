@@ -50,6 +50,8 @@
 .mapp-chan-name{min-width:0}
 .mapp-chan-open{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:6px;color:var(--cl-muted)}
 .mapp-chan-row:hover > .mapp-chan-open{color:var(--cl-text);background:var(--mapp-violet-tint)}
+/* The app's own number (`ui.setBadge`): the app's colour, never the red of Cipherline's mentions. */
+.mapp-chan-badge{flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:9px;border:1px solid var(--cl-border);background:var(--mapp-violet-tint);color:var(--cl-text);font-size:11px;font-weight:800;line-height:16px;text-align:center}
 
 /* The faces of the people in the app's rooms (§22). The ring is the row's own background, in each of its states. */
 .mapp-chan-row{--mapp-face-ring:var(--cl-deep)}
@@ -150,11 +152,19 @@
 .mapp-icon-btn:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
 .mapp-icon-btn:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
 
-/* Narrow strip: the layout switch moves into "More" (its items are always there), Talk keeps only its icon. */
+/* Narrow strip: Talk keeps only its icon. The layout switch always stays (it is in no menu). */
 @container mapphead (max-width: 480px){
-  .mapp-seg{display:none}
   .mapp-talk{padding:0 7px}
   .mapp-talk-label{display:none}
+}
+/* The narrowest side panel: the app's tile and APP tag give their room to the name and the Not reviewed "!", which
+   must never end up under the buttons. */
+@container mapphead (max-width: 340px){
+  .mapp-head--compact .mapp-head-tile,.mapp-head--compact .mapp-tag{display:none}
+  .mapp-head--compact .mapp-head-actions{gap:2px}
+  .mapp-head--compact .mapp-seg{gap:0}
+  .mapp-head--compact .mapp-seg-btn{width:24px}
+  .mapp-head--compact .mapp-icon-btn{width:28px}
 }
 
 /* ── an open app (AppStage): host header over the frame's slot ── */
@@ -164,18 +174,47 @@
 .mapp-main-slot{flex:1;background:var(--cl-abyss)}
 /* "Opening …" behind a frame that has not drawn yet (frameBoot.ts) */
 .mapp-main-slot{position:relative}
+/* §35: why an app can't confirm who you are. One line of a fixed height, whatever the reason (IdentityNotice). */
+.mapp-idstrip{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 12px;background:var(--mapp-violet-tint);
+  border-bottom:1px solid var(--cl-border);font-size:12.5px;color:var(--cl-text);min-width:0}
+.mapp-idstrip > svg{flex:none}
+.mapp-idstrip-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapp-idstrip button{flex:none;background:none;border:0;cursor:pointer;color:var(--cl-text);padding:4px 6px;border-radius:6px;font:inherit}
+.mapp-idstrip-why{font-weight:700;text-decoration:underline}
+.mapp-idstrip button:hover{background:var(--cl-border)}
+.mapp-idwhy{display:flex;flex-direction:column;gap:10px;padding:20px 22px;text-align:left}
+.mapp-idwhy .mapp-notice-actions{justify-content:flex-end}
 .mapp-main-slot > .mapp-loading{position:absolute;inset:0;margin:0;justify-content:center}
 
-/* the chat beside an app, in the right-hand panel (MiniappChannelView portals it into .mapp-rp--chat) */
-.mapp-companion{display:flex;flex-direction:column;height:100%;width:100%;min-width:0;min-height:0}
-.mapp-companion-bar{
-  flex:none;display:flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 6px 0 14px;
-  font-size:12px;font-weight:600;color:var(--cl-muted);border-bottom:1px solid var(--cl-border);background:var(--cl-deep);
+/* The chat beside an app: a window in the lower part of the right-hand panel (MiniappRightPanel, PanelChat). `--cl-panel-chat`
+   is the height of that part, divider included; the call area and the call's controls end above it. The attribute sits on
+   the panel, so nothing in it is mounted anew when the window opens, closes or changes height. */
+.mapp-panelchat{position:absolute;left:0;right:0;bottom:var(--cl-call-dock,0px);height:var(--cl-panel-chat,50%);z-index:3;display:flex;flex-direction:column;min-height:0;background:var(--cl-deep)}
+/* The call's controls stay along the panel's bottom edge, under the chat window (owner 2026-12-26: always bottom right),
+   so here they cover none of what scrolls. */
+[data-panel-chat] > [data-call-scroll-zone]{margin-bottom:calc(var(--cl-panel-chat,50%) + var(--cl-call-dock,0px));padding-bottom:0}
+.mapp-panelchat-divider{flex:none;height:14px;display:grid;place-items:center;cursor:row-resize;touch-action:none;outline:none}
+.mapp-panelchat-divider > span{width:44px;height:4px;border-radius:2px;background:var(--cl-border-strong,var(--cl-border));transition:background-color .12s ease-out}
+.mapp-panelchat-divider:hover > span,[data-panel-chat-drag] .mapp-panelchat-divider > span{background:var(--cl-lume)}
+.mapp-panelchat-divider:focus-visible > span{background:var(--cl-lume);box-shadow:0 0 0 2px var(--cl-deep),0 0 0 4px var(--cl-lume)}
+.mapp-panelchat-card{
+  flex:1;min-height:0;margin:0 8px 8px;display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid var(--cl-border);border-radius:12px;background:var(--cl-abyss);box-shadow:var(--cl-shadow-panel);
+  animation:mapp-panelchat-in .18s ease-out;
 }
-.mapp-companion-bar > .mapp-ellipsis{flex:1}
-.mapp-companion-bar > button{flex:none}
-.mapp-companion-body{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
-.mapp-companion-body > *{flex:1;min-height:0}
+@keyframes mapp-panelchat-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* The narrow window: names start nearer to its edge (ChatPane's feed has 24px). */
+.mapp-panelchat-card [data-chat-feed]{padding-left:6px}
+@media (prefers-reduced-motion:reduce){.mapp-panelchat-card{animation:none}.mapp-panelchat-divider > span{transition:none}}
+/* While it is dragged nothing under the pointer answers, and the page keeps the row cursor. */
+[data-panel-chat-drag]{cursor:row-resize;user-select:none}
+[data-panel-chat-drag] > [data-call-scroll-zone],[data-panel-chat-drag] .mapp-panelchat-card{pointer-events:none}
+.mapp-companion{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.mapp-companion > *{flex:1;min-height:0}
+/* A long name gives way to the time beside it. */
+.mapp-companion .cl-msg-head{min-width:0}
+.mapp-companion .cl-msg-head > *{flex:none;white-space:nowrap}
+.mapp-companion .cl-msg-head > :first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* the app's own chat (contract §2.1): the bubble, pressed while the chat is open, and what is unread */
 .mapp-chat-btn{position:relative}
 .mapp-chat-btn[aria-pressed="true"]{background:var(--cl-overlay-hover);color:var(--cl-text)}
@@ -319,9 +358,6 @@
 .mapp-set-hero .app-card-sub{overflow-wrap:anywhere}
 
 /* Server Settings → Apps and bots → Apps (apps-store S1, render 03). Rows, not cards: App settings holds the rest. */
-.mapp-page-bar{display:flex;flex-direction:column;gap:10px;min-width:0}
-.mapp-page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.mapp-page-count{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--cl-muted);white-space:nowrap}
 .mapp-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mapp-row{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid var(--cl-border);background:var(--cl-abyss)}
 .mapp-row > .mapp-tile{flex:none;align-self:flex-start}
@@ -342,6 +378,9 @@
 
 /* Not reviewed apps (apps-store S5; renders 03, 04, 05). Amber = "glow" tokens, same as the Not reviewed pill. */
 .mapp-trust[data-compact]{height:16px;padding:0 5px;font-size:10.5px}
+/* No room for the words (TrustBadge `fit`): the icon alone. The words stay for screen readers and in the tooltip. */
+.mapp-trust[data-tight]{position:relative;gap:0;padding:0 3px}
+.mapp-trust[data-tight] .mapp-trust-words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .mapp-unrev-card{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:14px 16px;border-radius:14px;
   border:1px solid rgb(var(--cl-glow-rgb, 255 201 77) / .35);background:rgb(var(--cl-glow-rgb, 255 201 77) / .06)}
 .mapp-unrev-card-ic{flex:none;margin-top:2px;color:var(--cl-glow-text, var(--cl-glow))}
@@ -557,3 +596,6 @@
 .mapp-elsewhere { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
 .mapp-elsewhere-title { margin: 8px 0 0; font-size: 17px; font-weight: 600; color: var(--cl-text); overflow-wrap: anywhere; max-width: 420px; text-wrap: balance; }
 .mapp-elsewhere-body { margin: 0 0 6px; color: var(--cl-muted); max-width: 360px; text-wrap: balance; }
+
+/* The self-hosted download question: a hostname has no spaces to break at. */
+.mapp-hostq { overflow-wrap: anywhere; }

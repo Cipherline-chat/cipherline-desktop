@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ShareFpsDisclaimer, shareFpsLimit, SHARE_FPS_90_NOTE } from './ShareFpsNote';
+import { ShareFpsDisclaimer, shareFpsLimit } from './ShareFpsNote';
 import { ShareNotice } from './ShareNotice';
 import { ClNote } from './cl/ClNote';
 
@@ -42,7 +42,7 @@ describe('ShareFpsDisclaimer: which note shows, and in which tone', () => {
         const out = html(90, 144);
         expect(out).toContain('data-testid="share-fps-note"');
         expect(out).toContain('data-tone="info"');
-        expect(out).toContain(SHARE_FPS_90_NOTE);
+        expect(out).toContain('90 fps depends on your PC');
     });
     it('60 / 30 / 15 fps on a fast display: nothing', () => {
         for (const fps of [60, 30, 15]) expect(html(fps, 144)).toBe('');

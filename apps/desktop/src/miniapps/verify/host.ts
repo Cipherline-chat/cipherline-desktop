@@ -24,7 +24,7 @@ export function verifyError(e: unknown): MiniappError {
     const as: MiniappErrorCode = !r ? 'MINIAPP_OFFLINE'
         : r.status === 429 ? 'MINIAPP_RATE_LIMITED' : r.status === 403 || r.status === 401 ? 'MINIAPP_NOT_ALLOWED' : r.status === 404 ? 'MINIAPP_NOT_FOUND'
         : r.status === 400 ? 'MINIAPP_BAD_REQUEST' : code === 'MIGRATION_PENDING' ? 'MINIAPP_UNSUPPORTED' : 'MINIAPP_INTERNAL';
-    return new MiniappError(as, text);
+    return new MiniappError(as, text, as === 'MINIAPP_NOT_ALLOWED' ? 'no_action' : as === 'MINIAPP_UNSUPPORTED' ? 'old_version' : undefined);
 }
 
 export function createVerifyHandlers(d: { token: string; installId: string; confirm: ConfirmSetup }): Record<string, Handler> {

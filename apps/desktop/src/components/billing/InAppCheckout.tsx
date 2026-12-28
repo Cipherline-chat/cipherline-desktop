@@ -33,21 +33,16 @@
  * nothing clips, only the form body scrolls, and Pay + the fine print live in a
  * sticky footer. See CheckoutLayout.tsx and styles/checkout.css.
  *
- * Payment methods: card + Link only, enforced client-side (checkoutPaymentMethods.ts). Apple Pay / Google Pay need a browser
- * payment sheet Electron does not have, and every redirect-based method (Amazon
- * Pay, bank redirects) needs a top-level navigation the main window refuses by
- * design (setWindowOpenHandler deny + will-navigate allow-list). The server
- * enforces the same restriction on the subscription's PaymentIntent. Those
- * wallets live on the website checkout (cipherline.chat/account).
- *
- * There is deliberately NO "continue in browser" fallback and no hosted Stripe
- * Checkout from here; if Stripe cannot load the user is pointed at the website
- * account page, which runs this same native checkout.
+ * Payment methods: every one the Dashboard enables, and each finishes in the app
+ * (checkoutPaymentMethods.ts, confirmInApp.ts). There is no hosted Stripe
+ * Checkout and no "continue in browser" from here.
  *
  * Reused from both onboarding (after finalize, account+token exist) and the
  * BillingTab / expired upgrade path.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckoutBackContext, CheckoutPlanContext } from './checkoutPlan';
+import type { PlanTier } from '@cipherline/shared';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 // `/pure`, not the default entry point. Importing '@stripe/stripe-js' has a
 // SIDE EFFECT: it injects <script src="https://js.stripe.com/v3"> as soon as the
@@ -67,12 +62,12 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { Stripe, StripeElementsOptions } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { PayPalAppButton, canPayPalInApp } from './PayPalAppButton';
 import axios from 'axios';
-import { Lock, ShieldCheck, X, Globe, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
+import { Lock, ShieldCheck, X, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
 import {
     FALLBACK_PLAN_AMOUNT_MINOR,
     FALLBACK_PLAN_CURRENCY,
-    WEBSITE_ACCOUNT_URL,
     CONSENT_STALE_CODE,
     apiErrorMessage,
     formatConfirmedTotal,
@@ -94,14 +89,19 @@ import {
 } from '@cipherline/shared';
 import { API_BASE } from '../../constants';
 import { useAuth } from '../../contexts/AuthContext';
-import { openExternalLink } from '../../utils/openExternalLink';
+import { PayOptions } from './PayOptions';
+import { SavedOrOther, savedMethodName, type SavedMethod } from './SavedOrOther';
+import { PlanBoxes } from './PlanBoxes';
+import { planBoxes, type PlanPrice } from './planBoxCopy';
+import { canBuyUltra, type PlanOfferStatus } from './planOffer';
 import { ClButton } from '../ClButton';
 import { ClModal } from '../cl/ClModal';
 import type { KeysSignal } from '../mascot/Keys';
 import { STRIPE_FONTS } from './stripeAppearance';
 import { stripeAppearanceFor } from './stripeThemeAppearance';
 import { getTheme } from '../../theme/engine';
-import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, desktopPaymentMethodTypes } from './checkoutPaymentMethods';
+import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, desktopPaymentMethodTypes, PAY_METHODS_HEADERS, PAY_RETURN_URL } from './checkoutPaymentMethods';
+import { confirmPaymentInApp } from './confirmInApp';
 import { CheckoutShell, CheckoutSummary } from './CheckoutLayout';
 import { RenewalConsent } from './RenewalConsent';
 import { WithdrawalConsent } from './WithdrawalConsent';
@@ -118,7 +118,10 @@ const FONTS = STRIPE_FONTS;
 
 export interface InAppCheckoutProps {
     context: 'onboarding' | 'upgrade';
-    onSuccess: () => void;
+    /** The plan being bought. Default Pro. */
+    plan?: PlanTier;
+    /** `plan` is the one that was bought. */
+    onSuccess: (plan: PlanTier) => void;
     onClose: () => void;
     /** Onboarding mounts this BEFORE login() runs, so AuthContext isn't
      *  authenticated yet — pass the freshly-issued access token here. */
@@ -130,6 +133,9 @@ export interface InAppCheckoutProps {
 
 /** What the Elements need to mount, resolved from GET /billing/checkout-config. */
 interface Mounted {
+    automaticTax: boolean;
+    /** The method last used, when this plan can be charged to it (checkout-config). */
+    saved: SavedMethod | null;
     stripe: Promise<Stripe | null>;
     options: StripeElementsOptions;
     /** Minor units the Pay button quotes for MONTHLY (the plan price, before tax). */
@@ -145,23 +151,54 @@ interface Mounted {
     /** checkout-config said the buyer looks EEA/UK: show the withdrawal box up
      *  front. (A billing address there can still bring it up at subscribe.) */
     withdrawalConsent: boolean;
+    /** checkout-config: the website can take PayPal. */
+    paypal: boolean;
 }
 
-export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess, onClose, authToken, inline }) => {
+export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, plan: askedPlan, onSuccess, onClose, authToken, inline }) => {
     const { token: ctxToken } = useAuth();
     const token = authToken ?? ctxToken;
+    /** The plan being paid for; null = the two plan boxes are up (or about to be). */
+    const [picked, setPicked] = useState<PlanTier | null>(askedPlan ?? null);
+    /** Both prices, when this account can buy either plan. */
+    const [choice, setChoice] = useState<{ plus: PlanPrice; pro: PlanPrice } | null>(null);
     const [mounted, setMounted] = useState<Mounted | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     /** Bumped by "Try again" to re-run the load. */
     const [attempt, setAttempt] = useState(0);
 
+    // Can this account pick between Ultra and Pro? Anything unknown (older API,
+    // Ultra not on sale, a failed read) goes straight to Pro, as before.
     useEffect(() => {
         let cancelled = false;
         (async () => {
             try {
+                const headers = { Authorization: `Bearer ${token}` };
+                const st = (await axios.get<PlanOfferStatus>(`${API_BASE}/billing/status`, { headers })).data;
+                if (!canBuyUltra(st) || typeof st.plus?.price_minor !== 'number') throw new Error('one plan');
+                const pro = (await axios.get<CheckoutConfig>(`${API_BASE}/billing/checkout-config`, { params: { platform: 'desktop' }, headers })).data;
+                if (cancelled) return;
+                setChoice({
+                    plus: { amount: st.plus.price_minor, currency: st.plus.currency ?? FALLBACK_PLAN_CURRENCY, founder: st.plus.founder, year: st.plus.year_price_minor },
+                    pro: { amount: pro.amount ?? FALLBACK_PLAN_AMOUNT_MINOR, currency: pro.currency ?? FALLBACK_PLAN_CURRENCY, year: pro.intervals_available?.includes('year') ? pro.prices?.year?.amount : null },
+                });
+            } catch {
+                if (!cancelled) setPicked((p) => p ?? 'pro');
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [token, attempt]);
+
+    useEffect(() => {
+        if (!picked) return;
+        const plan = picked;
+        let cancelled = false;
+        (async () => {
+            try {
                 const res = await axios.get<CheckoutConfig>(`${API_BASE}/billing/checkout-config`, {
-                    params: { platform: 'desktop' },
-                    headers: { Authorization: `Bearer ${token}` },
+                    // `plan` only for Ultra: a Pro request is byte-identical to before.
+                    params: { platform: 'desktop', ...(plan === 'plus' ? { plan } : {}) },
+                    headers: { Authorization: `Bearer ${token}`, ...PAY_METHODS_HEADERS },
                 });
                 if (cancelled) return;
                 const cfg = res.data;
@@ -184,22 +221,22 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
                 } catch { /* old API or transient: behave as before */ }
                 if (cancelled) return;
                 setMounted({
+                    automaticTax: (cfg as { automatic_tax?: boolean }).automatic_tax === true,
+                    saved: (cfg as { saved_method?: SavedMethod | null }).saved_method ?? null,
                     stripe: Promise.resolve(stripeInst),
                     amount,
                     currency,
                     prices,
                     consentRequired,
                     withdrawalConsent: cfg.withdrawal_consent === true,
+                    paypal: (cfg as { paypal?: boolean }).paypal === true,
                     options: {
                         // Deferred intent: Elements first, subscription second.
                         mode: 'subscription',
                         amount,
                         currency,
-                        // card + link on desktop (see file header), ALWAYS explicit:
-                        // omitted = the Dashboard decides, which is how a "Bank"
-                        // tab appeared that the server then refuses. The server's
-                        // list can only narrow this, never widen it.
-                        paymentMethodTypes: desktopPaymentMethodTypes(cfg.payment_method_types),
+                        // Card + Link unless the server says every method (checkoutPaymentMethods.ts).
+                        ...desktopPaymentMethodTypes(cfg.payment_method_types),
                         appearance: stripeAppearanceFor(getTheme()),
                         fonts: FONTS,
                     },
@@ -210,7 +247,7 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
             }
         })();
         return () => { cancelled = true; };
-    }, [token, attempt]);
+    }, [token, attempt, picked]);
 
     // Esc must not abandon a charge that is already in flight. The X button is
     // deliberately NOT guarded (it never was, and a hung 3-D Secure frame must
@@ -227,14 +264,28 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
         return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
     }, [inline]);
 
-    const content = loadError ? (
+    /** Back to the two boxes (never under a charge in flight). */
+    const backToPlans = useCallback(() => {
+        if (busyRef.current) return;
+        setMounted(null); setLoadError(null); setPicked(null);
+    }, []);
+    const plan: PlanTier = picked ?? 'pro';
+    const pick = useCallback((next: PlanTier) => { setMounted(null); setLoadError(null); setPicked(next); }, []);
+    const done = useCallback(() => onSuccess(plan), [onSuccess, plan]);
+
+    const content = !picked ? (
+        choice ? <PlanChoice choice={choice} onPick={pick} /> : <LoadingView inline={inline} />
+    ) : loadError ? (
         <LoadError message={loadError} inline={inline} onRetry={() => { setLoadError(null); setMounted(null); setAttempt((n) => n + 1); }} onClose={onClose} />
     ) : mounted ? (
         <Elements stripe={mounted.stripe} options={mounted.options}>
             <CheckoutForm
-                context={context} onSuccess={onSuccess} onClose={onClose} token={token}
+                context={context} onSuccess={done} onClose={onClose} token={token}
                 amount={mounted.amount} currency={mounted.currency} prices={mounted.prices} consentRequired={mounted.consentRequired}
                 withdrawalConsent={mounted.withdrawalConsent}
+                paypal={mounted.paypal}
+                saved={mounted.saved}
+                automaticTax={mounted.automaticTax}
                 inline={inline} onBusyChange={onBusyChange} onEscape={inline ? undefined : requestClose}
             />
         </Elements>
@@ -242,8 +293,14 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
         <LoadingView inline={inline} />
     );
 
+    const planned = (
+        <CheckoutPlanContext.Provider value={plan}>
+            <CheckoutBackContext.Provider value={picked && choice ? backToPlans : null}>{content}</CheckoutBackContext.Provider>
+        </CheckoutPlanContext.Provider>
+    );
+
     if (inline) {
-        return <div className="pt-2 w-full">{content}</div>;
+        return <div className="pt-2 w-full">{planned}</div>;
     }
 
     // ClModal supplies the app's modal chrome: the blurred overlay, the spring-in
@@ -259,15 +316,25 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
             closeOnOverlay={false}
             cardClassName="ckt-card"
             overlayStyle={{ zIndex: 2100, background: 'rgba(5,8,16,0.78)', backdropFilter: 'blur(6px)' }}
-            label={i18n.t('Upgrade to Cipherline Pro')}
+            label={!picked ? i18n.t('Choose your plan') : plan === 'plus' ? i18n.t('Upgrade to Cipherline Ultra') : i18n.t('Upgrade to Cipherline Pro')}
         >
             <button type="button" onClick={onClose} className="ckt-close" aria-label={i18n.t('Close')}>
                 <X size={18} aria-hidden />
             </button>
-            {content}
+            {planned}
         </ClModal>
     );
 };
+
+/** The first screen when both plans are open to this account: Ultra, then Pro. */
+const PlanChoice: React.FC<{ choice: { plus: PlanPrice; pro: PlanPrice }; onPick: (plan: PlanTier) => void }> = ({ choice, onPick }) => (
+    <div className="ckt-choose" data-testid="plan-choice">
+        <h3 className="ckt-choose-title">{i18n.t('Choose your plan')}</h3>
+        <PlanBoxes boxes={planBoxes(choice, onPick)} />
+        <div className="ckt-choose-note">{i18n.t('Cancel anytime in Settings → Subscription')}</div>
+        <div className="ckt-choose-note">{i18n.t('Text, audio calls and servers stay free')}</div>
+    </div>
+);
 
 /** Fallback plan price for the shells that render before the live price is known. */
 const FALLBACK_PRICE_LABEL = formatPlanPrice(FALLBACK_PLAN_AMOUNT_MINOR, FALLBACK_PLAN_CURRENCY);
@@ -305,9 +372,6 @@ const LoadError: React.FC<{ message: string; inline?: boolean; onRetry: () => vo
                     <ClButton fullWidth onClick={onRetry}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><RefreshCw size={16} /> {' '}{i18n.t('Try again')}</span>
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={() => { openExternalLink(WEBSITE_ACCOUNT_URL, { source: 'app' }); }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Globe size={16} /> {' '}{i18n.t('Open cipherline.chat/account')}</span>
-                    </ClButton>
                     <ClButton variant="ghost" fullWidth onClick={onClose}>{i18n.t('Not now')}</ClButton>
                 </div>
             }
@@ -315,7 +379,7 @@ const LoadError: React.FC<{ message: string; inline?: boolean; onRetry: () => vo
             <div data-testid="checkout-load-error" role="alert">
                 <div className="text-sm text-cl-text mb-2">{message}</div>
                 <div className="text-xs text-cl-muted">
-                    {i18n.t('Check your connection and try again, or subscribe from your account page on the website.')}</div>
+                    {i18n.t('Check your connection and try again.')}</div>
             </div>
         </CheckoutShell>
     );
@@ -345,14 +409,20 @@ const CheckoutForm: React.FC<{
     consentRequired: boolean;
     /** Start with the EEA/UK withdrawal box shown (checkout-config). */
     withdrawalConsent: boolean;
+    /** PayPal is offered to this account. */
+    paypal?: boolean;
+    saved?: SavedMethod | null;
+    /** Tax is added on top, so a one-tap charge needs the exact total first. */
+    automaticTax?: boolean;
     inline?: boolean;
     /** Tells the host a charge is in flight (so a stray Esc can't abandon it). */
     onBusyChange?: (busy: boolean) => void;
     /** Stripe's iframe swallows keydown, so it reports Escape through this. */
     onEscape?: () => void;
-}> = ({ onSuccess, onClose, token, amount: monthlyAmount, currency: monthlyCurrency, prices, consentRequired, withdrawalConsent, inline, onBusyChange, onEscape }) => {
+}> = ({ onSuccess, onClose, token, amount: monthlyAmount, currency: monthlyCurrency, prices, consentRequired, withdrawalConsent, paypal, saved, automaticTax, inline, onBusyChange, onEscape }) => {
     const stripe = useStripe();
     const elements = useElements();
+    const plan = useContext(CheckoutPlanContext);
     const reduced = useReducedMotion();
     const wide = useCheckoutWide() && !inline;
     /** Monthly unless the customer picks yearly (the picker exists only when the API offers it). */
@@ -392,6 +462,16 @@ const CheckoutForm: React.FC<{
     const [withdrawalChecked, setWithdrawalChecked] = useState(false);
     const withdrawalBlocks = withdrawalShown && !withdrawalChecked;
     const [elementReady, setElementReady] = useState(false);
+    /** "Use another payment method" was chosen, or there is no saved one: the full list. */
+    const [other, setOther] = useState(!saved);
+    const onSaved = !other && !!saved;
+    /** The preview answered with no total: with tax on, one tap would charge a figure never shown. */
+    const [noTotal, setNoTotal] = useState(false);
+    useEffect(() => { if (noTotal && automaticTax) setOther(true); }, [noTotal, automaticTax]);
+    /** For the Card button, which puts the cursor in the card field. */
+    const cardRef = useRef<{ focus?: () => void } | null>(null);
+    /** A PayPal click before the boxes were ticked. */
+    const [paypalNudge, setPaypalNudge] = useState(false);
     const [complete, setComplete] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [bubbleIdx, setBubbleIdx] = useState(0);
@@ -419,15 +499,17 @@ const CheckoutForm: React.FC<{
             const res = await axios.post<CheckoutPreview>(
                 `${API_BASE}/billing/checkout-preview`,
                 // `interval` only for yearly: a monthly request is byte-identical to before.
-                { platform: 'desktop', ...(interval === 'year' ? { interval } : {}), ...(addr ?? {}) },
+                { platform: 'desktop', ...(interval === 'year' ? { interval } : {}), ...(plan === 'plus' ? { plan } : {}), ...(addr ?? {}) },
                 { headers: authHeaders },
             );
             if (previewKey.current !== key) return; // the customer switched interval meanwhile
-            setPreview(res.data?.available === true && typeof res.data.amount_total === 'number' ? res.data : null);
+            const known = res.data?.available === true && typeof res.data.amount_total === 'number';
+            setPreview(known ? res.data as Extract<CheckoutPreview, { available: true }> : null);
+            setNoTotal(!known);
         } catch {
-            if (previewKey.current === key) setPreview(null); // display-only: fall back to "plus tax"
+            if (previewKey.current === key) { setPreview(null); setNoTotal(true); } // fall back to "plus tax"
         }
-    }, [authHeaders, interval]);
+    }, [authHeaders, interval, plan]);
     // On open and on every interval change: a returning customer's address on
     // file may already price it, and a yearly total is a different number.
     useEffect(() => { void requestPreview(null); }, [requestPreview]);
@@ -522,13 +604,14 @@ const CheckoutForm: React.FC<{
         if (!stripe || !elements) return;
         setPhase('processing');
         setErrorMsg(null);
-        const { error, paymentIntent } = await stripe.confirmPayment({
+        // if_required keeps card, 3-D Secure, Bank and Cash App on this page; a method that must redirect
+        // goes to the shell's payment window (confirmInApp.ts). The page itself never leaves.
+        const { error, paymentIntent } = await confirmPaymentInApp(stripe, quote.client_secret, () => stripe.confirmPayment({
             elements,
             clientSecret: quote.client_secret,
-            // CRITICAL in Electron: never top-level-redirect. Card + 3DS resolve in
-            // Stripe's iframe; if_required keeps us in-app.
             redirect: 'if_required',
-        });
+            confirmParams: { return_url: PAY_RETURN_URL },
+        }), i18n.t('Payment did not complete. Please try again.'));
         if (error) {
             setErrorMsg(friendlyError(error.message));
             setPhase('error');
@@ -565,11 +648,12 @@ const CheckoutForm: React.FC<{
                     // The consent interval must match the subscribe interval (the
                     // server refuses a mismatch as renewal_consent_stale).
                     ...(interval === 'year' ? { interval } : {}),
-                    ...(consentRequired ? { consent: renewalConsentPayload({ priceMinor: amount, currency, interval }) } : {}),
+                    ...(plan === 'plus' ? { plan } : {}),
+                    ...(consentRequired ? { consent: renewalConsentPayload({ priceMinor: amount, currency, interval, plan }) } : {}),
                     // EEA/UK: the express request, only when the box was shown and ticked.
-                    ...(withdrawalShown && withdrawalChecked ? { withdrawal_consent: withdrawalConsentPayload() } : {}),
+                    ...(withdrawalShown && withdrawalChecked ? { withdrawal_consent: withdrawalConsentPayload(plan) } : {}),
                 },
-                { headers: authHeaders },
+                { headers: { ...authHeaders, ...PAY_METHODS_HEADERS } },
             )).data,
         }, { amount: quoteAmount, currency: preview ? preview.currency : currency });
 
@@ -621,6 +705,33 @@ const CheckoutForm: React.FC<{
         await charge(prepared);
     }, [prepared, elements, charge]);
 
+    /** One tap on the method already on file. The server rechecks the price against the consent. */
+    const paySaved = useCallback(async () => {
+        if ((consentRequired && !consented) || withdrawalBlocks) return;
+        setPhase('processing');
+        setErrorMsg(null);
+        try {
+            const res = await axios.post<{ status: 'paid' | 'pending' }>(`${API_BASE}/billing/subscribe-saved`, {
+                platform: 'desktop',
+                ...(interval === 'year' ? { interval } : {}),
+                ...(plan === 'plus' ? { plan } : {}),
+                ...(consentRequired ? { consent: renewalConsentPayload({ priceMinor: amount, currency, interval, plan }) } : {}),
+                ...(withdrawalShown && withdrawalChecked ? { withdrawal_consent: withdrawalConsentPayload(plan) } : {}),
+            }, { headers: authHeaders });
+            setSettling(res.data.status === 'pending');
+            awaitActivation();
+        } catch (err) {
+            const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+            if (code === WITHDRAWAL_CONSENT_REQUIRED_CODE || code === WITHDRAWAL_CONSENT_STALE_CODE) {
+                setWithdrawalShown(true);
+                setWithdrawalChecked(false);
+            }
+            setErrorMsg(apiErrorMessage(err, i18n.t('Payment did not complete. Please try again.')));
+            setPhase('error');
+            if (code === 'SAVED_METHOD_UNUSABLE') setOther(true);
+        }
+    }, [consentRequired, consented, withdrawalBlocks, withdrawalShown, withdrawalChecked, interval, plan, amount, currency, authHeaders, awaitActivation]);
+
     const busy = phase === 'preparing' || phase === 'processing';
     // From the moment the card is submitted until Pro is confirmed, a stray Esc
     // must not unmount the form under an in-flight charge.
@@ -644,9 +755,9 @@ const CheckoutForm: React.FC<{
         : phase === 'pending' ? 'alert'
         : busy ? 'pulse' : phase === 'error' ? 'alert' : focused ? 'pulse' : 'idle';
     const bubble =
-        phase === 'success' ? 'That’s it, you’re Pro!'
+        phase === 'success' ? (plan === 'plus' ? 'That’s it, you’re on Ultra!' : 'That’s it, you’re Pro!')
         : phase === 'activating' ? 'Payment received — unlocking your account…'
-        : phase === 'pending' ? 'Payment received — Pro hasn’t switched on yet.'
+        : phase === 'pending' ? (plan === 'plus' ? 'Payment received — Ultra hasn’t switched on yet.' : 'Payment received — Pro hasn’t switched on yet.')
         : phase === 'preparing' ? 'Working out your total…'
         : phase === 'processing' ? 'Charging up the encryption core…'
         : phase === 'confirm' ? 'Here’s your exact total.'
@@ -664,6 +775,7 @@ const CheckoutForm: React.FC<{
             total={phase === 'ready' ? null : prepared}
             signal={keysSignal}
             bubble={bubble}
+            backHidden={!formPhase || busy}
             // The inline alert in the footer already announces a failure.
             announceBubble={phase !== 'error'}
         />
@@ -693,7 +805,7 @@ const CheckoutForm: React.FC<{
                 ) : (
                     <div className="text-sm text-cl-text flex items-center gap-2" role="status">
                         {phase === 'activating' && <Loader2 size={16} className="animate-spin" aria-hidden />}
-                        {(phase === 'activating' ? i18n.t('Just a moment while we switch Pro on.') : i18n.t('You’re all set.'))}
+                        {(phase === 'activating' ? (plan === 'plus' ? i18n.t('Just a moment while we switch Ultra on.') : i18n.t('Just a moment while we switch Pro on.')) : i18n.t('You’re all set.'))}
                     </div>
                 )}
             </CheckoutShell>
@@ -733,7 +845,7 @@ const CheckoutForm: React.FC<{
                 through the tax-confirm step. */}
             {consentRequired ? (
                 <RenewalConsent
-                    amount={amount} currency={currency} interval={interval}
+                    amount={amount} currency={currency} interval={interval} plan={plan}
                     checked={consented} onChange={setConsented}
                     disabled={busy || phase === 'confirm'}
                 />
@@ -741,18 +853,21 @@ const CheckoutForm: React.FC<{
 
             {withdrawalShown ? (
                 <WithdrawalConsent
+                    plan={plan}
                     checked={withdrawalChecked} onChange={setWithdrawalChecked}
                     disabled={busy || phase === 'confirm'}
                 />
             ) : null}
 
-            {preview && phase !== 'confirm' && (
-                <p className="text-[13.5px] font-bold text-cl-text text-center mb-2.5" data-testid="total-today">
-                    {formatPreviewTotalLine(preview)}
-                </p>
-            )}
-
-            {phase === 'confirm' && prepared ? (
+            {onSaved ? (
+                <SavedOrOther
+                    saved={saved!} price={priceLabel} busy={busy}
+                    disabled={automaticTax && !preview}
+                    blocked={(consentRequired && !consented) || withdrawalBlocks ? i18n.t('Tick the box below first.') : null}
+                    onPay={() => { void paySaved(); }}
+                    onOther={() => { setOther(true); setPhase('ready'); setErrorMsg(null); }}
+                />
+            ) : phase === 'confirm' && prepared ? (
                 /* Only shown when the real total differs from the quote (tax). */
                 <div data-testid="tax-confirm">
                     <div className="rounded-2xl px-4 py-2 mb-3 flex items-center justify-between gap-3" style={{ background: 'var(--cl-surface)' }}>
@@ -790,22 +905,11 @@ const CheckoutForm: React.FC<{
                 /* Older API (no consent support): the pre-consent fine print, unchanged. */
                 <>
                     <p className="ckt-fine">
-                        {(interval === 'year' ? i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { period: 'year', tax: false }) }) : i18n.t('Recurring subscription — your payment method is charged $2.50/month plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.'))}</p>
+                        {(interval === 'year' ? i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { period: 'year', tax: false }) }) : i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { tax: false }) }))}</p>
                     <p className="ckt-fine" style={{ marginTop: 4 }}>
                         {i18n.t('By subscribing you agree to the Terms of Service and ask for access to begin immediately.')}</p>
                 </>
             )}
-
-            <div className="ckt-secured">
-                <ShieldCheck size={12} aria-hidden /> {' '}{i18n.t('Secured by Stripe · cancel anytime')}</div>
-
-            {/* Apple Pay / Google Pay need a browser payment sheet Electron lacks
-                (see checkoutPaymentMethods.ts); point wallet users at the website. */}
-            <p className="ckt-wallet-hint" data-testid="wallet-hint">
-                {i18n.t('Prefer Apple Pay or Google Pay?')}{' '}
-                <button type="button" className="ckt-wallet-link" onClick={() => { openExternalLink(WEBSITE_ACCOUNT_URL, { source: 'app' }); }}>
-                    {i18n.t('Subscribe at cipherline.chat')}</button>
-            </p>
         </>
     );
 
@@ -816,9 +920,36 @@ const CheckoutForm: React.FC<{
                 to exactly what the customer typed and confirmPayment still has its
                 Elements. */}
             <div style={{ opacity: busy || phase === 'confirm' ? 0.55 : 1, pointerEvents: busy || phase === 'confirm' ? 'none' : 'auto', transition: 'opacity 0.2s' }}>
+                {onSaved ? (
+                    <div className="ckt-saved" data-testid="saved-method">{savedMethodName(saved!)}</div>
+                ) : (
+                <PayOptions
+                    cardOnly={phase === 'confirm'}
+                    paypal={!paypal || !canPayPalInApp() ? undefined : (<>
+                        <PayPalAppButton
+                            token={token} mode="subscribe" disabled={busy}
+                            onBlocked={(consentRequired && !consented) || withdrawalBlocks ? () => setPaypalNudge(true) : undefined}
+                            quoteMinor={quoteAmount}
+                            formatTotal={(minor, cur) => formatPlanPrice(minor, cur, { tax: false, period })}
+                            request={() => ({
+                                interval,
+                                ...(plan === 'plus' ? { plan } : {}),
+                                ...(consentRequired ? { consent: renewalConsentPayload({ priceMinor: amount, currency, interval, plan }) } : {}),
+                                ...(withdrawalShown && withdrawalChecked ? { withdrawal_consent: withdrawalConsentPayload(plan) } : {}),
+                            })}
+                            onBusyChange={onBusyChange}
+                            onWithdrawalRequired={() => setWithdrawalShown(true)}
+                            onDone={(status) => { setSettling(status === 'pending'); awaitActivation(); }}
+                        />
+                        {paypalNudge && ((consentRequired && !consented) || withdrawalBlocks) && (
+                            <p role="alert" style={{ margin: '8px 0', fontSize: 13.5, fontWeight: 700, color: 'var(--cl-flash-text)' }}>
+                                {i18n.t('Tick the box below first, then click PayPal again.')}</p>
+                        )}
+                    </>)}
+                >
                 <PaymentElement
                     options={DESKTOP_PAYMENT_ELEMENT_OPTIONS}
-                    onReady={(el) => { setElementReady(true); focusWhenIdle(el); }}
+                    onReady={(el) => { cardRef.current = el; setElementReady(true); focusWhenIdle(el); }}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     onChange={(e) => {
@@ -828,6 +959,13 @@ const CheckoutForm: React.FC<{
                     }}
                     onEscape={onEscape}
                 />
+                </PayOptions>
+                )}
+                {preview && phase !== 'confirm' && (
+                    <p className="ckt-total" data-testid="total-today">{formatPreviewTotalLine(preview)}</p>
+                )}
+                <div className="ckt-secured">
+                    <ShieldCheck size={12} aria-hidden /> {' '}{i18n.t('Secured by Stripe · cancel anytime')}</div>
             </div>
         </CheckoutShell>
     );

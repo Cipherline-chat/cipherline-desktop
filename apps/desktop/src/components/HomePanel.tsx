@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { realGame } from '../utils/richPresence';
+import type { CallTitleOf } from '../utils/callNaming';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { KeysSignal } from './mascot/Keys';
 import { HomeKeys, type PlayVerdict } from './mascot/HomeKeys';
@@ -67,6 +68,7 @@ interface HomePanelProps {
     serverChannels: Record<string, ChannelInfo[]>;
     voiceParticipants: Record<string, string[]>;
     huddleCalls: Record<string, HuddleCallInfo[]>;
+    callTitle?: CallTitleOf;
     /** server_id → (user_id → avatar attachment id). Same map ServerContextPanel/
      *  SidebarConference use for in-call avatars — populated per-server as its
      *  panel mounts, so it's best-effort here: a server you haven't opened
@@ -548,7 +550,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
     userId, displayName, token,
     conversations, unreadCounts, mentionCounts, lastActivityAt, presence,
     friends,
-    servers, serverChannels, voiceParticipants, huddleCalls, serverMemberAvatarMaps, voiceUserNames, voiceUserAvatarIds,
+    servers, serverChannels, voiceParticipants, huddleCalls, callTitle, serverMemberAvatarMaps, voiceUserNames, voiceUserAvatarIds,
     serverBadges, serverTileBadges, conversationMode, serverLastActivityAt, pinnedItems, friendStatuses, localCallSession, inAnyCall,
     myStatus = 'online', gaming = false, isPro = false, canPlayGame, onPlayGame,
     onSelectConversation, onJoinVoiceChannel, onJoinHuddleCall, onSelectServer, onOpenChannel,
@@ -709,7 +711,8 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                         const started = Date.parse(c.spawned_at);
                         const entry: HomeCallEntry = {
                             // The CALL's own name: a Calls channel can host several at once.
-                            key: `huddle-${c.call_id}`, name: c.name || channel.name, channel, server,
+                            key: `huddle-${c.call_id}`, channel, server,
+                            name: callTitle?.(channel, c.name || channel.name, c.participants) ?? (c.name || channel.name),
                             participantIds: c.participants,
                             startedAt: Number.isFinite(started) ? started : null,
                             row: { kind: 'huddle', callId: c.call_id, channelId: huddleId },
@@ -721,7 +724,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
             );
 
         return [...voiceCalls, ...huddles];
-    }, [voiceParticipants, huddleCalls, serverChannels, servers, onJoinVoiceChannel, onJoinHuddleCall]);
+    }, [voiceParticipants, huddleCalls, serverChannels, servers, onJoinVoiceChannel, onJoinHuddleCall, callTitle]);
 
     // ── Pick back up ──────────────────────────────────────────────────────────
     // Conversations AND servers, ranked together: what needs you first, then

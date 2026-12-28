@@ -1,4 +1,5 @@
 import secureLocalStore from '../utils/secureLocalStore';
+import type { MicChannelMode } from '../utils/micChannels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { voiceChainNeedsProcessor } from '../utils/voiceChain';
 import { MAX_VOLUME_PERCENT } from '../utils/volumeLimits';
@@ -42,6 +43,9 @@ export interface VoiceSettings {
     // per-talker leveler on what you HEAR, behind everyone's own sender-side
     // auto gain control. Default ON; applied live. See utils/incomingLeveler.ts.
     normalizeIncomingVolume: boolean;
+    /** Send the microphone in stereo (Ultra; utils/planMedia.ts). Voice processing is off while it is on. Takes effect at
+     *  the next call join. Absent = off. */
+    micChannels?: MicChannelMode;
     voiceGate: boolean;
     voiceGateThreshold: number; // dBFS, range -60 to -20; the gate's fixed threshold (default -45)
     /** The new audio engine's MANUAL noise gate (utils/clAudioSettings.ts): off by default, and the legacy voiceGate /
@@ -105,6 +109,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
     volumeNormalization: true,
     audioEngine: 'v2',
     normalizeIncomingVolume: true,
+    micChannels: 'auto',
     voiceGate: true,
     voiceGateThreshold: -45,
     voiceGateManual: false,
@@ -213,6 +218,7 @@ export function useVoiceSettings(userId?: string | null) {
     const setEchoCancellationAuto  = useCallback(() => setSettings(prev => ({ ...prev, echoCancellationAuto: true })), []);
     const setVolumeNormalization = useCallback((v: boolean) => update({ volumeNormalization: v }), [update]);
     const setNormalizeIncomingVolume = useCallback((v: boolean) => update({ normalizeIncomingVolume: v }), [update]);
+    const setMicChannels         = useCallback((v: MicChannelMode) => setSettings(prev => ({ ...prev, micChannels: v === 'stereo' || v === 'mono' ? v : 'auto' })), []);
     const setVoiceGate           = useCallback((v: boolean) => update({ voiceGate: v }), [update]);
     const setVoiceGateThreshold  = useCallback((v: number) => update({ voiceGateThreshold: Math.max(-60, Math.min(-20, v)) }), [update]);
     // The manual noise gate: device-wide (not recorded per microphone, so plain setSettings).
@@ -335,6 +341,7 @@ export function useVoiceSettings(userId?: string | null) {
         setEchoCancellationAuto,
         setVolumeNormalization,
         setNormalizeIncomingVolume,
+        setMicChannels,
         setVoiceGate,
         setVoiceGateThreshold,
         setVoiceGateManual,
@@ -364,7 +371,7 @@ export function useVoiceSettings(userId?: string | null) {
         setEchoCancellationAuto,
         setVolumeNormalization,
         setNormalizeIncomingVolume,
-        setVoiceGate, setVoiceGateThreshold, setVoiceGateManual, setVoiceGateManualDb,
+        setMicChannels, setVoiceGate, setVoiceGateThreshold, setVoiceGateManual, setVoiceGateManualDb,
         setPushToTalk, setPushToTalkKey, setPushToMuteKey,
         setMicDeviceId, setSpeakerDeviceId, setCameraDeviceId,
         setMicVolume, setSpeakerVolume,

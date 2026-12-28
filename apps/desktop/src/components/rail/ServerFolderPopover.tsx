@@ -38,6 +38,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable } from '@dnd-kit/sortable';
 import { Volume2 } from 'lucide-react';
+import { RailPartyBadge } from './RailPartyBadge';
 import { RailBadge } from '../RailBadge';
 import type { BadgeState } from '../../utils/unreadBadges';
 import {
@@ -59,6 +60,7 @@ interface Props {
     renderIcon: (serverId: string) => React.ReactNode;
     getBadge: (serverId: string) => BadgeState | null;
     getCallCount: (serverId: string) => number;
+    getPartyCount?: (serverId: string) => number;
     activeServerId: string | null;
     /** Open straight into rename mode (context menu → Rename). */
     initialRename?: boolean;
@@ -89,6 +91,7 @@ const PopoverTile: React.FC<{
     active: boolean;
     badge: BadgeState | null;
     callCount: number;
+    partyCount: number;
     dropLine: RailDropLine | null;
     dragging: boolean;
     /** Roving tabindex: exactly one grid tile is in the Tab order. */
@@ -99,7 +102,7 @@ const PopoverTile: React.FC<{
     onKeyDown: (e: React.KeyboardEvent, index: number) => void;
     onContextMenu: (e: React.MouseEvent) => void;
     reduced: boolean;
-}> = ({ server, index, active, badge, callCount, dropLine, dragging, tabbable, icon, btnRef, onOpen, onKeyDown, onContextMenu, reduced }) => {
+}> = ({ server, index, active, badge, callCount, partyCount, dropLine, dragging, tabbable, icon, btnRef, onOpen, onKeyDown, onContextMenu, reduced }) => {
     const key = folderServerKey(server.id);
     const { setNodeRef, listeners } = useSortable({ id: key });
     const parts = [server.name];
@@ -107,6 +110,7 @@ const PopoverTile: React.FC<{
     if (badge && badge.tone === 'alert') parts.push(`${badge.count} unread`);
     else if (badge) parts.push('unread');
     if (callCount > 0) parts.push(`${callCount} in call`);
+    if (partyCount > 0) parts.push(`${partyCount} playing`);
     return (
         <div ref={setNodeRef} className="cl-folder-pop-cell" data-rail-id={key} role="listitem" style={{ opacity: dragging ? 0.4 : 1 }} {...listeners}>
             {dropLine === 'left' && <span aria-hidden className="cl-folder-pop-drop" data-side="left" />}
@@ -127,11 +131,16 @@ const PopoverTile: React.FC<{
             >
                 <span className="cl-folder-pop-icon">
                     {icon}
-                    {!active && <RailBadge badge={badge} className="z-10 pointer-events-none" />}
+                    {!active && (
+                        <span className="absolute z-10 pointer-events-none" style={{ inset: -7 }}>
+                            <RailBadge badge={badge} className="pointer-events-none" />
+                        </span>
+                    )}
+                    {partyCount > 0 && <RailPartyBadge ring="var(--cl-deep)" />}
                     {callCount > 0 && (
                         <span
                             aria-hidden
-                            className="absolute -bottom-1 -right-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-cl-deep"
+                            className="absolute -top-0.5 -left-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-cl-deep"
                             style={{ width: 16, height: 16 }}
                         >
                             <Volume2 size={9} strokeWidth={2.75} aria-hidden />
@@ -146,7 +155,7 @@ const PopoverTile: React.FC<{
 };
 
 export const ServerFolderPopover: React.FC<Props> = ({
-    folder, servers, renderIcon, getBadge, getCallCount, activeServerId, initialRename,
+    folder, servers, renderIcon, getBadge, getCallCount, getPartyCount, activeServerId, initialRename,
     onOpenServer, onRename, onClose, onServerContextMenu, dropLineFor, dragActiveKey, dragOverKey,
     lastDragEndAt,
 }) => {
@@ -390,6 +399,7 @@ export const ServerFolderPopover: React.FC<Props> = ({
                             active={s.id === activeServerId}
                             badge={getBadge(s.id)}
                             callCount={getCallCount(s.id)}
+                            partyCount={getPartyCount?.(s.id) ?? 0}
                             dropLine={dropLineFor(folderServerKey(s.id))}
                             dragging={dragActiveKey === folderServerKey(s.id)}
                             icon={renderIcon(s.id)}

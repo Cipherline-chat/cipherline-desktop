@@ -93,6 +93,14 @@ export function realGame(entry: { current_game?: string | null; current_game_det
     return entry?.current_game_detail?.app ? null : entry?.current_game ?? null;
 }
 
+/**
+ * What to draw under the name of somebody who may be only on a phone. A phone has no detected game (one there is a
+ * leftover from a computer that went away), but an app's status can be set from a phone.
+ */
+export function shownGame(entry: { current_game?: string | null; current_game_detail?: { app?: string } | null; on_mobile?: boolean } | null | undefined): string | null {
+    return !entry || (entry.on_mobile && !entry.current_game_detail?.app) ? null : entry.current_game ?? null;
+}
+
 /** A `game_detail` from the server (a friend's). Anything malformed → null. */
 export function parseWireGameDetail(v: unknown, now: number = Date.now()): GameDetail | null {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;

@@ -6,8 +6,8 @@ import type { CallSoundState } from './policy';
 
 const ok: CallSoundState = { inCall: true, canSpeak: true, serverMuted: false, listeningOnly: false, deafened: false };
 const sound = { key: 'i/a', load: async () => new ArrayBuffer(4) };
-const theirs = { installId: 'i1', appName: 'Race Control', serverId: 'srv', own: false };
-const ours = { installId: 'i2', appName: 'Soundboard', serverId: 'srv', own: true };
+const theirs = { installId: 'i1', appId: 'ab.race', appName: 'Race Control', serverId: 'srv', own: false };
+const ours = { installId: 'i2', appId: 'cl.soundboard', appName: 'Soundboard', serverId: 'srv', own: true };
 const publisher = () => ({ play: vi.fn(async () => true), stop: vi.fn(), setReady: vi.fn(), prepare: vi.fn(async () => undefined) });
 const inCall = (serverId: string | null, p = publisher()) => {
     _setLiveCallForTest(null);
@@ -44,12 +44,17 @@ describe('an app that is not Cipherline’s hears only of calls in its own serve
         });
     }
 
-    it('its own server’s call it does; ours keeps working in every call', async () => {
+    it('its own server’s call it does', () => {
         inCall('srv');
         expect(callSoundHost.state(theirs as never)).toEqual({ in_call: true, can_speak: true });
-        inCall(null);
-        expect(callSoundHost.state(ours as never)).toEqual({ in_call: true, can_speak: true });
-        expect(await callSoundHost.play(ours as never, sound)).toBeNull();
+    });
+
+    it('ours too stays in its own server: not a private call, not another server’s', async () => {
+        for (const serverId of [null, 'other']) {
+            const p = inCall(serverId);
+            expect(await callSoundHost.play(ours as never, sound)).toBe('not_in_call');
+            expect(p.play).not.toHaveBeenCalled();
+        }
     });
 });
 
@@ -65,7 +70,7 @@ describe('no sound track before the first press', () => {
     });
 
     it('ours is ready as soon as it is open', () => {
-        const p = inCall(null);
+        const p = inCall('srv');
         const release = callSoundHost.hold(ours as never);
         expect(p.setReady.mock.calls.at(-1)).toEqual([true]);
         release();

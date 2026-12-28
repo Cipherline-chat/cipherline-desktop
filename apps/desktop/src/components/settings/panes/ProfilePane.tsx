@@ -425,7 +425,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
         steam: user?.steam ? { steamId: user.steam.steam_id, personaName: ownSteam?.persona_name ?? null, avatar: ownSteam?.avatar ?? null } : null,
         blocks: showcaseBlocksOf(user?.profile_showcase).blocks, topAchievements: showcaseBlocksOf(user?.profile_showcase).top_achievements,
         interests: user?.interests ?? [],
-        isPro, proSince: isPro ? proSince : null, badges: ownPublic?.badges ?? [],
+        isPro, isUltra: subscription.status?.plan_tier === 'plus', proSince: isPro ? proSince : null, badges: ownPublic?.badges ?? [],
         achievementCount: ownPublic?.achievement_count ?? null, highFiveCount: user?.high_five_count ?? ownPublic?.high_five_count ?? 0,
         mostPlayed: sharesMostPlayed ? mostPlayed.games : [],
         ...live,
@@ -639,7 +639,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                     onFocus={() => setBioPlaceholder(i18n.tDynamic(BIO_PLACEHOLDERS[(bioFocusCount.current++) % BIO_PLACEHOLDERS.length]))}
                                     placeholder={bioPlaceholder}
                                     maxLength={160}
-                                    style={{ width: '100%', height: 84, resize: 'none' }}
+                                    style={{ width: '100%', minHeight: 84, maxHeight: 220, fieldSizing: 'content', resize: 'none' } as React.CSSProperties}
                                 />
                             </div>
 

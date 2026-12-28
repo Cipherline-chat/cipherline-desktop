@@ -24,6 +24,10 @@
  * one the key will answer, and the key can never answer anything that is not
  * on screen here. This component also publishes the context that selector
  * needs (who we are, who is in the room) for as long as it is mounted.
+ *
+ * While the call has a window of its own the rows are in that window too. This
+ * component is mounted once either way (one context, one list), only the rows
+ * are drawn twice, so an answer in one window closes the request in both.
  */
 import React from 'react';
 import ReactDOM from 'react-dom';
@@ -34,8 +38,10 @@ import { useAnnotationStore, isScreenShareTrack, clock } from '../../utils/annot
 import {
     visibleAnnotationRequests, setAnnotationKeybindContext, notifyAnnotationKeybindContextChanged,
     allowAnnotationRequest, declineAnnotationRequest, useAnnotationKeyHints,
-    type AnnotationKeybindContext,
+    type AnnotationKeybindContext, type AnswerableRequest,
 } from '../../utils/annotationRequestKeybind';
+import { useViewWindow } from '../../contexts/ViewWindowContext';
+import { InBothWindows } from './popout/InBothWindows';
 import { t, tx } from '../../i18n';
 
 export interface AnnotationRequestsDockProps {
@@ -47,7 +53,6 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
     const requests = useAnnotationStore(s => s.requests);
     const requestedAt = useAnnotationStore(s => s.requestedAt);
     const room = useMaybeRoomContext();
-    const hints = useAnnotationKeyHints();
 
     // Who is in the call. Not reactive on its own (the Room is mutable), so
     // roster changes bump `rosterTick` to re-render, and tell the keybind's
@@ -82,6 +87,12 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
     if (mine.length === 0 || typeof document === 'undefined') return null;
 
     const label = (id: string) => room?.getParticipantByIdentity(id)?.name ?? id;
+    return <InBothWindows><RequestRows mine={mine} label={label} /></InBothWindows>;
+};
+
+const RequestRows: React.FC<{ mine: AnswerableRequest[]; label: (id: string) => string }> = ({ mine, label }) => {
+    const hints = useAnnotationKeyHints();
+    const view = useViewWindow();
     // Read the SOURCE half of the key, not a substring of the whole thing —
     // `track.includes('screen')` also fired on a display name like "screenie".
     const what = (track: string) => (isScreenShareTrack(track) ? 'your screen' : 'your video');
@@ -103,7 +114,7 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
             // the docked-call number. Deliberately NOT hidden by the overlay's
             // idle-chrome fade: an unanswered request is the one thing that
             // must not quietly disappear while the presenter is presenting.
-            className="fixed left-1/2 -translate-x-1/2 z-[100000] flex flex-col items-center gap-1.5 pointer-events-auto"
+            className="fixed left-1/2 -translate-x-1/2 z-[100000] w-max max-w-[calc(100vw-16px)] flex flex-col items-center gap-1.5 pointer-events-auto"
             style={{ bottom: 'var(--cl-call-dock-bottom, 96px)' }}
         >
             {mine.length > 1 && (
@@ -113,10 +124,10 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
             {mine.map(({ track, id }, i) => (
                 <div
                     key={`${track}\n${id}`}
-                    className="annot-req-row flex items-center gap-3 rounded-xl bg-cl-deep/95 backdrop-blur-md border border-cl-lume/40 px-3.5 py-2.5 text-[13px] text-cl-text"
+                    className="annot-req-row max-w-full flex items-center gap-3 rounded-xl bg-cl-deep/95 backdrop-blur-md border border-cl-lume/40 px-3.5 py-2.5 text-[13px] text-cl-text"
                 >
                     <PenLine size={16} className="text-cl-lume-text shrink-0" aria-hidden />
-                    <span className="max-w-[260px] truncate">
+                    <span className="min-w-0 max-w-[260px] truncate">
                         {tx('<b>{label}</b> wants to draw on {track}', { label: label(id), track: what(track) }, { b: (chunks) => <b className="font-semibold">{chunks}</b> })}
                     </span>
                     <button
@@ -124,7 +135,7 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
                         onClick={() => allowAnnotationRequest(track, id)}
                         // The key answers the OLDEST request, which is this
                         // first row - so only this row carries the hint.
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold bg-cl-lume/15 text-cl-lume-text hover:bg-cl-lume/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
+                        className="shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold bg-cl-lume/15 text-cl-lume-text hover:bg-cl-lume/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
                     >
                         <Check size={13} aria-hidden /> {' '}{t('Allow')}{i === 0 && hints.approve && (
                             <span className="ml-0.5 font-normal text-cl-lume-text/70">({hints.approve})</span>
@@ -135,13 +146,13 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
                         title={(i === 0 && hints.decline ? t('Decline — {label} cannot ask again for a minute ({decline})', { label: label(id), decline: hints.decline }) : t('Decline — {label} cannot ask again for a minute', { label: label(id) }))}
                         aria-label={t('Decline {label}', { label: label(id) })}
                         onClick={() => declineAnnotationRequest(track, id)}
-                        className="inline-flex items-center justify-center rounded-lg w-7 h-7 text-white/70 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
+                        className="shrink-0 inline-flex items-center justify-center rounded-lg w-7 h-7 text-white/70 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
                     >
                         <X size={14} aria-hidden />
                     </button>
                 </div>
             ))}
         </div>,
-        document.body,
+        view.document.body,
     );
 };

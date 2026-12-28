@@ -17,6 +17,7 @@ import {
     toPickerPeople, buildPickerSections, flattenSections, moveHighlight, pickerKeyIntent,
     type PickerPerson, type PickerStatusEntry,
 } from '../utils/peoplePicker';
+import { botOf, messageIfBot, noteBot } from '../utils/apps/botPeople';
 import { t } from '../i18n';
 
 export interface StartGroupPerson {
@@ -97,6 +98,7 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
         axios.get(`${API_BASE}/friends`, {
             headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
+            for (const f of res.data.accepted || []) noteBot(f.user_id, f.bot);
             if (isMounted) { setFriends(res.data.accepted || []); setLoadFailed(false); setLoading(false); }
         }).catch(() => {
             if (isMounted) { setLoadFailed(true); setLoading(false); }
@@ -161,6 +163,7 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
     const highlightedId = highlightRaw && orderedIds.includes(highlightRaw) ? highlightRaw : orderedIds[0] ?? null;
 
     const handleOpen = async (friend: PickerPerson) => {
+        if (messageIfBot(friend.user_id)) { onClose(); return; }
         if (openingId) return;
         setOpeningId(friend.user_id);
         setOpenError(null);
@@ -199,8 +202,8 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
 
     const startGroup = () => {
         if (!onStartGroup || openingId) return;
-        // Yourself is never part of a group; anyone else picked comes along.
-        const who = picked && !picked.isSelf
+        // Yourself is never part of a group, nor is a bot; anyone else picked comes along.
+        const who = picked && !picked.isSelf && !botOf(picked.user_id)
             ? [{ user_id: picked.user_id, username: picked.username, avatar_url: picked.avatar_url ?? undefined }]
             : [];
         onStartGroup(who);

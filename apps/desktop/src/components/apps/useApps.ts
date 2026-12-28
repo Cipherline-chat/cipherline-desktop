@@ -1,6 +1,6 @@
 /** Bot platform T8: React's view of the apps client store (utils/apps/appsClient.ts). */
 import { useEffect, useSyncExternalStore } from 'react';
-import { appsUsable, appsVersion, subscribeApps } from '../../utils/apps/appsClient';
+import { appsUsable, appsVersion, listEphemerals, listPending, subscribeApps, type EphemeralMessage, type PendingInteraction } from '../../utils/apps/appsClient';
 import { ensureServerBots, peekServerBots, serverBotsVersion, subscribeServerBots, type ServerBot } from '../../utils/apps/serverBots';
 import { pickerDirectory, pickerDirectoryVersion, subscribePickerDirectory, type PickerDirectory } from '../../utils/apps/pickerDirectory';
 import { activeAppDmId, appDmsVersion, subscribeAppDms } from '../../utils/apps/appDms';
@@ -49,4 +49,20 @@ export function useAppDmsVersion(): number {
 export function useActiveAppDm(): string | null {
     useAppDmsVersion();
     return activeAppDmId();
+}
+
+/** A row only this member sees: a bot's private reply, or a command of theirs still waiting or failed. */
+export type PrivateItem = { id: string; at: number } & ({ reply: EphemeralMessage } | { pending: PendingInteraction });
+
+/** A command that ended badly keeps its place in the feed; a waiting one stays at the bottom until it has an answer. */
+export const isSettled = (p: PendingInteraction): boolean => p.status === 'failed' || p.status === 'no_response';
+
+/** The private rows that have a time of their own, so the feed can draw them among the messages. */
+export function usePrivateItems(channelId: string | null): PrivateItem[] {
+    useAppsVersion();
+    if (!channelId) return [];
+    return [
+        ...listEphemerals(channelId).map((e) => ({ id: e.id, at: e.at, reply: e })),
+        ...listPending(channelId).filter(isSettled).map((p) => ({ id: p.id, at: p.startedAt, pending: p })),
+    ];
 }

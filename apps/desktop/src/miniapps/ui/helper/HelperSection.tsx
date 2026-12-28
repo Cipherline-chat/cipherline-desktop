@@ -12,13 +12,10 @@ import { createHelperManager, type HelperManager, type HelperRowView, type LogVi
 import { useEscape } from '../../../hooks/useEscape';
 import { copyText } from '../../../utils/clipboard';
 import { formatDateTime } from '../../../utils/a11y/timeFormat';
+import { HELPER_INSTALL, connectCommand, pluginConnectCommand } from './connect';
 import './helper.css';
 
 const POLL_MS = 2_000;
-const HOSTED = 'https://api.cipherline.chat';
-/** What the admin pastes on the computer that runs the helper. */
-export const connectCommand = (code: string, api: string): string => `cipherline-helper connect ${code}${api && api !== HOSTED ? ` --api ${api}` : ''}`;
-
 const when = (ms: number) => formatDateTime(ms, undefined, { dateStyle: 'medium', timeStyle: 'short' });
 /** The API's own sentence when it sent one. */
 const why = (e: unknown, fallback: string) => {
@@ -55,7 +52,7 @@ export const HelperSection: React.FC<HelperSectionProps> = ({ installId, token, 
     const [pairState, setPairState] = useState<PairState>({ state: 'waiting' });
     const [name, setName] = useState('');
     const [agreed, setAgreed] = useState(false);
-    const [copied, setCopied] = useState(false);
+    const [copied, setCopied] = useState<'command' | 'code' | null>(null);
     const [done, setDone] = useState<string | null>(null);
     const [noMatch, setNoMatch] = useState(false);
     const [left, setLeft] = useState(0);
@@ -100,7 +97,7 @@ export const HelperSection: React.FC<HelperSectionProps> = ({ installId, token, 
         try { await fn(); } catch (e) { setError(why(e, failed)); } finally { setBusy(false); }
     };
     const startPairing = () => act(async () => {
-        setNoMatch(false); setDone(null); setAgreed(false); setName(''); setCopied(false); setPairState({ state: 'waiting' });
+        setNoMatch(false); setDone(null); setAgreed(false); setName(''); setCopied(null); setPairState({ state: 'waiting' });
         setPair(await m.start());
     }, t('A code could not be made. Check your connection and try again.'));
     const endPairing = () => {
@@ -168,7 +165,7 @@ export const HelperSection: React.FC<HelperSectionProps> = ({ installId, token, 
                                 <div className={`mapp-helper-status${h.online ? ' is-on' : ''}`}>
                                     {h.online ? t('Connected') : h.lastSeenMs ? t('Not connected. Last seen {when}', { when: when(h.lastSeenMs) }) : t('Not connected')}
                                 </div>
-                                {!h.online && <div className="app-card-sub">{t('Start it on its computer with: {command}', { command: 'cipherline-helper run' })}</div>}
+                                {!h.online && <div className="app-card-sub">{t('Start it in its folder on its computer with: {command}', { command: 'cipherline-helper run' })}</div>}
                                 {!!h.plugins.length && <div className="app-card-sub">{t('Plug-ins: {list}', { list: h.plugins.join(', ') })}</div>}
                                 {!h.verified && <div className="mapp-helper-error" role="alert">{t('Its record does not check out on this device. If that does not change, disconnect it and connect it again.')}</div>}
                             </div>
@@ -186,14 +183,22 @@ export const HelperSection: React.FC<HelperSectionProps> = ({ installId, token, 
                 <div className="mapp-helper-pair">
                     {state === 'waiting' && (
                         <>
-                            <div>{t('On the computer that will run the helper, run this command:')}</div>
+                            <div>{t('The computer that will run the helper needs Node.js 22.2 or newer and the helper. It is installed once, with:')}</div>
+                            <code className="mapp-helper-code" tabIndex={0}>{HELPER_INSTALL}</code>
+                            <div className="app-card-sub">{t('No helper.json file yet? Make a folder for the helper and in it run {command}, with the plug-ins you want.', { command: 'cipherline-helper init monitor' })}</div>
+                            <div>{t('Then, in the folder that has helper.json, run this command:')}</div>
                             <code className="mapp-helper-code" tabIndex={0}>{connectCommand(pair.code, apiOrigin())}</code>
+                            <div className="app-card-sub">{t('For a helper with its own plug-in, run this in its project folder instead:')}</div>
+                            <code className="mapp-helper-code" tabIndex={0}>{pluginConnectCommand(pair.code, apiOrigin())}</code>
                             <div className="app-card-sub">{t('The code works once, for {minutes, plural, one {# more minute} other {# more minutes}}. Do not share it.', { minutes: Math.max(1, Math.ceil(left / 60_000)) })}</div>
                             <div className="mapp-helper-line" role="status"><Loader2 size={14} className="app-spin" aria-hidden="true" /> {t('Waiting for the helper…')}</div>
                             <div className="app-card-sub">{t('If that computer says the code does not work, cancel here, make a new code and copy the whole command.')}</div>
                             <div className="mapp-helper-buttons">
-                                <ClButton size="sm" onClick={() => { void copyText(connectCommand(pair.code, apiOrigin())).then((ok) => { if (ok) setCopied(true); }); }}>
-                                    <Copy size={13} aria-hidden="true" /> {copied ? t('Copied') : t('Copy command')}
+                                <ClButton size="sm" onClick={() => { void copyText(connectCommand(pair.code, apiOrigin())).then((ok) => { if (ok) setCopied('command'); }); }}>
+                                    <Copy size={13} aria-hidden="true" /> {copied === 'command' ? t('Copied') : t('Copy command')}
+                                </ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={() => { void copyText(pair.code).then((ok) => { if (ok) setCopied('code'); }); }}>
+                                    <Copy size={13} aria-hidden="true" /> {copied === 'code' ? t('Copied') : t('Copy code only')}
                                 </ClButton>
                                 <ClButton size="sm" variant="ghost" onClick={endPairing}>{t('Cancel')}</ClButton>
                             </div>

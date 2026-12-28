@@ -7,6 +7,7 @@
  */
 import { VideoPreset } from 'livekit-client';
 import { BitrateController, type PathSignals } from './nativeShareInject';
+import { markStandInTrack } from './nativeShareStandIn';
 
 export interface DummyShare { track: MediaStreamTrack; stop(): void }
 
@@ -25,7 +26,7 @@ export function createDummyShareTrack(fps: number, width = 128, height = 72): Du
     draw();
     const stream = canvas.captureStream(fps);
     const timer = setInterval(draw, Math.max(1, Math.floor(1000 / fps) - 1));
-    const track = stream.getVideoTracks()[0];
+    const track = markStandInTrack(stream.getVideoTracks()[0]);
     return { track, stop: () => { clearInterval(timer); track.stop(); } };
 }
 
@@ -39,7 +40,7 @@ export interface GeneratorShare { track: MediaStreamTrack; pushTick(): void; sto
 export function createGeneratorShareTrack(fps: number, width = 128, height = 72): GeneratorShare {
     const Gen = (globalThis as unknown as { MediaStreamTrackGenerator?: new (init: { kind: 'video' }) => MediaStreamTrack & { writable: WritableStream<VideoFrame> } }).MediaStreamTrackGenerator;
     if (!Gen) throw new Error('MediaStreamTrackGenerator unavailable');
-    const gen = new Gen({ kind: 'video' });
+    const gen = markStandInTrack(new Gen({ kind: 'video' }));
     const writer = gen.writable.getWriter();
     const buf = new Uint8Array(width * height * 4).fill(96);
     let n = 0, inflight = 0;
@@ -107,10 +108,10 @@ export function dummySimulcastPublishOptions(fps: number, full: { maxBitrate: nu
 interface WorkerLike { postMessage(msg: unknown, transfer?: Transferable[]): void }
 
 /** Forward the main-process port (handed over by the preload as window message `cl:native-share-port`) to the E2EE worker. */
-export function bridgeNativePort(worker: WorkerLike, trackId: string, target: Window = window, tick = false, refresh = false, layers: 1 | 2 = 1): () => void {
+export function bridgeNativePort(worker: WorkerLike, trackId: string, target: Window = window, tick = false, refresh = false, layers: 1 | 2 = 1, fps = 0): () => void {
     const onMsg = (ev: MessageEvent) => {
         if (ev.source !== target || ev.data?.kind !== 'cl:native-share-port' || !ev.ports?.length) return;
-        worker.postMessage({ kind: 'cl:native-share', data: { trackId, port: ev.ports[0], tick, refresh, ...(layers === 2 ? { layers } : {}) } }, [ev.ports[0]]);
+        worker.postMessage({ kind: 'cl:native-share', data: { trackId, port: ev.ports[0], tick, refresh, ...(fps > 0 ? { fps } : {}), ...(layers === 2 ? { layers } : {}) } }, [ev.ports[0]]);
         target.removeEventListener('message', onMsg);
     };
     target.addEventListener('message', onMsg);

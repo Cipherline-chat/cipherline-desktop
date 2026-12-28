@@ -37,6 +37,7 @@ export type StorageBannerAction =
     | 'resubscribe'     // grace: subscribe again
     | 'transfer'        // grace: open Members, Pro members first
     | 'manage_storage'  // open Server Settings -> Storage
+    | 'boost'           // the server lost boosts: open "Boost server"
     | 'learn_more';     // the in-app explainer
 
 export interface StorageBannerModel {
@@ -130,6 +131,41 @@ export interface BuildBannerOptions {
     locale?: string;
 }
 
+/** A server that lost boosts and is over its limit (`cause: 'boost'`). Anyone in it can boost it. */
+function boostBannerModel(
+    status: ServerStorageStatus,
+    serverName: string,
+    base: { noticeId: string; dismissible: boolean; noProMembers: boolean },
+    opts: BuildBannerOptions,
+): StorageBannerModel | null {
+    const member = status.audience === 'member';
+    if (status.state === 'grace') {
+        const days = statusDaysLeft(status, opts.nowMs) ?? 0;
+        const when = onDate(status.grace_deadline, opts.locale);
+        return {
+            ...base,
+            tone: member ? 'neutral' : graceUrgency(days),
+            lead: member ? '' : `${daysLeftLabel(days)}:`,
+            text: i18n.t('{serverName} lost boosts and is over its storage limit. The extra will be removed {when}: app data first if apps use the most, then the oldest saved messages that are not pinned.', { serverName, when }),
+            actions: member ? ['boost'] : ['boost', 'manage_storage'],
+        };
+    }
+    if (status.state === 'pruned') {
+        const when = onDate(status.pruned_at, opts.locale);
+        return {
+            ...base,
+            tone: 'neutral',
+            lead: '',
+            text: i18n.t('{serverName} was trimmed to fit its storage limit {when}. Pinned messages were kept.', { serverName, when }),
+            actions: ['boost'],
+        };
+    }
+    if (status.state === 'resolved' && !member) {
+        return { ...base, tone: 'ok', lead: i18n.t('You\'re all set:'), text: i18n.t('nothing in {serverName} will be removed.', { serverName }), actions: [] };
+    }
+    return null;
+}
+
 /**
  * The banner for one server, or null for "show nothing".
  *
@@ -151,6 +187,8 @@ export function buildStorageBannerModel(
     const { audience } = status;
     const noticeId = status.notice_id;
     const base = { noticeId, dismissible: status.dismissible, noProMembers: false };
+
+    if (status.cause === 'boost') return boostBannerModel(status, serverName, base, opts);
 
     switch (status.state) {
         case 'pending': {

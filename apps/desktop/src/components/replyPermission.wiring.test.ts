@@ -21,7 +21,7 @@ describe('Reply is hidden where you cannot send', () => {
         expect(src).toMatch(/const canReplyHere = canComposeInThisChat\s*&& \(!isServerChannel \|\| channelPermissions === undefined\s*\|\| !!\(channelPermissions & Permissions\.SEND_MESSAGES\)\);/);
     });
     it('canStartReply = can post here, OR (server channel with the lifted reply) another text channel takes posts', () => {
-        expect(src).toMatch(/const canStartReply = canReplyHere\s*\|\| \(liftedReply && canComposeInThisChat && anyOtherWritableChannel\(serverChannels, activeChannel\?\.channel_id\)\);/);
+        expect(src).toMatch(/const canStartReply = !activeChat\?\.botApp && \(canReplyHere\s*\|\| \(liftedReply && canComposeInThisChat && anyOtherWritableChannel\(serverChannels, activeChannel\?\.channel_id\)\)\);/);
     });
     it('gates the hover-bar Reply button', () => {
         expect(src).toMatch(/\{canStartReply && \(\s*<MsgBarBtn\s*icon=\{<Reply\b[^}]*\}[^>]*\/>\}/);

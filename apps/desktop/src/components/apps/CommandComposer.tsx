@@ -11,18 +11,20 @@
  * What a member types into the form goes ONLY to the bot (sealed in main). Nothing typed here is sent to Cipherline in
  * clear, and nothing here is stored.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bots } from '@cipherline/shared';
 import { Eye, Loader2, Play, X } from 'lucide-react';
 import { ClButton, ClInput, ClSelect } from '../cl';
+import { computeMenuPlacement } from '../cl/anchoredPlacement';
 import { appsUsable, autocomplete, cachedPalette, invoke, loadPalette, recordFailure } from '../../utils/apps/appsClient';
 import {
     buildAutocompleteData, buildCommandData, checkAll, commandQuery, filterEntries, flattenCommands,
-    type CommandEntry, type OptionInput, type ResolvedNames,
+    channelChoices, channelChoiceLabel, type ChannelChoice, type CommandEntry, type OptionInput, type ResolvedNames,
 } from '../../utils/apps/commandModel';
 import { AppAvatar, AppTag } from './AppIdentity';
 import { appIconSource } from './useAppImage';
+import { useCommandFormSize } from './useCommandFormSize';
 import { useAppsVersion } from './useApps';
 import { t } from '../../i18n';
 import './apps.css';
@@ -32,7 +34,7 @@ const T = Bots.ApplicationCommandOptionType;
 export interface PickerLists {
     members: { id: string; name: string }[];
     roles: { id: string; name: string }[];
-    channels: { id: string; name: string }[];
+    channels: ChannelChoice[];
 }
 
 export interface CommandComposerArgs {
@@ -42,8 +44,14 @@ export interface CommandComposerArgs {
     text: string;
     /** Clear the composer (after a command is chosen). */
     clearText: () => void;
+    /** Put text in the composer (↑ brings the last command back). */
+    setText: (text: string) => void;
+    /** The id of my newest message here: a command is only recalled by ↑ while I have sent nothing since it. */
+    lastOwnMessageId: () => string | null;
     /** The composer element the palette sits above. */
     anchorEl: HTMLElement | null;
+    /** Put the cursor back in the message box (after a command is run, or its form closed). */
+    focusInput: () => void;
     lists: PickerLists;
 }
 
@@ -77,7 +85,10 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
     const [dismissedFor, setDismissedFor] = useState<string | null>(null);
     const [sel, setSel] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [form, setForm] = useState<CommandEntry | null>(null);
+    const [form, setForm] = useState<{ entry: CommandEntry; initial: CommandInputs } | null>(null);
+    // The last command run in each channel, so ↑ can bring it back to be changed and run again. Memory only, never stored.
+    const history = useRef(new Map<string, { key: string; fullName: string; inputs: CommandInputs; after: string | null }>());
+    const recalled = useRef<string | null>(null);
 
     useEffect(() => {
         if (query === null || !a.serverId) return;
@@ -87,13 +98,13 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
         loadPalette(a.serverId, false, a.channelId).catch(() => undefined).finally(() => setLoading(false));
     }, [query === null, a.serverId, a.channelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => { setForm(null); setDismissedFor(null); }, [a.channelId]);
+    useEffect(() => { setForm(null); setDismissedFor(null); recalled.current = null; }, [a.channelId]);
 
     const palette = a.serverId ? cachedPalette(a.serverId, a.channelId) : null;
     const entries = useMemo(() => flattenCommands(palette ?? []), [palette]);
     const shown = useMemo(() => (query === null ? [] : filterEntries(entries, query, 25)), [entries, query]);
     const paletteOpen = query !== null && dismissedFor !== a.text && !form && (shown.length > 0 || loading || entries.length === 0);
-    useEffect(() => { setSel(0); }, [query]);
+    useEffect(() => { setSel(Math.max(0, shown.findIndex((e) => entryKey(e) === recalled.current))); }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const run = useCallback(async (entry: CommandEntry, data: Record<string, unknown>) => {
         if (!a.channelId) return;
@@ -106,13 +117,34 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
         if (!r.ok) recordFailure(args, r.code);
     }, [a.serverId, a.channelId]);
 
+    // After the form is gone (and after the Enter that ran it has finished), typing goes to the message box again.
+    const refocus = () => { setTimeout(() => a.focusInput(), 0); };
+
+    const remember = (entry: CommandEntry, inputs: CommandInputs) => {
+        if (a.channelId) history.current.set(a.channelId, { key: entryKey(entry), fullName: entry.fullName, inputs, after: a.lastOwnMessageId() });
+    };
+
     const choose = useCallback((entry: CommandEntry) => {
+        const last = a.channelId ? history.current.get(a.channelId) : undefined;
+        const initial = recalled.current === entryKey(entry) && last?.key === recalled.current ? last.inputs : {};
+        recalled.current = null;
         a.clearText();
-        if (entry.options.length === 0) void run(entry, buildCommandData(entry, []));
-        else setForm(entry);
+        if (entry.options.length === 0) { remember(entry, {}); refocus(); void run(entry, buildCommandData(entry, [])); }
+        else setForm({ entry, initial });
     }, [a, run]);
 
     const handleKey = useCallback((e: React.KeyboardEvent): boolean => {
+        if (usable && !form && a.text === '' && e.key === 'ArrowUp' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const last = history.current.get(a.channelId!);
+            if (last && last.after === a.lastOwnMessageId()) {
+                e.preventDefault();
+                recalled.current = last.key;
+                setDismissedFor(null);
+                a.setText(`/${last.fullName}`);
+                refocus();
+                return true;
+            }
+        }
         if (!paletteOpen || !shown.length) {
             if (paletteOpen && e.key === 'Escape') { setDismissedFor(a.text); e.preventDefault(); return true; }
             return false;
@@ -122,7 +154,7 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
         if (e.key === 'Enter' || e.key === 'Tab') { choose(shown[Math.min(sel, shown.length - 1)]); e.preventDefault(); return true; }
         if (e.key === 'Escape') { setDismissedFor(a.text); e.preventDefault(); return true; }
         return false;
-    }, [paletteOpen, shown, sel, choose, a.text]);
+    }, [paletteOpen, shown, sel, choose, a, usable, form]);
 
     const element = (
         <>
@@ -132,19 +164,23 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
             )}
             {form && a.channelId && (
                 <CommandForm
-                    key={`${form.app.id}:${form.command.id}:${form.fullName}`}
-                    entry={form}
+                    key={entryKey(form.entry)}
+                    entry={form.entry}
+                    initial={form.initial}
                     serverId={a.serverId}
                     channelId={a.channelId}
                     lists={a.lists}
-                    onClose={() => setForm(null)}
-                    onRun={(data) => { setForm(null); void run(form, data); }}
+                    onClose={() => { setForm(null); refocus(); }}
+                    onRun={(data, inputs) => { remember(form.entry, inputs); setForm(null); refocus(); void run(form.entry, data); }}
                 />
             )}
         </>
     );
     return { handleKey, formOpen: !!form, element };
 }
+
+type CommandInputs = Record<string, OptionInput | undefined>;
+const entryKey = (e: CommandEntry) => `${e.app.id}:${e.command.id}:${e.fullName}`;
 
 // ── palette ────────────────────────────────────────────────────────────────
 
@@ -163,7 +199,7 @@ const CommandPalette: React.FC<{
             className="app-palette"
             role="listbox"
             aria-label={t('Bot commands')}
-            style={{ position: 'fixed', left, width, bottom: window.innerHeight - r.top + 6, maxHeight: Math.min(360, Math.max(160, r.top - 24)) }}
+            style={{ position: 'fixed', left, width, bottom: window.innerHeight - r.top + 6, maxHeight: Math.min(520, Math.max(160, r.top - 24)) }}
             onMouseDown={(e) => e.preventDefault()}
         >
             {loading && !entries.length && <div className="app-palette-empty"><Loader2 size={14} className="app-spin" aria-hidden="true" />{t('Loading commands…')}</div>}
@@ -205,21 +241,62 @@ const CommandPalette: React.FC<{
     );
 };
 
+// ── autocomplete list ──────────────────────────────────────────────────────
+
+const AC_MAX_HEIGHT = 360;
+
+/**
+ * The bot's suggestions under (or over) one field. Drawn on <body> with fixed coordinates: inside the form it was cut off by the
+ * fields' own scroll box. Opens below when it fits, otherwise above, and never leaves the window.
+ */
+const AcList: React.FC<{ anchor: HTMLElement; children: React.ReactNode }> = ({ anchor, children }) => {
+    const ref = useRef<HTMLDivElement | null>(null);
+    const place = useCallback(() => {
+        const el = ref.current;
+        if (!el) return;
+        const r = anchor.getBoundingClientRect();
+        // A field scrolled out of the form takes its list with it.
+        const box = anchor.closest('.app-cmdform-fields')?.getBoundingClientRect();
+        el.style.visibility = box && (r.bottom <= box.top || r.top >= box.bottom) ? 'hidden' : 'visible';
+        const p = computeMenuPlacement(r, el.scrollHeight + 2, { width: window.innerWidth, height: window.innerHeight },
+            { gap: 4, maxMenuHeight: AC_MAX_HEIGHT, maxWidth: r.width, contentWidth: r.width });
+        el.style.left = `${p.left}px`;
+        el.style.width = `${p.width}px`;
+        el.style.top = p.openUp ? 'auto' : `${p.top}px`;
+        el.style.bottom = p.openUp ? `${p.bottom}px` : 'auto';
+        el.style.maxHeight = `${p.maxHeight}px`;
+    }, [anchor]);
+    // Every render: the list's height changes with the bot's answer, and an error line above can move the field.
+    useLayoutEffect(place);
+    useEffect(() => {
+        window.addEventListener('scroll', place, true);
+        window.addEventListener('resize', place);
+        return () => {
+            window.removeEventListener('scroll', place, true);
+            window.removeEventListener('resize', place);
+        };
+    }, [place]);
+    // preventDefault keeps the field focused while a suggestion (or the scrollbar) is clicked.
+    return createPortal(<div ref={ref} className="app-ac" role="listbox" onMouseDown={(e) => e.preventDefault()}>{children}</div>, document.body);
+};
+
 // ── form ───────────────────────────────────────────────────────────────────
 
 const CommandForm: React.FC<{
     entry: CommandEntry; serverId: string | null; channelId: string; lists: PickerLists;
-    onClose: () => void; onRun: (data: Record<string, unknown>) => void;
-}> = ({ entry, serverId, channelId, lists, onClose, onRun }) => {
+    initial: CommandInputs; onClose: () => void; onRun: (data: Record<string, unknown>, inputs: CommandInputs) => void;
+}> = ({ entry, serverId, channelId, lists, initial, onClose, onRun }) => {
     const options = useMemo(() => [...entry.options].sort((x, y) => Number(!!y.required) - Number(!!x.required)), [entry.options]);
-    const [inputs, setInputs] = useState<Record<string, OptionInput | undefined>>({});
+    const [inputs, setInputs] = useState<CommandInputs>(initial);
     const [touched, setTouched] = useState(false);
     const [focus, setFocus] = useState<string | null>(null);
+    const [acAnchor, setAcAnchor] = useState<HTMLElement | null>(null);
     const [ac, setAc] = useState<{ name: string; choices: { name: string; value: string | number }[]; loading: boolean } | null>(null);
     const acTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const acSeq = useRef(0);
     const firstRef = useRef<HTMLInputElement | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
+    const resize = useCommandFormSize(rootRef);
     useEffect(() => { firstRef.current?.focus(); }, []);
     useEffect(() => () => { if (acTimer.current) clearTimeout(acTimer.current); }, []);
 
@@ -255,24 +332,31 @@ const CommandForm: React.FC<{
                 if (r) (resolved.roles ??= {})[id] = { id, name: r.name };
             } else if (f.option.type === T.Channel) {
                 const c = lists.channels.find((x) => x.id === id);
-                if (c) (resolved.channels ??= {})[id] = { id, name: c.name, type: 0 };
+                if (c) (resolved.channels ??= {})[id] = { id, name: c.name, type: c.type };
             }
         }
-        onRun(buildCommandData(entry, filled, resolved));
+        onRun(buildCommandData(entry, filled, resolved), inputs);
     };
 
     const onKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+        if (e.key === 'Escape') {
+            e.preventDefault(); e.stopPropagation();
+            if (ac && ac.name === focus) { if (acTimer.current) clearTimeout(acTimer.current); acSeq.current++; setAc(null); } else onClose();
+            return;
+        }
         if (e.key === 'Enter' && !e.shiftKey && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); submit(); }
     };
 
-    const pickerOptions = (type: number) => {
-        const list = type === T.User ? lists.members : type === T.Role ? lists.roles : type === T.Channel ? lists.channels : [...lists.members, ...lists.roles];
-        return [{ value: '', label: t('Choose…') }, ...list.slice(0, 500).map((x) => ({ value: x.id, label: type === T.Channel ? `#${x.name}` : x.name }))];
+    const pickerOptions = (o: { type: number; channel_types?: number[] }) => {
+        const choices = o.type === T.Channel
+            ? channelChoices(o, lists.channels).map((c) => ({ value: c.id, label: channelChoiceLabel(c) }))
+            : (o.type === T.User ? lists.members : o.type === T.Role ? lists.roles : [...lists.members, ...lists.roles]).map((x) => ({ value: x.id, label: x.name }));
+        return [{ value: '', label: t('Choose…') }, ...choices.slice(0, 500)];
     };
 
     return (
-        <div ref={rootRef} className="app-cmdform" role="group" aria-label={t('Run /{name}', { name: entry.fullName })} onKeyDown={onKeyDown}>
+        <div ref={rootRef} className="app-cmdform" style={resize.style} role="group" aria-label={t('Run /{name}', { name: entry.fullName })} onKeyDown={onKeyDown}>
+            {resize.grips}
             <div className="app-cmdform-head">
                 <AppAvatar id={entry.app.id} name={entry.app.name} size={22} image={entry.app.icon} source={appIconSource(entry.app.id)} />
                 <span className="app-cmdform-name">/{entry.fullName}</span>
@@ -293,7 +377,7 @@ const CommandForm: React.FC<{
                             : [{ value: 'true', label: t('True') }, { value: 'false', label: t('False') }];
                         control = <ClSelect className="app-cmdform-select" ariaLabel={o.name} id={id} value={inp?.raw ?? ''} options={[{ value: '', label: t('Choose…') }, ...opts]} onChange={(v: string) => set(o.name, v ? { raw: v } : undefined)} />;
                     } else if (o.type === T.User || o.type === T.Role || o.type === T.Channel || o.type === T.Mentionable) {
-                        control = <ClSelect className="app-cmdform-select" ariaLabel={o.name} id={id} value={inp?.raw ?? ''} options={pickerOptions(o.type)} search={{ filter: (all, q) => all.filter((x) => String(x.label).toLowerCase().includes(q.toLowerCase())), placeholder: t('Search') }} onChange={(v: string) => set(o.name, v ? { raw: v } : undefined)} />;
+                        control = <ClSelect className="app-cmdform-select" ariaLabel={o.name} id={id} value={inp?.raw ?? ''} options={pickerOptions(o)} search={{ filter: (all, q) => all.filter((x) => String(x.label).toLowerCase().includes(q.toLowerCase())), placeholder: t('Search') }} onChange={(v: string) => set(o.name, v ? { raw: v } : undefined)} />;
                     } else if (o.type === T.Attachment) {
                         control = <div className="app-cmdform-note">{t('Files for bots are not supported yet.')}</div>;
                     } else {
@@ -308,7 +392,7 @@ const CommandForm: React.FC<{
                                 placeholder={o.description || optionTypeLabel(o.type)}
                                 error={!!err}
                                 autoComplete="off"
-                                onFocus={() => { setFocus(o.name); if (o.autocomplete) requestAc(o.name, inputs); }}
+                                onFocus={(e) => { setFocus(o.name); setAcAnchor(e.currentTarget); if (o.autocomplete) requestAc(o.name, inputs); }}
                                 onBlur={() => setFocus((f) => (f === o.name ? null : f))}
                                 onChange={(e) => {
                                     const next = { ...inputs, [o.name]: e.target.value ? { raw: e.target.value } : undefined };
@@ -328,8 +412,8 @@ const CommandForm: React.FC<{
                             </label>
                             {control}
                             {err && <div className="app-cmdform-err" role="alert">{err}</div>}
-                            {showAc && (
-                                <div className="app-ac" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+                            {showAc && acAnchor && (
+                                <AcList anchor={acAnchor}>
                                     <div className="app-ac-hint"><Eye size={12} aria-hidden="true" />{t('{app} sees what you type here', { app: entry.app.name })}</div>
                                     {ac!.loading && !ac!.choices.length && <div className="app-ac-empty"><Loader2 size={12} className="app-spin" aria-hidden="true" />{t('Asking {app}…', { app: entry.app.name })}</div>}
                                     {!ac!.loading && !ac!.choices.length && <div className="app-ac-empty">{t('No suggestions')}</div>}
@@ -339,7 +423,7 @@ const CommandForm: React.FC<{
                                             setAc(null);
                                         }}>{c.name}</button>
                                     ))}
-                                </div>
+                                </AcList>
                             )}
                         </div>
                     );

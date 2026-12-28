@@ -7,6 +7,7 @@ import { MessageSquare, MessagesSquare, Plus, Users, Settings as SettingsIcon } 
 import '../src/utils/clPhysics';
 import '../src/index.css';
 import '../src/styles/cl-kit.css';
+import '../src/styles/system-checks.css';
 import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/theme-light-kit.css';

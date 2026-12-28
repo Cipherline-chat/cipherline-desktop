@@ -8,6 +8,7 @@ import type { CatalogApp, CatalogEntry } from '../../../miniapps/api';
 import type { Capability } from '../../../miniapps/contract';
 import { capabilityRows } from '../../../miniapps/ui/consent';
 import { t } from '../../../i18n';
+import { toPicture, toScreenshots, type StorePicture, type StoreScreenshot } from './storePictures';
 
 export const STORE_APP_CATEGORIES = ['games', 'watch', 'plan', 'voice', 'other'] as const;
 export type StoreAppCategory = (typeof STORE_APP_CATEGORIES)[number];
@@ -39,6 +40,8 @@ export interface StoreApp {
     server_count_band: string;
     rating: { average: number; count: number } | null;
     entry: CatalogApp;
+    banner: StorePicture | null;
+    screenshots: StoreScreenshot[];
 }
 
 const isCategory = (v: unknown): v is StoreAppCategory => typeof v === 'string' && (STORE_APP_CATEGORIES as readonly string[]).includes(v);
@@ -73,6 +76,8 @@ export function toStoreApp(a: CatalogApp): StoreApp {
         server_count_band: e.server_count_band ?? '0',
         rating: toRating(e.rating),
         entry: a,
+        banner: toPicture(e.banner),
+        screenshots: toScreenshots(e.screenshots),
     };
 }
 
@@ -86,7 +91,7 @@ export function visibleApps(apps: StoreApp[], ageStatus: string | null | undefin
 }
 
 /** Words that find an app although its name and description need not hold them (its former name, what it plays). */
-const SEARCH_TERMS: Record<string, string> = { 'cl.boardnight': 'table flip, board night, board games, card games, chess, checkers', 'cl.partynight': 'party box, party night, party games, draw and guess, quiz, odd one out', 'cl.wordnight': 'word noodle, word night, word games, word of the day, daily word, sudoku, letter rush' };
+const SEARCH_TERMS: Record<string, string> = { 'cl.boardnight': 'table flip, board night, board games, card games, chess, checkers', 'cl.partynight': 'party box, party night, party games, draw and guess, quiz, odd one out, who missed the word, speed quiz, vote and argue, funniest answer, fake headlines, title the doodle, funniest postcard, survival quiz, spot the fake actor', 'cl.wordnight': 'word noodle, word night, word games, word of the day, daily word, sudoku, letter rush' };
 
 /** Search (name and description, any case), then category; featured first, then by name. */
 export function filterStoreApps(apps: StoreApp[], q: string, category: StoreAppCategory | 'featured' | 'cipherline' | null): StoreApp[] {

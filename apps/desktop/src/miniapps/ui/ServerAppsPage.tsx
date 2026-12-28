@@ -14,13 +14,13 @@
 import { PlatformPill } from './PlatformPill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Compass, Link2, Loader2, Plus, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Compass, LayoutGrid, Link2, Loader2, Plus, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { ClButton } from '../../components/cl';
 import { apiUrl } from '../../utils/apiPath';
 import { errText } from './appErrText';
 import { formatBytes } from '../../utils/formatBytes';
 import { requestOpenDiscover } from '../../utils/openDiscover';
-import { loadServerApps, miniappsApi, MiniappsApiError, type CatalogApp, type InstallInfo } from '../api';
+import { LIST_TIMEOUT_MS, loadServerApps, miniappsApi, MiniappsApiError, type CatalogApp, type InstallInfo } from '../api';
 import type { AppUpdateRow } from '../api';
 import { UpdatedLine, UpdatesSwitchCard } from './autoUpdate';
 import { useAppUpdates } from './useAppUpdates';
@@ -32,7 +32,7 @@ import { trustTierOf } from './appTrust';
 import { AppTrustBadge } from './TrustBadge';
 import { AddFromLinkDialog, UnreviewedSwitchCard } from './unreviewed';
 import { t } from '../../i18n';
-import '../../components/apps/apps.css';
+import { EmptyState, SectionHead } from '../../components/apps/SettingsKit';
 import './miniapps.css';
 
 // The same dialog as right-clicking the app in the channel list; loaded on first use.
@@ -68,7 +68,7 @@ export const ServerAppsPage: React.FC<{
             const [r, ch] = await Promise.all([
                 loadServerApps(token, serverId),
                 // Channel names for "#Soundboard" and the category the App settings dialog inherits from. Best effort.
-                axios.get(apiUrl`/servers/${serverId}/channels`, { headers: { Authorization: `Bearer ${token}` } })
+                axios.get(apiUrl`/servers/${serverId}/channels`, { headers: { Authorization: `Bearer ${token}` }, timeout: LIST_TIMEOUT_MS })
                     .then(res => (Array.isArray(res.data) ? res.data : []) as Array<{ channel_id?: unknown; name?: unknown; parent_category_id?: unknown }>)
                     .catch(() => []),
             ]);
@@ -113,26 +113,20 @@ export const ServerAppsPage: React.FC<{
 
     return (
         <div className="app-settings mapp-page">
-            <div className="mapp-page-bar">
-                <div className="mapp-page-actions">
-                    {/* Discover → Apps, pointed at this server (Settings closes behind it). */}
-                    {state === 'ready' && (
-                        <ClButton size="sm" onClick={() => requestOpenDiscover({ tab: 'apps', serverId })}>
-                            <Compass size={14} aria-hidden="true" /> {t('Browse apps')}
-                        </ClButton>
-                    )}
-                    {canAddLink && (
-                        <ClButton size="sm" variant="ghost" onClick={() => setLinkOpen(true)}>
-                            <Link2 size={14} aria-hidden="true" /> {t('Add from a link')}
-                        </ClButton>
-                    )}
-                    {state === 'ready' && installs.length > 0 && (
-                        <span className="mapp-page-count">
-                            {t('{count, plural, one {# installed} other {# installed}}', { count: installs.length })} · {t('{size} stored', { size: formatBytes(stored) })}
-                        </span>
-                    )}
-                </div>
-            </div>
+            <SectionHead title={t('In this server')} count={state === 'ready' ? installs.length : undefined}
+                note={state === 'ready' && installs.length > 0 ? t('{size} stored', { size: formatBytes(stored) }) : undefined}>
+                {canAddLink && (
+                    <ClButton size="sm" variant="ghost" onClick={() => setLinkOpen(true)}>
+                        <Link2 size={14} aria-hidden="true" /> {t('Add from a link')}
+                    </ClButton>
+                )}
+                {/* Discover → Apps, pointed at this server (Settings closes behind it). */}
+                {state === 'ready' && (
+                    <ClButton size="sm" onClick={() => requestOpenDiscover({ tab: 'apps', serverId })}>
+                        <Compass size={14} aria-hidden="true" /> {t('Browse apps')}
+                    </ClButton>
+                )}
+            </SectionHead>
 
             {state === 'loading' && <div className="app-settings-empty"><Loader2 size={16} className="app-spin" aria-hidden="true" /> {t('Loading apps…')}</div>}
             {state === 'error' && (
@@ -140,13 +134,11 @@ export const ServerAppsPage: React.FC<{
                     {t('Apps could not be loaded.')} <ClButton size="sm" variant="ghost" onClick={() => { setState('loading'); void load(); }}>{t('Try again')}</ClButton>
                 </div>
             )}
-            {state === 'ready' && <UpdatesSwitchCard updates={updates} />}
-
             {state === 'ready' && installs.length === 0 && (
-                <div className="app-settings-empty">{t('No apps in this server yet.')}{canAdd ? ` ${t('Pick one below.')}` : ''}</div>
+                <EmptyState icon={<LayoutGrid size={20} />} title={t('No apps yet')}>{canAdd ? t('Pick one below.') : undefined}</EmptyState>
             )}
             {state === 'ready' && installs.length > 0 && (
-                <ul className="mapp-rows" aria-label={t('Installed apps')}>
+                <ul className="mapp-rows ab-list" aria-label={t('Installed apps')}>
                     {installs.map(i => (
                         <InstalledRow key={i.install_id} inst={i} channelName={channels.get(i.channel_id)?.name ?? null}
                             update={updates.view?.apps.find(a => a.install_id === i.install_id) ?? null} serverAuto={updates.view?.auto_update === true}
@@ -157,7 +149,7 @@ export const ServerAppsPage: React.FC<{
 
             {canAdd && (
                 <section className="mapp-admin-add" ref={addRef} aria-labelledby={`mapp-add-${serverId}`}>
-                    <h3 className="mapp-admin-title" id={`mapp-add-${serverId}`}>{t('Apps you can add')}</h3>
+                    <h3 className="ab-head-title" id={`mapp-add-${serverId}`}>{t('Apps you can add')}</h3>
                     <div className="mapp-admin-grid" role="list">
                         {available.map(a => (
                             <div key={a.app_id} className="mapp-admin-avail" role="listitem">
@@ -175,6 +167,8 @@ export const ServerAppsPage: React.FC<{
                 </section>
             )}
 
+            {state === 'ready' && <div className="ab-head"><h3 className="ab-head-title">{t('Settings')}</h3></div>}
+            {state === 'ready' && <UpdatesSwitchCard updates={updates} />}
             {state === 'ready' && token && (
                 <UnreviewedSwitchCard serverId={serverId} token={token} pausedNames={unreviewedNames} onChanged={setAllowUnreviewed} />
             )}
@@ -209,6 +203,7 @@ const InstalledRow: React.FC<{
     const m = inst.manifest;
     const tr = inst.trust;
     // Not reviewed: who made it and the pinned key take the place of size (render 03).
+    const locked = inst.boost_locked;
     const sub = (tr?.tier === 'unreviewed' ? [
         channelName ? `#${channelName}` : null,
         tr.developer_name ? t('from {dev}', { dev: tr.developer_name }) : null,
@@ -216,14 +211,14 @@ const InstalledRow: React.FC<{
     ] : [
         // The channel only when it was renamed: "#Event Calendar" under "Event Calendar" says nothing.
         channelName && channelName !== m.name ? `#${channelName}` : null,
-        t('Version {v}', { v: inst.version }),
+        inst.withdrawn ? null : t('Version {v}', { v: inst.version }),
         inst.stored_bytes > 0 ? t('{size} stored', { size: formatBytes(inst.stored_bytes) }) : null,
         update?.mode === 'always' ? t('Always updates') : update?.mode === 'never' ? t('Never updates by itself') : null,
     ]).filter(Boolean).join(' · ');
-    const soon = !!update?.waiting?.covered && (update.mode === 'always' || (update.mode === 'follow' && serverAuto));
+    const soon = !inst.withdrawn && !!update?.waiting?.covered && (update.mode === 'always' || (update.mode === 'follow' && serverAuto));
     const asksMore = !!inst.pending && (inst.pending.added_capabilities.length > 0 || inst.pending.added_risky_actions.length > 0);
     return (
-        <li className="mapp-row" data-disabled={inst.disabled || undefined}>
+        <li className="mapp-row" data-disabled={inst.disabled || locked ? true : undefined}>
             <AppTile appId={inst.app_id} name={m.name} size={40} />
             <div className="mapp-row-main">
                 <div className="mapp-row-name">
@@ -234,10 +229,19 @@ const InstalledRow: React.FC<{
                 {inst.blocked?.code === 'MINIAPP_UNREVIEWED_OFF' && <div className="app-card-quarantine" role="status">{t('Paused: apps Cipherline hasn\'t reviewed are turned off in this server.')}</div>}
                 {inst.blocked?.code === 'MINIAPP_KEY_CHANGED' && <div className="app-card-quarantine" role="status">{t('Switched off: this app is now signed by a different key than when it was added.')}</div>}
                 {inst.disabled && <div className="app-card-quarantine" role="status">{t('Cipherline turned this app off. It stays in the list so you can remove it.')}</div>}
+                {locked && (
+                    <div className="app-card-quarantine" role="status">
+                        {locked.remove_at
+                            ? t('Needs a boost. It will be removed with its data on {date}.', { date: new Date(locked.remove_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) })
+                            : t('Needs a boost.')}
+                    </div>
+                )}
+                {inst.withdrawn && !inst.disabled && !inst.pending && <div className="app-card-quarantine" role="status">{t('The maker took this version back. Remove the app, or wait for a new version.')}</div>}
                 {inst.pending && (
                     <div className="mapp-row-pending" role="status">
                         <Sparkles size={14} aria-hidden="true" />
-                        <span className="mapp-row-pending-text">{soon ? t('Version {v} installs by itself shortly.', { v: inst.pending.version })
+                        <span className="mapp-row-pending-text">{inst.withdrawn ? t('The maker took this version back. Version {v} is waiting for your approval.', { v: inst.pending.version })
+                            : soon ? t('Version {v} installs by itself shortly.', { v: inst.pending.version })
                             : asksMore ? t('Version {v} asks for more. It stays on version {cur} until you approve.', { v: inst.pending.version, cur: inst.version })
                                 : t('Version {v} is ready. It stays on version {cur} until you approve.', { v: inst.pending.version, cur: inst.version })}</span>
                         <ClButton size="sm" variant="ghost" onClick={() => onOpen('overview')}>{t('Review')}</ClButton>

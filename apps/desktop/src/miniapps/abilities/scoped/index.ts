@@ -48,7 +48,7 @@ function handlersOf(d: AbilityDeps): ReturnType<DesktopAbility['handlers']> {
     const rules = async () => (await d.api.rules(d.token, installId)).rules;
     const mayManage = () => {
         const action = d.manifest.rules?.manage_action;
-        if (!action || !d.me.actions.includes(action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you may not change who can do this');
+        if (!action || !d.me.actions.includes(action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you may not change who can do this', 'no_action');
     };
     return {
         'access.pick': async (p) => {

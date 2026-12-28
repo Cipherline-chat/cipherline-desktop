@@ -18,8 +18,8 @@ describe('ServerChannelList drag end', () => {
     it('plans every list-item drop from the drag-start layout, never relocating mid-drag', () => {
         // decideLayoutDrop = planLayoutDrop that also tells a refused drop (a
         // sub-category outside a category) from a no-op, same inputs.
-        expect(src).toContain('decideLayoutDrop(startOrder, dragId, dropId, dropPlace(active, over, pointerYRef.current), topLevelIds, dragStartCallsRef.current)');
-        expect(src).toContain('dragStartOrderRef.current = layoutOrderFromTree(tree);');
+        expect(src).toContain('decideLayoutDrop(startOrder, dragId, dropId, dropPlace(active, over, pointerYRef.current), topLevelIds, dragStartCallsRef.current, dragStartShownRef.current)');
+        expect(src).toContain('dragStartOrderRef.current = layoutOrderFromTree(whole);');
         const onDragOver = src.slice(src.indexOf('function onDragOver'), src.indexOf('function restoreBackup'));
         expect(onDragOver).not.toContain('setLocalChannels');
         // Layout-aware successor of channelCollisionDetection (layoutDrop.ts):

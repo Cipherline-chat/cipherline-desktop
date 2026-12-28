@@ -46,6 +46,7 @@
  * the BOOLEAN "does this track have anything on it" — so appending a point
  * repaints the canvas without re-rendering the tile, let alone the tree.
  */
+import { windowOf } from '../../contexts/ViewWindowContext';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { filterStrokesByAuthor } from '../../utils/annotationOverlayCapture';
@@ -204,7 +205,7 @@ export const AnnotationOverlay: React.FC<AnnotationOverlayProps> = ({ videoRef, 
         const video = videoRef.current;
         if (!canvas || !video) return null;
         const box = canvas.getBoundingClientRect();
-        const dpr = effectiveDpr(box.width, box.height, window.devicePixelRatio || 1);
+        const dpr = effectiveDpr(box.width, box.height, windowOf(canvas).devicePixelRatio || 1);
         dprRef.current = dpr;
         const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -286,12 +287,14 @@ export const AnnotationOverlay: React.FC<AnnotationOverlayProps> = ({ videoRef, 
     // paints once more to clear the canvas, then stops.
     useEffect(() => {
         if (!hasStrokes) { draw(); return; }
-        let raf = requestAnimationFrame(function tick() {
+        // Frames of the window the strokes are in: the app's own has none while it is minimized.
+        const view = windowOf(canvasRef.current);
+        let raf = view.requestAnimationFrame(function tick() {
             annotationStore.expireLasers();
             draw();
-            raf = requestAnimationFrame(tick);
+            raf = view.requestAnimationFrame(tick);
         });
-        return () => cancelAnimationFrame(raf);
+        return () => view.cancelAnimationFrame(raf);
     }, [hasStrokes, draw]);
 
     // Layout changes: tile resize (ResizeObserver) and frame changes
@@ -302,7 +305,7 @@ export const AnnotationOverlay: React.FC<AnnotationOverlayProps> = ({ videoRef, 
         const video = videoRef.current;
         if (!canvas) return;
         const relayout = () => { measure(); draw(); };
-        const ro = new ResizeObserver(relayout);
+        const ro = new (windowOf(canvas).ResizeObserver)(relayout);
         ro.observe(canvas);
         video?.addEventListener('loadedmetadata', relayout);
         video?.addEventListener('resize', relayout);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { OS_WINDOW_FULLSCREEN_QUERY } from './useOsWindowFullscreen';
+import { useViewWindow } from '../contexts/ViewWindowContext';
 
 /**
  * Hold the OS window fullscreen for as long as `active` is true, through the HTML
@@ -22,10 +23,12 @@ import { OS_WINDOW_FULLSCREEN_QUERY } from './useOsWindowFullscreen';
 export function useHtmlFullscreenWhile(active: boolean, onLeft: () => void): void {
     const onLeftRef = useRef(onLeft);
     useEffect(() => { onLeftRef.current = onLeft; });
+    const view = useViewWindow();
 
     useEffect(() => {
+        const document = view.document;
         if (!active || document.fullscreenElement) return;
-        if (window.matchMedia?.(OS_WINDOW_FULLSCREEN_QUERY).matches) return;
+        if (view.matchMedia?.(OS_WINDOW_FULLSCREEN_QUERY).matches) return;
         const root = document.documentElement;
         let disposed = false;
         let entered = false;
@@ -45,5 +48,5 @@ export function useHtmlFullscreenWhile(active: boolean, onLeft: () => void): voi
             document.removeEventListener('fullscreenchange', onChange);
             if (document.fullscreenElement === root) void document.exitFullscreen().catch(() => {});
         };
-    }, [active]);
+    }, [active, view]);
 }

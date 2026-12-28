@@ -37,8 +37,8 @@ export const isAppUserId = (v: unknown): v is AppUserId => typeof v === 'string'
 export const isYouTubeId = (v: unknown): v is string => typeof v === 'string' && YOUTUBE_ID_RE.test(v);
 export const isFirstPartyAppId = (id: string): boolean => id.startsWith('cl.');
 
-/** The four v1 first-party app ids. */
-export const FIRST_PARTY_APP_IDS = ['cl.watchparty', 'cl.calendar', 'cl.boardnight', 'cl.soundboard', 'cl.kiosk'] as const;
+/** The v1 first-party app ids. */
+export const FIRST_PARTY_APP_IDS = ['cl.watchparty', 'cl.calendar', 'cl.boardnight', 'cl.kiosk'] as const;
 
 /** The host name a bundle is served under: the first 32 hex characters of the bundle hash (contract §4.1). */
 export function bundleHost(bundleHash: string): string {

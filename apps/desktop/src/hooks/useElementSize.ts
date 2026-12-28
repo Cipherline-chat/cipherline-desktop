@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { windowOf } from '../contexts/ViewWindowContext';
 
 export interface ElementSize { w: number; h: number }
 
@@ -25,7 +26,8 @@ export function useElementSize<T extends HTMLElement>(): { ref: (el: T | null) =
         }
         setSize({ w: el.clientWidth, h: el.clientHeight });
         if (typeof ResizeObserver === 'undefined') return;
-        const ro = new ResizeObserver(entries => {
+        // The element's own window reports it: the app's says nothing while it is minimized.
+        const ro = new (windowOf(el).ResizeObserver)(entries => {
             const cr = entries[0]?.contentRect;
             if (cr) setSize({ w: cr.width, h: cr.height });
         });

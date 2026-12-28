@@ -51,9 +51,6 @@ export const PaymentElement = ({ onReady, onChange, onFocus, onBlur, onEscape }:
                 <div style={{ font: '700 13px Nunito, sans-serif', marginBottom: 8 }}>Secure, fast checkout with Link</div>
                 {input('Email', 'dawson@example.com')}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ height: 54, width: 96, boxSizing: 'border-box', borderRadius: 12, border: `1px solid ${ap().sel}`, boxShadow: `0 0 0 1px ${ap().sel}`, background: ap().field, padding: 10, font: '700 13px Nunito, sans-serif' }}>Card</div>
-            </div>
             <div tabIndex={0} id="stub-card" onFocus={onFocus} onBlur={onBlur} style={{ outline: 'none' }}>{input('Card number', '4242 4242 4242 4242')}</div>
             <div style={{ display: 'flex', gap: 10 }}>{input('Expiration date', '12 / 34')}{input('Security code', '123')}</div>
             <div style={{ display: 'flex', gap: 10 }}>{input('Country', 'United States')}{input('ZIP code', '12345')}</div>
@@ -80,15 +77,23 @@ const plans = q.get('plans');
 const PRICES: any = plans === 'regular'
     ? { month: { amount: 499, currency: 'usd' }, year: { amount: 4999, currency: 'usd' } }
     : { month: { amount: 250, currency: 'usd' }, year: { amount: 3000, currency: 'usd' } };
-const route = async (url: string, body?: any) => {
+// ?saved=1: a card is already on file, so every pay place starts with the two buttons.
+const savedCard = q.get('saved') === '1' ? { type: 'card', brand: 'visa', last4: '7090' } : null;
+const route = async (url: string, body?: any, params?: any) => {
+    if (url.endsWith('/billing/boosts')) return { data: { can_buy: true, publishable_key: 'pk_test_harness', paypal: true, saved_method: savedCard } };
+    if (url.endsWith('/boosts/me')) return { data: { subscription: null, paid: 0 } };
+    if (url.endsWith('/setup-intent')) return { data: { client_secret: 'seti_h', publishable_key: 'pk_test_harness' } };
+    if (url.endsWith('/billing/checkout-config') && params?.plan === 'plus') return { data: { publishable_key: 'pk_test_harness', amount: 499, currency: 'usd', paypal: true, payment_method_types: ['card', 'link'] } };
     const yearly = body?.interval === 'year';
-    const base = yearly ? PRICES.year.amount : PRICES.month.amount;
+    const base = body?.plan === 'plus' ? 499 : yearly ? PRICES.year.amount : PRICES.month.amount;
     const tax = taxed ? Math.round(base * 0.072) : 0;
-    if (url.endsWith('/billing/checkout-config')) return { data: { publishable_key: 'pk_test_harness', amount: PRICES.month.amount, currency: 'usd', automatic_tax: true, payment_method_types: ['card', 'link'], ...(plans ? { interval: 'month', intervals_available: ['month', 'year'], prices: PRICES } : {}) } };
-    if (url.endsWith('/billing/status')) return { data: { subscription_status: 'trial', renewal_consent: { required: true, version: 'ar-2026-11-10', text_hash: null } } };
+    if (url.endsWith('/billing/checkout-config')) return { data: { publishable_key: 'pk_test_harness', amount: PRICES.month.amount, currency: 'usd', automatic_tax: true, paypal: true, saved_method: savedCard, payment_method_types: ['card', 'link'], ...(plans ? { interval: 'month', intervals_available: ['month', 'year'], prices: PRICES } : {}) } };
+    // ?ultra=1: Ultra is on sale, so the checkout opens on the two plan boxes.
+    const plus = q.get('ultra') === '1' ? { price_minor: 499, currency: 'usd', founder: true, can_switch: false } : null;
+    if (url.endsWith('/billing/status')) return { data: { subscription_status: 'trial', effective_status: 'active', plus, renewal_consent: { required: true, version: 'ar-2026-11-10', text_hash: null } } };
     if (url.endsWith('/billing/checkout-preview')) return { data: { available: true, amount_subtotal: base, amount_tax: tax, amount_total: base + tax, currency: 'usd' } };
     if (url.endsWith('/billing/subscribe')) return { data: { client_secret: 'pi_h', subscription_id: 'sub_h', amount_subtotal: base, amount_tax: tax, amount_total: base + tax, currency: 'usd' } };
     return { data: { subscription_status: 'active' } };
 };
-const axios = { get: (url: string) => route(url), post: (url: string, body?: any) => route(url, body), isAxiosError: () => false };
+const axios = { get: (url: string, cfg?: any) => route(url, undefined, cfg?.params), post: (url: string, body?: any) => route(url, body), isAxiosError: () => false };
 export default axios;

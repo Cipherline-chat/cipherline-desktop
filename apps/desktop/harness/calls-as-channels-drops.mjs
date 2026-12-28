@@ -1,5 +1,5 @@
-// Drags calls and channels all over the real list with the pointer: every row must land exactly where the drop line was shown, also
-// beside a call that is ten names high. One page, going on from the moved list. Page: harness/calls-as-channels-main.tsx (see -shots).
+// Drags channels all over the real list with the pointer: every row must land exactly where the drop line was shown, with call
+// channels stored between them that the list does not draw (they are in the right panel). One page, going on from the moved list. Page: harness/calls-as-channels-main.tsx (see -shots).
 //   node harness/calls-as-channels-drops.mjs [--drops=60]
 import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? '/home/antigravity/cl-call-test/')('playwright-core');

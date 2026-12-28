@@ -1,3 +1,4 @@
+import { listenAllWindows } from '../utils/viewWindows';
 import { useCallback, useEffect, useRef } from 'react';
 import { eventToCombo, GLOBAL_ACTIONS, type BindableAction, type KeybindHook } from './useKeybinds';
 import { isKeyComboClaimed } from '../utils/keyClaims';
@@ -107,7 +108,7 @@ export function useGlobalKeybindListener(
 
     // ── Tier 2: Local keydown listener (only when focused) ─────────────────
     useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
+        const onKey = (e: KeyboardEvent, from: Window) => {
             // Screen Lock up: the press is not a hotkey (and is left alone).
             if (isScreenLockEngaged()) return;
             // Modifier-only press — ignore
@@ -118,6 +119,8 @@ export function useGlobalKeybindListener(
 
             const action = comboMapRef.current.get(combo);
             if (!action) return;
+            // In the call window: mute, camera, leave. Settings or a picker would open in the app, unseen.
+            if (from !== window && !GLOBAL_ACTIONS.has(action)) return;
             // Claimed by an open surface (the Home game plays on Space; see
             // utils/keyClaims): the press is that surface's, not a hotkey.
             if (isKeyComboClaimed(combo)) return;
@@ -138,7 +141,6 @@ export function useGlobalKeybindListener(
             fire(action);
         };
 
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+        return listenAllWindows('keydown', onKey, true);
     }, [fire]);
 }

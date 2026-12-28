@@ -18,8 +18,8 @@ describe('Pro celebration wiring', () => {
     const ctx = read('contexts/SubscriptionContext.tsx');
 
     it('Dashboard renders ProWelcome from the context flag, outside onboarding, with the username', () => {
-        expect(dashboard).toMatch(/const \{ proCelebration, dismissProCelebration \} = useSubscriptionBasics\(\);/);
-        expect(dashboard).toMatch(/showProWelcome && !onboarding\.active && \(\s*<ProWelcome onClose=\{dismissProCelebration\} name=\{user\?\.username\} \/>/);
+        expect(dashboard).toMatch(/const \{ proCelebration, celebrationPlan, dismissProCelebration \} = useSubscriptionBasics\(\);/);
+        expect(dashboard).toMatch(/showProWelcome && !onboarding\.active && \(\s*celebrationPlan === 'plus'\s*\? <UltraWelcome onClose=\{dismissProCelebration\} name=\{user\?\.username\} \/>\s*: <ProWelcome onClose=\{dismissProCelebration\} name=\{user\?\.username\} \/>/);
     });
 
     it('the old per-device flag is not read or written anywhere', () => {
@@ -33,7 +33,7 @@ describe('Pro celebration wiring', () => {
 
     it('SubscriptionContext raises it from the purchase paths that remain', () => {
         // in-app success
-        expect(ctx).toMatch(/recordProPurchase\(secureLocalStore, userId\);[\s\S]{0,120}setProCelebration\(true\);/);
+        expect(ctx).toMatch(/recordProPurchase\(secureLocalStore, userId, bought\);[\s\S]{0,160}setProCelebration\(true\);/);
         // observed free → paid edge (website, trial → paid)
         expect(ctx).toMatch(/observeProStatus\(secureLocalStore, userId, status, false\)/);
     });

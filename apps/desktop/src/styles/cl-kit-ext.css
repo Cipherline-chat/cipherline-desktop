@@ -217,7 +217,7 @@
   .ctxm-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 11px;
     border-radius:9px;font-family:var(--body);font-weight:700;font-size:13.5px;line-height:16px;color:var(--muted);
     border:none;background:none;cursor:pointer;transition:background .15s,color .15s;outline:none}
-  .ctxm-row:hover:not(:disabled),.ctxm-row.focus:not(:disabled),.ctxm-row:focus-visible{background:rgba(37,224,200,.1);color:var(--text)}
+  .ctxm-row:hover:not(:disabled),.ctxm-row.focus:not(:disabled),.ctxm-row:focus-visible{background:color-mix(in srgb,var(--lume) 10%,transparent);color:var(--text)}
   .ctxm-row:disabled{color:var(--faint);opacity:.55;cursor:not-allowed}
   .ctxm-row .ci{width:16px;height:16px;display:flex;align-items:center;justify-content:center;
     flex:none;color:var(--faint);transition:color .15s}
@@ -250,11 +250,11 @@
      not red — these are toggleable server-mod controls (mute/deafen/disable),
      not one-shot destructive actions like .danger. Held at full tint even on
      hover/checked so "this is a moderator control" never reads as a plain row. */
-  .ctxm-row--mod{color:#fdba74}
-  .ctxm-row--mod .ci{color:#fdba74;opacity:.85}
-  .ctxm-row--mod:hover:not(:disabled),.ctxm-row--mod.focus:not(:disabled),.ctxm-row--mod:focus-visible{background:rgba(251,146,60,.12);color:#fdba74}
-  .ctxm-row--mod:hover:not(:disabled) .ci,.ctxm-row--mod.focus:not(:disabled) .ci{color:#fdba74;opacity:1}
-  .ctxm-row--mod .ctxm-chk.on{background:#f97316;box-shadow:inset 0 0 0 1.5px #f97316}
+  .ctxm-row--mod{color:var(--cl-glow-text)}
+  .ctxm-row--mod .ci{color:var(--cl-glow-text)}
+  .ctxm-row--mod:hover:not(:disabled),.ctxm-row--mod.focus:not(:disabled),.ctxm-row--mod:focus-visible{background:rgb(var(--cl-glow-rgb) / .12);color:var(--cl-glow-text)}
+  .ctxm-row--mod:hover:not(:disabled) .ci,.ctxm-row--mod.focus:not(:disabled) .ci{color:var(--cl-glow-text)}
+  .ctxm-row--mod .ctxm-chk.on{background:var(--cl-glow);box-shadow:inset 0 0 0 1.5px var(--cl-glow-text);color:var(--cl-on-glow)}
   /* mini kit checkbox face (16px) for menuitemcheckbox rows */
   .ctxm-chk{width:16px;height:16px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;
     background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--border);color:var(--on-lume);
@@ -360,14 +360,14 @@
    last, so it wins without !important.
    ─────────────────────────────────────────────────────────────────────────── */
 .cl-kit.clb--danger.dis .cap{
-  background-color:rgba(255,107,94,.08);
-  box-shadow:inset 0 0 0 1.5px rgba(255,107,94,.22),inset 0 3px 7px rgba(0,0,0,.45);
-  color:rgba(255,107,94,.45);
+  background-color:color-mix(in srgb,var(--flash) 8%,transparent);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--flash) 22%,transparent),inset 0 3px 7px rgba(0,0,0,.45);
+  color:color-mix(in srgb,var(--flash) 45%,transparent);
 }
 .cl-kit.clb--ok.dis .cap{
-  background-color:rgba(74,222,128,.08);
-  box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.22),inset 0 3px 7px rgba(0,0,0,.45);
-  color:rgba(74,222,128,.45);
+  background-color:color-mix(in srgb,var(--ok) 8%,transparent);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ok) 22%,transparent),inset 0 3px 7px rgba(0,0,0,.45);
+  color:color-mix(in srgb,var(--ok) 45%,transparent);
 }
 /* A ghost button is already neutral; disabled it should stay neutral rather
    than acquiring a brand tint it never had when enabled. */
@@ -431,16 +431,18 @@
 .clb--flat .l{display:none}
 .clb--ghost{transform:translateY(calc(var(--o2)/2))}
 .clb--ghost .l{display:none}
-.clb--ghost .cap{background-color:var(--surface);background-image:radial-gradient(46px 34px at var(--mx,-60px) var(--my,-60px),rgba(37,224,200,.16),rgba(37,224,200,0) 75%);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--border)}
+.clb--ghost .cap{background-color:var(--surface);background-image:radial-gradient(46px 34px at var(--mx,-60px) var(--my,-60px),color-mix(in srgb,var(--lume) 16%,transparent),rgba(37,224,200,0) 75%);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--border)}
 .clb--ghost .cap:hover{box-shadow:inset 0 0 0 1.5px var(--lume);color:var(--lume)}
 .clb--ghost .cap:active{transform:scale(.96);box-shadow:inset 0 0 0 1.5px var(--lume),inset 0 5px 14px rgba(0,0,0,.7),inset 0 0 0 999px rgba(0,0,0,.18);transition-duration:80ms}
 .clb--danger .l1{background:var(--flash-press)}
 .clb--danger .l2{background:var(--flash-deep)}
 .clb--danger .cap{background-color:var(--flash);background-image:radial-gradient(46px 34px at var(--mx,-60px) var(--my,-60px),rgba(255,255,255,.35),rgba(255,255,255,0) 75%);color:var(--on-flash)}
 .clb.dis{cursor:not-allowed}
-.clb.dis .cap{background-color:rgba(37,224,200,.08);background-image:none;box-shadow:inset 0 0 0 1.5px rgba(37,224,200,.22),inset 0 3px 7px rgba(0,0,0,.45);color:rgba(37,224,200,.45);transform:translateY(2px);cursor:not-allowed}
-.clb.dis .l1{background:rgba(37,224,200,.06);transform:translateY(var(--o1)) scale(1.025,1)}
-.clb.dis .l2{background:rgba(37,224,200,.04);transform:translateY(var(--o2)) scale(1.045,1)}
+/* The kit's own disabled rule (cl-kit.css) is scoped, so it wins a tie: the extra `html` is what lets the
+   theme's accent through instead of its fixed teal. Variants above are more specific still. */
+html .cl-kit.dis .cap{background-color:color-mix(in srgb,var(--lume) 8%,transparent);background-image:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lume) 22%,transparent),inset 0 3px 7px rgba(0,0,0,.45);color:color-mix(in srgb,var(--lume) 45%,transparent);transform:translateY(2px);cursor:not-allowed}
+.clb.dis .l1{background:color-mix(in srgb,var(--lume) 6%,transparent);transform:translateY(var(--o1)) scale(1.025,1)}
+.clb.dis .l2{background:color-mix(in srgb,var(--lume) 4%,transparent);transform:translateY(var(--o2)) scale(1.045,1)}
 .clb.load .cap{cursor:progress}
 .clb.load .l1{animation:breath 2.2s ease-in-out infinite}
 .clb.load .l2{animation:breath2 2.2s ease-in-out infinite}
@@ -932,6 +934,17 @@
   0%,100%{box-shadow:0 4px 20px rgba(74,222,128,.35)}
   50%{box-shadow:0 4px 20px rgba(74,222,128,.35),0 0 0 8px rgba(74,222,128,.14)}
 }
+/* A call that rings while a chat window has the lower part of the panel (miniapps/panelChat.ts) rings above it: what is being
+   typed stays in sight. The lower that part is, the less of the screen is drawn; the name and both buttons always are. */
+[data-panel-chat] > .cl-incall-screen{bottom:calc(var(--cl-panel-chat,50%) + var(--cl-call-dock,0px));padding:12px;container:incall / size}
+@container incall (max-height:420px){
+  .cl-incall-face{width:72px !important;height:72px !important;margin-bottom:12px}
+  .cl-incall-name{font-size:19px !important;margin-bottom:6px}
+  .cl-incall-meta{margin-bottom:14px}
+  .cl-incall-btn{width:46px;height:46px}
+  .cl-incall-btnlabel{margin-top:4px}
+}
+@container incall (max-height:260px){.cl-incall-face,.cl-incall-waves{display:none}}
 .cl-incall-btnlabel{font-size:11.5px;font-weight:700;color:var(--cl-faint);margin-top:8px;text-align:center}
 
 @media (prefers-reduced-motion:reduce){
@@ -1150,3 +1163,6 @@
 .cl-kit .seg{min-height:var(--cl-ctl-h);align-items:stretch}
 .cl-kit .seg button{padding-top:4px;padding-bottom:4px}
 .cl-kit.clb:not(.clb--sm):not(.clb--lg):not(.clb--icon):not(.clb--chip):not(.clb--row) .cap{min-height:var(--cl-ctl-h);padding-top:0;padding-bottom:0}
+
+/* A segment the account cannot pick (ClSegment `disabled`). */
+.cl-kit .seg button:disabled { opacity: .38; cursor: not-allowed; }

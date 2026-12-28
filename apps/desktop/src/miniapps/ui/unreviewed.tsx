@@ -237,7 +237,7 @@ export const FirstOpenGate: React.FC<{
     const warned = UNREVIEWED_WARNED.filter(c => capabilities?.includes(c)).map(c => ({ id: c, label: abilityWords(c, name).label }));
     const helper = capabilities?.includes('helper') === true;
     const adult = trust.viewer_adult === true;
-    const [remember, setRemember] = useState(true);
+    const [remember, setRemember] = useState(false);
     const titleId = useId();
     const connected = trust.kind === 'connected' && trust.approved_domains.length > 0;
     const openRef = useRef<HTMLDivElement>(null);
@@ -290,5 +290,5 @@ export const TrustBlockedNotice: React.FC<{ code: string; onClose: () => void }>
 
 /** The header's pill for an open app: shown only when someone other than Cipherline stands behind it. */
 export const HeaderTrust: React.FC<{ trust: InstallTrust | null | undefined; compact?: boolean }> = ({ trust, compact }) =>
-    trust && trust.tier !== 'cipherline' ? <AppTrustBadge tier={trust.tier} compact={compact} /> : null;
+    trust && trust.tier !== 'cipherline' ? <AppTrustBadge tier={trust.tier} compact={compact} fit /> : null;
 

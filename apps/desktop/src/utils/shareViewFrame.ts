@@ -48,8 +48,9 @@ export function stashViewFrame(identity: string, source: string, trackSid: strin
  */
 export function frameFromSibling(elements: readonly unknown[], own: HTMLVideoElement | null): HeldFrame | null {
     for (const el of elements) {
-        if (el === own || !(el instanceof HTMLVideoElement)) continue;
-        const frame = captureHeldFrame(el, null, 1);
+        // By name, not `instanceof`: a tile in the call pop-out belongs to another document's HTMLVideoElement.
+        if (el === own || (el as Node | null)?.nodeName !== 'VIDEO') continue;
+        const frame = captureHeldFrame(el as HTMLVideoElement, null, 1);
         if (frame) return frame;
     }
     return null;

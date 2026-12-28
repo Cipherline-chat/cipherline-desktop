@@ -102,7 +102,7 @@ export function createRoomHandlers(d: RoomHandlerDeps): RoomRuntime {
         d.toast(roomLeftText(why, info?.card?.title));
         move(d.view.installId);
     };
-    const noSettings = () => { if (d.settingsSurface) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not on the settings page'); };
+    const noSettings = () => { if (d.settingsSurface) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'not on the settings page', 'not_here'); };
     const here = (): string => {
         if (inLobby || !info) throw new MiniappError('MINIAPP_NOT_FOUND', 'you are not in a room');
         return d.view.sessionId;
@@ -202,7 +202,7 @@ export function createRoomHandlers(d: RoomHandlerDeps): RoomRuntime {
         },
         'rooms.create': async p => {
             noSettings();
-            if (!d.me.actions.includes(Miniapps.ROOMS_ACTION)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not open rooms here');
+            if (!d.me.actions.includes(Miniapps.ROOMS_ACTION)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not open rooms here', 'no_action');
             const open = openPayload(p.open);
             await oneTable('create', (p.card as RoomCard).data);
             const sessionId = d.newId();
@@ -284,7 +284,7 @@ export function createRoomHandlers(d: RoomHandlerDeps): RoomRuntime {
             // Closed or removed since: the member is told which, not "you don't have permission".
             const row = await read();
             if (typeof row === 'string') { backToLobby(row); throw new MiniappError(row === 'ended' ? 'MINIAPP_ROOM_ENDED' : 'MINIAPP_NOT_FOUND', 'this room is not open to you'); }
-            if (!row.code) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you are not in this room');
+            if (!row.code) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you are not in this room', 'not_in_room');
             const card = (await openRoomCard(d.scope(), row.card)) ?? info?.card ?? null;
             const title = inviteTitle(card?.title, d.manifest.name);
             const payload = Miniapps.roomInvitePayload({ room: sid, code: row.code });

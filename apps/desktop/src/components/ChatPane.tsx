@@ -80,6 +80,7 @@ import { placeholderLabel, placeholderReason } from '../utils/channelDecryptFail
 import { isMemberEventContent, memberEventIdsToResolve, memberEventName, memberEventText } from '../utils/systemMessages';
 import { welcomeLineText } from '../utils/welcomeLines';
 import { MemberWelcomeRow } from './MemberWelcomeRow';
+import { BoostAnnouncement } from './server/boosts/BoostAnnouncement';
 import { systemRowDeleteMode, systemRowDeleteLabel, parseHiddenSystemRows, addHiddenSystemRow, hiddenSystemRowsKey } from '../utils/systemRowDelete';
 import { mousedownIsActivationClick, installWindowActivationTracking } from '../utils/windowActivationClick';
 import { isStaleEpochError, unregisteredEpochRefusal } from '../utils/pendingSend';
@@ -143,6 +144,7 @@ import { Permissions, parseKlipyGifRef } from '@cipherline/shared';
 import { requestMoment, mentionMoment, selfReact } from '../utils/moments';
 import { noteAchievementMessage } from '../utils/achievements/tracker';
 import { mentionTokenMatcher, type MentionTokenMatch, extractMentionsFromText, parseMentionToken, mentionsToDisplayText, messageTextMentionsUser, messageTextMentionsRole, mentionTokenLabel } from '../utils/mentionTokens';
+import { ConversationPreviewText } from './ConversationPreviewText';
 import { displayTextOf, toPlainText, messageTextMatches, clearSearchTextCache } from '../utils/messagePreviewText';
 import { isLongMessage, previewSnippet } from '../utils/longMessage';
 import { LongMessageBody } from './LongMessage';
@@ -178,8 +180,7 @@ import { frankForSend, frankingHeaders, hashFileForCommitment, type ReportedMess
 import { notifyHintHeaders } from '../utils/notifyHint';
 import {
     classifySubmit, decideViewportAction, correctedScrollTop,
-    shouldFollow, followAfterScroll, countsAsUnseen, appendedRows, newMessagesLabel, type LastRowMark,
-} from '../utils/feedScrollDecision';
+    shouldFollow, followAfterScroll, countsAsUnseen, appendedRows, newMessagesLabel, type LastRowMark, stillPinned } from '../utils/feedScrollDecision';
 import { NewMessagesBar } from './NewMessagesBar';
 import { prefersReducedMotion } from '../utils/prefersReducedMotion';
 import { isUnconfirmedSend, sendFailureReason, type SendPatch } from '../utils/pendingSend';
@@ -228,7 +229,8 @@ import { GiftCardEmbed } from './billing/gifts/GiftCardEmbed';
 import { MiniappCardView } from '../miniapps/cards/MiniappCardView';
 import { AppLinkChip, AppLinkText } from '../miniapps/cards/AppLinkChip';
 import { takeSharedFiles } from '../miniapps/abilities/files/share';
-import { useAppsForMessage } from '../miniapps/abilities/message/useAppsForMessage';
+import { useAppsForMessage, type ChatForApps } from '../miniapps/abilities/message/useAppsForMessage';
+import { withAppsRow } from '../miniapps/abilities/message/menu';
 import { SafetyNumberEmbed } from './SafetyNumberEmbed';
 import { settledSafetyCardIds } from '../utils/safetyNumberEmbed';
 import { shareOwnContactCode, type ShareOwnCodeOutcome } from '../utils/ownContactCode';
@@ -257,12 +259,12 @@ import { safeBlobUrl } from '../utils/safeMediaUrl';
 
 import {
     PhoneCall, Video, MoreVertical, Paperclip, Smile, Send, Sticker as StickerIcon,
-    Edit2, Reply, Trash2, SmilePlus, Lock, Clock, Phone,
+    Edit2, Reply, Trash2, SmilePlus, Lock, Clock, Phone, AppWindow,
     User, Users, UserPlus, UserMinus, Ban, X, CornerUpLeft, Save,
     Link as LinkIcon, Bookmark, Pin, Archive,
     Settings, Bell, BellDot, BellOff, LogOut, Hash,
     AlertTriangle, RotateCcw, Image as ImageIcon,
-    Play, FileText, Flag, HelpCircle, Copy, Download, Volume2,
+    Play, FileText, Flag, HelpCircle, Copy, Download, Volume2, MessageSquare,
     ArrowBigUp, Square, Palette, Mic, Info,
 } from "lucide-react";
 import { PanelToggleButton, ChatHeaderSearch } from './server/ChatHeaderPanelControls';
@@ -274,7 +276,18 @@ import { enterAuthorName, leaveAuthorName } from '../utils/authorNameHover';
 import { preloadAvatars, preloadAvatarsBackground } from '../hooks/useEncryptedAvatar';
 import { peekRoster, refreshRoster, type Roster } from '../utils/serverRosterCache';
 import { useMentionRoster } from '../hooks/useMentionRoster';
-import { AppMessageRow, AppChannelTail } from './apps/AppMessageRow';
+import { AppMessageRow, AppChannelTail, AppPrivateRows } from './apps/AppMessageRow';
+import { AppDmContent } from './apps/AppDmContent';
+import { appDmErrorText } from '../utils/apps/appDmChat';
+import { AppAvatar, AppTag } from './apps/AppIdentity';
+import { botOf, canOfferBotMessage, messageIfBot, noteBot } from '../utils/apps/botPeople';
+import { appIconSource } from './apps/useAppImage';
+import { removeAppDmMessages, sendAppDm, setAppDmBlocked } from '../utils/apps/appDms';
+import type { BotDmApp } from '../utils/apps/appDmChat';
+import { useBotContextMenu, withBotRows } from './apps/botContextMenu';
+import { sharedMessage } from '../utils/apps/contextCommands';
+import { usePrivateItems, type PrivateItem } from './apps/useApps';
+import { placePrivate } from '../utils/apps/privatePlacement';
 import { useCommandComposer } from './apps/CommandComposer';
 import type { AppTextNames } from './apps/AppText';
 import { channelTypeOfKind, publishPickerDirectory } from '../utils/apps/pickerDirectory';
@@ -308,7 +321,7 @@ import {
     type DeleteActivation,
     type DeleteConfirmCopy,
 } from '../utils/messageDeleteConfirm';
-import { findLastEditableOwnMessage, shouldOpenEditorOnArrowUp } from '../utils/editLastMessage';
+import { findLastEditableOwnMessage, findLastOwnMessage, shouldOpenEditorOnArrowUp } from '../utils/editLastMessage';
 import {
     needsEveryoneConfirm, massMentionOf, isBigRoom, mentionAudienceCount, createSendSpamTracker, createImpactSlot, ownRowKey, claimBigPasteChip, charCounter,
     SEND_SPAM_LINES, ARROW_UP_NOTHING_LINES, BIG_PASTE_LINES, ON_THE_HOUR_LINES, firstTodayPool,
@@ -317,6 +330,8 @@ import {
 } from '../utils/composerFun';
 import { claimFirstSendOfDay, claimOnTheHour } from '../utils/composerFunLedger';
 import { EveryoneConfirmDialog } from './composer/EveryoneConfirmDialog';
+import { SayHiStarters } from './composer/SayHiStarters';
+import { finishSayHi, isNewHere } from '../utils/sayHi';
 import { ImpactFx, SendSpamReaction, SendChime, ComposerRipple } from './composer/ComposerFun';
 import { FormatToolbar } from './composer/FormatToolbar';
 import { MarkdownPastePrompt } from './composer/MarkdownPastePrompt';
@@ -1432,7 +1447,8 @@ interface ChatPaneProps {
     pendingJump?: { channelId: string; messageId: string; seq: number } | null;
     onPendingJumpConsumed?: (seq: number) => void;
     bundleReady?: boolean;
-    activeChat: { id: string, title?: string, type?: string, other_user_id?: string, avatar_url?: string };
+    /** `botApp` set = a DM with a bot (utils/apps/appDmChat.ts): an ordinary DM without calls, sent through the bot store. */
+    activeChat: { id: string, title?: string, type?: string, other_user_id?: string, avatar_url?: string, botApp?: BotDmApp };
     /** C2: contact userIds whose identity key changed since first-seen (unacknowledged). */
     keyChangedSenders?: Set<string>;
     /** F1: the specific reason each flagged contact is flagged. A superset of
@@ -1713,14 +1729,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         : undefined;
     const toast = useToast();
     // Apps that take a message (contract §40): the "Apps" row of a server channel message's menu.
-    const [appsForMessage, keepForApps] = useAppsForMessage(token, activeChannel);
+    const [appsForMessage, keepForApps, appsLater] = useAppsForMessage(token, activeChannel);
     // One playing link embed (YouTube / inline video) per chat view (components/embeds/embedPlayback).
     const embedPlaybackScope = useMemo(() => new PlaybackScope(), []);
     // "Message yourself": a one-member DM. Derived from the chat's own shape
     // (`other_user_id` is YOUR id) so it holds for every way the chat can be
     // opened. `affordances` is the single list of what such a chat does not do.
     const isSelfChat = isSelfDm(activeChat, myUserId || user?.user_id);
-    const affordances = chatAffordances(isSelfChat);
+    const botDm = activeChat?.botApp ?? null;
+    const affordances = chatAffordances(isSelfChat, !!botDm);
     // Nobody else is there to see you type: the event is never emitted.
     const sendTypingEvent = affordances.typingIndicators ? sendTypingEventProp : NOOP_TYPING;
     // Free tier caps uploads at 100 MB (paid/trial = 2 GB). Server enforces it
@@ -2660,8 +2677,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     }, [topGap, pagination.hiddenAbove, chatSearch, fillGap]);
 
     /** Render the feed's rows with each gap marker placed above its row. */
-    const withHistoryGaps = (rows: React.ReactNode[], shown: ReadonlyArray<{ id: string }>): React.ReactNode[] => {
-        if (gapByRowId.size === 0 || chatSearch.trim()) return rows;
+    const withHistoryGaps = (
+        rows: React.ReactNode[],
+        shown: ReadonlyArray<{ id: string }>,
+        privateBefore: ReadonlyMap<number, React.ReactNode>,
+    ): React.ReactNode[] => {
+        if ((gapByRowId.size === 0 && privateBefore.size === 0) || chatSearch.trim()) return rows;
         const out: React.ReactNode[] = [];
         for (let i = 0; i < rows.length; i++) {
             const gap = shown[i] ? gapByRowId.get(shown[i].id) : undefined;
@@ -2678,6 +2699,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     />,
                 );
             }
+            if (privateBefore.has(i)) out.push(privateBefore.get(i));
             out.push(rows[i]);
         }
         return out;
@@ -2775,10 +2797,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         return true;
     };
     /** User can post text messages in this channel. */
-    const canSend        = (!isServerChannel || channelPermissions === undefined
+    const canSend        = (!botDm || botDm.ready) && (!isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.SEND_MESSAGES)) && !keyMissing && !rulesAccept.needsAccept && !composerReplaced;
     /** User can attach files / GIFs in this channel. */
-    const canAttach      = (!isServerChannel || channelPermissions === undefined
+    const canAttach      = !botDm && (!isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.ATTACH_FILES)) && !postBlockReason;
     // An app's own chat holds what its maker gave it (contract §2.1): what is left out is not offered, and a file that
     // arrives another way (paste, drop, an app's share) is turned down with the reason.
@@ -2927,8 +2949,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     };
     /** Reply is offered where the user can post — and, in a server channel where they cannot (an announcements
      *  channel), whenever another text channel of the server takes posts: the reply follows them there. */
-    const canStartReply = canReplyHere
-        || (liftedReply && canComposeInThisChat && anyOtherWritableChannel(serverChannels, activeChannel?.channel_id));
+    const canStartReply = !activeChat?.botApp && (canReplyHere
+        || (liftedReply && canComposeInThisChat && anyOtherWritableChannel(serverChannels, activeChannel?.channel_id)));
     const [showEmojiPicker, setShowEmojiPicker] = useState<string | null>(null);
     const [reactionPickerAnchor, setReactionPickerAnchor] = useState<HTMLElement | null>(null);
     const [showInputEmojiPicker, setShowInputEmojiPicker] = useState(false);
@@ -3024,16 +3046,30 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     );
     const mentionRoles = mentionView.roles;
     // Bot platform T8: the `/` command palette + command form (hidden unless bots are on for this account and host).
+    const botTextServerId = activeChannel?.server_id;
     const appTextNames = useMemo<AppTextNames>(() => ({
         user: (id: string) => userIdToUsername[id],
         role: (id: string) => mentionRoles.find(r => r.role_id === id)?.name,
         channel: (id: string) => serverChannels?.find(c => c.channel_id === id)?.name,
-    }), [userIdToUsername, mentionRoles, serverChannels]);
+        userId: (name: string) => {
+            const want = name.toLowerCase();
+            return Object.keys(userIdToUsername).find(id => userIdToUsername[id]?.toLowerCase() === want);
+        },
+        onUser: handleMentionClick,
+        channels: botTextServerId
+            ? (serverChannels?.length ? linkableChannels(serverChannels, botTextServerId) : null)
+            : undefined,
+        onChannel: onNavigateToChannel,
+    }), [userIdToUsername, mentionRoles, serverChannels, handleMentionClick, botTextServerId, onNavigateToChannel]);
     const appPickerLists = useMemo(() => ({
         members: mentionMembers.map(m => ({ id: m.user_id, name: m.username })),
         roles: mentionRoles.map(r => ({ id: r.role_id, name: r.name })),
-        channels: (serverChannels ?? []).filter(c => c.kind === 'text').map(c => ({ id: c.channel_id, name: c.name })),
-    }), [mentionMembers, mentionRoles, serverChannels]);
+        // Every channel the member sees, with its type: the command decides which types it takes.
+        channels: [
+            ...(serverChannels ?? []).map(c => ({ id: c.channel_id, name: c.name, type: channelTypeOfKind(c.kind) })),
+            ...(serverCategories ?? []).map(c => ({ id: c.category_id, name: c.name, type: 4 })),
+        ],
+    }), [mentionMembers, mentionRoles, serverChannels, serverCategories]);
     // Bot menus (contract 9.5.d): publish the lists this chat already shows (members, roles, the channels this member
     // can see) for a bot's user / role / channel menu. Memory only; nothing is fetched for it.
     const appDirRoster = useServerRoster(activeChannel?.server_id);
@@ -3061,6 +3097,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         text: inputText,
         clearText: () => setInputText(''),
         anchorEl: composerEl,
+        focusInput: () => inputRef.current?.focus(),
+        setText: (text) => {
+            setInputText(text);
+            // The box keeps its old caret (the start, after being cleared): put it at the end.
+            setTimeout(() => inputRef.current?.setSelection(text.length), 0);
+        },
+        lastOwnMessageId: () => findLastOwnMessage(messages, { myUserId: user?.user_id, myDeviceIds })?.id ?? null,
         lists: appPickerLists,
     });
     /** How many OTHER members a server channel has, for the "Everyone is typing"
@@ -3438,7 +3481,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // Build deviceId → username map for the active conversation
     useEffect(() => {
         // A server channel's id is not a conversation id: the roster route 403s for it.
-        if (!token || !deviceId || !activeChat?.id || !hasConversationDeviceRoster({ id: activeChat.id, type: activeChat.type })) return;
+        if (!token || !deviceId || !activeChat?.id || botDm || !hasConversationDeviceRoster({ id: activeChat.id, type: activeChat.type })) return;
         const cid = activeChat.id;
         const isFirstFetch = !fetchedChatIds.current.has(cid);
         // Gate message rendering on first visit to this DM/group so the user
@@ -3508,7 +3551,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }).catch(() => {
             if (isFirstFetch) setChatLoading(false);
         });
-    }, [token, deviceId, activeChat?.id, activeChat?.type]);
+    }, [token, deviceId, activeChat?.id, activeChat?.type]); // eslint-disable-line react-hooks/exhaustive-deps -- botDm is fixed per chat id
+    useEffect(() => {
+        if (!botDm) return;
+        setUserIdToUsername(prev => mergeIfChanged(prev, { [botDm.botUserId]: botDm.name, ...(user?.user_id ? { [user.user_id]: user.username ?? '' } : {}) }));
+    }, [botDm?.botUserId, botDm?.name, user?.user_id, user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Lazy username/avatar resolver ────────────────────────────────────────
     // Catches the case where a message arrives from a user we haven't already
@@ -3599,7 +3646,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     useEffect(() => {
         if (!avatarUpdatedEvent || !activeChat?.id || !token || !deviceId) return;
         const { user_id, avatar_url: newAttachmentId } = avatarUpdatedEvent;
-        const hasRoster = hasConversationDeviceRoster({ id: activeChat.id, type: activeChat.type });
+        const hasRoster = !botDm && hasConversationDeviceRoster({ id: activeChat.id, type: activeChat.type });
 
         // Patch the per-user map immediately (cheap, synchronous). The session
         // cache is patched too, or the next remount would seed the stale id
@@ -4750,7 +4797,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         sendTypingEvent('typing:start', activeChat.id);
         // DM/group: claim this message's recipients now, while it is being
         // typed, so Enter goes straight to encrypt + POST.
-        if (!activeChannel && bundleReady) primeRecipients(activeChat.id);
+        if (!botDm) if (!activeChannel && bundleReady) primeRecipients(activeChat.id);
 
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
         typingTimeoutRef.current = setTimeout(() => {
@@ -5158,18 +5205,24 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
     };
 
-    /** Resolves true when the action reached the server, false when it did not (callers that follow up on a delete need to know). */
-    const dispatchAction = async (content: ClientContent): Promise<boolean> => {
-        if (!bundleReady) { console.warn('[E2EE] Dispatch blocked — key bundle not synced yet'); return false; }
+    /**
+     * Never throws; says what became of the action (a delete's follow-ups need to know):
+     *  - 'sent': it reached the server;
+     *  - 'already-gone': a delete of a row the server no longer has, dropped here too;
+     *  - 'failed': nothing changed and the user has NOT been told;
+     *  - 'failed-told': nothing changed and the key toast below already said so.
+     */
+    const dispatchAction = async (content: ClientContent): Promise<'sent' | 'already-gone' | 'failed' | 'failed-told'> => {
+        if (!bundleReady) { console.warn('[E2EE] Dispatch blocked — key bundle not synced yet'); return 'failed'; }
         try {
             await sendClientContent(content);
-            return true;
+            return 'sent';
         } catch (err) {
             // A delete of a row the server no longer has (an import author's rows
             // were hard-deleted, someone else removed it, it expired): this device's
             // copy is stale. Drop it the way a successful own delete does and say
-            // nothing; false so follow-ups that need the delete to have reached the
-            // server (moderator copy) do not run.
+            // nothing; not 'sent', so follow-ups that need the delete to have
+            // reached the server (moderator copy) do not run.
             if (activeChannel && isDeleteTargetAlreadyGone(err, content)) {
                 const targetId = (content as { target_id?: string }).target_id;
                 if (targetId) {
@@ -5182,7 +5235,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         conversation_id: activeChannel.channel_id,
                     });
                 }
-                return false;
+                return 'already-gone';
             }
             console.error('Failed to dispatch action:', err);
             // An edit / delete / reaction refused because this device's key is
@@ -5193,8 +5246,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 reportStaleEpochRefused(err, content.type);
                 onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
                 toast.push({ kind: 'error', title: i18n.t('Not sent'), message: i18n.t('This channel’s newest encryption key hasn’t reached this device yet. Try again in a moment.') });
+                return 'failed-told';
             }
-            return false;
+            return 'failed';
         }
     };
 
@@ -5640,10 +5694,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         (m.sender_user_id ? m.sender_user_id === user?.user_id : myDeviceIds.has(m.sender_device_id ?? ''))
         || isClaimantOfImportedRow(m as Parameters<typeof isClaimantOfImportedRow>[0], user?.user_id);
     const selfReactTimes = useRef<number[]>([]);
+    // "Say hi" starters (utils/sayHi.ts): a new member's first line in a server, until they have posted anything.
+    const newHere = isServerChannel && isNewHere(myJoinedAt);
+    const postedHere = newHere && messages.some(isOwnRow);
+    useEffect(() => { if (postedHere && user?.user_id) finishSayHi(user.user_id); }, [postedHere, user?.user_id]);
+    const offerSayHi = newHere && !appChat && canSend && !postedHere && !messagesFetching && !editingId && !pendingReply
+        && inputText === '' && stagedFiles.length === 0 && cooldownSecs === 0;
 
     /** Actually send the delete. Never call this directly from a UI affordance —
      *  go through `requestDelete` so the confirmation policy applies. */
     const performDelete = async (msgId: string) => {
+        if (botDm) { removeAppDmMessages(botDm.appId, [msgId]); return; }
         // Removed confirm() as native dialogs in Electron break window focus hooks
         const target = messages.find(m => m.id === msgId);
         // A client-only join/leave line: nothing exists server-side, so hide it
@@ -5657,11 +5718,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             }
             return;
         }
-        const deleted = await dispatchAction({ type: 'delete', target_id: msgId });
+        const outcome = await dispatchAction({ type: 'delete', target_id: msgId });
+        // The message is still there: say so (once), and leave its file alone.
+        if (outcome === 'failed' || outcome === 'failed-told') {
+            if (outcome === 'failed') toast.push({ kind: 'error', title: i18n.t('Message not deleted'), message: i18n.t('Try again in a moment.'), key: 'message-delete-failed' });
+            return;
+        }
         // Moderator copy of removed messages (decision D4, option 2): ONLY when a moderator just removed somebody ELSE's message in a covered
         // channel. This device holds the text right now (it is on screen), so it re-encrypts it into the mod-log channel itself: the server only
         // ever sees ciphertext. A member's own delete, a DM, and an uncovered channel all end in `copyRemovedMessage` returning 'skipped'.
-        if (deleted && target && activeChannel && token && deviceId) {
+        if (outcome === 'sent' && target && activeChannel && token && deviceId) {
             const copy = await copyRemovedMessageDetailed({
                 facts: {
                     status: modCopy, isServerChannel, canManageMessages, isOwnMessage: isOwnRow(target),
@@ -5689,10 +5755,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // An explicit delete is the ONE place the server copy of a file goes.
         // Retention sweeps are per-device and local-only (Dashboard), so the
         // file stays available to the user's other devices and to recipients
-        // until someone deliberately deletes the message. Sent after the
-        // delete itself so a failed delete never leaves a message pointing at
-        // a missing file. Best effort: the server authorises (uploader, or a
-        // group owner/admin) and its 14-day sweep is the backstop.
+        // until someone deliberately deletes the message. Only reached when the
+        // message is gone (deleted now, or already), so a failed delete never
+        // leaves a message pointing at a missing file. Best effort: the server
+        // authorises (uploader, or a group owner/admin) and its 14-day sweep is
+        // the backstop.
         const attachmentId = attachmentToDeleteWithMessage(target);
         if (attachmentId && token) {
             axios.delete(apiUrl`/attachments/${attachmentId}`, { headers: { Authorization: `Bearer ${token}` } })
@@ -5714,7 +5781,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             msgId: msg.id,
             copy: buildDeleteConfirmCopy({
                 isOwnMessage,
-                localOnly: systemRowDeleteMode(messages.find(m => m.id === msg.id), { canManageMessages, isServerChannel }) === 'local',
+                localOnly: !!botDm || systemRowDeleteMode(messages.find(m => m.id === msg.id), { canManageMessages, isServerChannel }) === 'local',
                 keepsCopyDays: !isOwnMessage && modCopy.covered && modCopy.copy_to_channel_id && canManageMessages ? modCopy.retention_days : null,
             }),
         });
@@ -6411,6 +6478,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         });
     };
 
+    /** A DM with a bot goes through the bot store, not the message queue. A failed send stays in the feed with
+     *  Try again / Discard (AppDmContent). */
+    const sendToBotDm = (draft: string) => {
+        const text = toWireText(draft).trim();
+        if (!botDm?.ready || !text) return;
+        setInputText('');
+        emojiTokenMapRef.current = {};
+        followBottomRef.current = true;
+        void sendAppDm(botDm.appId, text);
+    };
+
     const handleSendAll = async (e?: React.FormEvent, opts?: { everyoneConfirmed?: boolean }) => {
         e?.preventDefault();
         // A shortcut typed right up to the send (`**bold**` then Enter) converts
@@ -6424,6 +6502,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // text (what older clients render best); mixed sizes stay [small] /
         // [large] spans in the text, with no field.
         const sized = extractUniformSize(inputText);
+        if (botDm) { sendToBotDm(sized.text); return; }
         if (!bundleReady) { toast.push({ kind: 'info', title: i18n.t('Please Wait'), message: i18n.t('Establishing secure session — please wait a moment') }); return; }
         if (sending || (stagedFiles.length === 0 && !inputText.trim())) {
             if (!sending && stagedFiles.length === 0 && !inputText.trim()) {
@@ -7291,20 +7370,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (!content || typeof ResizeObserver === 'undefined') return;
         const ro = new ResizeObserver(() => {
             holdReadAnchor();
-            // Following the bottom while a row grows in place with NO new message (a bot editing its status card: the
-            // list is unchanged, so no commit-time snap runs): keep the end in view, unless the reader already
-            // scrolled away (same one-frame test as the attachment snap above).
-            if (!followBottomRef.current || snapScheduledRef.current) return;
-            snapScheduledRef.current = true;
-            requestAnimationFrame(() => {
-                snapScheduledRef.current = false;
-                const el = feedRef.current;
-                if (!el || !followBottomRef.current) return;
-                if (el.scrollTop < lastSnapBottomRef.current - 30) return;
-                el.scrollTop                  = el.scrollHeight;
-                lastKnownScrollTopRef.current = el.scrollHeight - el.clientHeight;
-                lastSnapBottomRef.current     = el.scrollHeight - el.clientHeight;
-            });
+            const el = feedRef.current;
+            if (!el) return;
+            // Every growth counts as seen. Otherwise the next new message's slide (revealNewMessage) measures a
+            // bot card or private reply that grew earlier as part of itself, and the whole chat jumps down first.
+            lastSeenScrollHeightRef.current = el.scrollHeight;
+            // Following the bottom while a row grows with no new message (a bot post opening, a status card edit):
+            // keep the end in view IN THIS FRAME (the observer runs before paint; a frame later is a visible jump),
+            // unless the reader scrolled away.
+            if (!followBottomRef.current) return;
+            if (!stillPinned(el.scrollTop, lastSnapBottomRef.current, el.scrollHeight - el.clientHeight)) return;
+            el.scrollTop                  = el.scrollHeight;
+            lastKnownScrollTopRef.current = el.scrollHeight - el.clientHeight;
+            lastSnapBottomRef.current     = el.scrollHeight - el.clientHeight;
         });
         ro.observe(content);
         return () => ro.disconnect();
@@ -7346,7 +7424,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     /** The "Apps" row of a message's menu (contract §40). */
-    const appsRow = (msg: any) => appsForMessage(msg, {
+    const chatForApps = (): ChatForApps => ({
             messages,
             objectUrls,
             myUserId: user?.user_id ?? myUserId,
@@ -7367,6 +7445,48 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             },
             notice: (words) => toast.push({ kind: 'info', message: words }),
         });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    const appsRow = (msg: any) => appsForMessage(msg, chatForApps());
+
+    const botMenu = useBotContextMenu(activeChannel?.server_id, activeChannel && activeChannel.kind === 'text' ? activeChannel.channel_id : null);
+
+    /** Right-click on a bot's or webhook's post: the apps that take a message, and the bots' message commands. */
+    const openAppPostMenu = (e: React.MouseEvent, channelId: string, rowId: string) => {
+        const view = appRowView(channelId, rowId);
+        if (!view?.body || (window.getSelection()?.toString() ?? '')) return;
+        const author = view.raw.app?.bot_user_id ?? view.raw.webhook_id;
+        const botRows = botMenu.messageRows(user?.user_id ?? '', sharedMessage(rowId, author, view.body.content, view.body.embeds));
+        const chat = chatForApps();
+        // The post's words live in the apps store, not in the message list. Gone from either: nothing is handed over.
+        const rowNow = (list: Parameters<typeof postRow>[2]) => postRow(channelId, rowId, list);
+        const row = rowNow(messages);
+        const postChat = { ...chat, authorOf: () => ({ userId: view.raw.app?.bot_user_id ?? null, name: view.raw.app?.name ?? view.body?.authorName ?? view.raw.webhook?.name ?? i18n.t('Webhook') }), expiresAt: () => null };
+        const own = row ? withBotRows(appsForMessage(row, postChat, rowNow), botRows) : withBotRows(null, botRows);
+        const coming = row ? appsLater(row, postChat, rowNow) : null;
+        // Nothing to show yet, but the apps are on their way: a waiting row, filled in when they arrive.
+        const item: ContextMenuItem | null = own ?? (coming ? { icon: <AppWindow />, label: i18n.t('Apps'), disabled: true, onSelect: () => {} } : null);
+        // The bot that wrote it can be messaged from its post, friend or not (a webhook is not a bot).
+        const botId = view.raw.app?.bot_user_id;
+        noteBot(botId, { application_id: view.raw.app?.id, name: view.raw.app?.name });
+        const message: ContextMenuItem[] = botId && botOf(botId) && canOfferBotMessage()
+            ? [{ icon: <MessageSquare />, label: i18n.t('Message'), onSelect: () => { messageIfBot(botId); } }]
+            : [];
+        if (!item) {
+            if (message.length) msgContextMenu.open(e, message);
+            return;
+        }
+        const items = [...message, item];
+        msgContextMenu.open(e, items);
+        void coming?.then((next) => msgContextMenu.updateItems(withAppsRow(items, item, withBotRows(next, botRows), null), items));
+    };
+
+    /** A bot's or webhook's post as a message an app can be handed; undefined once it is deleted. */
+    const postRow = (channelId: string, rowId: string, list: Array<{ id?: string }>) => {
+        const view = appRowView(channelId, rowId);
+        if (!view?.body || view.raw.deleted || !list.some((m) => m.id === rowId)) return undefined;
+        const words = [view.body.content, ...view.body.embeds.flatMap((x) => [x.title, x.description])].filter(Boolean).join('\n');
+        return { id: rowId, timestamp: view.raw.created_at, sender_user_id: view.raw.app?.bot_user_id ?? null, content: { type: 'text', text: words } };
+    };
 
     const handleContextMenu = (e: React.MouseEvent, msg: any) => {
         e.preventDefault();
@@ -7378,7 +7498,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
         const isAttachment = msg.content?.type === 'attachment';
         const attId: string | undefined = isAttachment ? msg.content?.attachment_id : undefined;
-        const isTextLike = isTextLikeMessageType(msg.content?.type);
+        const isTextLike = isTextLikeMessageType(msg.content?.type) || (msg.content?.type === 'app_dm' && !!msg.content.text);
         // A KLIPY GIF is a reference, not text or a file — it gets its own
         // copy/save items below (and not "Copy Text").
         const isKlipyGif = msg.content?.type === 'klipy_gif';
@@ -7428,14 +7548,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             : (isTextLike ? isEffectiveMsgSaved(msg.id, msg.content?.type === 'klipy_gif') : false);
         const isPinned = pinnedMsgIds.includes(msg.id);
 
-        const canReact = isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group');
+        const canReact = !botDm && (isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group'));
         const gateCtx = {
             isChannelMessage: isServerChannel,
             canManageMessages,
             isOwnMessage: isMe,
             // Imported history is never editable, not even by the importer (plan B4.1).
             isTextMessage: msg.content?.type === 'text' && !msg.import_mark && !isStickerMsg,
-            canCompose: canComposeInThisChat,
+            canCompose: canComposeInThisChat && !botDm,
             canReact,
             // D6: a timed-out member may delete their own message but not edit it.
             timedOut: earlyComposerState.kind === 'timeout',
@@ -7606,7 +7726,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 onSelect: () => downloadAttachment(msg),
             });
         }
-        const appsItem = appsRow(msg);
+        const botShared = isServerChannel && isTextLike && !isKlipyGif && !isStickerMsg
+            ? sharedMessage(msg.id, claimedView ? null : msg.sender_user_id ?? (isMe ? user?.user_id : null), displayTextOf(msg.content))
+            : null;
+        const botRows = botMenu.messageRows(user?.user_id ?? '', botShared);
+        const appsItem = withBotRows(appsRow(msg), botRows);
+        const beforeApps = utilGroup[utilGroup.length - 1];
+        const appsComing = appsLater(msg, chatForApps());
         if (appsItem) utilGroup.push(appsItem);
         groups.push(utilGroup);
 
@@ -7615,7 +7741,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // profile for "You", the sender's for anyone else.
         const nameTargetId = isMe ? (user?.user_id ?? null) : (msg.sender_user_id ?? null);
         const authorGroup: ContextMenuItem[] = [];
-        if (nameTargetId && (openProfileCtx || onOpenProfile)) {
+        // Bots have no profile (owner, 2026-12-28).
+        if (!(botDm && !isMe) && nameTargetId && !botOf(nameTargetId) && (openProfileCtx || onOpenProfile)) {
             authorGroup.push({
                 icon: <User />, label: i18n.t('View Profile'),
                 onSelect: () => {
@@ -7623,6 +7750,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     else onOpenProfile!(nameTargetId);
                 },
             });
+        }
+        // A bot is messaged in its own DM; no friendship needed.
+        if (!botDm && !isMe && nameTargetId && botOf(nameTargetId) && canOfferBotMessage()) {
+            authorGroup.push({ icon: <MessageSquare />, label: i18n.t('Message'), onSelect: () => { messageIfBot(nameTargetId); } });
         }
         // Server channels: managers change the author's roles right here —
         // "Roles ▸" opens the shared role picker as a hover flyout beside the
@@ -7645,6 +7776,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             authorGroup.push(...(authorGroup.length ? modItems : modItems.slice(1)));
         }
         if (authorGroup.length) groups.push(authorGroup);
+
+        // Right-click on the sender's picture or name: the menu about the PERSON (Discord), with the bots' user commands.
+        if (nameTargetId && isServerChannel && !claimedView && (e.target as HTMLElement).closest?.('[data-author-target]')) {
+            const name = serverMemberNicknames?.[nameTargetId] ?? userIdToUsername[nameTargetId] ?? (isMe ? user?.username : undefined) ?? 'this member';
+            const userApps = withBotRows(null, botMenu.userRows(nameTargetId, name));
+            const person = userApps ? [...authorGroup, userApps] : authorGroup;
+            if (person.length) { msgContextMenu.open(e, person, name); return; }
+        }
 
         // ── Pin / Save ────────────────────────────────────────────────────────
         const pinSaveGroup: ContextMenuItem[] = [];
@@ -7737,12 +7876,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
 
         // ── Delete — destructive, always last ────────────────────────────────
-        if (canDeleteMessage({ ...gateCtx, isOwnMessage: isMe || isClaimant, isClaimant })) {
+        // In a bot DM every message is only this device's copy, so either side's can be deleted here.
+        if (canDeleteMessage({ ...gateCtx, canCompose: gateCtx.canCompose || !!botDm, isOwnMessage: isMe || isClaimant || !!botDm, isClaimant })) {
             groups.push([{
-                icon: <Trash2 />, label: (isMe || isClaimant) ? i18n.t('Delete') : i18n.t('Delete (moderator)'), danger: true,
+                icon: <Trash2 />, label: (isMe || isClaimant || botDm) ? i18n.t('Delete') : i18n.t('Delete (moderator)'), danger: true,
                 onSelect: () => {
                     const activation: DeleteActivation = { entryPoint: 'contextmenu', shiftKey: false };
-                    requestDelete(msg, activation, isMe || isClaimant);
+                    requestDelete(msg, activation, isMe || isClaimant || !!botDm);
                 },
             }]);
         }
@@ -7754,6 +7894,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         });
 
         msgContextMenu.open(e, items);
+        void appsComing?.then((next) => msgContextMenu.updateItems(withAppsRow(items, appsItem, withBotRows(next, botRows), beforeApps), items));
     };
 
     /**
@@ -7831,7 +7972,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const rowLive = useLiveCallbacks({
         decryptManual, cancelDecrypt, retryDecrypt, ensureAttachmentCached,
         requestDelete, startEdit, beginReply, handleAddReaction, handleContextMenu, jumpToMessage, handleMentionClick,
-        openUndeliveredMenu, retrySend, discardUnsent, onNavigateToChannel, retryReaction, openCrossReply, retryCrossReply,
+        openAppPostMenu, openUndeliveredMenu, retrySend, discardUnsent, onNavigateToChannel, retryReaction, openCrossReply, retryCrossReply,
         onKeyChangeResolved, onPinMessage, onUnpinMessage, onServerSaveMessage, onServerUnsaveMessage,
         onOpenProfile, onInviteJoin, onInviteCodeClick, handleShareSafetyCodeBack, removeLinkEmbed,
         saveMessage: retention.saveMessage, unsaveMessage: retention.unsaveMessage,
@@ -7895,13 +8036,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         hasServerSave, hasServerUnsave, hasOpenProfile, hasInviteCodeClick, hasKeyChangeResolved,
         stRetentionShared, channelMessageRetention, channelAttachmentRetention, resolveEmoji,
         mentionedUserIsKnown, nowTick, linkChannels, hasNavigateToChannel, activeTheme,
-        importCollisionNames, canStartReply,
+        importCollisionNames, canStartReply, appTextNames,
     ];
     // Reply quotes: one id/client-id index per `messages` change instead of
     // two linear scans of the whole conversation per reply row per render.
     // The red "!" on a message that has not been delivered (10 s unconfirmed, or
     // the queue reported a failure). Pending messages otherwise look sent.
     const isUndelivered = useUndeliveredSends(messages);
+    const privateItems = usePrivateItems(activeChannel?.channel_id ?? null);
     // Instant attachments: re-render as uploads move (utils/attachmentSend.ts).
     useUploadProgressVersion();
     const laneKeyHere = deliveryKey(activeChannel ? 'channel' : 'dm', activeChannel ? activeChannel.channel_id : activeChat.id);
@@ -7934,7 +8076,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             )}
 
             {/* Formatting: "Aa" toggle + the bar it opens above the pill. */}
-            {canSend && (
+            {canSend && !botDm && (
                 <FormatToolbar
                     open={formatBarOpen}
                     onOpenChange={setFormatBarOpen}
@@ -8003,12 +8145,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     (click topic for full-text popup)
                   - DM: avatar + name + "Playing X" if applicable
                   - Group: avatar + name + "Group Chat" subtitle */}
-            <div className="h-[54px] border-b border-cl-border bg-cl-deep flex flex-row items-center justify-between px-4 shrink-0 z-20 w-full">
+            <div className={`${appChatHeader ? 'h-[44px] pl-3 pr-1.5' : 'h-[54px] px-4'} border-b border-cl-border bg-cl-deep flex flex-row items-center justify-between shrink-0 z-20 w-full`}>
                 {activeChannel ? (
                     /* ── Server channel header ─────────────────────────── */
                     <div className={`flex items-center gap-3 min-w-0 ${appChatHeader ? 'flex-1' : 'max-w-[60%]'}`}>
-                        {appChatHeader ? <AppTile appId={appChatHeader.appId} name={appChatHeader.name} size={32} /> : (
-                        <div className="w-10 h-10 rounded-xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center shrink-0">
+                        {appChatHeader?.appId ? <AppTile appId={appChatHeader.appId} name={appChatHeader.name} size={28} /> : (
+                        <div className={`${appChatHeader ? 'w-7 h-7 rounded-lg' : 'w-10 h-10 rounded-xl'} bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center shrink-0`}>
                             {activeChannel.icon_name ? (
                                 <ChannelIconRenderer name={activeChannel.icon_name} size={20} className="text-cl-lume-text" />
                             ) : activeChannel.icon_emoji ? (
@@ -8058,14 +8200,18 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 ) : (
                     /* ── DM / Group header ─────────────────────────────── */
                     <div
-                        className={`flex items-center gap-3 max-w-[50%] ${activeChat.type === 'dm' && activeChat.other_user_id && (openProfileCtx || onOpenProfile) ? 'cursor-pointer group/hdr' : ''}`}
+                        className={`flex items-center gap-3 max-w-[50%] ${!botDm && activeChat.type === 'dm' && activeChat.other_user_id && (openProfileCtx || onOpenProfile) ? 'cursor-pointer group/hdr' : ''}`}
                         onClick={(e) => {
+                            if (botDm) return;
                             if (activeChat.type === 'dm' && activeChat.other_user_id) {
                                 if (openProfileCtx) openProfileCtx(activeChat.other_user_id, { x: e.clientX, y: e.clientY });
                                 else onOpenProfile?.(activeChat.other_user_id);
                             }
                         }}
                     >
+                        {botDm ? (
+                            <AppAvatar id={botDm.appId} name={botDm.name} size={32} image={botDm.icon} source={botDm.icon ? appIconSource(botDm.appId) : null} />
+                        ) : (
                         <EncryptedAvatar
                             attachmentId={activeChat.avatar_url}
                             userId={activeChat.type === 'dm' ? activeChat.other_user_id : null}
@@ -8074,8 +8220,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             className="w-8 h-8 shrink-0"
                             fallbackSize={16}
                         />
+                        )}
                         <div className="flex flex-col gap-0">
-                            <h3 className={`text-[var(--cl-text)] text-[15.5px] truncate leading-tight m-0 font-display ${activeChat.type === 'dm' && onOpenProfile ? 'group-hover/hdr:text-cl-lume-text transition-colors' : ''}`} style={{ fontWeight: 600 }}>
+                            <h3 className={`text-[var(--cl-text)] text-[15.5px] truncate leading-tight m-0 font-display ${!botDm && activeChat.type === 'dm' && onOpenProfile ? 'group-hover/hdr:text-cl-lume-text transition-colors' : ''}`} style={{ fontWeight: 600 }}>
                                 {activeChat.title || i18n.t('Unknown Chat')}
                             </h3>
                             {(() => {
@@ -8116,6 +8263,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 {lockMsg}
                             </span>
                         )}
+                        {botDm && <AppTag kind="app" verified={botDm.verified} />}
                     </div>
                 )}
 
@@ -8236,11 +8384,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         >
                             <Pin className="w-5 h-5" />
                         </ClButton>
-                        {appChatHeader ? (
-                            <ClButton icon variant="ghost" onClick={appChatHeader.close} tooltip={i18n.t('Close this chat')} ariaLabel={i18n.t('Close this chat')}>
-                                <X className="w-5 h-5" />
-                            </ClButton>
-                        ) : (<>
                         {headerSearch && (
                             <ChatHeaderSearch
                                 channelId={activeChannel.channel_id}
@@ -8261,10 +8404,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 onSearchOlder={isServerChannel ? async () => (await searchOlderRef?.current?.()) ?? 'none' : undefined}
                             />
                         )}
-                        {rightPanelToggle && (
+                        {appChatHeader ? (
+                            <ClButton icon variant="ghost" onClick={appChatHeader.close} tooltip={i18n.t('Close this chat')} ariaLabel={i18n.t('Close this chat')}>
+                                <X className="w-5 h-5" />
+                            </ClButton>
+                        ) : rightPanelToggle && (
                             <PanelToggleButton open={rightPanelToggle.open} onToggle={rightPanelToggle.onToggle} />
                         )}
-                        </>)}
                     </>) : (
                     /* 3-dot More menu — items built fresh on each open so all
                         the context-aware state (friendStatus, isMuted, pin counts,
@@ -8309,6 +8455,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     icon: <LogOut />, label: i18n.t('Leave Group'), danger: true,
                                     onSelect: () => onCloseChatRequest?.(),
                                 });
+                            } else if (botDm) {
+                                items.push(botDm.blocked
+                                    ? { icon: <Ban />, label: i18n.t('Unblock'), onSelect: () => { void setAppDmBlocked(botDm.appId, false); } }
+                                    : {
+                                        icon: <Ban />, label: i18n.t('Block'), danger: true,
+                                        onSelect: () => setFriendAction({ kind: 'block', userId: botDm.botUserId, username: botDm.name, onConfirm: async () => { await setAppDmBlocked(botDm.appId, true); } }),
+                                    });
+                                if (onReport) items.push({ icon: <Flag />, label: i18n.t('Report bot'), danger: true, onSelect: () => onReport(botDm.botUserId, botDm.name) });
+                                items.push({ divider: true });
+                                items.push({ icon: <X />, label: i18n.t('Close DM'), onSelect: () => onCloseChatRequest?.() });
                             } else if (isSelfChat) {
                                 // Your own chat: no profile / friend / block / report / group-add /
                                 // notification entries — only pins (above) and closing it.
@@ -8698,6 +8854,36 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 if (displayMessages[i]?.content?.type !== 'system') lastNonSystem = displayMessages[i];
                             }
                         }
+                        const dayDivider = (ms: number) => {
+                            const d   = new Date(ms);
+                            const now = new Date();
+                            const yday = new Date(now); yday.setDate(now.getDate() - 1);
+                            const diffDays = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
+                            // Cached formatters — see utils/messageTimeFormat.
+                            const label = d.toDateString() === now.toDateString() ? i18n.t('Today')
+                                : d.toDateString() === yday.toDateString() ? i18n.t('Yesterday')
+                                : diffDays < 7 ? formatWeekdayShortMonthDay(d)
+                                : diffDays < 365 ? formatWeekdayLongMonthDay(d)
+                                : formatLongMonthDayYear(d);
+                            return (
+                                <div className="flex items-center gap-3 my-4 px-4 select-none">
+                                    <div className="flex-1 h-px bg-white/[0.06]" />
+                                    <span className="text-[11px] text-cl-faint font-medium tracking-wide whitespace-nowrap px-1">{label}</span>
+                                    <div className="flex-1 h-px bg-white/[0.06]" />
+                                </div>
+                            );
+                        };
+                        // Rows only this member sees sit at their own time, not under
+                        // everything sent after them (utils/apps/privatePlacement).
+                        const placedPrivate = chatSearch.trim() ? new Map<number, PrivateItem[]>() : placePrivate(
+                            displayMessages.map((m) => ({
+                                ms: displayTimeMs(m),
+                                visible: keyRuns.get(m.id) !== 0 && !CONTROL_TYPES.has(m.content?.type ?? ''),
+                                sending: m.send_state === 'sending',
+                            })),
+                            privateItems,
+                        );
+                        const placedIds = new Set([...placedPrivate.values()].flat().map((i) => i.id));
                         const rowEls = displayMessages.map((msg, index) => {
                         // Inside a collapsed run of key pills: the run's first
                         // row stands for it (keyRuns above).
@@ -8722,6 +8908,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const crossOpening = replySrc.kind === 'cross' && !!crossReplies?.opening.has(`${replySrc.channelId}:${replyToId}`);
                         const callId: string | undefined = msg.content?.type === 'call_key' ? msg.content.call_id : undefined;
                         const rowCall = callId ? callDurations[callId] : undefined;
+                        const privateLastMs = placedPrivate.get(index)?.at(-1)?.at;
                         // A 'sending' row waiting on an upload that is still moving is not stuck: no red "!" yet.
                         const undelivered = isUndelivered(msg) && !(msg.send_state === 'sending' && uploadHoldsLane(laneKeyHere));
                         // This message's pending / failed reactions: the array's
@@ -8737,9 +8924,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             objectUrls[msg.id], decryptErrors[msg.id], decryptingIds[msg.id], manualDecryptIds.has(msg.id),
                             replyTarget, rowCall, keyRun,
                             replySrc.kind, crossLook?.status, crossLook?.target, crossSrcChannel, crossOpening,
-                            settledSafetyCards.has(msg.id),
+                            settledSafetyCards.has(msg.id), privateLastMs,
                             // This message's own saved / pinned / personal-save state.
                             rowSaveKey(rowSaveIndex, msg.id, msg.content?.type === 'attachment' ? msg.content.attachment_id : undefined),
+                            // "Hidden by this server's rules": new rules re-judge the row; "Show" re-draws this one.
+                            receiverRules.stamp, receiverRules.isRevealed(msg.id),
                         ];
                         return (
                         <MemoRow key={rowKey} deps={rowDeps} render={() => {
@@ -8748,7 +8937,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const {
                             decryptManual, cancelDecrypt, retryDecrypt, ensureAttachmentCached,
                             requestDelete, startEdit, beginReply, handleAddReaction, handleContextMenu, jumpToMessage, handleMentionClick,
-                            openUndeliveredMenu, retrySend, discardUnsent, retryReaction,
+                            openAppPostMenu, openUndeliveredMenu, retrySend, discardUnsent, retryReaction,
                             onPinMessage, onUnpinMessage, onKeyChangeResolved, onServerSaveMessage, onServerUnsaveMessage,
                             onInviteJoin, handleShareSafetyCodeBack: shareSafetyCodeBack, removeLinkEmbed,
                         } = rowLive;
@@ -8804,33 +8993,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // ── Date divider helpers ──────────────────────────────
                         // Find the previous non-system, non-call_key message for date comparison.
                         const prevAny = index > 0 ? displayMessages[index - 1] : null;
-                        const prevAnyMs = prevAny ? displayTimeMs(prevAny) : 0;
+                        const prevAnyMs = privateLastMs ?? (prevAny ? displayTimeMs(prevAny) : 0);
                         const showDateDivider = Number.isFinite(shownMs) && (
-                            index === 0 ||
+                            (index === 0 && privateLastMs === undefined) ||
                             !Number.isFinite(prevAnyMs) ||
                             new Date(shownMs).toDateString() !== new Date(prevAnyMs).toDateString()
                         );
-                        const dateLabel = (() => {
-                            if (!showDateDivider || !Number.isFinite(shownMs)) return '';
-                            const d   = new Date(shownMs);
-                            const now = new Date();
-                            const todayStr     = now.toDateString();
-                            const yday = new Date(now); yday.setDate(now.getDate() - 1);
-                            if (d.toDateString() === todayStr)       return 'Today';
-                            if (d.toDateString() === yday.toDateString()) return 'Yesterday';
-                            const diffDays = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
-                            // Cached formatters — see utils/messageTimeFormat.
-                            if (diffDays < 7)  return formatWeekdayShortMonthDay(d);
-                            if (diffDays < 365) return formatWeekdayLongMonthDay(d);
-                            return formatLongMonthDayYear(d);
-                        })();
-                        const DateDivider = showDateDivider ? (
-                            <div className="flex items-center gap-3 my-4 px-4 select-none">
-                                <div className="flex-1 h-px bg-white/[0.06]" />
-                                <span className="text-[11px] text-cl-faint font-medium tracking-wide whitespace-nowrap px-1">{dateLabel}</span>
-                                <div className="flex-1 h-px bg-white/[0.06]" />
-                            </div>
-                        ) : null;
+                        const DateDivider = showDateDivider ? dayDivider(shownMs) : null;
 
                         // The confirmed + pending reaction chips under a row. Member-event
                         // system rows ("X joined the server.") never get these.
@@ -8930,6 +9099,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     <AppMessageRow
                                         channelId={msg.content.raw.channel_id}
                                         rowId={msg.id}
+                                        onContextMenu={(e) => openAppPostMenu(e, (msg.content as AppRowContent).raw.channel_id, msg.id)}
+                                        hiddenByRule={(p) => receiverRules.isHidden({ id: msg.id, from_app: true, sender_user_id: p.botUserId, timestamp: p.createdAt, content: { type: 'text', text: p.text } })}
+                                        onShowHidden={() => receiverRules.reveal(msg.id)}
                                         serverId={activeChannel?.server_id ?? null}
                                         cardCtx={cardCtx}
                                         names={appTextNames}
@@ -8953,7 +9125,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         } : undefined}
                                         // Bot gap 12: a moderator removes a bot or webhook post with the ordinary delete marker; the server
                                         // empties the row and tells every member (channel:app_message_delete), phones included.
-                                        onOpenProfile={onOpenProfile}
                                         onDelete={isServerChannel && canDeleteMessage({ canCompose: canComposeInThisChat, isOwnMessage: false, canManageMessages })
                                             ? (a) => requestDelete(msg, { entryPoint: a.keyboard ? 'msgbar-keyboard' : 'msgbar-mouse', shiftKey: a.shiftKey }, false)
                                             : undefined}
@@ -9024,6 +9195,18 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         : undefined}
                                                     bypassFriendGate={isServerChannel}
                                                 />
+                                            </div>
+                                        </React.Fragment>
+                                    );
+                                }
+                                if (ev.event === 'server_boost' && activeChannel && token) {
+                                    const booster = memberEventName(ev, 'subject', id => userIdToUsername[id]);
+                                    return (
+                                        <React.Fragment key={rowKey}>
+                                            {DateDivider}
+                                            <div id={`msg-${msg.id}`} data-system-row="member-event" className="group my-2 px-4" tabIndex={-1}
+                                                onContextMenu={(e) => openMemberEventMenu(e, msg)}>
+                                                <BoostAnnouncement serverId={activeChannel.server_id} token={token} name={booster} timeLabel={sysTime?.label ?? null} />
                                             </div>
                                         </React.Fragment>
                                     );
@@ -9186,7 +9369,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // A system row ("X joined the server", a call starting) or the call bar is a
                         // hard visual break: the next message always shows its full header, so it
                         // never looks like a headless line under the notice (utils/messageGrouping).
-                        const prev = groupPredecessor(displayMessages, index);
+                        // A private row in between is a visual break too.
+                        const prev = privateLastMs === undefined ? groupPredecessor(displayMessages, index) : null;
                         const prevMs = prev ? displayTimeMs(prev) : 0;
                         // Imported authors group by their own ref: two people imported
                         // by one device are two people, and never the importer.
@@ -9405,7 +9589,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 className="cl-msg-av mt-0.5 ring-1 ring-white/5 shadow-sm"
                                 onClick={openUnclaimed ?? undefined}
                             />
+                        ) : showHeader && botDm && !isMe ? (
+                            <span className="contents" data-author-target="">
+                                <AppAvatar id={botDm.appId} name={botDm.name} size={40} className="cl-msg-av shrink-0 mt-0.5" image={botDm.icon} source={botDm.icon ? appIconSource(botDm.appId) : null} />
+                            </span>
                         ) : showHeader ? (
+                            // `contents`: no box of its own; it only marks the right-click target.
+                            <span className="contents" data-author-target="">
                             <AuthorHoverAvatar
                                 // Plays while the pointer is on this message's author NAME too.
                                 hoverKey={msg.id}
@@ -9416,6 +9606,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 fallbackSize={24}
                                 bypassFriendGate={isServerChannel}
                             />
+                            </span>
                         ) : (
                             // Compact density shows the send time in this gutter on hover (CSS ::before
                             // reads data-t, so it is never part of a copy or selection).
@@ -9560,7 +9751,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         // An unclaimed imported author is never a profile link: it opens
                                         // the "Not on Cipherline yet" card instead (plan B6.2 rule 5).
                                         const nameTargetId = claimedId ?? (isMe ? (user?.user_id ?? null) : (msg.sender_user_id ?? null));
-                                        const nameClickable = !openUnclaimed && !!nameTargetId && !!(openProfileCtx || onOpenProfile);
+                                        const botName = !!botDm && !isMe;
+                                        const nameClickable = !openUnclaimed && !!nameTargetId && !botName && !botOf(nameTargetId) && !!(openProfileCtx || onOpenProfile);
                                         return (
                                         <div className="cl-msg-head flex items-baseline gap-2 mb-0.5">
                                             {openUnclaimed ? (
@@ -9588,6 +9780,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         style: ns.style,
                                                     };
                                                 })()}
+                                                data-author-target=""
                                                 // Hovering the name plays this message's animated avatar.
                                                 onMouseEnter={() => enterAuthorName(msg.id)}
                                                 onMouseLeave={() => leaveAuthorName(msg.id)}
@@ -9651,6 +9844,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         loaded: "Original message" says nothing about who. */}
                                     {msg.content?.reply_to_id && replySrc.kind === 'same' && (() => {
                                         const replyLine = replyQuoteLine(replyTarget?.content, c => previewSnippet(toPlainText(c.text)));
+                                        // The same line with its custom emoji left as tokens, so the quote draws them.
+                                        const replyDrawn = replyQuoteLine(replyTarget?.content, c => previewSnippet(toPlainText(c.text, { tokens: 'keep' })));
                                         const replyWho = replyTarget ? senderDisplayName(replyTarget, nameCtx) : null;
                                         return (
                                             <div
@@ -9663,7 +9858,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 {replyWho && (
                                                     <span data-testid="reply-quote-author" style={{ fontSize: msgTextPx(11) }} className="font-bold leading-tight text-cl-lume-text truncate">{replyWho}</span>
                                                 )}
-                                                <span className="leading-snug text-cl-text truncate">{replyLine}</span>
+                                                <span className="leading-snug text-cl-text truncate"><ConversationPreviewText text={replyDrawn} /></span>
                                             </div>
                                         );
                                     })()}
@@ -10057,6 +10252,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         || 'A friend')
                                             }
                                         />
+                                    ) : msg.content?.type === 'app_dm' ? (
+                                        <AppDmContent appId={msg.content.appId} messageId={msg.id} state={msg.content.state} cardCtx={cardCtx} plain={isShownPlain(msg.id)} />
                                     ) : msg.content?.type === 'safety_number' ? (() => {
                                         // Re-validated here, not trusted: a row stored before the
                                         // content boundary checked this variant (or by any other
@@ -10179,7 +10376,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         )}
                                         <div style={{ display: modPause ? 'none' : 'contents' }}>
                                         {/* React button — hidden when ADD_REACTIONS is denied on this channel */}
-                                        {(isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group')) && (
+                                        {!botDm && (isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group')) && (
                                             <MsgBarBtn
                                                 icon={<SmilePlus />}
                                                 label={i18n.t('React')}
@@ -10316,7 +10513,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             />
                                         )}
                                         {/* D6: no Edit during a timeout (the server answers 403 TIMED_OUT_CANNOT_EDIT either way). */}
-                                        {isMe && !modPause && msg.content?.type === 'text' && !msg.import_mark && !msg.content.sticker && (
+                                        {isMe && !modPause && !botDm && msg.content?.type === 'text' && !msg.import_mark && !msg.content.sticker && (
                                             <MsgBarBtn icon={<Edit2 />} label={i18n.t('Edit')} onClick={() => startEdit(msg)} />
                                         )}
                                         {/* During a timeout the dedicated Delete above already covers your own message: never render a second one. */}
@@ -10382,9 +10579,37 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         }} />
                         );
                         });
-                        return withHistoryGaps(rowEls, displayMessages);
+                        // Each group of private rows, with a date line wherever it starts a new day.
+                        const privateEls = new Map<number, React.ReactNode>();
+                        for (const [i, items] of placedPrivate) {
+                            if (!activeChannel) break;
+                            const rowDayBefore = i > 0 ? new Date(displayTimeMs(displayMessages[i - 1])).toDateString() : '';
+                            let dayBefore = rowDayBefore;
+                            const days: PrivateItem[][] = [];
+                            for (const item of items) {
+                                const day = new Date(item.at).toDateString();
+                                if (day !== dayBefore || !days.length) days.push([item]);
+                                else days[days.length - 1].push(item);
+                                dayBefore = day;
+                            }
+                            privateEls.set(i, (
+                                <React.Fragment key={`private:${items[0].id}`}>
+                                    {days.map((group, n) => (
+                                        <React.Fragment key={group[0].id}>
+                                            {(n > 0 || new Date(group[0].at).toDateString() !== rowDayBefore) && dayDivider(group[0].at)}
+                                            <AppPrivateRows items={group} channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} />
+                                        </React.Fragment>
+                                    ))}
+                                </React.Fragment>
+                            ));
+                        }
+                        return (
+                            <>
+                                {withHistoryGaps(rowEls, displayMessages, privateEls)}
+                                {activeChannel && <AppChannelTail channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} placed={placedIds} />}
+                            </>
+                        );
                     })()}
-                    {activeChannel && <AppChannelTail channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} />}
                     </div>
                 )}
                 </div>
@@ -10471,7 +10696,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     <div className="flex items-center gap-2 text-[13px] min-w-0 overflow-hidden">
                                         <CornerUpLeft className="w-4 h-4 text-cl-muted shrink-0" />
                                         <span className="text-cl-muted shrink-0">{i18n.t('Replying to')}</span>
-                                        <span className="font-semibold text-cl-text truncate">{replyVoice ? <VoiceNoteLabel durationMs={replyVoice.durationMs} /> : replyText}</span>
+                                        <span className="font-semibold text-cl-text truncate">{replyVoice ? <VoiceNoteLabel durationMs={replyVoice.durationMs} /> : <ConversationPreviewText text={previewSnippet(toPlainText(replyTarget?.content?.text, { tokens: 'keep' })) || replyText} />}</span>
                                     </div>
                                     <ClButton variant="ghost" size="sm" onClick={() => setReplyingId(null)} style={{ fontSize: 12, gap: 4, flexShrink: 0, marginLeft: 12 }}>
                                         <span>✕</span><span>{i18n.t('Cancel')}</span>
@@ -10624,6 +10849,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 </div>
                             )}
 
+                            {offerSayHi && user?.user_id && (
+                                <SayHiStarters key={user.user_id} userId={user.user_id} onPick={text => { setInputText(text); setTimeout(() => inputRef.current?.focus(), 0); }} />
+                            )}
+
                             <form
                                 ref={composerFormRef}
                                 onSubmit={handleSendAll}
@@ -10743,11 +10972,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 : i18n.t('Waiting for channel keys — they arrive automatically…'))
                                             : rulesAccept.needsAccept
                                                 ? i18n.t('Accept the rules above to chat')
+                                            : botDm && !botDm.ready
+                                                ? (botDm.blocked ? i18n.t('You blocked {bot}. It can not message you, and you can not message it.', { bot: botDm.name }) : botDm.error ? appDmErrorText(botDm.error, botDm.name) : i18n.t('Opening…'))
                                             : !canSend
                                                 ? i18n.t('You can\'t send messages here')
                                                 : stagedFiles.length > 0
                                                     ? i18n.t('Add a caption…')
-                                                    : isSelfChat ? i18n.t('Message yourself…') : (lateNightPlaceholder ?? i18n.t('Message…')))
+                                                    : botDm ? i18n.t('Message {bot}', { bot: botDm.name }) : isSelfChat ? i18n.t('Message yourself…') : (lateNightPlaceholder ?? i18n.t('Message…')))
                                     }
                                     ariaLabel={editingId ? i18n.t('Edit message') : i18n.t('Message')}
                                     value={inputText}
@@ -10812,6 +11043,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         // suggestion-menu blocks above already claimed Up and
                                         // returned, so reaching here means no menu is open.
                                         if (e.key === 'ArrowUp') {
+                                            if (botDm) return; // a sent bot DM message can not be edited
                                             const ed = inputRef.current;
                                             const edSel = ed?.getSelection() ?? { start: 0, end: 0 };
                                             const candidate = findLastEditableOwnMessage(messages, {
@@ -11080,7 +11312,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onClose={() => { pickerJustClosedRef.current = true; setShowGifPicker(false); }}
                                         />
                                     )}
-                                    {canSend && !postBlockReason && (appChat?.stickers ?? true) && (
+                                    {canSend && !botDm && !postBlockReason && (appChat?.stickers ?? true) && (
                                         <button
                                             ref={stickerButtonRef}
                                             type="button"

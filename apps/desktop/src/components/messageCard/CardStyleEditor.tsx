@@ -12,6 +12,7 @@
  * adjusted or ignored, with the reason. Readability notes (a text colour
  * nudged, a background dropped) come from the same resolver the readers run.
  */
+import { ClCheck } from '../cl/ClCheck';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pencil, Trash2, Save, AlertTriangle, CircleSlash, Info } from 'lucide-react';
 import {
@@ -273,7 +274,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                                 ))
                                 : <Slider label={i18n.t('Border width')} value={border.width} min={1} max={CARD_LIMITS.borderWidth.max} onChange={(n) => set({ border: { ...border, width: n } })} />}
                             <label className="cse-check">
-                                <input type="checkbox" checked={Array.isArray(border.width)} onChange={(e) => {
+                                <ClCheck checked={Array.isArray(border.width)} onChange={(e) => {
                                     const w = Array.isArray(border.width) ? border.width[0] : border.width;
                                     set({ border: { ...border, width: e.target.checked ? [w, w, w, w] : w } });
                                 }} /> {' '}{i18n.t('Per side')}</label>
@@ -310,7 +311,7 @@ export const CardStyleEditor: React.FC<CardStyleEditorProps> = ({ value, onChang
                         ))
                         : <Slider label={i18n.t('Corner radius')} value={(radius as number | undefined) ?? 10} min={0} max={CARD_LIMITS.radius.max} onChange={(n) => set({ radius: n })} />}
                     <label className="cse-check">
-                        <input type="checkbox" checked={perCorner} onChange={(e) => {
+                        <ClCheck checked={perCorner} onChange={(e) => {
                             const r = Array.isArray(radius) ? radius[0] : (radius ?? 10);
                             set({ radius: e.target.checked ? [r, r, r, r] : r });
                         }} /> {' '}{i18n.t('Per corner')}</label>

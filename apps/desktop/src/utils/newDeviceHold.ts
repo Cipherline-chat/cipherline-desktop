@@ -74,15 +74,57 @@ export function isNewDeviceHoldError(e: unknown): e is NewDeviceHoldError {
 // ── Session state (never persisted) ─────────────────────────────────────────
 /** conversation id → the DM peer's user id. Only DMs are ever registered. */
 const dmPeers = new Map<string, string>();
+/** DM conversation id → the signed-in user, for the roster filter below. */
+const dmSelves = new Map<string, string>();
 /** peer → keys of the hold currently showing (what Dismiss answers). */
 const heldNow = new Map<string, Set<string>>();
 let onHoldListener: ((peerUserId: string) => void) | null = null;
 
 /** Dashboard feeds this from its conversation list (type === 'dm' only). */
-export function registerDm(conversationId: string, peerUserId: string | null | undefined): void {
+export function registerDm(conversationId: string, peerUserId: string | null | undefined, myUserId?: string | null): void {
     if (!conversationId) return;
     if (peerUserId) dmPeers.set(conversationId, peerUserId);
     else dmPeers.delete(conversationId);
+    if (peerUserId && myUserId) dmSelves.set(conversationId, myUserId);
+    else dmSelves.delete(conversationId);
+}
+
+/**
+ * A DM has two accounts. The device list is server-authored and everything is
+ * encrypted to ALL of it, so a row under any third user id (or none) is a
+ * device that would read the DM with no warning. Drop it before any caller sees
+ * the list, and raise the contact's banner. The send itself still goes out.
+ */
+export function filterDmRoster<T extends { user_id?: string }>(conversationId: string, devices: T[]): T[] {
+    const peer = dmPeers.get(conversationId);
+    const me = dmSelves.get(conversationId);
+    if (!peer || !me) return devices;
+    const kept = devices.filter(d => d?.user_id === peer || d?.user_id === me);
+    if (kept.length === devices.length) return devices;
+    console.warn(`[E2EE] ${devices.length - kept.length} device(s) that belong to neither side left out of a DM`);
+    try { onHoldListener?.(peer); } catch { /* the banner is advisory */ }
+    return kept;
+}
+
+const DM_ROSTER_URL = /\/conversations\/([^/?]+)\/devices(?:\?|$)/;
+
+/**
+ * One choke point for every `GET /conversations/:id/devices`: sends, call keys,
+ * queued sends and any call site added later. Returns an eject function.
+ */
+export function installDmRosterFilter(http: {
+    interceptors: { response: {
+        /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- structural, see deviceDirectory.InterceptorHost */
+        use(onFulfilled: (res: any) => any): number;
+        eject(id: number): void;
+    } };
+}): () => void {
+    const id = http.interceptors.response.use((res: { config?: { url?: string }; data?: unknown }) => {
+        const m = DM_ROSTER_URL.exec(res?.config?.url ?? '');
+        if (m && Array.isArray(res.data)) res.data = filterDmRoster(decodeURIComponent(m[1]), res.data);
+        return res;
+    });
+    return () => http.interceptors.response.eject(id);
 }
 
 /** Dashboard raises the contact's warning banner from this. Returns an unsubscribe. */
@@ -212,6 +254,7 @@ export function dismissHeld(myUserId: string, peerUserId: string): void {
 /** Test seam / account-switch hygiene (session state only; answers stay on disk). */
 export function _reset(): void {
     dmPeers.clear();
+    dmSelves.clear();
     heldNow.clear();
     onHoldListener = null;
 }

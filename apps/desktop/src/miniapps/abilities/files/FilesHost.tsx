@@ -2,6 +2,7 @@
  * The host's own surfaces for files (contract §32), mounted once beside the frame layer: the drop zone over apps that take
  * files, the transfers button with its window, and the "share to a channel" window. All drawn outside the app frames.
  */
+import { ClCheck } from '../../../components/cl/ClCheck';
 import { currentSlot, subscribeSlot } from './slot';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -186,7 +187,7 @@ const Row: React.FC<{ x: TransferView }> = ({ x }) => {
                 <div className={`mapp-xfer-state${x.state === 'failed' ? ' mapp-xfer-state--bad' : ''}`}>{stateText(x)}</div>
                 {running && (
                     <label className="mapp-xfer-keep">
-                        <input type="checkbox" checked={x.keep} onChange={(e) => keepTransfer(x.id, e.target.checked)} />
+                        <ClCheck checked={x.keep} onChange={(e) => keepTransfer(x.id, e.target.checked)} />
                         {t('Keep going if I close the app')}
                     </label>
                 )}

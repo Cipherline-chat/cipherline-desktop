@@ -15,13 +15,13 @@ describe('ChatPane: the copy step', () => {
     const end = chat.indexOf('const requestDelete =', start);
     const body = chat.slice(start, end);
 
-    it('dispatchAction now reports whether the action reached the server', () => {
-        expect(chat).toMatch(/const dispatchAction = async \(content: ClientContent\): Promise<boolean>/);
+    it('dispatchAction reports whether the action reached the server, and tells "already gone" apart from "failed"', () => {
+        expect(chat).toMatch(/const dispatchAction = async \(content: ClientContent\): Promise<'sent' \| 'already-gone' \| 'failed' \| 'failed-told'>/);
     });
     it('performDelete copies only AFTER the delete succeeded, and decides with the pure rules (own message, covered status, permission, server channel)', () => {
         expect(start).toBeGreaterThan(0);
-        expect(body).toMatch(/const deleted = await dispatchAction\(\{ type: 'delete', target_id: msgId \}\)/);
-        expect(body).toMatch(/if \(deleted && target && activeChannel && token && deviceId\)/);
+        expect(body).toMatch(/const outcome = await dispatchAction\(\{ type: 'delete', target_id: msgId \}\)/);
+        expect(body).toMatch(/if \(outcome === 'sent' && target && activeChannel && token && deviceId\)/);
         expect(body.indexOf('await dispatchAction')).toBeLessThan(body.indexOf('copyRemovedMessageDetailed('));
         expect(body).toMatch(/isOwnMessage: isOwnRow\(target\)/);
         expect(body).toMatch(/status: modCopy, isServerChannel, canManageMessages/);
@@ -39,7 +39,7 @@ describe('ChatPane: the copy step', () => {
     });
     it('the local-only (client join/leave line) delete returns before the copy step', () => {
         expect(body.indexOf("=== 'local'")).toBeLessThan(body.indexOf('copyRemovedMessageDetailed('));
-        expect(body).toMatch(/return;\s*\}\s*const deleted/);
+        expect(body).toMatch(/return;\s*\}\s*const outcome/);
     });
     it('the status comes from the server per channel, and the chip is drawn from the same value', () => {
         expect(chat).toMatch(/const modCopy = useModCopyStatus\(activeChannel\?\.channel_id \?\? null, token, isServerChannel\)/);

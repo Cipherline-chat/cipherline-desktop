@@ -88,6 +88,23 @@ const BACKGROUND_ROUTES: readonly RegExp[] = [
     // App traffic: the app shows its own message and paces its own retries.
     /\/miniapps\/sessions\/[^/]+\/(events|snapshots)$/,
     /\/miniapps\/installs\/[^/]+\/topics\/[^/]+\/events$/,
+    // Handing channel keys to other members (owner report 2026-12-27: the server sheds these in bursts, and anyone who was
+    // clicking around at the time got the toast).
+    /\/servers\/[^/]+\/key-handshake(\/batch)?$/,
+    // The rest of what the app sends by itself: keys, call set-up, delivery acks, look-ups that happen to be POSTs, sync.
+    /\/huddles\/calls\/[^/]+\/(guest-key|guest-key-request)$/,
+    /\/calls\/(publish-ready|bulk_status|decrypt-report)$/,
+    /\/messages\/ack$/,
+    /\/keys\/(upload_bundle|identity_keys\/batch)$/,
+    /\/devices\/register$/,
+    /\/devices\/[^/]+\/recovery-commitment$/,
+    /\/history\/(backup|upload\/[^/]+)$/,
+    /\/attachments\/emoji-downloads$/,
+    /\/attachments\/[^/]+\/key$/,
+    /\/discord\/auto-claim$/,
+    /\/announcements\/popups\/[^/]+\/seen$/,
+    /\/scheduled-messages\/series\/[^/]+\/refill$/,
+    /\/servers\/[^/]+\/automod\/(verifier|alerts\/[^/]+\/result)$/,
 ];
 
 export function isBackgroundRequest(method: string | undefined, url: string | undefined): boolean {
@@ -104,6 +121,8 @@ export function isBackgroundRequest(method: string | undefined, url: string | un
  * write; they are just handed straight back to the caller.
  */
 const SELF_PACED_ROUTES: readonly RegExp[] = [
+    // runKeyDistribution stops the pass, backs off and resumes; sending it again from here adds to the burst that was refused.
+    /\/servers\/[^/]+\/key-handshake(\/batch)?$/,
     /\/channels\/[^/]+\/epoch$/,
     // KeyRequestLimiter pauses the whole account on a 429 and asks again itself.
     /\/servers\/[^/]+\/channels\/[^/]+\/key-request$/,

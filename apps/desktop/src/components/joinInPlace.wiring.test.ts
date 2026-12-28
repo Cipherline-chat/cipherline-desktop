@@ -17,7 +17,7 @@ const pane = read('CallPane.tsx');
 const conf = read('SidebarConference.tsx');
 const card = read('call/ParticipantCard.tsx');
 const view = read('call/JoiningCallView.tsx');
-const callRow = read('server/calls/CallChannelRow.tsx');
+const scp = read('server/ServerContextPanel.tsx');
 
 describe('the joining view mirrors SidebarConference exactly (drift guard)', () => {
     // Each string is in BOTH files. If SidebarConference's layout changes,
@@ -27,7 +27,7 @@ describe('the joining view mirrors SidebarConference exactly (drift guard)', () 
         'call-no-select w-full flex flex-col relative',
         "'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'",
         "scrollbarGutter: 'stable both-edges'",
-        'className="flex flex-col gap-3"',
+        'flex flex-col gap-3',
         "height: 1, marginTop: -13, flexShrink: 0, pointerEvents: 'none', visibility: 'hidden'",
         'rounded-b-xl overflow-hidden bg-white/[0.04] border-x border-b border-white/[0.07]',
         'className="flex flex-col w-full"',
@@ -79,15 +79,15 @@ describe('Dashboard draws you in the call, not at the top', () => {
         expect(dash).not.toContain('JoiningSelfRow');
     });
     it('DM / group / legacy voice: the mirror sits in #call-sidebar-root\'s own box', () => {
-        expect(dash).toContain('{joiningCallViewProps && !callAt.inList && (\n                                        <div className="shrink-0 w-full flex flex-col relative">\n                                            <JoiningCallView {...joiningCallViewProps} />');
+        expect(dash).toContain('{joiningCallViewProps && (\n                                        <div className="shrink-0 w-full flex flex-col relative">\n                                            <JoiningCallView {...joiningCallViewProps} />');
         expect(dash).toContain('id="call-sidebar-root"\n                                        className="shrink-0 w-full flex flex-col relative"');
     });
-    it('huddles: the channel list\'s call rows and the floating card read the display lists', () => {
+    it('huddles: the server panel and the floating card read the display lists', () => {
         expect(dash).toContain('huddleCalls={huddleDisplay.calls}');
         expect(dash).toContain('activeHuddleCallId={huddleDisplay.mineCallId}');
         expect(dash).toContain("(huddleDisplay.calls[activeHuddleChannelId ?? ''] ?? []).find(c => c.call_id === activeHuddleCallId)");
         // stable key across the client-side → server card change
-        expect(callRow).toContain('key={c.render_key ?? c.call_id}');
+        expect(scp).toContain('key={c.render_key ?? c.call_id}');
     });
     it('a join view only counts while its join is in flight or its call is ours (no ghost "you")', () => {
         const live = dash.slice(dash.indexOf('const liveJoinView: JoinView | null = (() => {'), dash.indexOf('const huddleDisplay = useMemo('));

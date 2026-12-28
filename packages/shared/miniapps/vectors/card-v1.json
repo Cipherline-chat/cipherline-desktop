@@ -1,4 +1,140 @@
 {
+ "emoji": [
+  {
+   "in": "",
+   "parts": [],
+   "plain": "",
+   "clip45": ""
+  },
+  {
+   "in": "plain",
+   "parts": [
+    {
+     "text": "plain"
+    }
+   ],
+   "plain": "plain",
+   "clip45": "plain"
+  },
+  {
+   "in": "<:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "parts": [
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    }
+   ],
+   "plain": ":party_parrot:",
+   "clip45": ""
+  },
+  {
+   "in": "Go <:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e> now",
+   "parts": [
+    {
+     "text": "Go "
+    },
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    },
+    {
+     "text": " now"
+    }
+   ],
+   "plain": "Go :party_parrot: now",
+   "clip45": "Go "
+  },
+  {
+   "in": "<:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e><:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "parts": [
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    },
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    }
+   ],
+   "plain": ":party_parrot::party_parrot:",
+   "clip45": ""
+  },
+  {
+   "in": "<:x:not-a-uuid>",
+   "parts": [
+    {
+     "text": "<:x:not-a-uuid>"
+    }
+   ],
+   "plain": "<:x:not-a-uuid>",
+   "clip45": "<:x:not-a-uuid>"
+  },
+  {
+   "in": "<a:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "parts": [
+    {
+     "text": "<a:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>"
+    }
+   ],
+   "plain": "<a:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "clip45": "<a:party_parrot:0f8fad5b-d9cb-469f-a165-70867"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx<:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "parts": [
+    {
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    }
+   ],
+   "plain": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:party_parrot:",
+   "clip45": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "in": "xxxxxxxxxx<:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e> tail",
+   "parts": [
+    {
+     "text": "xxxxxxxxxx"
+    },
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    },
+    {
+     "text": " tail"
+    }
+   ],
+   "plain": "xxxxxxxxxx:party_parrot: tail",
+   "clip45": "xxxxxxxxxx"
+  },
+  {
+   "in": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀",
+   "parts": [
+    {
+     "text": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"
+    }
+   ],
+   "plain": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀",
+   "clip45": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"
+  },
+  {
+   "in": "<: <:party_parrot:0f8fad5b-d9cb-469f-a165-70867728950e>",
+   "parts": [
+    {
+     "text": "<: "
+    },
+    {
+     "name": "party_parrot",
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    }
+   ],
+   "plain": "<: :party_parrot:",
+   "clip45": "<: "
+  }
+ ],
  "data": [
   {
    "in": {

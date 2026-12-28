@@ -69,7 +69,7 @@ describe('storage-grace CTA wiring', () => {
     it('button labels', () => {
         expect(STORAGE_ACTION_LABELS).toEqual({
             keep_pro: 'Keep Pro', resubscribe: 'Resubscribe', transfer: 'Transfer ownership',
-            manage_storage: 'Manage storage', learn_more: 'Learn more',
+            manage_storage: 'Manage storage', learn_more: 'Learn more', boost: 'Boost server',
         });
     });
 });

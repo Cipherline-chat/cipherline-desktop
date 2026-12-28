@@ -238,7 +238,8 @@
     },
     "in_call": "bool",
     "on": "bool",
-    "others": "int(0..100000)"
+    "others": "int(0..100000)",
+    "unchecked?": "bool"
    }
   },
   "call.playSound": {
@@ -349,12 +350,14 @@
   "email.status": {
    "needs": "email",
    "params": {
-    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$"
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "why?": "bool"
    },
    "result": {
     "available": "bool",
     "confirmed": "bool",
-    "on": "bool"
+    "on": "bool",
+    "why_not?": "one(cipherline_off|no_automation|no_permission|server)"
    }
   },
   "emoji.get": {
@@ -372,6 +375,14 @@
      "name": "text(0..64)"
     }
    }
+  },
+  "faces.set": {
+   "needs": null,
+   "params": {
+    "label?": "text(0..60)",
+    "on": "bool"
+   },
+   "result": {}
   },
   "files.delete": {
    "needs": "files",
@@ -1108,6 +1119,20 @@
     "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
    }
   },
+  "keys.set": {
+   "needs": null,
+   "params": {
+    "keys": {
+     "list(0..8)": {
+      "id": "match ^[a-z0-9_-]{1,32}$",
+      "label": "text(1..40)"
+     }
+    }
+   },
+   "result": {
+    "on": "bool"
+   }
+  },
   "media.youtube.close": {
    "needs": "media.youtube",
    "params": {},
@@ -1121,7 +1146,7 @@
   "media.youtube.info": {
    "needs": "media.youtube",
    "params": {
-    "video_id": "match ^[A-Za-z0-9_-]{11}$"
+    "video_id": "match ^(?:[A-Za-z0-9_-]{11}|twitch:v[0-9]{1,12}|twitch:live:[a-z0-9_]{2,25}|vimeo:[0-9]{4,12}(?:/[0-9a-f]{6,16})?|soundcloud:[a-z0-9_-]{1,64}/[a-z0-9_-]{1,120}|streamable:[a-z0-9]{3,12}|tiktok:[0-9]{10,22})$"
    },
    "result": {
     "any": [
@@ -1136,8 +1161,9 @@
   "media.youtube.load": {
    "needs": "media.youtube",
    "params": {
+    "play?": "bool",
     "start?": "num(0..86400)",
-    "video_id": "match ^[A-Za-z0-9_-]{11}$"
+    "video_id": "match ^(?:[A-Za-z0-9_-]{11}|twitch:v[0-9]{1,12}|twitch:live:[a-z0-9_]{2,25}|vimeo:[0-9]{4,12}(?:/[0-9a-f]{6,16})?|soundcloud:[a-z0-9_-]{1,64}/[a-z0-9_-]{1,120}|streamable:[a-z0-9]{3,12}|tiktok:[0-9]{10,22})$"
    },
    "result": {}
   },
@@ -1152,6 +1178,24 @@
   "media.youtube.pause": {
    "needs": "media.youtube",
    "params": {},
+   "result": {}
+  },
+  "media.youtube.place": {
+   "needs": "media.youtube",
+   "params": {
+    "rect": {
+     "any": [
+      "null",
+      {
+       "height": "num(1..20000)",
+       "radius?": "num(0..20000)",
+       "width": "num(1..20000)",
+       "x": "num(-20000..20000)",
+       "y": "num(-20000..20000)"
+      }
+     ]
+    }
+   },
    "result": {}
   },
   "media.youtube.play": {
@@ -1187,6 +1231,14 @@
      "mime": "one(image/jpeg)"
     }
    }
+  },
+  "media.youtube.volume": {
+   "needs": "media.youtube",
+   "params": {
+    "muted?": "bool",
+    "volume": "int(0..100)"
+   },
+   "result": {}
   },
   "members.actions": {
    "needs": null,
@@ -3515,7 +3567,8 @@
    },
    "in_call": "bool",
    "on": "bool",
-   "others": "int(0..100000)"
+   "others": "int(0..100000)",
+   "unchecked?": "bool"
   },
   "features.changed": {
    "features": {
@@ -3586,6 +3639,13 @@
    },
    "what": "one(config|deleted|new|readers|status)"
   },
+  "keys.state": {
+   "down": "bool",
+   "id": "match ^[a-z0-9_-]{1,32}$"
+  },
+  "layout.changed": {
+   "layout": "one(call_stage|center|right_panel|split)"
+  },
   "media.state": {
    "consent?": "one(declined|granted|unknown)",
    "duration": "num(0..)",
@@ -3596,7 +3656,7 @@
    "state": "one(buffering|closed|cued|ended|error|paused|playing|unstarted)",
    "video_id?": {
     "any": [
-     "match ^[A-Za-z0-9_-]{11}$",
+     "match ^(?:[A-Za-z0-9_-]{11}|twitch:v[0-9]{1,12}|twitch:live:[a-z0-9_]{2,25}|vimeo:[0-9]{4,12}(?:/[0-9a-f]{6,16})?|soundcloud:[a-z0-9_-]{1,64}/[a-z0-9_-]{1,120}|streamable:[a-z0-9]{3,12}|tiktok:[0-9]{10,22})$",
      "null"
     ]
    }

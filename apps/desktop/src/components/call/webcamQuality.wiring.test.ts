@@ -97,7 +97,9 @@ describe('receive-side load + incoming video quality', () => {
         expect(tile).toMatch(/mode: incomingMode,/);
         expect(tile).toMatch(/setVideoFPS\(incomingMode === 'datasaver' \? DATASAVER_SHARE_FPS : 0\)/);
         expect(sidebar).toMatch(/chooseDecodedSet\(\{/);
-        expect(sidebar).toMatch(/budgetHiddenVideoIds=\{budgetHiddenVideoIds\}/);
+        // one set of props (stageProps) for the full screen view and the call's own window, both the same component
+        expect(sidebar).toMatch(/const stageProps: React\.ComponentProps<typeof FullscreenOverlay> = \{\s*budgetHiddenVideoIds,/);
+        expect(sidebar).toContain('<FullscreenOverlay {...stageProps} />');
         expect(fullscreen).toMatch(/!budgetHiddenVideoIds\?\.has\(p\.identity\)/);
     });
     it('Voice & Video has Incoming video quality', () => {
@@ -129,7 +131,7 @@ describe('bandwidth round: 1:1 layering, H.265 negotiation, lighter share copy, 
         expect(sidebar).toMatch(/const wantShareHevc = shareWantsHevc\(hevcModeRef\.current, roomState, allowed\);\s*hevcShareOkRef\.current = wantShareHevc;/);
         // A LIVE share asks liveShareWantsHevc: an empty room or an unresolved join must not move it (reports 566966f4 / c704ba3e).
         expect(sidebar).toMatch(/const liveShareHevc = liveShareWantsHevc\(shareCodec === 'h265', roomState, allowed\);/);
-        expect(sidebar).toMatch(/const shareFix = !!share && !!sharePub\?\.track && !!shareCodec && \(shareCodec === 'h265'\) !== liveShareHevc;/);
+        expect(sidebar).toMatch(/const shareFix = !!share && !nativePipeRef\.current && !!sharePub\?\.track && !!shareCodec && \(shareCodec === 'h265'\) !== liveShareHevc;/);
         expect(sidebar).toMatch(/const codec: ScreenShareCodec = liveShareHevc \? 'h265' : shareBaseCodecRef\.current;/);
         // The grace is per session: a rejoin keeps the identity and loses the attribute.
         expect(sidebar).toMatch(/sessionKey: p\.sid \|\| p\.identity/);

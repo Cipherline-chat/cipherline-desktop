@@ -18,6 +18,9 @@
   -webkit-app-region:no-drag;
 }
 .mapp-mini[data-covered]{visibility:hidden}
+/* Let go, it floats over to its side. The running picture follows it frame by frame (FrameLayer). */
+.mapp-mini[data-gliding]{transition:left 420ms cubic-bezier(.22,1,.36,1),top 420ms cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){.mapp-mini[data-gliding]{transition:none}}
 .mapp-mini--need{border-color:var(--cl-lume)}
 .mapp-mini-bar{display:flex;align-items:center;gap:8px;height:34px;flex:none;padding:0 4px 0 10px;cursor:grab;touch-action:none;min-width:0}
 .mapp-mini[data-dragging] .mapp-mini-bar,.mapp-mini[data-dragging] .mapp-mini-picture{cursor:grabbing}

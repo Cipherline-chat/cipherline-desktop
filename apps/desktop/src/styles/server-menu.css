@@ -7,6 +7,9 @@
 .srv-menu-trigger:hover, .srv-menu-trigger[aria-expanded='true'] { background: rgb(var(--cl-shade-rgb) / .35); }
 .srv-menu-trigger:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
 .srv-menu-trigger { align-items: flex-end; }
+/* Sized to the name, so what follows (the boost badge) sits beside it. The 6px is the trigger's own negative margin. */
+.srv-menu-head { width: max-content; min-width: 0; }
+.srv-menu-head .srv-menu-trigger { max-width: calc(100% + 6px); }
 /* The name may take two lines (the header now holds only the shield), then ends in an ellipsis; the button's tooltip has the full name. */
 .srv-menu-name { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .srv-menu-trigger .srv-menu-chev { margin-bottom: 3px; }

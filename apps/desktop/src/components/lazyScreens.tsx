@@ -60,7 +60,6 @@ const soloKick = lazyNamed(() => import('./call/SoloKickDialog').then(m => m.Sol
 // invisible-speed-4 (2026-12-18): panes and hosts Dashboard only mounts on demand, split out of the first-load chunk and warmed
 // in idle slots (utils/bootPrefetch) so the first use is still instant.
 const discoverPane = lazyNamed(() => import('./discover/DiscoverPane').then(m => m.DiscoverPane));
-const appDmPane = lazyNamed(() => import('./apps/AppDmPane').then(m => m.AppDmPane));
 const ageGatePane = lazyNamed(() => import('./server/AgeGatePane').then(m => m.AgeGatePane));
 const trialEndingPrompt = lazyNamed(() => import('./billing/TrialEndingPrompt').then(m => m.TrialEndingPrompt));
 const safetyWizard = lazyNamed(() => import('./server/SafetyWizard').then(m => m.SafetyWizard));
@@ -73,7 +72,6 @@ const authScreen = lazyNamed(() => import('./AuthScreen').then((m) => m.default)
 const closeChat = lazyNamed(() => import('./CloseChatDialog').then(m => m.CloseChatDialog));
 
 export const DiscoverPane = discoverPane.Component;
-export const AppDmPane = appDmPane.Component;
 export const AgeGatePane = ageGatePane.Component;
 export const TrialEndingPrompt = trialEndingPrompt.Component;
 export const SafetyWizard = safetyWizard.Component;
@@ -109,7 +107,6 @@ export const preloadProfileModal = profileModal.preload;
 export const preloadStartDmModal = startDm.preload;
 export const preloadCreateGroupModal = createGroup.preload;
 export const preloadDiscoverPane = discoverPane.preload;
-export const preloadAppDmPane = appDmPane.preload;
 export const preloadAgeGatePane = ageGatePane.preload;
 export const preloadTrialEndingPrompt = trialEndingPrompt.preload;
 export const preloadSafetyWizard = safetyWizard.preload;

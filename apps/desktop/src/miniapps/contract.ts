@@ -55,7 +55,7 @@ export interface AppContext {
 
 /** contract §6.4. */
 export type HostEventName =
-    | 'state.event' | 'state.reset' | 'members.changed' | 'actions.changed' | 'settings.changed' | 'session.changed'
+    | 'layout.changed' | 'state.event' | 'state.reset' | 'members.changed' | 'actions.changed' | 'settings.changed' | 'session.changed'
     | 'files.changed' | 'call.changed' | 'media.state' | 'web.state' | 'web.sites' | 'visibility' | 'theme.changed' | 'fullscreen.changed'
     | 'topic.event' | 'topic.changed' | 'topic.redacted' | 'topic.removed' | 'inbox.changed'
     | 'host.closing' | 'open'
@@ -63,7 +63,7 @@ export type HostEventName =
     | 'session.here' | 'room.changed' | 'rooms.changed'
     // §31: what a host can do changed, and the abilities' own events (§32-42).
     | 'features.changed' | 'files.dropped' | 'transfer.progress' | 'account.changed' | 'helper.event' | 'helper.state' | 'helper.changed' | 'helper.job'
-    | 'call.people' | 'message.picked' | 'access.changed' | 'gamepad.state';
+    | 'call.people' | 'message.picked' | 'access.changed' | 'gamepad.state' | 'keys.state';
 
 /** contract §4.4, §7.5, §9: the limits the renderer host enforces, read from the shared table. */
 const M = Miniapps.MiniappLimits;

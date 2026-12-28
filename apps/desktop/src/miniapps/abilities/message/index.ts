@@ -11,7 +11,7 @@ export const messageAbility: DesktopAbility = {
     features: (d) => (d.manifest.capabilities.includes('message.pick') && d.surface !== 'settings' ? ['message.pick'] : []),
     handlers: (d) => ({
         'message.listen': async () => {
-            if (d.surface === 'settings') throw new MiniappError('MINIAPP_NOT_ALLOWED', 'messages are handed to the app, not to its settings');
+            if (d.surface === 'settings') throw new MiniappError('MINIAPP_NOT_ALLOWED', 'messages are handed to the app, not to its settings', 'not_here');
             listen(d.owner, d.view.installId, (h) => d.emit('message.picked', { id: h.id, action: h.action, message: h.message }));
         },
         'message.read': async (p) => {

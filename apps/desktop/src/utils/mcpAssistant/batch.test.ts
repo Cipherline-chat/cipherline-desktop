@@ -311,3 +311,14 @@ describe('applyRulesPatch exemptions', () => {
         expect(v.errors.map((e: any) => e.code + ':' + e.path)).toContain('UNKNOWN_FIELD:activity.level_roles');
     });
 });
+
+describe('settings only a setup file a person imports may carry', () => {
+    it('a draft with a welcome channel or an automod action is a problem, by item and in a whole blueprint', () => {
+        for (const moderation of [{ landing: { channel_id: CH_ID } }, { automod: { bypass_action: 'delete' } }]) {
+            const key = Object.keys(moderation)[0];
+            expect(build([item('set_moderation_settings', { moderation })]).problems.join(' ')).toContain(`moderation.${key}`);
+            expect(build([item('apply_blueprint', { blueprint: { ...CURRENT, moderation } })]).problems.join(' ')).toContain(`moderation.${key}`);
+        }
+        expect(build([item('set_moderation_settings', { moderation: { join_checks: { on_hit: 'alert' } } })]).problems).toEqual([]);
+    });
+});

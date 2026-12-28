@@ -190,8 +190,30 @@ describe('proximity', () => {
         const usual = server.proximityAgreed.getMockImplementation()!;
         // Only for this frame: frames of earlier tests still listen.
         server.proximityAgreed.mockImplementation(async (t, i, ids) => { if (i === f.deps.view.installId) throw new Error('offline'); return usual(t, i, ids); });
-        expect(await f.call('call.people')).toEqual({ in_call: true, on: false, ids: [], others: 3 });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await f.call('call.people')).toEqual({ in_call: true, on: false, ids: [], others: 3, unchecked: true });
+        expect(log).toHaveBeenCalledWith('[apps] proximity: could not check who agreed (ERROR)');
+        log.mockRestore();
         server.proximityAgreed.mockImplementation(usual);
+    });
+
+    it('tells the member who has not pressed Turn on, and when that could not be checked; then asks again', async () => {
+        inCall(['bob', 'quiet', 'stranger']);
+        const f = frame();
+        await on(f);
+        // 'stranger' is not a member of the app's server, so could never press it.
+        expect(proximity.waiting()).toBe(1);
+        const usual = server.proximityAgreed.getMockImplementation()!;
+        server.proximityAgreed.mockImplementation(async (t, i, ids) => { if (i === f.deps.view.installId) throw new Error('offline'); return usual(t, i, ids); });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await proximityAbility.onPush!({ install_id: f.deps.view.installId, ability: 'proximity', what: 'people', data: {} }, f.deps);
+        await vi.advanceTimersByTimeAsync(10);
+        expect(proximity.waiting()).toBeNull();
+        server.proximityAgreed.mockImplementation(usual);
+        server.saidNo.clear();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(proximity.waiting()).toBe(0);
+        log.mockRestore();
     });
 
     it('lists members of the server, and only counts the others', async () => {

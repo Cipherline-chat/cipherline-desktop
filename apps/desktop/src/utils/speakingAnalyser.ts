@@ -49,6 +49,8 @@ export const RING_LEVEL_LOG_MS = 60_000;
 export const POLL_MS = 30;
 export const RELEASE_MS = 300;
 export const IDLE_CLOSE_MS = 5000;
+/** How often a follower looks for a new microphone track, in polls (8 x 30 ms = 240 ms). */
+export const FOLLOW_EVERY = 8;
 
 interface Entry {
     refCount: number;
@@ -69,6 +71,13 @@ const entries = new Map<string, Entry>();
 let ctx: AudioContext | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+const followers = new Set<() => void>();
+let polls = 0;
+let shownElsewhere = false;
+
+/** A second window (the call pop-out) is drawing the rings: keep analysing while the main window is minimised. */
+export function setSpeakingShownElsewhere(on: boolean): void { shownElsewhere = on; }
 
 function createAnalysisContext(): AudioContext {
     // No output device needed: nothing is connected to the destination.
@@ -116,7 +125,8 @@ function tick(): void {
     // The ring is the only consumer and nobody sees it: skip the 33 Hz read of every participant's 2048-sample buffer
     // while the window is hidden. The first tick after it is shown re-derives every state (a ring left lit releases
     // through the normal RELEASE_MS path).
-    if (windowHidden()) return;
+    if (windowHidden() && !shownElsewhere) return;
+    if (++polls % FOLLOW_EVERY === 0) followers.forEach(sync => sync());
     for (const [identity, entry] of entries) {
         entry.analyser.getFloatTimeDomainData(entry.buf);
         let sum = 0;
@@ -155,12 +165,12 @@ function tick(): void {
 }
 
 function ensurePolling(): void {
-    if (!pollTimer && entries.size > 0) pollTimer = setInterval(tick, POLL_MS);
+    if (!pollTimer && (entries.size > 0 || followers.size > 0)) pollTimer = setInterval(tick, POLL_MS);
 }
 
 function stopIfIdle(): void {
     if (entries.size > 0) return;
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (pollTimer && followers.size === 0) { clearInterval(pollTimer); pollTimer = null; }
     if (ctx && !idleCloseTimer) {
         idleCloseTimer = setTimeout(() => {
             idleCloseTimer = null;
@@ -210,6 +220,8 @@ export function acquireSpeakingAnalyser(
         // Track replaced (participant unmuted or rejoined) — re-point in
         // place, carrying over refCount and subscribers.
         detach(entry);
+        // the old track's state goes with it: nobody may be left with a ring lit by a track that is gone
+        if (entry.speaking) entry.subscribers.forEach(cb => cb(false));
         const nodes = attachSource(mst);
         if (!nodes) {
             entries.delete(identity);
@@ -243,6 +255,49 @@ export function releaseSpeakingAnalyser(identity: string, token: symbol): void {
         entries.delete(identity);
         stopIfIdle();
     }
+}
+
+/**
+ * `acquireSpeakingAnalyser` for a microphone that may not be there yet, or may be swapped: our own mic is published
+ * AFTER the call's UI first looks for it, and a device switch or a noise-filter restart replaces the track and ends
+ * the old one. No single LiveKit event covers all of those, so `getTrack` is asked again every FOLLOW_EVERY polls
+ * (and at once on `refresh`). Without this the ring waits for the server's speaker reports, late or never.
+ */
+export function followSpeaking(
+    identity: string,
+    getTrack: () => MediaStreamTrack | undefined,
+    onChange: (speaking: boolean) => void,
+    local = false,
+): { refresh: () => void; stop: () => void } {
+    let token: symbol | null = null;
+    let current: MediaStreamTrack | null = null;
+    const drop = () => {
+        if (token !== null) releaseSpeakingAnalyser(identity, token);
+        token = null;
+        current = null;
+    };
+    const refresh = () => {
+        const found = getTrack();
+        const next = found && found.readyState === 'live' ? found : null;
+        if (next === current) return;
+        if (!next) { drop(); onChange(false); return; }
+        // acquire before releasing, so the identity's entry is re-pointed rather than rebuilt
+        const old = token;
+        token = acquireSpeakingAnalyser(identity, next, onChange, local);
+        current = token === null ? null : next;
+        if (old !== null) releaseSpeakingAnalyser(identity, old);
+    };
+    followers.add(refresh);
+    refresh();
+    ensurePolling();
+    return {
+        refresh,
+        stop: () => {
+            followers.delete(refresh);
+            drop();
+            stopIfIdle();
+        },
+    };
 }
 
 /** Test/diagnostic hook. */

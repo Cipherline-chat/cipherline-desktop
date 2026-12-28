@@ -1,7 +1,9 @@
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
 import { NATIVE_SHARE_AUTO_MAX_BPS } from './nativeShareAutoBitrate';
-import { clampShareBps } from './shareTiers';
+import { SHARE_HARD_CAP_BPS, clampShareBps } from './shareTiers';
+import { getPlanMedia } from './planMedia';
 import { VideoPreset } from 'livekit-client';
+import { isStandInTrack } from './nativeShareStandIn';
 import { clampCaptureBox, planEncode } from './shareEncoderLimits';
 import { planSoftwareHold } from './shareQualityPlan';
 import { UNPROCESSED_TRACK_SETTINGS } from './audioInput';
@@ -231,8 +233,10 @@ export function computeSSBitrate(
     // the native Auto ceiling. Applied at every fps so a higher frame rate never lowers the ceiling.
     const large = res === 'source' || res === '2160p' || res === '1440p';
     const ceiling = Math.min(SS_MAX_BITRATE_VP9_EQUIV * factor, large ? NATIVE_SHARE_AUTO_MAX_BPS : Infinity);
+    // Ultra sends more on a full-size picture (owner 2026-12-26). 0 for every other plan.
+    const extra = res === '720p' || res === '480p' ? 0 : getPlanMedia().share_max_bps - SHARE_HARD_CAP_BPS;
     // Whole 10 kbps steps, so the table reads cleanly in logs and tests.
-    return clampShareBps(Math.round(Math.min(raw, ceiling) / 10_000) * 10_000);   // the global hard cap, whatever the table says (shareTiers.ts)
+    return clampShareBps(Math.round(Math.min(raw, ceiling) / 10_000) * 10_000 + extra);   // the plan's hard cap, whatever the table says (shareTiers.ts)
 }
 
 /** Which codecs this machine can encode in HARDWARE, per
@@ -973,6 +977,9 @@ export async function noteShareEncoder(sender: RTCRtpSender, s: { hardware?: boo
  * encoding members — getParameters() after the call never contains it — so it
  * never did anything. The start bitrate that DOES apply is LiveKit's
  * x-google-start-bitrate SDP munge, which is why screenShareEncoding matters.)
+ *
+ * Does nothing on a native (hardware) share's stand-in track: that sender carries the
+ * host's pictures, its limits are the pipeline's own (nativeShareStandIn.ts says why).
  */
 export async function applyScreenShareSenderParams(
     sender: RTCRtpSender,
@@ -996,6 +1003,7 @@ export async function applyScreenShareSenderParams(
         pixelRateBudget?: number;
     } = {},
 ): Promise<void> {
+    if (isStandInTrack(sender.track)) return;
     const params = sender.getParameters();
     if (!params.encodings || params.encodings.length === 0) {
         params.encodings = [{}];
@@ -1300,7 +1308,8 @@ export function maxShareFpsFor(
 ): 60 | 90 | 120 {
     const bySource = platform === undefined ? maxShareFps(sourceId) : maxShareFps(sourceId, platform);
     const side = effectiveShareShortSide(resolution, screen);
-    return side !== null && side > SHARE_90FPS_MAX_SHORT_SIDE ? 60 : bySource;
+    const max = side !== null && side > SHARE_90FPS_MAX_SHORT_SIDE ? 60 : bySource;
+    return Math.min(max, getPlanMedia().share_max_fps) as 60 | 90 | 120;
 }
 
 /** `frameRate`, held to what this source at this resolution can deliver (also clamps a saved 90 on a 4K screen). */

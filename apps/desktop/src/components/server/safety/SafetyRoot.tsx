@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ClCheck } from '../../cl/ClCheck';
 import axios from 'axios';
 import { Inbox, Lock, Unlock } from 'lucide-react';
 import { Permissions } from '@cipherline/shared';
@@ -307,7 +308,7 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                 confirmLabel={pendingLevel === 'off' ? t('Turn protection off') : t('Switch')}
             >
                 {v.custom && pendingLevel && (
-                    <label className="flex items-center gap-2 text-sm text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> {' '}{t('Keep my customized settings')}</label>
+                    <label className="flex items-center gap-2 text-sm text-cl-text"><ClCheck checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> {' '}{t('Keep my customized settings')}</label>
                 )}
             </ClConfirm>
         </div>

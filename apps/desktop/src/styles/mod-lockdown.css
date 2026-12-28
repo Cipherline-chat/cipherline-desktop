@@ -91,7 +91,7 @@
 /* An inset OUTLINE, not an inset shadow: the column's own content paints over a shadow, an outline is drawn on top of it. */
 .app-pane3-sheet[data-lockdown="on"]{outline:2px solid rgb(var(--cl-flash-rgb) / .6);outline-offset:-2px}
 .ld-rail-ring{position:absolute;inset:-1px;border-radius:13px;pointer-events:none;box-shadow:0 0 0 2px var(--cl-flash);z-index:2}
-.ld-rail-lock{position:absolute;left:-3px;bottom:-3px;z-index:3;display:grid;place-items:center;width:17px;height:17px;border-radius:6px;pointer-events:none;
+.ld-rail-lock{position:absolute;right:-3px;bottom:-3px;z-index:3;display:grid;place-items:center;width:17px;height:17px;border-radius:6px;pointer-events:none;
   color:var(--cl-on-flash);background:var(--cl-flash);box-shadow:0 0 0 2px var(--cl-sink)}
 @media (forced-colors: active){
   .ld-bar{border:2px solid CanvasText}

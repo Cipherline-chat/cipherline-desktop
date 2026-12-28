@@ -10,7 +10,7 @@ import { fromHex, sha256Hex } from './sha256';
 
 /** File extensions a bundle may contain (contract §3.1). */
 export const BUNDLE_EXTENSIONS = [
-    'html', 'js', 'mjs', 'css', 'json', 'wasm', 'png', 'jpg', 'webp', 'avif', 'gif', 'svg', 'woff2', 'opus', 'ogg', 'mp3', 'webm',
+    'html', 'js', 'mjs', 'css', 'json', 'wasm', 'png', 'jpg', 'webp', 'avif', 'gif', 'svg', 'woff2', 'opus', 'ogg', 'mp3', 'webm', 'woff', 'ttf', 'otf', 'wav', 'flac', 'm4a', 'aac', 'mp4', 'glb', 'gltf', 'bin', 'ktx2', 'basis', 'hdr', 'exr', 'obj', 'mtl', 'stl', 'fbx', 'txt', 'csv', 'xml', 'atlas', 'fnt', 'glsl', 'wgsl', 'dat', 'ico', 'bmp',
 ] as const;
 
 export interface ReleaseFile { path: string; sha256: string; bytes: number }

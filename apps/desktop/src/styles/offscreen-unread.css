@@ -23,9 +23,10 @@
 
 .cl-unread-pill--unread {
   --cl-unread-pill-bg: color-mix(in srgb, var(--cl-deep) 72%, var(--cl-lume) 28%);
-  --cl-unread-pill-bg-hover: color-mix(in srgb, var(--cl-deep) 62%, var(--cl-lume) 38%);
+  --cl-unread-pill-bg-hover: color-mix(in srgb, var(--cl-deep) 66%, var(--cl-lume) 34%);
   --cl-unread-pill-edge: rgb(var(--cl-lume-rgb) / .55);
-  --cl-unread-pill-fg: var(--cl-lume-hi, var(--cl-lume-hi));
+  /* lume-text, not lume-hi: the bright teal is 1.3:1 on the Light theme's pale capsule. */
+  --cl-unread-pill-fg: var(--cl-lume-text);
 }
 .cl-unread-pill--mention {
   --cl-unread-pill-bg: var(--cl-flash);

@@ -65,6 +65,7 @@ export function toEntry(w: WirePresence): FriendStatusEntry {
     const custom = visible
         ? activeCustom(w.custom_status_text, w.custom_status_emoji, w.custom_status_expires_at)
         : null;
+    const detail = w.game_detail ? parseWireGameDetail(w.game_detail) : null;
     return {
         status,
         custom_status_text: custom ? custom.text : null,
@@ -73,13 +74,14 @@ export function toEntry(w: WirePresence): FriendStatusEntry {
         ...(custom && custom.expiresAt ? { custom_status_expires_at: custom.expiresAt } : {}),
         // The game is live-only. It is whatever THIS frame says — never a
         // carry-over from the entry it replaces — and it is not shown for
-        // someone who is offline or only on a phone (games are detected on
-        // desktops, so "Playing X" next to a phone icon is a leftover from
-        // the machine that went away; the server nulls it too, this keeps an
-        // older server from resurrecting it).
-        current_game: visible && !onMobile ? (w.game_name ?? null) : null,
+        // someone who is offline. Someone only on a phone has no detected game
+        // (games are detected on desktops, so "Playing X" next to a phone icon
+        // is a leftover from the machine that went away; the server nulls it
+        // too, this keeps an older server from resurrecting it), but may show
+        // an app's status.
+        current_game: visible && (!onMobile || detail?.app) ? (w.game_name ?? null) : null,
         // Same rule as the game, and never without one. Validated again here.
-        ...(visible && !onMobile && w.game_name && w.game_detail ? { current_game_detail: parseWireGameDetail(w.game_detail) } : {}),
+        ...(visible && (!onMobile || detail?.app) && w.game_name && detail ? { current_game_detail: detail } : {}),
         on_mobile: onMobile,
     };
 }

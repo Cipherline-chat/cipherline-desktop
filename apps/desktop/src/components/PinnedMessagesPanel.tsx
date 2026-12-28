@@ -13,6 +13,7 @@ import { ImportedAuthorAvatar } from './server/discordImport/ImportedAuthor';
 import { useAuth } from '../contexts/AuthContext';
 import ClButton from './ClButton';
 import { useEscape } from '../hooks/useEscape';
+import { ConversationPreviewText } from './ConversationPreviewText';
 import { toPlainText, messageTextMatches } from '../utils/messagePreviewText';
 import { embedUrlsOf } from '../utils/formatting/plainText';
 import { previewSnippet } from '../utils/longMessage';
@@ -243,12 +244,12 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                         // mention used to render its raw wire token. URL
                         // extraction below still runs on this same value —
                         // mention tokens never contain a URL, so nothing is lost.
-                        const textContent = msg.content?.type === 'text'
+                        const textContent = (msg.content?.type === 'text' || msg.content?.type === 'app_dm')
                             ? toPlainText(msg.content.text)
                             : null;
                         // From the raw text, so a URL in code / a spoiler is not previewed
                         // and a masked link previews its real destination.
-                        const urls = msg.content?.type === 'text' ? embedUrlsOf(String(msg.content.text ?? '')) : [];
+                        const urls = (msg.content?.type === 'text' || msg.content?.type === 'app_dm') ? embedUrlsOf(String(msg.content.text ?? '')) : [];
                         const firstYtId = urls.map(extractYouTubeId).find(Boolean) ?? null;
 
                         return (
@@ -277,12 +278,12 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                     </div>
 
                                     {/* ── Text message ── */}
-                                    {msg.content?.type === 'text' && (
+                                    {(msg.content?.type === 'text' || msg.content?.type === 'app_dm') && (
                                         <>
                                             <p className="text-[13px] text-[var(--cl-muted)] leading-relaxed line-clamp-3 break-words">
                                                 {/* line-clamp-3 does the visual cut; the slice just keeps
                                                     a 100k-character message from being laid out to be clamped. */}
-                                                {previewSnippet(textContent ?? '')}
+                                                <ConversationPreviewText text={previewSnippet(toPlainText(msg.content.text, { tokens: 'keep' }))} />
                                             </p>
 
                                             {/* YouTube embed */}

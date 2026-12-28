@@ -47,6 +47,12 @@ describe('share tiers: 20 Mbps hard clamp', () => {
         expect(sourceFpsCeiling(2560, 1440)).toBe(90);
         expect(sourceFpsCeiling(1920, 1080)).toBe(120);
     });
+    it('the Rust host allows Ultra what the plan sends (share_encode.rs PLUS_HARD_CAP_BPS)', () => {
+        const rs = readFileSync(resolve(__dirname, '../../../desktop-host/src/share_encode.rs'), 'utf8');
+        const plans = readFileSync(resolve(__dirname, '../../../../packages/shared/plans.ts'), 'utf8');
+        expect(rs).toContain('pub const PLUS_HARD_CAP_BPS: u32 = 30_000_000;');
+        expect(plans).toMatch(/PLUS_MEDIA[^\n]*share_max_bps: 30_000_000/);
+    });
     it('the Rust host uses the same number (share_encode.rs HARD_CAP_BPS)', () => {
         const rs = readFileSync(resolve(__dirname, '../../../desktop-host/src/share_encode.rs'), 'utf8');
         expect(rs).toMatch(/pub const HARD_CAP_BPS: u32 = 20_000_000;/);

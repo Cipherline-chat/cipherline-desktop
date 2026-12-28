@@ -146,15 +146,68 @@ describe('the small window', () => {
         miniappsStore.closeServer('s1'); expect(miniappsStore.get().views.i1).toBeUndefined();
         start(); miniappsStore.setAccount('other'); expect(miniappsStore.get().float).toBeNull();
     });
-    it('only our own apps float, and none with a website view over it', () => {
-        expect(canFloat({ capabilities: ['members.names'] })).toBe(true);
-        expect(canFloat({ capabilities: ['media.youtube'] })).toBe(true);
-        expect(canFloat({ capabilities: [], trust: { tier: 'cipherline' } as never })).toBe(true);
-        expect(canFloat({ capabilities: [], trust: { tier: 'reviewed' } as never })).toBe(false);
-        expect(canFloat({ capabilities: [], trust: { tier: 'unreviewed' } as never })).toBe(false);
+    it('every app floats, but none with a website view over it', () => {
+        for (const tier of ['cipherline', 'reviewed', 'unreviewed']) expect(canFloat({ capabilities: [], trust: { tier } as never }), tier).toBe(true);
         expect(canFloat({ capabilities: ['web.page'] })).toBe(false);
     });
     it('calls a room what its app calls it', () => {
         expect([roomWord('cl.boardnight'), roomWord('cl.watchparty'), roomWord('cl.other')]).toEqual(['table', 'party', 'room']);
+    });
+});
+
+describe('every app floats while something of it is playing', () => {
+    it('a video goes on in the small window when the member goes to a DM, and keeps the app running', () => {
+        open('i1', 'i1', 's1', false);
+        miniappsStore.setPlaying('i1', true);
+        front(null); unseen(); miniappsStore.sweepHidden(later);
+        expect(small()).toBe('i1');
+        expect(miniappsStore.get().views.i1).toBeDefined();
+    });
+    it('and when another app is opened', () => {
+        open('i1', 'i1', 's1', false);
+        miniappsStore.setPlaying('i1', true);
+        row('i2');
+        expect(small()).toBe('i1');
+    });
+    it('nothing playing: nothing floats', () => {
+        open('i1', 'i1', 's1', false);
+        miniappsStore.setPlaying('i1', true); miniappsStore.setPlaying('i1', false);
+        front(null);
+        expect(small()).toBeNull();
+    });
+});
+
+describe("any maker's app with its game on", () => {
+    it('shows in another server, in a DM and after another app opens, and its frame is not unloaded', () => {
+        for (const away of ['s2', null]) {
+            miniappsStore.reset(); front('s1');
+            open('i1', 'i1', 's1', false);
+            mini({ on: true });
+            front(away); unseen(); miniappsStore.sweepHidden(later);
+            expect(small()).toBe('i1');
+            expect(miniappsStore.get().views.i1).toBeDefined();
+        }
+        front('s1');
+        row('i2');
+        expect(small()).toBe('i1');
+    });
+});
+
+describe('what an app puts on its row and header', () => {
+    it('keeps a badge until the member closes the app', () => {
+        open('i1', 'i1', 's1', false);
+        miniappsStore.setViewBadge('i1', 3);
+        expect(miniappsStore.get().badges.i1).toBe(3);
+        front(null); unseen(); miniappsStore.sweepHidden(later);
+        expect(miniappsStore.get().badges.i1).toBe(3);
+        front('s1'); miniappsStore.close('i1');
+        expect(miniappsStore.get().badges.i1).toBeUndefined();
+    });
+    it('drops a title with the page that gave it', () => {
+        open('i1', 'i1', 's1', false);
+        miniappsStore.setViewTitle('i1', 'Round 2');
+        expect(miniappsStore.get().titles.i1).toBe('Round 2');
+        miniappsStore.setSession('i1', 'other');
+        expect(miniappsStore.get().titles.i1).toBeUndefined();
     });
 });

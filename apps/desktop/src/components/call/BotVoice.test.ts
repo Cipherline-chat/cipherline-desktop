@@ -5,6 +5,7 @@ vi.mock('../../utils/secureLocalStore', () => ({
     default: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } },
 }));
 vi.mock('../../utils/apps/appsClient', () => ({}));
+vi.mock('../../utils/apps/botPeople', () => ({ botOf: () => null, canOfferBotMessage: () => false, messageIfBot: () => false }));
 vi.mock('../apps/AppIdentity', () => ({ AppAvatar: () => null, AppTag: () => null }));
 vi.mock('../../hooks/useParticipantAudio', () => ({ useParticipantAudio: () => {} }));
 vi.mock('./VideoTile', () => ({ usePersistentVolume: () => [1, () => {}], useFastIsSpeaking: () => false }));

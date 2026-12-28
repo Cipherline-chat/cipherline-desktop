@@ -61,7 +61,8 @@
 
 .ppo-bio {
   margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--pcd-body); white-space: pre-wrap; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  /* Six lines, like the card on the phones: at three, a text with a blank line in it lost everything below. The full profile shows all of it. */
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden;
 }
 .ppo-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--cl-muted, #A7B3D4); }
 .ppo-facts li { display: inline-flex; align-items: center; gap: 6px; }

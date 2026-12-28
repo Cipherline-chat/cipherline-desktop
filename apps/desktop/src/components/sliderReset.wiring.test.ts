@@ -137,6 +137,12 @@ describe('slider default wiring', () => {
         expect(mini).toMatch(/onResizeReset = \(\) => \{ miniappsStore\.setMiniPlace\(\{ \.\.\.saved, w: widthFor\(MINI_W_DEFAULT,/);
     });
 
+    it('the floating call video goes back to its normal size', () => {
+        const talk = read('components/call/pip/TalkingVideo.tsx');
+        expect(talk).toMatch(/role="slider"[\s\S]{0,300}onDoubleClick=\{onResizeReset\}/);
+        expect(talk).toMatch(/onResizeReset = \(\) => keep\(\{ \.\.\.place, w: TALK_W \}\)/);
+    });
+
     it('every role="slider" in the app is accounted for', () => {
         const KNOWN: Record<string, string> = {
             'components/cl/ClSlideConfirm.tsx': 'slide-to-confirm (founder cancel): a one-way confirmation gesture, not a value - no default to reset to, by design',
@@ -149,6 +155,7 @@ describe('slider default wiring', () => {
             'components/onboarding/steps/StorageStep.tsx':
                 'retention-window handles on a discrete ladder; there is no single default (the preset chips above them are the reset)',
             'miniapps/mini/MiniWindow.tsx': 'the size of the floating game window: own onDoubleClick (asserted below)',
+            'components/call/pip/TalkingVideo.tsx': 'the size of the floating call video: own onDoubleClick (asserted above)',
             'components/voice/VoiceNotePlayer.tsx':
                 'a voice note\'s playback position (seek), not a setting: there is no default to reset to; Home jumps to the start',
         };

@@ -88,15 +88,17 @@ import {
 } from '../utils/callTransition';
 import { displayHuddleCalls, voiceJoinPeers, PENDING_CALL_KEY_PREFIX, type JoinView, type JoinPeer } from '../utils/joinView';
 import { huddleChannelKey } from '../utils/huddleCallsLoad';
-import { predictSpawnedCallName } from '../utils/callNaming';
+import { callTitler, predictSpawnedCallName } from '../utils/callNaming';
+import { realGame } from '../utils/richPresence';
 import { CallEncryptionIndicator, type CallEncryptionIndicatorMode } from './server/CallEncryptionIndicator';
 import { useRealtime, formatDeviceLinkedToast } from '../hooks/useRealtime';
 import { generateCallKey } from '../utils/crypto';
-import { useRetentionPolicy, type MessageRetention, type AttachmentRetention, type StoragePolicy, getEffectiveMessageRetention, getEffectiveAttachmentRetention } from '../hooks/useRetentionPolicy';
+import { messageRetentionMs, useRetentionPolicy, type MessageRetention, type AttachmentRetention, type StoragePolicy, getEffectiveMessageRetention, getEffectiveAttachmentRetention } from '../hooks/useRetentionPolicy';
 import { useKeybinds } from '../hooks/useKeybinds';
 import { useViewEnter } from '../hooks/useViewEnter';
 import { useFocusSpansSidebar } from '../hooks/useFocusLayout';
 import { useScreenLock } from '../hooks/useScreenLock';
+import { CallPopoutLife } from './call/popout/CallPopoutLife';
 import ScreenLockOverlay from './ScreenLockOverlay';
 import { isScreenLockEngaged } from '../utils/screenLockEngaged';
 import { useChannelKeyGateHeal } from '../hooks/useChannelKeyGateHeal';
@@ -151,17 +153,18 @@ import { healCandidateIds, healInstalledEpochs, epochsToAskForPage, HEAL_PAGE_SI
 import { RouteGate, EpochArbitrationCache, PullFollowups, PullSpacer, KEY_EPOCHS_PACE_LIMIT, KEY_EPOCHS_PACE_WINDOW_MS, type KeyEpochsRow } from '../utils/channelKeyPullTraffic';
 import { beginChannelOpen, beginChannelPageDecrypt, noteChannelKeyReceived, noteKeyRequestAcked, noteNewestKeyPending, resetKeyWaitSignals } from '../utils/channelKeyWait';
 import { splitReusableChannelRows } from '../utils/channelRowReuse';
-import { appsUsable, inboxPubForRegistration, onAppRowRemoved, onLiveAppRow, warmInbox } from '../utils/apps/appsClient';
-import { appRowMessage, decideAppRowUnread, feedAppRows, isRawAppRow } from '../utils/apps/appRowMessages';
+import { appsUsable, inboxPubForRegistration, onAppRowRemoved, onAppRowKeyNeeded, onLiveAppRow, warmInbox } from '../utils/apps/appsClient';
+import { onInboxNeeded } from '../utils/apps/inboxNeeded';
+import { appRowMessage, decideAppRowUnread, feedAppRows, isRawAppRow, openedAppRowText } from '../utils/apps/appRowMessages';
 import { AppsHost } from './apps/AppsHost';
-import { AppDmPane } from './lazyScreens';
 import { MiniappsRoot } from '../miniapps/MiniappsRoot';
 import { onShowMessage } from '../miniapps/abilities/message/link';
+import { refreshMessageApps } from '../miniapps/abilities/message/menu';
 import type { CallChoice } from '../miniapps/mentions/host';
 import { noticeLine, type NoticeShown as MiniappNotice } from '../miniapps/notify/notices';
 import { publishAppChats } from '../miniapps/appChat';
 import { MiniappChannelView } from '../miniapps/ui/MiniappChannelView';
-import { MiniappRightPanel } from '../miniapps/ui/MiniappRightPanel';
+import { MiniappPanelChat, MiniappRightPanel } from '../miniapps/ui/MiniappRightPanel';
 import { miniappsStore, useMiniapps } from '../miniapps/store';
 import { useVerifyGate } from '../miniapps/verify/gate';
 import { appMarks, refreshAppMarks, useAppMarks, withAppMarks } from '../miniapps/marks/store';
@@ -169,9 +172,16 @@ import { useSeenApp } from '../miniapps/marks/useSeenApp';
 import type { AppChannelRowData } from '../miniapps/ui/AppChannelRow';
 import { appRunsOnDesktop } from '../miniapps/platforms';
 import { stagePlacement, chatCovered, COMPANION_MIN_PX } from '../miniapps/stage';
-import { AppDmList } from './apps/AppDmList';
-import { useActiveAppDm } from './apps/useApps';
-import { OPEN_APP_DM_EVENT, setActiveAppDm } from '../utils/apps/appDms';
+import { AppAvatar, AppTag, AppProfileCard } from './apps/AppIdentity';
+import { appIconSource } from './apps/useAppImage';
+import { appDmErrorText } from '../utils/apps/appDmChat';
+import { botOf, messageIfBot } from '../utils/apps/botPeople';
+import { botChatMessages, botChatOf, botSharedMessages, type BotDmApp } from '../utils/apps/appDmChat';
+import { useActiveAppDm, useAppDmsVersion } from './apps/useApps';
+import {
+    OPEN_APP_DM_EVENT, setActiveAppDm, requestOpenAppDm, appDmThread, appDmsUsable, closeAppDm, listAppDmThreads, markAppDmRead,
+    openAppDm, pruneAppDm, refreshAppDms, sendAppDm, setAppDmArrivalHandler, activeAppDmId, appDmActivityAt, removeAppDmMessages, setAppDmBlocked,
+} from '../utils/apps/appDms';
 import { isRawSystemRow, isMemberEventContent, memberEventFromHistory, memberEventFromLive, memberEventFromLegacy, addMemberEventRow, addEphemeralMemberEventRow, dropShadowedEphemeralRows, decideChannelSystemRow, memberEventIsMine } from '../utils/systemMessages';
 import {
     HISTORY_PAGE_SIZE, addCoveredRange, rangeForPage, demoteLiveTop, reachesHistoryStart, historyGaps, proofWindow, isUuid,
@@ -203,6 +213,7 @@ import { keyFastPathsFor } from '../utils/keyFastPathsInstance';
 import { StaleDevicesHost } from './StaleDevicesHost';
 import { ShortcutsSheetHost } from './ShortcutsSheet';
 import { WhatsNewHost } from './WhatsNewDialog';
+import { AppsAnnouncementHost } from './appsAnnouncement/AppsAnnouncementHost';
 import { AnnouncementPopupHost } from './announcementPopup/AnnouncementPopupHost';
 import { MonthOneHost } from './monthOne/MonthOneHost';
 import { ChristmasHost } from './christmas/ChristmasHost';
@@ -240,6 +251,7 @@ import { isUserAuthoredContentType } from '../utils/firstWeekNudges';
 import { MascotEmpty } from './MascotEmpty';
 import { LonelyChatPane } from './LonelyChatPane';
 import { ProWelcome } from './ProWelcome';
+import { UltraWelcome } from './UltraWelcome';
 import { useSubscriptionBasics } from '../contexts/SubscriptionContext';
 import { MessageSquare, MessagesSquare, Users, Compass, Settings, Search, Server, FolderOpen, Calendar, Plus, PhoneCall, Pin, ChevronDown, Bell, BellOff, BellDot, AtSign, LogOut, User, UserX, UserMinus, CheckCheck, Link as LinkIcon, Trash2, UserPlus, Image as ImageIcon, Gift, Flag, Phone, PhoneOff, PhoneIncoming, AlertTriangle } from 'lucide-react';
 import { HomePanel as HomePanelBase } from './HomePanel';
@@ -303,13 +315,14 @@ import { ServerChannelList } from './server/ServerChannelList';
 import { ServerIcon } from './server/ServerIcon';
 import { ServerContextPanel, type ServerContextPanelProps } from './server/ServerContextPanel';
 import { ServerCallsSection } from './server/ServerCallsSection';
+import { ServerHappeningNow } from './server/ServerHappeningNow';
 import { ServerMemberStrip } from './server/ServerMemberStrip';
 import {
     parseRightPanelMode, resolvePanelDrag, effectiveRightPanelMode,
     RIGHT_PANEL_MODE_KEY, RIGHT_PANEL_STRIP_PX, type RightPanelMode,
 } from '../utils/rightPanelMode';
-import { callPlacement } from '../utils/callPlacement';
-import { useCallHasVideo } from '../utils/callVideoFlag';
+import { startDividerDrag } from '../utils/dividerDrag';
+import { callNeedsPanel, callPlacement } from '../utils/callPlacement';
 import { DmProfileCard } from './profile/DmProfileCard';
 import type { ProfileFullTab } from './profile/profileCardData';
 import { CreateServerModal } from './lazyScreens';
@@ -445,6 +458,8 @@ import { useOnInputReturn } from '../hooks/useRecentInput';
 import { RailBadge } from './RailBadge';
 import { RailTile } from './rail/RailTile';
 import { IncomingCallWaves } from './call/IncomingCallWaves';
+import { useServerParties } from '../miniapps/runtime/serverParty';
+import { RailPartyBadge } from './rail/RailPartyBadge';
 import { deriveServerCallPresence, summarizeCallRoster, mergeVoiceUserName, mergeVoiceUserAvatarId, labelVoiceUsers } from '../utils/serverCallPresence';
 import { rememberUserName, rememberUserAvatarId, rememberUserBannerId } from '../utils/peerIdentityCache';
 import { findInstalledApp } from '../miniapps/mentions/findApp';
@@ -1002,8 +1017,6 @@ const NO_IDS: string[] = [];
 const without = (counts: Record<string, number>, ids: string[]): Record<string, number> => (ids.some(id => counts[id]) ? Object.fromEntries(Object.entries(counts).filter(([id]) => !ids.includes(id))) : counts);
 /** A channel whose chat is read like any other: a text channel, or the own chat of an app that has one (contract §2.1). */
 const isChatKind = <C extends { kind?: string }>(c: C | null | undefined): c is C => !!c && (c.kind === 'text' || (c.kind === 'app' && !!(c as { miniapp_chat?: unknown }).miniapp_chat));
-/** For ServerCallsSection, which needs no open channel: stands in while none of this server's is open. */
-const NO_CHANNEL: ChannelInfo = { channel_id: '', server_id: '', kind: 'text', name: '', topic: null, icon_emoji: null, icon_name: null, position: 0, parent_category_id: null, active_call_session_id: null, member_limit: null, max_calls: null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const NO_GAPS: HistoryGap[] = [];
 
@@ -1059,7 +1072,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     }, []);
     /** The mode the panel is drawn with right now (calls / non-server views force
      *  'full'); written every render below, read by the divider drag. */
-    const rightPanelDragRef = useRef<{ mode: RightPanelMode; canSnap: boolean }>({ mode: 'full', canSnap: false });
+    const rightPanelDragRef = useRef<{ mode: RightPanelMode; canSnap: boolean; minWidth: number }>({ mode: 'full', canSnap: false, minWidth: 0 });
     /** The open app, if any (miniapps/stage.ts): where it sits decides what the chat pane and the right panel show. */
     const miniappsUi = useMiniapps();
     const togglePinnedSidebar = useCallback(() => {
@@ -1374,7 +1387,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 },
             });
         });
+        // Installed after the capture above, so the watchers still see the raw rows.
+        const ejectDmFilter = newDeviceHold.installDmRosterFilter(axios);
         return () => {
+            ejectDmFilter();
             eject(); deviceDirectory._reset(); directoryKeyWatch._reset();
             publishedDeviceSets._reset(); ownDeviceLedger._resetSession();
         };
@@ -1385,7 +1401,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // directory watch: it never goes through the durable `raiseWarning`.
     useEffect(() => {
         for (const c of conversations as { conversation_id?: string; type?: string; other_user_id?: string }[]) {
-            if (c?.conversation_id && c.type === 'dm') newDeviceHold.registerDm(c.conversation_id, c.other_user_id);
+            if (c?.conversation_id && c.type === 'dm') newDeviceHold.registerDm(c.conversation_id, c.other_user_id, userId);
         }
         return newDeviceHold.setHoldListener(them => {
             setSenderWarnings(prev => (prev[them] === 'new_device' ? prev : { ...prev, [them]: 'new_device' }));
@@ -2110,7 +2126,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // "You're Pro" celebration — once per purchase. SubscriptionContext decides
     // when (in-app checkout success, or a free → paid status this device observes;
     // see utils/proCelebration.ts) and records it before it shows.
-    const { proCelebration, dismissProCelebration } = useSubscriptionBasics();
+    const { proCelebration, celebrationPlan, dismissProCelebration } = useSubscriptionBasics();
     // Pro puts the crown in Keys' Home wardrobe draw (utils/keysWardrobe).
     const { isPaid, maxUploadBytes: importMaxUploadBytes } = useSubscriptionBasics();
     const showProWelcome = proCelebration && !!userId;
@@ -2255,6 +2271,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         roleCtx?: { roleIds: string[]; roles: Array<{ role_id: string; name: string; color: number }>; serverId?: string; currentNickname?: string | null; canSetNickname?: boolean; autoEditNickname?: boolean },
         opts?: { full?: boolean; tab?: ProfileFullTab },
     ) => {
+        // Bots have no profile (owner, 2026-12-28); only their server nickname is still edited through here.
+        if (botOf(uid) && !roleCtx?.autoEditNickname) return;
         setProfileModalStartFull(!!opts?.full);
         setProfileModalStartTab(opts?.tab ?? 'overview');
         setProfileModalAnchor(anchor ?? null);
@@ -2951,9 +2969,28 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const [copyDiscordTarget, setCopyDiscordTarget] = useState<{ serverId: string; serverName: string } | null>(null);
     const [showJoinServerModal, setShowJoinServerModal] = useState(false);
     const [showServerSettings, setShowServerSettings] = useState(false);
-    // Bots: a DM with a bot (apps/AppDmPane) replaces the chat pane while it is open. Any surface asks for it with
+    // Bots: a DM with a bot is an ordinary DM (ChatPane + the DM right panel) without calling. Any surface asks for it with
     // requestOpenAppDm (a bot's name on its post, Server settings → Apps); picking any other chat or tab closes it.
     const activeAppDm = useActiveAppDm();
+    const appDmsRev = useAppDmsVersion();
+    // The open bot DM in the shape of a chat. Kept apart from `activeChat`, whose effects talk to /conversations.
+    const botChat = React.useMemo(
+        () => (activeTab === 'dms' && activeAppDm ? botChatOf(appDmThread(activeAppDm)) : null),
+        [activeTab, activeAppDm, appDmsRev], // eslint-disable-line react-hooks/exhaustive-deps -- the store version is the change signal
+    );
+    const panelChat: (NonNullable<typeof activeChat> & { botApp?: BotDmApp }) | null = botChat ?? activeChat;
+    useEffect(() => {
+        if (!activeAppDm) return;
+        setPinnedSidebarExpanded(false);
+        setChatSearch('');
+        void openAppDm(activeAppDm);
+    }, [activeAppDm]);
+    const openBotDm = (appId: string) => {
+        setActiveChat(null);
+        setActiveChannel(null);
+        setActiveTab('dms');
+        setActiveAppDm(appId);
+    };
     useEffect(() => {
         const on = (e: Event) => {
             const d = (e as CustomEvent<{ appId?: string }>).detail;
@@ -2981,6 +3018,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         return () => window.removeEventListener(OPEN_DISCOVER_EVENT, on);
     }, []);
     useEffect(() => { if (activeTab !== 'dms') setActiveAppDm(null); }, [activeTab]);
+    // "Adding to <server>" lasts for that one visit: coming back to Discover later starts with no server picked.
+    useEffect(() => { if (activeTab !== 'discover') setDiscoverRequest(null); }, [activeTab]);
     /**
      * Deep link for the next Server Settings open — see ServerSettingsModal's
      * `tabRequest`. Set by the storage-grace banner (ServerStorageBanner):
@@ -3132,7 +3171,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Close the browser when the conversation changes — it reads the active
     // chat's messages and must never show one conversation's media under
     // another's title.
-    useEffect(() => { setSharedContentTab(null); }, [activeChat?.id]);
+    useEffect(() => { setSharedContentTab(null); }, [activeChat?.id, activeAppDm]);
     const [addToGroupTarget, setAddToGroupTarget] = useState<{ user_id: string; username: string; avatar_url?: string } | null>(null);
     const [createGroupPreselected, setCreateGroupPreselected] = useState<{ user_id: string; username: string; avatar_url?: string }[]>([]);
     // Pending block / remove-friend confirmation (FriendActionDialog). One state for
@@ -3966,6 +4005,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Writes are coalesced (useSnapshotPersist), so a burst of messages
     // serialises each map once, with a flush on hide/quit/unmount.
     useSnapshotPersist(userId ? `cipherline_unread_${userId}` : null, unreadCounts, canPersistBadges);
+    // Bot DMs keep their own unread counts (utils/apps/appDms.ts). Badges read both; a muted one counts nothing.
+    const botUnread = useMemo<Record<string, number>>(() => Object.fromEntries(
+        listAppDmThreads().filter(th => th.unread > 0 && effNotifPrefs[th.dmId!] !== 'none').map(th => [th.dmId!, th.unread]),
+    ), [appDmsRev, effNotifPrefs]); // eslint-disable-line react-hooks/exhaustive-deps -- the store version is the change signal
+    const unreadAll = useMemo(() => (Object.keys(botUnread).length ? { ...unreadCounts, ...botUnread } : unreadCounts), [unreadCounts, botUnread]);
     useSnapshotPersist(userId ? `cipherline_mentions_${userId}` : null, mentionCounts, canPersistBadges);
     // unreadFriends was never persisted at all — a restart with a pending,
     // unopened friend request silently reset the Friends rail badge to 0
@@ -4094,24 +4138,35 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const draggingRef = useRef<null | 'left' | 'right'>(null);
     const dragStartX = useRef(0);
     const dragStartWidth = useRef(0);
+    const stopDividerDragRef = useRef<(() => void) | null>(null);
+    useEffect(() => () => stopDividerDragRef.current?.(), []);
 
     const onDividerMouseDown = useCallback((side: 'left' | 'right') => (e: React.MouseEvent) => {
         e.preventDefault();
         draggingRef.current = side;
         dragStartX.current = e.clientX;
-        dragStartWidth.current = side === 'left' ? leftWidth : rightWidth;
+        // From the width on screen: an app or the chat beside it draws the panel wider than the saved width, and
+        // counting from the saved one made the first hundred pixels of a drag do nothing.
+        const { mode: panelMode, minWidth: panelMin } = rightPanelDragRef.current;
+        dragStartWidth.current = side === 'left' ? leftWidth
+            : panelMode === 'full' ? Math.min(sidebarMaxPx(window.innerWidth), Math.max(rightWidth, panelMin)) : rightWidth;
         const rightDragStartMode: 'full' | 'strip' = rightPanelDragRef.current.mode === 'strip' ? 'strip' : 'full';
         const rightDragCanSnap = rightPanelDragRef.current.canSnap;
         let rightDragMode: 'full' | 'strip' = rightDragStartMode;
 
-        const onMouseMove = (ev: MouseEvent) => {
-            if (!draggingRef.current) return;
-            const delta = ev.clientX - dragStartX.current;
+        // While the button is down the pane is resized in the page itself: putting each step in state drew the whole
+        // Dashboard again for every mouse move, which crawled with apps open. The width is kept when the drag ends.
+        const pane = document.querySelector<HTMLElement>(side === 'left' ? '.app-pane2' : '.app-pane4');
+        let ratio: number | null = null;
+
+        const onMove = (clientX: number) => {
+            const delta = clientX - dragStartX.current;
             const winW = window.innerWidth;
             const maxPx = sidebarMaxPx(winW);
             if (draggingRef.current === 'left') {
                 const newPx = Math.max(SIDEBAR_MIN_PX, Math.min(maxPx, dragStartWidth.current + delta));
-                setLeftRatio(newPx / winW);
+                ratio = newPx / winW;
+                if (pane) pane.style.width = `${newPx}px`;
             } else {
                 // Cap rightWidth so the panel never pushes the chat area off-screen.
                 // Available space = window − nav (68) − current left − 16px of dividers
@@ -4130,23 +4185,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     maxPx: Math.min(maxPx, rightHardMax),
                     canSnap: rightDragCanSnap,
                 });
-                if (r.mode !== rightDragMode) { rightDragMode = r.mode; setRightPanelMode(r.mode); }
-                setRightRatio(r.width / winW);
+                ratio = r.width / winW;
+                // Snapping to the faces strip and back is drawn by React, with the width that goes with it.
+                if (r.mode !== rightDragMode) { rightDragMode = r.mode; setRightPanelMode(r.mode); setRightRatio(ratio); }
+                else if (r.mode === 'full' && pane) pane.style.width = `${Math.min(maxPx, Math.max(r.width, rightPanelDragRef.current.minWidth))}px`;
             }
         };
 
-        const onMouseUp = () => {
+        stopDividerDragRef.current = startDividerDrag(onMove, () => {
             draggingRef.current = null;
-            document.removeEventListener('mousemove', onMouseMove);
-            document.removeEventListener('mouseup', onMouseUp);
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-        };
-
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
+            if (ratio !== null) (side === 'left' ? setLeftRatio : setRightRatio)(ratio);
+        });
     }, [leftWidth, rightWidth, setRightPanelMode]);
 
     // Phase 3 (RC-3): per-envelope transient-failure counter, mirroring
@@ -5332,18 +5381,47 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
     /** Per-conversation retention overrides for the active DM/group chat.
      *  Falls back to the type-specific default (dm/group), then the global policy. */
+    const appDmsOn = appDmsUsable();
+    useEffect(() => { if (appDmsOn && activeTab === 'dms') void refreshAppDms(); }, [appDmsOn, activeTab]);
+    useEffect(() => { if (appDmsOn) void refreshAppDms(); }, [appDmsOn]); // unread badges before the DM tab is opened
+    const botMe = { userId: userId ?? '', deviceId: deviceId ?? '' };
+    const panelMessagesOf = (chat: { id: string; botApp?: BotDmApp }) => {
+        const th = chat.botApp ? appDmThread(chat.botApp.appId) : null;
+        return th ? botChatMessages(th, botMe) : messagesState[chat.id] || [];
+    };
+    const panelSharedOf = (chat: { id: string; botApp?: BotDmApp }) => {
+        const th = chat.botApp ? appDmThread(chat.botApp.appId) : null;
+        return th ? botSharedMessages(th, botMe) : messagesState[chat.id] || [];
+    };
     const activeConvRetention = useMemo(() => {
-        const convType: 'dm' | 'group' = activeChat?.type === 'group' ? 'group' : 'dm';
+        const convType: 'dm' | 'group' = panelChat?.type === 'group' ? 'group' : 'dm';
         const typeMsg = getEffectiveMessageRetention(retention.policy, convType);
         const typeAtt = getEffectiveAttachmentRetention(retention.policy, convType);
-        if (!activeChat?.id || !userId) return { msg: typeMsg, att: typeAtt };
-        const o = parseRetentionOverride(secureLocalStore.getItem(convRetentionKey(userId, activeChat.id)));
+        if (!panelChat?.id || !userId) return { msg: typeMsg, att: typeAtt };
+        const o = parseRetentionOverride(secureLocalStore.getItem(convRetentionKey(userId, panelChat.id)));
         return {
             msg: o?.messageRetention    ?? typeMsg,
             att: o?.attachmentRetention ?? typeAtt,
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeChat?.id, activeChat?.type, userId, convRetentionVersion, retention.policy]);
+    }, [panelChat?.id, panelChat?.type, userId, convRetentionVersion, retention.policy]);
+
+    // Bot DMs live in their own store, so this chat's retention is applied there. Saved and pinned messages stay.
+    useEffect(() => {
+        if (!userId) return;
+        const prune = () => {
+            for (const th of listAppDmThreads()) {
+                const id = th.dmId!;
+                const ret = parseRetentionOverride(secureLocalStore.getItem(convRetentionKey(userId, id)))?.messageRetention
+                    ?? getEffectiveMessageRetention(retention.policy, 'dm');
+                if (ret === 'never') continue;
+                pruneAppDm(th.appId, Date.now() - messageRetentionMs(ret), new Set([...retention.policy.savedMessageIds, ...(pinnedMessagesState[id] ?? [])]));
+            }
+        };
+        prune();
+        const timer = window.setInterval(prune, 10 * 60_000);
+        return () => window.clearInterval(timer);
+    }, [userId, appDmsRev, convRetentionVersion, retention.policy, pinnedMessagesState]);
 
     // Screen Lock — local PIN gate for "walked away from your desk". See
     // useScreenLock.ts for the threat model.
@@ -5555,8 +5633,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         for (const c of conversations) {
             if (c.type === 'dm' || c.type === 'group') out[c.conversation_id] = c.type;
         }
+        for (const th of listAppDmThreads()) out[th.dmId!] = 'dm';
         return out;
-    }, [conversations]);
+    }, [conversations, appDmsRev]); // eslint-disable-line react-hooks/exhaustive-deps -- the store version is the change signal
     const channelToServerId = useMemo<Record<string, string>>(() => {
         const out: Record<string, string> = {};
         for (const [serverId, chs] of Object.entries(serverChannels)) {
@@ -5566,14 +5645,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     }, [serverChannels]);
     const railBadges = useMemo(
         () => dmGroupRailBadges(
-            unreadCounts, mentionCounts,
+            unreadAll, mentionCounts,
             id => conversationTypeById[id],
             // Per-conversation mode, so a DM set to @mentions-only shows a
             // quiet grey count rather than the red one it would otherwise
             // have started drawing now that such conversations accrue unread.
             id => effNotifPrefs[id] ?? 'all',
         ),
-        [unreadCounts, mentionCounts, conversationTypeById, effNotifPrefs],
+        [unreadAll, mentionCounts, conversationTypeById, effNotifPrefs],
     );
     // Right-click / Menu key / Shift+F10 on the rail's Direct messages and
     // Group chats buttons: Mark all as read + New message + New group chat.
@@ -5581,7 +5660,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // handleStartChat, where sendReadReceipt and the message store are in scope.
     const markAllReadRef = useRef<(scope: ConversationScope) => void>(() => {});
     const conversationRailMenu = useConversationRailMenu({
-        unreadCounts, mentionCounts,
+        unreadCounts: unreadAll, mentionCounts,
         classify: id => conversationTypeById[id],
         onMarkAllRead: scope => markAllReadRef.current(scope),
         onNewDM: () => setShowStartDMModal(true),
@@ -5623,6 +5702,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
      *  Folder badges aggregate these (rail/serverFolders.aggregateFolderBadge). */
     const railServerBadge = (serverId: string): BadgeState | null => serverRailTileBadges[serverId] ?? null;
     const railServerCallCount = (serverId: string): number => serverCallPresence.get(serverId)?.userIds.length ?? 0;
+    /** Who is playing or watching in a party app, per server (the game badge). The server sends only what I may see. */
+    const serverParties = useServerParties(token, userId, useMemo(() => servers.map(s => s.server_id).sort().join(), [servers]));
+    const railServerPartyCount = (serverId: string): number => serverParties.get(serverId)?.count ?? 0;
     /** Open a server from the rail or from a folder popover. */
     const openRailServer = (srv: ServerInfo) => {
         setActiveTab('servers');
@@ -6722,15 +6804,42 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const srvDefault: NotifMode = srv?.default_notification_level ?? 'all';
         const srvMode: NotifMode = serverNotifPrefsRef.current[serverId] ?? srvDefault;
         const mode: NotifMode = channelNotifPrefsRef.current[channelId] ?? srvMode;
-        const decision = decideAppRowUnread({
-            declared: row.content.raw.declared,
-            userId,
-            mode,
-            windowFocused: document.hasFocus(),
-            isActiveConversation: onScreen(activeChannelRef.current)?.channel_id === channelId,
+        // Where the user was when it arrived; the words follow once this device has opened the post.
+        const windowFocused = document.hasFocus();
+        const isActiveConversation = onScreen(activeChannelRef.current)?.channel_id === channelId;
+        void openedAppRowText(channelId, row.id).then(text => {
+            const gPrefs = notifGlobalPrefsRef.current;
+            const decision = decideAppRowUnread({
+                declared: row.content.raw.declared,
+                userId,
+                mode,
+                windowFocused,
+                isActiveConversation,
+                text,
+                myRoleIds: new Set<string>(serverMyRoleIdsRef.current[serverId] ?? []),
+                muted: effMutedChannelIdsRef.current.has(channelId),
+                keywords: gPrefs.keywords,
+                suppressWhenActiveConv: gPrefs.suppress_when_active_conv,
+                dndActive: computeNotifDnd(gPrefs, notifCtxRef.current).active,
+                dndLetMentionsThrough: gPrefs.dnd_let_mentions_through,
+            });
+            if (decision.countsUnread) setChannelUnreadCounts(prev => ({ ...prev, [channelId]: (prev[channelId] ?? 0) + 1 }));
+            if (decision.countsMention) setChannelMentionCounts(prev => ({ ...prev, [channelId]: (prev[channelId] ?? 0) + 1 }));
+            const chan = (serverChannelsRef.current[serverId] ?? []).find(c => c.channel_id === channelId);
+            notify({
+                category: decision.isMention ? 'mention' : 'message',
+                conv_id: channelId,
+                sender_name: `${chan?.name ? channelLabel(chan) : i18n.t('New message')}${srv?.name ? ` · ${srv.name}` : ''}`,
+                sender_user_id: null,
+                text: text || i18n.t('New message'),
+                is_mention: decision.isMention,
+                mode,
+                active_conv_id: onScreen(activeChannelRef.current)?.channel_id ?? null,
+                ctx: notifCtxRef.current,
+                decision,
+            });
+            if (decision.playsSound) emitKeysBeat('message');
         });
-        if (decision.countsUnread) setChannelUnreadCounts(prev => ({ ...prev, [channelId]: (prev[channelId] ?? 0) + 1 }));
-        if (decision.countsMention) setChannelMentionCounts(prev => ({ ...prev, [channelId]: (prev[channelId] ?? 0) + 1 }));
     }), [userId]);
 
     // A bot post deleted live (the bot's own delete, or a moderator's): the apps store drops its body, and the row leaves
@@ -7251,6 +7360,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         sendPresenceGame,
         sendPresenceGameDetail,
     });
+    /** Accepted friends, for ranking "Happening now" rows (utils/homeCallsList). */
+    const happeningFriendIds = useMemo(
+        () => new Set(acceptedFriendsForStatus.map((f: { user_id: string }) => f.user_id)),
+        [acceptedFriendsForStatus],
+    );
     // "Listening to ..." - friends' seed + your own (opt-in) media-session publisher.
     useListeningShare({ token, userId, wsConnectCount });
 
@@ -7342,6 +7456,22 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const friendActivityEntries = useFriendActivityFeed();
     const activityNow = useNowTick(activeTab === 'friends' || activeTab === 'discover' ? 30_000 : 300_000);
     const allServerChannels = useMemo(() => Object.values(serverChannels).flat(), [serverChannels]);
+    // A running call has one title wherever it is named, the one its card in the server's panel shows (utils/callNaming).
+    const callTitle = useMemo(
+        () => callTitler(uid => (uid === userId ? myActivity.game : realGame(friendStatuses[uid]))),
+        [userId, myActivity.game, friendStatuses],
+    );
+    /** The same for the notices, which know a call by its id. */
+    const callTitleByIdRef = useRef((_callId: string, storedName: string): string => storedName);
+    useEffect(() => {
+        callTitleByIdRef.current = (callId, storedName) => {
+            for (const [channelId, calls] of Object.entries(huddleCalls)) {
+                const c = calls.find(x => x.call_id === callId);
+                if (c) return callTitle(allServerChannels.find(ch => ch.channel_id === channelId), storedName, c.participants);
+            }
+            return storedName;
+        };
+    }, [huddleCalls, callTitle, allServerChannels]);
 
     // Settings ▸ Game Activity's "ignore this game" — permanently adds the
     // currently-detected process to the ignore list (so it's never detected
@@ -7432,7 +7562,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const serverMode = (sid: string): NotifMode | undefined =>
             effServerNotifPrefs[sid] ?? servers.find(s => s.server_id === sid)?.default_notification_level ?? undefined;
         const count = trayBadgeCount({
-            unreadCounts, mentionCounts, channelUnreadCounts, channelMentionCounts,
+            unreadCounts: unreadAll, mentionCounts, channelUnreadCounts, channelMentionCounts,
             conversationMode: id => effNotifPrefs[id] ?? 'all',
             channelMode: id => effectiveChannelMode(id, effChannelNotifPrefs, cid => channelToServerId[cid], serverMode),
             showBadgeCount: p.show_badge_count,
@@ -7457,7 +7587,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             // IndexedDB. Push it so "Lock" only appears when it would work.
             screenLockAvailable: !!(screenLock.settings.enabled && screenLock.settings.verifier),
         });
-    }, [unreadCounts, mentionCounts, channelUnreadCounts, channelMentionCounts,
+    }, [unreadAll, mentionCounts, channelUnreadCounts, channelMentionCounts,
         notifGlobalPrefs, effNotifPrefs, effChannelNotifPrefs, effServerNotifPrefs, servers, channelToServerId,
         myStatus, activeCall, myCurrentGame,
         screenLock.settings.enabled, screenLock.settings.verifier]);
@@ -9898,6 +10028,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         notifyFailure: message => toast.push({ kind: 'error', message }),
     });
     markAllReadRef.current = (scope) => {
+        if (scope === 'dm') for (const th of listAppDmThreads()) if (th.unread) markAppDmRead(th.appId);
         const ids = unreadConversationIds(unreadCountsRef.current, mentionCountsRef.current, id => conversationTypeById[id], scope);
         if (ids.length === 0) return;
         void markConversationsReadNow(ids);
@@ -9936,6 +10067,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         title: string,
         avatarUrl?: string,
     ) => {
+        // A bot is messaged in its bot DM, never a person-to-person chat.
+        if (messageIfBot(userId)) return;
         // Fast path: already in local state.
         const existing = conversations.find(c => c.type === 'dm' && c.other_user_id === userId);
         if (existing) {
@@ -9959,6 +10092,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             } catch { /* non-critical */ }
             handleStartChat({ id: convId, title: convTitle, type: 'dm', other_user_id: userId, avatar_url: convAvatar });
         } catch (e) {
+            // A bot this device had not met yet: the server names its app, so open the bot DM.
+            const data = axios.isAxiosError(e) ? e.response?.data as { code?: string; application_id?: string } | undefined : undefined;
+            if (data?.code === 'BOT_CHAT_ONLY' && data.application_id) { requestOpenAppDm(data.application_id, title); return; }
             console.error('[Dashboard] openDMWithUser failed:', e);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -11287,6 +11423,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const ch = Object.values(serverChannels).flat().find(c => c.channel_id === channelId);
         if (ch) await ensureChannelKeyBootstrap({ channel_id: ch.channel_id, server_id: ch.server_id, kind: ch.kind });
     }, [serverChannels, ensureChannelKeyBootstrap]);
+    // A bot wants to post somewhere nobody has unlocked yet (owner 2026-12-25): no member has to open the channel.
+    useEffect(() => onInboxNeeded({
+        token,
+        isOwner: (serverId) => servers.find(sv => sv.server_id === serverId)?.owner_user_id === userId,
+        ageGated: channelAgeGatedNow,
+        bootstrap: ensureChannelKeyBootstrap,
+    }), [token, userId, servers, channelAgeGatedNow, ensureChannelKeyBootstrap]);
     const serversKnownRef = useRef(false);
     serversKnownRef.current = sawServersLoadingRef.current && !serversLoading && !serversError;
     // Read when the apps runtime asks (invite dialog, pictures), so a friends change does not rebuild the links.
@@ -11621,13 +11764,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             // (utils/callMediaCarry.ts): snapshot them now, while the old pane
             // and its live capture still exist; the new pane publishes them
             // under ITS room key or stops them with a notice.
-            carryMedia: e => { callMediaCarry.capture(e.call_id, e.call_name); },
+            carryMedia: e => { callMediaCarry.capture(e.call_id, callTitleByIdRef.current(e.call_id, e.call_name)); },
             enter: sel => applyHuddleSelection(sel),
             // Cue + toast, once per move and never for a move we made ourselves.
             // The cue goes through playSound, so master mute, the "Moved to another
             // call" toggle and the App-sounds group all apply.
             announce: e => announceForceMove(e, {
                 selfUserId: userId,
+                callTitle: (callId, stored) => callTitleByIdRef.current(callId, stored),
                 playMovedCue: () => playSound('call_moved', notifGlobalPrefsRef.current),
                 pushToast: t => toast.push(t),
                 lookupName: uid => serverMemberNicknames[uid] || voiceUserNames[uid],
@@ -13102,6 +13246,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         channelKeyOpsRef.current = { bootstrapAndDistributeChannelKey, fileKeyRequest, pullChannelKeys, maybeFileKeyRequest, askForRowEpochs };
     });
 
+    // Bot and webhook posts this device has no key for ask for it the way a member's messages do.
+    useEffect(() => onAppRowKeyNeeded((serverId, channelId, epochs) => {
+        void channelKeyOpsRef.current.askForRowEpochs(serverId, channelId, epochs)
+            .then(() => channelKeyOpsRef.current.pullChannelKeys(serverId));
+    }), []);
+
     // The ask queue's two effects (see keyAskQueue). The re-check before each
     // send matters: a planned ask can wait behind the API's 60/min bucket for a
     // while, and the key may have arrived (a holder's push) in the meantime.
@@ -14024,6 +14174,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         }
 
         const normalized = normalizeQuickReplyText(rawText);
+        const bot = listAppDmThreads().find(th => th.dmId === convId);
+        if (bot && normalized.ok) {
+            if (!(await sendAppDm(bot.appId, normalized.text))) toast.push({ kind: 'error', title: i18n.t('Reply not sent'), message: i18n.t('Open the chat and try again.') });
+            return;
+        }
         if (!normalized.ok) {
             // An empty reply is a no-op, not an error worth a toast.
             if (normalized.reason === 'too_long') {
@@ -14279,6 +14434,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     }, [token, deviceId, userId, handleSelectChannel, requestMissingChannelKeys, decryptChannelRows]);
 
     const openFromNotification = useCallback((convId: string) => {
+        const bot = listAppDmThreads().find(th => th.dmId === convId);
+        if (bot) { openBotDm(bot.appId); return; }
         // Try DM/group first.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
         const conv = conversationsRef.current.find((c: any) => c.id === convId || c.conversation_id === convId);
@@ -14336,6 +14493,32 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // main-thread time in the 12 s after a wake on the dev box, the single
     // most expensive effect in that window. The listeners now call through a
     // ref that always holds the latest handlers, so behaviour is identical.
+    // A new bot message alerts and counts like a member's DM: same mute, DND, keyword and focus rules.
+    const botArrivalRef = useRef<Parameters<typeof setAppDmArrivalHandler>[0]>(null);
+    botArrivalRef.current = (th, m) => {
+        const gPrefs = notifGlobalPrefsRef.current;
+        const dmId = th.dmId!;
+        const active = activeAppDmId() === th.appId;
+        const mode: NotifMode = effNotifPrefs[dmId] ?? 'all';
+        const text = typeof m.raw?.content === 'string' ? m.raw.content : '';
+        const decision = resolveNotification({
+            text, directMention: !!(userId && messageTextMentionsUser(text, userId)), keywords: gPrefs.keywords, mode,
+            windowFocused: document.hasFocus(), isActiveConversation: active,
+            suppressWhenActiveConv: gPrefs.suppress_when_active_conv,
+            dndActive: computeNotifDnd(gPrefs, notifCtxRef.current).active,
+            dndLetMentionsThrough: gPrefs.dnd_let_mentions_through,
+        });
+        notify({
+            category: decision.isMention ? 'mention' : 'message', conv_id: dmId, sender_name: th.name,
+            sender_user_id: th.botUserId, text, mode, decision, ctx: notifCtxRef.current,
+        });
+        return decision.countsUnread;
+    };
+    useEffect(() => {
+        setAppDmArrivalHandler((th, m) => botArrivalRef.current!(th, m));
+        return () => setAppDmArrivalHandler(null);
+    }, []);
+
     const trayHandlersRef = useRef({ openFromNotification, sendQuickReply, setStatus, updateNotifPrefs, logout, lockNow: screenLock.lockNow });
     trayHandlersRef.current = { openFromNotification, sendQuickReply, setStatus, updateNotifPrefs, logout, lockNow: screenLock.lockNow };
     useEffect(() => {
@@ -14557,6 +14740,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         loadChannels(server_id);
         // A channel moved category = new inherited overrides = new viewer set.
         invalidateServerChannelViewers(server_id);
+        // Also how an app added to or removed from the server is heard of.
+        refreshMessageApps(server_id);
         reloadCategories(server_id);
         void requestMissingChannelKeys(server_id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -15942,27 +16127,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
     // ── Collapsible right panel (utils/rightPanelMode, owner 2026-12-12) ──
     // The chosen mode (full / strip / hidden) applies to the server channel
-    // view only — the branch of pane4 that draws ServerContextPanel. A call
-    // that only the panel can show (utils/callPlacement: ringing, direct and
-    // group calls, video, a server call while you are elsewhere) shows it in
-    // full for as long as that lasts. A call in the server on screen is a row
-    // of its channel list, so the panel may be closed during it; its nodes
-    // (#call-video-root, #call-sidebar-root) then stay mounted, not shown.
+    // view only — the branch of pane4 that draws ServerContextPanel. A ringing
+    // call or any live call shows the full panel while it lasts: the ring
+    // screen, #call-video-root, #call-sidebar-root and the call's control bar
+    // (mute, share, leave) all live in pane4 and are never hidden or unmounted
+    // by this feature. The chosen mode comes back when the call ends.
     const serverChannelPanelView = activeTab !== 'friends' && !!activeChannel;
-    const callHasVideo = useCallHasVideo();
-    // The column with the conversation / channel list: these pages have none.
-    const listPaneShown = activeTab !== 'home' && activeTab !== 'friends' && activeTab !== 'discover' && !(activeTab === 'servers' && (removedHere || waitingHere));
-    const callAt = callPlacement({
-        active: callPaneActive,
-        serverCall: activeCall ? !!activeCall.isVoiceChannel : !!(activeHuddleChannelId || activeVoiceChannelId),
-        viewingItsServer: isViewingCallServer,
-        listShown: listPaneShown,
-        focusCoversList: hasFocusedStream && focusSpansSidebar,
-        ringing: !!globalIncomingCall,
-        keyStalled: callsChannelGate.kind === 'blocked' && !!callsChannelGate.stalled,
-        hasVideo: callHasVideo,
-    });
-    const rightPanelCallNeedsPanel = callAt.needsPanel;
+    const rightPanelCallNeedsPanel = callNeedsPanel({ active: callPaneActive, ringing: !!globalIncomingCall });
     // An open app in this server (owner 2026-12-12, miniapps/stage.ts): a panel app or the chat beside an app holds
     // the panel open; a full app with nothing beside it takes the panel's room (the panel acts collapsed: calls are in
     // the channel list).
@@ -15972,13 +16143,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const rightPanelShown: RightPanelMode = stageAt?.pane4 === 'none' ? 'hidden' : stageHoldsPanel ? 'full' : effectiveRightPanelMode({
         chosen: rightPanelMode, serverChannelView: serverChannelPanelView || !!stageHere, callNeedsPanel: rightPanelCallNeedsPanel,
     });
+    // Expanded panel = this server's calls in the panel; collapsed = in the channel list (utils/callPlacement).
+    const callsAt = callPlacement({ panel: rightPanelShown, hasActiveChannel: !!activeChannel, panelTaken: stageAt?.pane4 === 'app', activeTab });
     const rightPanelCanCollapse = serverChannelPanelView && !rightPanelCallNeedsPanel && !stageHoldsPanel && stageAt?.pane4 !== 'none';
     // The chat beside an app needs room for a composer; a panel app gets a little more than the member list's minimum.
-    const pane4Width = stageAt?.pane4 === 'chat' ? Math.min(sidebarMaxPx(windowWidth), Math.max(rightWidth, COMPANION_MIN_PX))
-        : stageAt?.pane4 === 'app' ? Math.min(sidebarMaxPx(windowWidth), Math.max(rightWidth, 300))
-        : rightWidth;
+    const pane4Min = stageAt?.pane4 === 'chat' ? COMPANION_MIN_PX : stageAt?.pane4 === 'app' ? 300 : RIGHT_PANEL_MIN_PX;
+    const pane4Width = Math.min(sidebarMaxPx(windowWidth), Math.max(rightWidth, pane4Min));
     // Read by the divider drag (onDividerMouseDown) at mousedown.
-    rightPanelDragRef.current = { mode: rightPanelShown, canSnap: rightPanelCanCollapse };
+    rightPanelDragRef.current = { mode: rightPanelShown, canSnap: rightPanelCanCollapse, minWidth: pane4Min };
 
     useEffect(() => {
         openServerForAppRef.current = (serverId: string) => {
@@ -15995,10 +16167,28 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const lonelyTab = activeTab === 'dms' && !activeAppDm ? 'dm' as const : activeTab === 'groups' ? 'group' as const : null;
     const lonelyType = lonelyTab && !activeChat && !resolveNavChat(lonelyTab) ? lonelyTab : null;
 
-    // The server's ServerContextPanel props, shared by its two places: the
-    // right panel draws search + members, and ServerCallsSection goes around
-    // the channel list and serves the call rows in it. One builder so the two
-    // can never be wired differently.
+    /** "Happening now" row / Return: show the call's server (the rail's own
+     *  sequence, as Home's call tile does) and its call: in the right panel, or in the channel list's Calls block.
+     *  Never joins; Join is its own button. */
+    const openCallInChannelList = (serverId: string, channelId: string) => {
+        if (activeTab !== 'servers' || activeServerView?.serverId !== serverId) {
+            const srv = servers.find(s => s.server_id === serverId);
+            setActiveTab('servers');
+            setActiveServerView({ serverId, serverName: srv?.name ?? 'Server' });
+            loadChannels(serverId);
+            if (!openServerLandingNowRef.current(serverId)) setPendingChannelSelect(serverId);
+            void requestMissingChannelKeys(serverId);
+        }
+        // After the list has drawn it (a server switch needs a moment longer).
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!revealChannelRow(channelId, document)) window.setTimeout(() => revealChannelRow(channelId, document), 400);
+        }));
+    };
+
+    // The server's ServerContextPanel props, shared by its two places
+    // (collapsible right panel, owner 2026-12-12 and 2026-12-26): the right
+    // panel, and the channel list's Calls block (ServerCallsSection) while the
+    // panel is collapsed. One builder so the two can never be wired differently.
     const renderServerContextPanel = (
         srv: ServerInfo,
         channel: ChannelInfo,
@@ -16007,7 +16197,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     ) => (
         <BoundServerContextPanel
             Comp={Comp}
-            searchChannelId={Comp === ServerCallsSection ? null : channel.channel_id}
+            searchChannelId={extra.section === 'calls' ? null : channel.channel_id}
             onOpenModHistory={openModHistoryFor}
             server={srv}
             channel={channel}
@@ -16035,6 +16225,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             onStartCall={startGlobalCall}
             onBlock={handleSidebarBlock}
             onReport={(uid, uname) => setReportTarget({ id: uid, username: uname, server: { serverId: srv.server_id, serverName: srv.name } })}
+            categories={serverCategories[srv.server_id] || []}
+            onChannelsChanged={() => expectChannelsEcho(srv.server_id)}
+            dividers={serverDividers[srv.server_id]}
+            onApplyDividers={(fn) => applyDividersLocal(srv.server_id, fn)}
+            onApplyChannels={(fn) => applyChannelsLocal(srv.server_id, fn)}
             onJoinVoiceChannel={handleJoinVoiceChannel}
             onSpawnHuddleCall={handleSpawnHuddleCall}
             onJoinExistingHuddleCall={handleJoinExistingHuddleCall}
@@ -16110,7 +16305,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             key="pane4-stable"
             className="select-none app-pane4"
             data-panel-mode={rightPanelShown}
-            style={rightPanelShown === 'hidden' ? { display: 'none' } : rightPanelShown === 'strip'
+            style={rightPanelShown === 'strip'
                 ? { width: RIGHT_PANEL_STRIP_PX, minWidth: RIGHT_PANEL_STRIP_PX, maxWidth: RIGHT_PANEL_STRIP_PX, flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderTopRightRadius: '1rem' }
                 : { width: pane4Width, minWidth: RIGHT_PANEL_MIN_PX, maxWidth: sidebarMaxPx(windowWidth), flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderTopRightRadius: '1rem' }}
         >
@@ -16148,7 +16343,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             // rectangular ClButtons.
                             <div
                                 data-over-panel="screen"
-                                className="absolute inset-0 z-50 flex flex-col items-center justify-center p-6 text-center fade-pop-enter"
+                                className="cl-incall-screen absolute inset-0 z-50 flex flex-col items-center justify-center p-6 text-center fade-pop-enter"
                                 style={{
                                     background: activeCall
                                         ? 'radial-gradient(120% 120% at 50% 15%, rgb(var(--cl-deep-rgb) / 0.97) 0%, rgb(var(--cl-abyss-rgb) / 0.99) 65%)'
@@ -16157,7 +16352,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 }}
                             >
                                 <IncomingCallWaves />
-                                <div className="relative mb-8 shrink-0" style={{ width: 136, height: 136 }}>
+                                <div className="cl-incall-face relative mb-8 shrink-0" style={{ width: 136, height: 136 }}>
                                     <div className="cl-incall-ring" />
                                     <div className="cl-incall-ring" />
                                     <div className="cl-incall-ring" />
@@ -16175,7 +16370,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     </div>
                                 </div>
                                 <h2
-                                    className="m-0 mb-3 max-w-full truncate px-2"
+                                    className="cl-incall-name m-0 mb-3 max-w-full truncate px-2"
                                     style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 600, fontSize: 25, letterSpacing: '-0.01em', color: 'var(--cl-text)' }}
                                 >
                                     {globalIncomingCall.callerName}
@@ -16268,7 +16463,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 onOpenProfile={(uid, pos) => openProfileAt(uid, pos)}
                             />
                         )}
-                        <div data-call-scroll-zone className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col isolate bg-cl-deep${callAt.bar === 'panel' ? ' pb-24' : ''}`} style={rightPanelShown === 'strip' ? { display: 'none' } : undefined}>
+                        <div data-call-scroll-zone className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col isolate bg-cl-deep${callPaneActive ? ' pb-24' : ''}`} style={rightPanelShown === 'strip' ? { display: 'none' } : undefined}>
 
                         {/* ── Call section — video tiles, floating call card, participant
                             rows. Lives inside the unified scroll so scrolling down moves
@@ -16409,7 +16604,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         label; px-2 matches the panel-wide gutter so
                                         everything is the same visual width. */}
                                     {isVC && callServerInfo && !isViewingCallServer && (
-                                        <div className="shrink-0 px-2 pt-2 pb-1">
+                                        <div className="shrink-0 px-2 pt-2 pb-1" data-call-roster="">
                                             {isHuddle ? (
                                                 /* Huddle — the FULL merged card (channel header +
                                                    call summary + participant rows), same as
@@ -16417,12 +16612,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                    is "the same block" following the user across tabs
                                                    rather than a stripped-down summary. */
                                                 <FloatingHuddleCard
-                                                    channelName={callServerInfo.channelName}
+                                                    channelName={activeHuddleChannel?.name ?? callServerInfo.channelName}
                                                     iconName={callServerInfo.iconName}
                                                     iconEmoji={callServerInfo.iconEmoji}
                                                     maxCalls={callServerInfo.maxCalls}
                                                     callId={activeHuddleCallId ?? 'live'}
-                                                    callName={liveHuddleCall?.name ?? callServerInfo.channelName}
+                                                    callName={callTitle(activeHuddleChannel, liveHuddleCall?.name ?? callServerInfo.channelName, liveHuddleCall?.participants ?? [])}
                                                     spawnedAt={liveHuddleCall?.spawned_at}
                                                     participantIds={liveHuddleCall?.participants ?? (userId ? [userId] : [])}
                                                     canRename={liveHuddleCall?.spawner_user_id === userId}
@@ -16478,9 +16673,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         For a huddle call, this root is ALWAYS CSS-hidden
                                         (display:none), whether viewing the call's own server or
                                         not — a dedicated participant-row rendering already covers
-                                        both cases: the call's row in the channel list when viewing
-                                        the server (a voice channel too), FloatingHuddleCard's list
-                                        (above) when away. Without
+                                        both cases: ServerContextPanel's own list when viewing the
+                                        server, FloatingHuddleCard's list (above) when away. Without
                                         this, the away-from-server case showed the SAME participant
                                         twice — this root's own row alongside FloatingHuddleCard's.
                                         Audio/video processing inside SidebarConference continues
@@ -16522,7 +16716,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         calls are drawn in their huddle card instead
                                         (displayHuddleCalls). The only "connecting"
                                         signal is the joining controls at the bottom. */}
-                                    {joiningCallViewProps && !callAt.inList && (
+                                    {joiningCallViewProps && (
                                         <div className="shrink-0 w-full flex flex-col relative">
                                             <JoiningCallView {...joiningCallViewProps} />
                                         </div>
@@ -16530,7 +16724,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     <div
                                         id="call-sidebar-root"
                                         className="shrink-0 w-full flex flex-col relative"
-                                        style={isHuddle || callAt.inList ? { display: 'none' } : undefined}
+                                        style={isHuddle ? { display: 'none' } : undefined}
                                     />
                                 </>
                             );
@@ -16557,6 +16751,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 entries={friendActivityEntries}
                                 voiceParticipants={voiceParticipants}
                                 huddleCalls={huddleCalls}
+                                callTitle={callTitle}
                                 channels={allServerChannels}
                                 servers={servers}
                                 localCallSession={localCallSession}
@@ -16567,7 +16762,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         const ch = allServerChannels.find(c => c.channel_id === call.channelId);
                                         if (ch) void handleJoinVoiceChannel(ch);
                                     } else {
-                                        void handleJoinExistingHuddleCall(call.id, call.channelName);
+                                        void handleJoinExistingHuddleCall(call.id, call.storedName);
                                     }
                                 }}
                                 now={activityNow}
@@ -16576,9 +16771,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             const srv = servers.find(s => s.server_id === activeChannel.server_id);
                             if (!srv) return null;
                             return renderServerContextPanel(srv, activeChannel, {
-                                section: 'members',
+                                section: callsAt.calls === 'panel' ? 'all' : 'members',
+                                aboveChat: stageAt?.pane4 === 'chat',
                             });
-                        })() : activeChat ? (
+                        })() : panelChat ? (
                             <div className="flex flex-col w-full">
 
                                 {/* Search bar — always at top of the DM/group panel. */}
@@ -16594,21 +16790,36 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             />
                                         </div>
                                         {/* Profile card: a DM shows the new profile card (DmProfileCard); a group the simpler centred card. */}
-                                        {activeChat.type === 'dm' ? (
-                                            activeChat.other_user_id && token && userId ? (
+                                        {panelChat.botApp ? (
+                                            <div className="px-2 pt-1 shrink-0 mb-3.5">
+                                                {/* Where a person's profile sits: the bot's, with its banner and picture. */}
+                                                <div className="app-panel-profile" key={panelChat.botApp.appId}>
+                                                    <AppProfileCard
+                                                        appId={panelChat.botApp.appId}
+                                                        name={panelChat.botApp.name}
+                                                        verified={panelChat.botApp.verified}
+                                                        icon={panelChat.botApp.icon}
+                                                        banner={panelChat.botApp.banner}
+                                                        description={panelChat.botApp.description}
+                                                        sub={i18n.t('Encrypted between you and {bot}. Its developer can read what you send here.', { bot: panelChat.botApp.name })}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ) : panelChat.type === 'dm' ? (
+                                            panelChat.other_user_id && token && userId ? (
                                                 <div className="px-2 pt-1 shrink-0 mb-3.5">
                                                     {/* The new profile card (the same one the click-your-name preview
                                                         draws), filling the panel; keyed so a chat switch swaps it whole. */}
                                                     <DmProfileCard
-                                                        key={activeChat.other_user_id}
-                                                        userId={activeChat.other_user_id}
+                                                        key={panelChat.other_user_id}
+                                                        userId={panelChat.other_user_id}
                                                         token={token}
                                                         currentUserId={userId}
-                                                        status={friendStatuses[activeChat.other_user_id]}
-                                                        isFriend={!!globalFriends?.accepted.some(f => f.user_id === activeChat.other_user_id)}
-                                                        fallbackName={activeChat.title}
-                                                        fallbackAvatarId={activeChat.avatar_url ?? null}
-                                                        onOpenFull={(tab) => openProfileAt(activeChat.other_user_id!, undefined, undefined, { full: true, tab })}
+                                                        status={friendStatuses[panelChat.other_user_id]}
+                                                        isFriend={!!globalFriends?.accepted.some(f => f.user_id === panelChat.other_user_id)}
+                                                        fallbackName={panelChat.title}
+                                                        fallbackAvatarId={panelChat.avatar_url ?? null}
+                                                        onOpenFull={(tab) => openProfileAt(panelChat.other_user_id!, undefined, undefined, { full: true, tab })}
                                                     />
                                                 </div>
                                             ) : null
@@ -16617,9 +16828,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 {/* Group card: name + member count over the group picture
                                                     (blurred + darkened); plain card without one. */}
                                                 <GroupContextHeader
-                                                    title={activeChat.title || i18n.t('Unknown')}
+                                                    title={panelChat.title || i18n.t('Unknown')}
                                                     memberCount={groupMembers.length}
-                                                    avatarUrl={activeChat.avatar_url ?? null}
+                                                    avatarUrl={panelChat.avatar_url ?? null}
                                                     token={token ?? null}
                                                 />
                                             </div>
@@ -16638,7 +16849,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                        Real counts from the loaded messages (attachments by
                                        mime, links by URL match in text). ── */}
                                 {(() => {
-                                    const cmsgs = messagesState[activeChat.id] || [];
+                                    const cmsgs = panelSharedOf(panelChat) as typeof messagesState[string];
                                     let media = 0, files = 0, links = 0;
                                     for (const m of cmsgs) {
                                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
@@ -16692,7 +16903,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     without gate (2) the pill flashes briefly during start. */}
                                 <AnimatePresence>
                                 {callCardVisible
-                                    && !(activeCall && activeCall.conversation_id === activeChat.id)
+                                    && !(activeCall && activeCall.conversation_id === panelChat.id)
                                     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
                                     && !(activeChatCallStatus?.participant_users || []).some((u: any) => u.user_id === userId)
                                     && (
@@ -16766,10 +16977,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                             if (!settleCallJoin(attempt)) return;
                                                             setActiveCall({
                                                                 id: res.data.session_id,
-                                                                conversation_id: status.conversation_id || activeChat?.id,
+                                                                conversation_id: status.conversation_id || panelChat?.id,
                                                                 livekit_url: res.data.livekit_url,
                                                                 livekit_token: res.data.livekit_token || '',
-                                                                e2ee_key_b64: callKeyStoreRef.current.get(status.conversation_id || activeChat?.id, status.session_id),
+                                                                e2ee_key_b64: callKeyStoreRef.current.get(status.conversation_id || panelChat?.id, status.session_id),
                                                                 mode: res.data.mode || 'sfu'
                                                             });
                                                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -16792,7 +17003,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     visible during calls (the call section above shrinks the
                                     available space but doesn't replace it). */}
                                 {(() => {
-                                    const pinCount = (pinnedMessagesState[activeChat.id] || []).length;
+                                    const pinCount = (pinnedMessagesState[panelChat.id] || []).length;
                                     return (
                                         <div className="px-2 pt-2 pb-1 shrink-0">
                                             <ClButton
@@ -16828,7 +17039,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                                         style={{ overflow: 'hidden' }}
                                     >
-                                        {(pinnedMessagesState[activeChat.id] || []).length > 0 ? (
+                                        {(pinnedMessagesState[panelChat.id] || []).length > 0 ? (
                                             <div
                                                 id="pinned-panel-root"
                                                 className="flex flex-col overflow-hidden"
@@ -16857,7 +17068,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         Storage + Options appear naturally after the list. */}
                                     <div className="flex flex-col">
                                     {/* Group members list */}
-                                    {activeChat.type === 'group' && (
+                                    {panelChat.type === 'group' && (
                                         /* px-2 matches the "Shared" section's own wrapper (and the
                                            Pinned Messages card above it). Without it this section had NO
                                            horizontal padding, so the member rows' hover backgrounds ran
@@ -16873,8 +17084,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 panel and should read as one system. */}
                                             <GroupMembersHeading
                                                 count={groupMembers.length}
-                                                canAdd={canAddGroupMembers({ chatType: activeChat.type, selfUserId: userId, memberIds: groupMemberIds, membersLoading: groupMembersLoading })}
-                                                onAdd={() => setAddPeopleForChatId(activeChat.id)}
+                                                canAdd={canAddGroupMembers({ chatType: panelChat.type, selfUserId: userId, memberIds: groupMemberIds, membersLoading: groupMembersLoading })}
+                                                onAdd={() => setAddPeopleForChatId(panelChat.id)}
                                             />
                                             {groupMembersLoading ? (
                                                 <div className="text-xs text-center py-4" style={{ color: 'var(--cl-faint)' }}>{i18n.t('Loading...')}</div>
@@ -17010,13 +17221,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
 
                                     {/* ── Local Storage + per-conversation Retention ─────── */}
-                                    {userId && activeChat && (
+                                    {userId && panelChat && (
                                         <ConvRetentionSection
-                                            convId={activeChat.id}
+                                            convId={panelChat.id}
                                             userId={userId}
-                                            msgs={messagesState[activeChat.id] || []}
-                                            globalMsgRetention={getEffectiveMessageRetention(retention.policy, activeChat.type === 'group' ? 'group' : 'dm')}
-                                            globalAttRetention={getEffectiveAttachmentRetention(retention.policy, activeChat.type === 'group' ? 'group' : 'dm')}
+                                            msgs={panelMessagesOf(panelChat)}
+                                            globalMsgRetention={getEffectiveMessageRetention(retention.policy, panelChat.type === 'group' ? 'group' : 'dm')}
+                                            globalAttRetention={getEffectiveAttachmentRetention(retention.policy, panelChat.type === 'group' ? 'group' : 'dm')}
                                             onChanged={() => setConvRetentionVersion(v => v + 1)}
                                             onPurgeNow={runConvSweepNow}
                                         />
@@ -17025,19 +17236,25 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     {/* ── Options — DS DesktopContextPanel ghost OptionRows ── */}
                                     <div className="shrink-0 px-2 pt-3 pb-3">
                                         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '2px 2px 6px' }}>{i18n.t('Options')}</div>
-                                        {activeChat.type === 'group' && (
+                                        {panelChat.type === 'group' && (
                                             <OptionRow icon={<Settings size={15} />} label={i18n.t('Group Settings')} onClick={() => setManageGroupOpen(true)} />
                                         )}
-                                        {activeChat.type === 'dm' && (
-                                            <OptionRow icon={<X size={15} />} label={i18n.t('Close conversation')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Chat'), isGroup: false }); }} />
+                                        {panelChat.botApp && (
+                                            <>
+                                                <OptionRow icon={<Flag size={15} />} danger label={i18n.t('Report bot')} onClick={() => setReportTarget({ id: panelChat.botApp!.botUserId, username: panelChat.botApp!.name })} />
+                                                <OptionRow danger={!panelChat.botApp.blocked} icon={<UserX size={15} />} label={panelChat.botApp.blocked ? i18n.t('Unblock') : i18n.t('Block')} onClick={() => void setAppDmBlocked(panelChat.botApp!.appId, !panelChat.botApp!.blocked)} />
+                                            </>
                                         )}
-                                        {activeChat.type === 'dm' && activeChat.other_user_id ? (
+                                        {panelChat.type === 'dm' && (
+                                            <OptionRow icon={<X size={15} />} label={i18n.t('Close conversation')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: panelChat.id, title: panelChat.title || i18n.t('Chat'), isGroup: false }); }} />
+                                        )}
+                                        {panelChat.botApp ? null : panelChat.type === 'dm' && panelChat.other_user_id ? (
                                             // You cannot block yourself (the server refuses it too).
-                                            isSelfDm(activeChat, authUserId) ? null : (
-                                                <OptionRow danger icon={<UserX size={15} />} label={i18n.t('Block contact')} onClick={() => handleSidebarBlock(activeChat.other_user_id!, activeChat.title || 'this user')} />
+                                            isSelfDm(panelChat, authUserId) ? null : (
+                                                <OptionRow danger icon={<UserX size={15} />} label={i18n.t('Block contact')} onClick={() => handleSidebarBlock(panelChat.other_user_id!, panelChat.title || 'this user')} />
                                             )
-                                        ) : activeChat.type === 'group' ? (
-                                            <OptionRow danger icon={<LogOut size={15} />} label={i18n.t('Leave group')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Group'), isGroup: true }); }} />
+                                        ) : panelChat.type === 'group' ? (
+                                            <OptionRow danger icon={<LogOut size={15} />} label={i18n.t('Leave group')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: panelChat.id, title: panelChat.title || i18n.t('Group'), isGroup: true }); }} />
                                         ) : null}
                                     </div>
                                 </div>
@@ -17061,12 +17278,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             Instant join: they are here from the click, in a joining state, until the room connects; then
                             CallPane mounts the real ControlBar into #call-controlbar-root in the same commit this one
                             unmounts, in the same place, so nothing moves at the handover. */}
-                        {callAt.bar === 'panel' && (
-                            <CallDock place="panel">
+                        {callPaneActive && (
+                            <CallDock>
                                 <div id="call-controlbar-root" />
                                 {joiningControls}
                             </CallDock>
                         )}
+                        <MiniappPanelChat token={token} activeServerId={activeTab === 'servers' ? (activeServerView?.serverId ?? null) : null} pane4={stageAt?.pane4 ?? null} call={callPaneActive || !!globalIncomingCall} />
             </aside>
         </div>
     );
@@ -17420,6 +17638,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 const containsActive = activeRailFolderId === folder.id;
                                 const fBadge = aggregateFolderBadge(folder.serverIds.filter(id => id !== activeRailServerId).map(railServerBadge));
                                 const fCall = folder.serverIds.reduce((n, id) => n + railServerCallCount(id), 0);
+                                const fParty = folder.serverIds.reduce((n, id) => n + railServerPartyCount(id), 0);
                                 return (
                                     <SortableServerTile
                                         key={fKey}
@@ -17434,6 +17653,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             containsActive={containsActive}
                                             badge={fBadge}
                                             callCount={fCall}
+                                            partyCount={fParty}
                                             renderMini={(id) => {
                                                 const s = serverById.get(id);
                                                 return s ? (
@@ -17477,6 +17697,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             /** Live call activity in this server, or undefined for
                              *  "nothing visible happening" — the badge predicate. */
                             const srvCall = serverCallPresence.get(srv.server_id);
+                            const srvParty = serverParties.get(srv.server_id);
 
 
                             const railKey = `srv:${srv.server_id}`;
@@ -17517,6 +17738,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         names: labelVoiceUsers(roster.shown, voiceUserNames),
                                                         overflow: roster.overflow,
                                                         total: srvCall.userIds.length,
+                                                    }
+                                                    : null,
+                                                party: srvParty
+                                                    ? {
+                                                        names: srvParty.names.slice(0, 5),
+                                                        overflow: Math.max(0, srvParty.count - Math.min(srvParty.names.length, 5)),
+                                                        total: srvParty.count,
+                                                        apps: srvParty.apps,
                                                     }
                                                     : null,
                                             });
@@ -17569,18 +17798,16 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         count wins outright, a muted channel adds only mentions, and
                                         each channel's plain unread is red or grey by THAT channel's
                                         own level (utils/unreadBadges.serverRailBadgeStates). */}
+                                    {/* Hung on the OUTSIDE of the tile's corner, exactly as on a folder
+                                        (ServerFolderTile: the same -7px wrapper). */}
                                     {!isActive && (
-                                        <RailBadge
-                                            badge={railServerBadge(srv.server_id)}
-                                            className="z-10 pointer-events-none"
-                                        />
+                                        <span className="absolute z-10 pointer-events-none" style={{ inset: -7 }}>
+                                            <RailBadge badge={railServerBadge(srv.server_id)} className="pointer-events-none" />
+                                        </span>
                                     )}
-                                    {/* Live-call badge — bottom-RIGHT, the only corner the rail
-                                        wasn't already using: the unread dot owns bottom-centre
-                                        (6px wide, centred at x=22 on the 44px tile, so it spans
-                                        x=19-25 while this 16px badge at -right-1 spans x=32-48 —
-                                        a 7px gap on the shared bottom row) and the mention pill
-                                        owns top-right. Shown regardless of `isActive` and of mute,
+                                    {/* Live-call badge — top-LEFT (owner, 2026-12-26). The unread pill
+                                        owns top-right and the unread dot bottom-centre.
+                                        Shown regardless of `isActive` and of mute,
                                         unlike those two: mute is about message noise, and "someone
                                         is in a call in here" stays true and useful while you're
                                         looking at the server.
@@ -17597,12 +17824,15 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         <div
                                             role="img"
                                             aria-label={i18n.t('{count} in call', { count: srvCall.userIds.length })}
-                                            className="absolute -bottom-1 -right-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-[color:var(--cl-abyss)]"
+                                            className="absolute -top-0.5 -left-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-[color:var(--cl-abyss)]"
                                             style={{ width: 16, height: 16 }}
                                         >
                                             <Volume2 size={9} strokeWidth={2.75} aria-hidden />
                                         </div>
                                     )}
+                                    {/* Somebody is in a party app here (Watch Party, Table Flip…): bottom-left, shown like the call
+                                        speaker whether or not this server is open or muted. */}
+                                    {srvParty && <RailPartyBadge label={i18n.t('{count} playing', { count: srvParty.count })} />}
                                     {/* Timed out / on hold here: a viewer-only clock (nobody else sees it). */}
                                     <RailRestrictionPip serverId={srv.server_id} />
                                     </div>
@@ -17616,6 +17846,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         memberServerIds={new Set(servers.map(sv => sv.server_id))}
                         activeServerId={activeTab === 'servers' ? (activeServerView?.serverId ?? null) : null}
                         onOpen={(sid, name) => { setActiveTab('servers'); setActiveServerView({ serverId: sid, serverName: name }); setActiveChannel(null); }}
+                        onDismissRemoved={sid => {
+                            modStateStore.update(s => clearRemovedState(s, sid));
+                            // Its page was on screen: nothing left to show for that server.
+                            if (activeRailServerId === sid) { setActiveServerView(null); setActiveChannel(null); setActiveTab('home'); }
+                        }}
                     />
                     {/* Create / Join server — an accent (lume) tile in the same
                         deck. The wrapper is the positioning context for the
@@ -17752,6 +17987,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             }}
                             getBadge={railServerBadge}
                             getCallCount={railServerCallCount}
+                            getPartyCount={railServerPartyCount}
                             activeServerId={activeRailServerId}
                             initialRename={openRailFolder.rename}
                             onOpenServer={(id) => { const s = serverById.get(id); if (s) openRailServer(s); }}
@@ -18012,6 +18248,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             serverChannels={serverChannels}
                             voiceParticipants={voiceParticipants}
                             huddleCalls={huddleCalls}
+                            callTitle={callTitle}
                             serverMemberAvatarMaps={serverMemberAvatarMaps}
                             voiceUserNames={voiceUserNames}
                             voiceUserAvatarIds={voiceUserAvatarIds}
@@ -18156,7 +18393,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
                         {/* Pane 2: Chat List */}
                         <div className="select-none app-pane2" style={{ width: leftWidth, minWidth: SIDEBAR_MIN_PX, maxWidth: sidebarMaxPx(windowWidth), flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', gridColumn: 1, gridRow: focusSpansSidebar ? 2 : '1 / 3' }}>
-                            <aside ref={pane2EnterRef} className={`view-enter app-pane2-sheet w-full h-full bg-cl-deep flex flex-col rounded-l-2xl${hasFocusedStream ? ' rounded-tr-2xl' : ''}${callAt.bar === 'list' ? ' cl-has-calldock' : ''} border-l border-white/[0.04] shadow-xl relative`} style={{ overflow: 'hidden' }}>
+                            <aside ref={pane2EnterRef} className={`view-enter app-pane2-sheet w-full h-full bg-cl-deep flex flex-col rounded-l-2xl${hasFocusedStream ? ' rounded-tr-2xl' : ''} border-l border-white/[0.04] shadow-xl relative`} style={{ overflow: 'hidden' }}>
                             {/* Header & Search — only shown for DMs / Groups.
                                 In server mode the search makes no sense (channels
                                 have their own filtering inside ServerChannelList,
@@ -18190,15 +18427,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 so it can render the banner edge-to-edge. DM/group lists
                                 still want the comfortable p-2 padding. */}
                             <div
-                                className={`flex-1 overflow-y-auto overflow-x-hidden w-full custom-scrollbar cl-behind-calldock ${activeTab === 'servers' ? '' : 'space-y-[2px]'}`}
-                                style={activeTab === 'servers' ? undefined : { padding: '2px 8px calc(10px + var(--cl-calldock-h, 0px))' }}
+                                className={`flex-1 overflow-y-auto overflow-x-hidden w-full custom-scrollbar ${activeTab === 'servers' ? '' : 'space-y-[2px]'}`}
+                                style={activeTab === 'servers' ? undefined : { padding: '2px 8px 10px' }}
                             >
-                                {activeTab === 'dms' && <AppDmList search={listSearch} />}
                                 {(activeTab === 'dms' || activeTab === 'groups') ? (() => {
                                     // Last-activity timestamp computed ONCE per conversation (it used
                                     // to be recomputed inside every sort comparison) — the same ts now
                                     // also drives the time-bucket dividers below.
-                                    const sortedAndFiltered = conversations.filter(c => {
+                                    // Open bot DMs are rows like any other DM, sorted in with them.
+                                    const botRows = activeTab === 'dms' && appDmsOn ? listAppDmThreads().map(th => ({
+                                        conversation_id: th.dmId!, type: 'dm', title: th.name, other_user_id: th.botUserId ?? th.appId,
+                                        avatar_url: null, is_self: false, created_at: new Date(appDmActivityAt(th)).toISOString(),
+                                        botThread: th,
+                                    })) : [];
+                                    const sortedAndFiltered = [...conversations, ...botRows as unknown as typeof conversations].filter(c => {
                                         const typeMatch = activeTab === 'dms' ? c.type === 'dm' : c.type === 'group';
                                         // Your own "(You)" chat also answers to "me" / "myself" (selfMatchesQuery).
                                         const searchMatch = !listSearch.trim() || (c.title || '').toLowerCase().includes(listSearch.toLowerCase())
@@ -18206,7 +18448,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         const notHidden = !hiddenConversations.includes(c.conversation_id);
                                         return typeMatch && searchMatch && notHidden;
                                     }).map(c => {
-                                        const lastMsg = (messagesState[c.conversation_id] || []).slice(-1)[0];
+                                        const bot = botRows.find(b => b.conversation_id === c.conversation_id);
+                                        // A bot row's created_at already is its latest activity (appDmActivityAt).
+                                        const lastMsg = bot ? undefined : (messagesState[c.conversation_id] || []).slice(-1)[0];
                                         const ts = lastMsg
                                             ? new Date(lastMsg.sent_at_client || lastMsg.timestamp || lastMsg.received_at_server).getTime()
                                             : new Date(c.created_at).getTime();
@@ -18270,7 +18514,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         {selfSearchRow}
                                         {sortedAndFiltered.map(({ conv, ts }, i, arr) => {
                                             let prevText: React.ReactNode = conv.type === 'dm' ? i18n.t('Direct Message') : i18n.t('Group Chat');
-                                            const lastMsg = (messagesState[conv.conversation_id] || []).slice(-1)[0];
+                                            const botThread = botRows.find(b => b.conversation_id === conv.conversation_id)?.botThread ?? null;
+                                            const botApp = botThread ? botChatOf(botThread)!.botApp : null;
+                                            const lastMsg = (botApp ? panelMessagesOf({ id: conv.conversation_id, botApp }) : messagesState[conv.conversation_id] || []).slice(-1)[0];
+                                            const rowActive = botApp ? panelChat?.id === conv.conversation_id : activeChat?.id === conv.conversation_id;
                                             if (lastMsg?.content) {
                                                 // Mention tokens (`<@u:USER_ID:username>`, etc. — see
                                                 // src/utils/mentionTokens.ts) are wire format, not display
@@ -18297,6 +18544,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 else if (lastMsg.content.type === 'call_key') prevText = 'Started a call';
                                                 else if (lastMsg.content.type === 'call_end') prevText = 'Call ended';
                                                 else if (lastMsg.content.type === 'safety_number') prevText = 'Shared a safety code';
+                                                else if (lastMsg.content.type === 'app_dm') prevText = toPlainText(lastMsg.content.text) || 'Sent a message';
                                                 else if (lastMsg.content.type === 'klipy_gif') prevText = 'Sent a GIF';
                                                 else if (lastMsg.content.type === 'pro_gift') prevText = 'Sent a gift';
                                                 else if (cardNotifText(lastMsg.content)) prevText = cardNotifText(lastMsg.content);
@@ -18325,8 +18573,32 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     </div>
                                                 )}
                                                 <div
-                                                    onClick={() => handleStartChat({ id: conv.conversation_id, title: conv.title, type: conv.type, other_user_id: conv.other_user_id, avatar_url: conv.avatar_url })}
+                                                    onClick={() => botApp ? openBotDm(botApp.appId) : handleStartChat({ id: conv.conversation_id, title: conv.title, type: conv.type, other_user_id: conv.other_user_id, avatar_url: conv.avatar_url })}
                                                     onContextMenu={(e) => {
+                                                        if (botApp) {
+                                                            // The same menu as a person's DM, minus what only a person has (invite, group, friend).
+                                                            const convId = conv.conversation_id;
+                                                            const botItems = (mode: NotifMode): import('./primitives/ContextMenu').ContextMenuItem[] => [
+                                                                { icon: <CheckCheck />, label: i18n.t('Mark as Read'), disabled: !botThread!.unread, onSelect: () => markAppDmRead(botApp.appId) },
+                                                                { icon: <LinkIcon />, label: i18n.t('Copy ID'), onSelect: () => writeToClipboard(convId).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
+                                                                {
+                                                                    icon: <Bell />, label: i18n.t('Notifications'), onSelect: () => {},
+                                                                    submenu: [
+                                                                        { icon: <Bell />, label: i18n.t('All Messages'), checked: mode === 'all', onSelect: () => { pickConvNotifMode(convId, 'all'); sidebarMenu.updateItems(botItems('all')); } },
+                                                                        { icon: <BellDot />, label: i18n.t('@Mentions Only'), checked: mode === 'mentions', onSelect: () => { pickConvNotifMode(convId, 'mentions'); sidebarMenu.updateItems(botItems('mentions')); } },
+                                                                        ...buildMuteItems(channelMute, convId, 'Conversation'),
+                                                                    ],
+                                                                },
+                                                                { divider: true as const },
+                                                                botApp.blocked
+                                                                    ? { icon: <UserX />, label: i18n.t('Unblock'), onSelect: () => { void setAppDmBlocked(botApp.appId, false); } }
+                                                                    : { icon: <UserX />, label: i18n.t('Block'), danger: true, onSelect: () => { void setAppDmBlocked(botApp.appId, true); } },
+                                                                { icon: <Flag />, label: i18n.t('Report bot'), danger: true, onSelect: () => setReportTarget({ id: botApp.botUserId, username: botApp.name }) },
+                                                                { icon: <Trash2 />, label: i18n.t('Close / Delete'), danger: true, onSelect: () => { setDeleteDataChecked(false); setCloseDialogState({ id: convId, title: botApp.name, isGroup: false }); } },
+                                                            ];
+                                                            sidebarMenu.open(e, botItems(notifMode(convId)), botApp.name);
+                                                            return;
+                                                        }
                                                         const hasUnread = (unreadCounts[conv.conversation_id] || 0) > 0 || (mentionCounts[conv.conversation_id] || 0) > 0;
                                                         const isDm = conv.type === 'dm';
                                                         const convId = conv.conversation_id;
@@ -18432,18 +18704,23 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         sidebarMenu.open(e, buildItems(notifMode(convId)), conv.title || 'Chat');
                                                     }}
                                                     className={`group relative flex items-center cursor-pointer transition-colors ${
-                                                        activeChat?.id === conv.conversation_id ? 'bg-cl-surface cl-row-active [--status-backing:var(--cl-surface)]' : 'hover:bg-cl-surface hover:[--status-backing:var(--cl-surface)]'
+                                                        rowActive ? 'bg-cl-surface cl-row-active [--status-backing:var(--cl-surface)]' : 'hover:bg-cl-surface hover:[--status-backing:var(--cl-surface)]'
                                                     }`}
                                                     style={{ gap: 11, borderRadius: 12, padding: '9px 10px' }}
                                                 >
                                                     {/* Active pip — lume bar hugging the list's left edge (app.jsx ConvoList). */}
-                                                    {activeChat?.id === conv.conversation_id && (
+                                                    {rowActive && (
                                                         <span aria-hidden style={{ position: 'absolute', left: -8, top: '50%', transform: 'translateY(-50%)', width: 4, height: 22, borderRadius: 99, background: 'var(--cl-lume)' }} />
                                                     )}
                                                     {/* DmAvatarBadge (below Dashboard's own component definitions) owns
                                                         the "Playing X" hover tooltip via cl/useClTooltip — portaled to
                                                         <body>, so it's no longer clipped by this scrolling list. */}
-                                                    {conv.type === 'dm' && conv.other_user_id && (() => {
+                                                    {botApp && (
+                                                        <div className="w-9 h-9 shrink-0 flex items-center justify-center">
+                                                            <AppAvatar id={botApp.appId} name={botApp.name} size={36} image={botApp.icon} source={botApp.icon ? appIconSource(botApp.appId) : null} />
+                                                        </div>
+                                                    )}
+                                                    {!botApp && conv.type === 'dm' && conv.other_user_id && (() => {
                                                         const fs = friendStatuses[conv.other_user_id];
                                                         const status: UserStatus = fs?.status ?? (displayPresence[conv.other_user_id] ? 'online' : 'offline');
                                                         const _game = fs?.current_game ?? null;
@@ -18477,7 +18754,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     )}
                                                     {(() => {
                                                         const cMode = notifMode(conv.conversation_id);
-                                                        const unread = unreadCounts[conv.conversation_id] || 0;
+                                                        const unread = unreadAll[conv.conversation_id] || 0;
                                                         const mentions = mentionCounts[conv.conversation_id] || 0;
                                                         const hasUnread = unread > 0;
                                                         const hasMention = mentions > 0;
@@ -18493,10 +18770,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         return (
                                                             <>
                                                                 <div className="flex-1 min-w-0 pr-1" style={{ lineHeight: 1.25 }}>
-                                                                    <h4 className="flex items-center gap-1 text-[14px]" style={{ fontFamily: 'var(--cl-font-body)', fontWeight: 800, color: activeChat?.id === conv.conversation_id ? 'var(--cl-text)' : 'var(--cl-muted)' }}>
+                                                                    <h4 className="flex items-center gap-1 text-[14px]" style={{ fontFamily: 'var(--cl-font-body)', fontWeight: 800, color: rowActive ? 'var(--cl-text)' : 'var(--cl-muted)' }}>
                                                                         <span className="truncate min-w-0">{conv.title}</span>
                                                                         {cMode === 'none' && !conv.is_self && <MutedGlyph />}
-                                                                        {conv.type === 'dm' && conv.other_user_id && !conv.is_self && (
+                                                                        {botApp && <span className="app-dm-rowtag shrink-0 flex"><AppTag kind="app" verified={botApp.verified} /></span>}
+                                                                        {!botApp && conv.type === 'dm' && conv.other_user_id && !conv.is_self && (
                                                                             <StatusLine
                                                                                 entry={friendStatuses[conv.other_user_id]}
                                                                                 userId={conv.other_user_id}
@@ -18526,7 +18804,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                                 <ConversationPreviewLine
                                                                                     userId={userId}
                                                                                     conversationId={conv.conversation_id}
-                                                                                    isActive={activeChat?.id === conv.conversation_id}
+                                                                                    isActive={rowActive}
                                                                                     fallback={prevText}
                                                                                 />
                                                                             )}
@@ -18587,8 +18865,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         // Same single source of truth as the server-rail context
                                         // menu above — see canOpenServerSettings.
                                         const canManageThisSrv = canOpenServerSettings(_srvPermsHere, isThisServerOwner);
-                                        // The calls in this list: their data, actions and menus come from around it.
-                                        return renderServerContextPanel(srv, activeChannel?.server_id === srv.server_id ? activeChannel : NO_CHANNEL, { children: (
+                                        return (
+                                            <>
                                             <ServerChannelList
                                                 server={srv}
                                                 channels={serverChannels[srv.server_id] || []}
@@ -18653,8 +18931,43 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     // Same as a single channel delete: drop the selection if it went.
                                                     if (activeChannel && gone.includes(activeChannel.channel_id)) setActiveChannel(null);
                                                 }}
+                                                // Calls live in the channel list, like the phone apps (owner
+                                                // 2026-12-12): THIS server's live calls on top (owner 2026-12-13:
+                                                // never another server's), this server's Calls block closing the list.
+                                                // Hidden while the right panel is expanded: it already lists
+                                                // the calls (owner 2026-12-17). Strip / hidden show it as before; an app
+                                                // or its chat holding the panel does not list calls, so it stays.
+                                                topSlot={callsAt.happeningNow && (
+                                                    <ServerHappeningNow
+                                                        serverId={srv.server_id}
+                                                        voiceParticipants={voiceParticipants}
+                                                        huddleCalls={huddleDisplay.calls}
+                                                        callTitle={callTitle}
+                                                        channels={allServerChannels}
+                                                        servers={servers}
+                                                        localCallSession={localCallSession}
+                                                        friendIds={happeningFriendIds}
+                                                        token={token}
+                                                        serverMemberAvatarMaps={serverMemberAvatarMaps}
+                                                        voiceUserAvatarIds={voiceUserAvatarIds}
+                                                        onJoinVoice={(ch) => { void handleJoinVoiceChannel(ch); }}
+                                                        onJoinHuddleCall={(callId, name) => { void handleJoinExistingHuddleCall(callId, name); }}
+                                                        onOpenCall={openCallInChannelList}
+                                                    />
+                                                )}
+                                                bottomSlot={(() => {
+                                                    // The expanded right panel draws this server's calls instead.
+                                                    if (callsAt.calls === 'panel' && activeChannel?.server_id === srv.server_id) return null;
+                                                    // The calls part needs a channel only for its member-filter plumbing;
+                                                    // any channel of this server will do when none is open.
+                                                    const ch = activeChannel?.server_id === srv.server_id
+                                                        ? activeChannel
+                                                        : (serverChannels[srv.server_id] ?? [])[0];
+                                                    return ch ? renderServerContextPanel(srv, ch, {}, ServerCallsSection) : null;
+                                                })()}
                                             />
-                                        ) }, ServerCallsSection);
+                                            </>
+                                        );
                                     })()
                                 ) : activeTab === 'files' ? (
                                     <div className="flex flex-col items-center justify-center h-full opacity-50 px-4 text-center">
@@ -18670,15 +18983,6 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     </div>
                                 ) : null}
                             </div>
-                            {/* A server call's controls (owner 2026-12-24, design B): frosted glass over the end of the
-                                list, whose last row scrolls clear of it (--cl-calldock-h). Same nodes as in the right
-                                panel, one place at a time. */}
-                            {callAt.bar === 'list' && (
-                                <CallDock place="list">
-                                    <div id="call-controlbar-root" />
-                                    {joiningControls}
-                                </CallDock>
-                            )}
                         </aside>
                     </div>
 
@@ -18706,27 +19010,27 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             key={(activeAppDm && activeTab === 'dms' ? `appdm-${activeAppDm}` : null) ?? activeChat?.id ?? activeChannel?.channel_id ?? 'empty'}
                                             className="view-enter w-full h-full flex flex-col flex-1 min-h-0"
                                         >
-                                        {activeAppDm && activeTab === 'dms' ? (
-                                            <AppDmPane
-                                                appId={activeAppDm}
-                                                onReport={(id, name) => setReportTarget({ id, username: name })}
-                                            />
-                                        ) : activeChat ? (
+                                        {activeAppDm && activeTab === 'dms' && !botChat ? (
+                                            <div className="flex flex-col items-center justify-center h-full px-6 text-center gap-3">
+                                                <p className="text-sm text-cl-faint">{appDmThread(activeAppDm)?.error ? appDmErrorText(appDmThread(activeAppDm)!.error, appDmThread(activeAppDm)!.name) : i18n.t('Opening…')}</p>
+                                                {appDmThread(activeAppDm)?.error && <ClButton size="sm" onClick={() => void openAppDm(activeAppDm)}>{i18n.t('Try again')}</ClButton>}
+                                            </div>
+                                        ) : panelChat ? (
                                             <ChatPane
                                                 bundleReady={bundleReady}
-                                                activeChat={activeChat}
+                                                activeChat={panelChat}
                                                 onAddToGroup={() => {
-                                                    if (activeChat?.other_user_id) {
-                                                        setAddToGroupTarget({ user_id: activeChat.other_user_id, username: activeChat.title || '', avatar_url: activeChat.avatar_url });
+                                                    if (panelChat?.other_user_id) {
+                                                        setAddToGroupTarget({ user_id: panelChat.other_user_id, username: panelChat.title || '', avatar_url: panelChat.avatar_url });
                                                     }
                                                 }}
-                                                messages={messagesState[activeChat.id] || []}
+                                                messages={panelMessagesOf(panelChat)}
                                                 onMessageSent={handleOptimisticMessage}
                                                 onPatchSentMessage={handlePatchSentMessage}
                                                 readThread={readThread}
-                                                typingKey={activeChat.id}
+                                                typingKey={panelChat.id}
                                                 sendTypingEvent={privacy.settings.showTypingIndicators ? sendTypingEvent : () => {}}
-                                                receiptsKey={activeChat.id}
+                                                receiptsKey={panelChat.id}
                                                 sendReadReceipt={sendReadReceipt}
                                                 showReadReceipts={privacy.settings.showReadReceipts}
                                                 activeCall={activeCall}
@@ -18735,14 +19039,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 onStartingCallChange={handleChatPaneStartingCall}
                                                 chatSearch={pinnedSidebarExpanded ? '' : chatSearch}
                                                 friendRemovedEvent={friendRemovedEvent}
-                                                onCloseChatRequest={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Chat'), isGroup: activeChat.type === 'group' }); }}
-                                                notifPref={notifMode(activeChat.id)}
-                                                onSetNotifMode={(mode) => pickConvNotifMode(activeChat.id, mode)}
+                                                onCloseChatRequest={() => { setDeleteDataChecked(false); setCloseDialogState({ id: panelChat.id, title: panelChat.title || i18n.t('Chat'), isGroup: panelChat.type === 'group' }); }}
+                                                notifPref={notifMode(panelChat.id)}
+                                                onSetNotifMode={(mode) => pickConvNotifMode(panelChat.id, mode)}
                                                 retention={retention}
                                                 friendStatuses={friendStatuses}
-                                                pinnedMsgIds={pinnedMessagesState[activeChat.id] || []}
-                                                onPinMessage={(msgId) => handlePinMessage(activeChat.id, msgId)}
-                                                onUnpinMessage={(msgId) => handleUnpinMessage(activeChat.id, msgId)}
+                                                pinnedMsgIds={pinnedMessagesState[panelChat.id] || []}
+                                                onPinMessage={(msgId) => handlePinMessage(panelChat.id, msgId)}
+                                                onUnpinMessage={(msgId) => handleUnpinMessage(panelChat.id, msgId)}
                                                 pinnedSidebarExpanded={pinnedSidebarExpanded}
                                                 onTogglePinnedSidebar={togglePinnedSidebar}
                                                 /* Used to open a full-panel pinned overlay during a call;
@@ -18773,7 +19077,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 onInviteCodeClick={(code) => setDeepLinkInviteCode(code)}
                                                 channelMessageRetention={activeConvRetention.msg}
                                                 channelAttachmentRetention={activeConvRetention.att}
-                                                convType={activeChat?.type === 'group' ? 'group' : 'dm'}
+                                                convType={panelChat?.type === 'group' ? 'group' : 'dm'}
                                                 myUserId={userId ?? ''}
                                                 keyChangedSenders={keyChangedSenders}
                                                 senderWarnings={senderWarnings}
@@ -18848,7 +19152,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     open: rightPanelShown === 'full',
                                                     onToggle: () => setRightPanelMode(rightPanelShown === 'full' ? 'hidden' : 'full'),
                                                 } : undefined}
-                                                headerSearch={rightPanelCanCollapse && rightPanelShown !== 'full'}
+                                                headerSearch={stageAt?.pane4 === 'chat' || (rightPanelCanCollapse && rightPanelShown !== 'full')}
                                                 onOpenPinnedCallOverlay={() => {}}
                                                 pinnedSearchQuery={pinnedSidebarExpanded ? chatSearch : ''}
                                                 jumpToMessageRef={jumpToMessageRef}
@@ -18977,12 +19281,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
                     Discover takes the Friends activity panel (owner 2026-12-12): opened from Home there was nothing
                     here, and the page beside an empty strip read as broken. */}
-                {/* `rightPanelShown === 'hidden'` (collapsible panel): during a call the
-                    panel stays mounted, only not shown, so the call's portal nodes
-                    (#call-video-root, #call-sidebar-root) are never unmounted by hiding it. */}
-                {(rightPanelShown !== 'hidden' || callPaneActive) && (callPaneActive || !!globalIncomingCall || (!(activeTab === 'servers' && (removedHere || waitingHere)) && (!!activeChat || !!activeChannel || !!lonelyType || activeTab === 'friends' || activeTab === 'discover' || activeTab === 'home' || (activeTab === 'servers' && !!activeServerView)))) && (
+                {/* `rightPanelShown === 'hidden'` (collapsible panel): only ever with no
+                    call and no ring — those force the full panel — so the call portal
+                    nodes are never unmounted by hiding it. */}
+                {rightPanelShown !== 'hidden' && (callPaneActive || !!globalIncomingCall || (!(activeTab === 'servers' && (removedHere || waitingHere)) && (!!panelChat || !!activeChannel || !!lonelyType || activeTab === 'friends' || activeTab === 'discover' || activeTab === 'home' || (activeTab === 'servers' && !!activeServerView)))) && (
                     <>
-                        {rightPanelShown !== 'hidden' && divider2El}
+                        {divider2El}
                         {pane4El}
                     </>
                 )}
@@ -19055,6 +19359,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 enabled={appHydrated && !screenLock.isLocked && !activeCall && !callPaneActive && !globalIncomingCall && !onboarding.active
                     && !settingsOpen && deviceStorage.status === 'done' && !showProWelcome && !firstFriendCelebration}
             />
+            {/* "Apps and bots are here": once, for people who updated, when both are
+                open to them; "Browse" goes to Discover (utils/appsAnnouncement.ts). */}
+            <AppsAnnouncementHost
+                token={token}
+                enabled={appHydrated && !screenLock.isLocked && !activeCall && !callPaneActive && !globalIncomingCall && !onboarding.active
+                    && !settingsOpen && !spotlightBusy && deviceStorage.status === 'done' && !showProWelcome && !firstFriendCelebration}
+            />
             {/* First-week nudges + the "want a ping?" ask: at most one small in-app
                 card at a time, only while you're actively here. Renders nothing
                 almost always — see FirstWeekNudges.tsx. */}
@@ -19094,7 +19405,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             <ReferralJoinedToast />
             {/* "You're Pro" celebration: a top-level layer of its own (portaled to body) */}
             {showProWelcome && !onboarding.active && (
-                <ProWelcome onClose={dismissProCelebration} name={user?.username} />
+                celebrationPlan === 'plus'
+                    ? <UltraWelcome onClose={dismissProCelebration} name={user?.username} />
+                    : <ProWelcome onClose={dismissProCelebration} name={user?.username} />
             )}
             {/* Trial ending (last 3 days): the founding-price offer, at most twice per
                 trial and never twice a day (billing/trialEndingPromptRule.ts). Held back
@@ -19215,14 +19528,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             </AfterFirstPaint>
 
             {/* Shared media/files/links browser — opened from the context panel tiles. */}
-            {activeChat && (
+            {panelChat && (
                 <SharedContentModal
                     open={sharedContentTab !== null}
                     initialTab={sharedContentTab ?? 'media'}
                     onClose={() => setSharedContentTab(null)}
-                    messages={messagesState[activeChat.id] || []}
+                    messages={panelSharedOf(panelChat)}
                     token={token}
-                    title={activeChat.title || (activeChat.type === 'dm' ? i18n.t('Direct Message') : i18n.t('Group Chat'))}
+                    title={panelChat.title || (panelChat.type === 'dm' ? i18n.t('Direct Message') : i18n.t('Group Chat'))}
                     onJumpToMessage={(msgId) => {
                         setSharedContentTab(null);
                         // The chat feed is mounted behind the modal — jump immediately;
@@ -19232,7 +19545,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     resolveSenderName={(uid) => {
                         if (!uid) return null;
                         if (uid === userId) return 'You';
-                        if (activeChat.type === 'dm') return activeChat.title || null;
+                        if (panelChat.type === 'dm') return panelChat.title || null;
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
                         const m = groupMembers.find((g: any) => g.user_id === uid);
                         return m?.username || null;
@@ -19296,6 +19609,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     setDeleteDataChecked={setDeleteDataChecked}
                     onClose={() => setCloseDialogState(null)}
                     onConfirm={() => {
+                        const bot = listAppDmThreads().find(th => th.dmId === closeDialogState.id);
+                        if (bot) {
+                            if (deleteDataChecked) removeAppDmMessages(bot.appId, bot.messages.map(m => m.id));
+                            if (activeAppDm === bot.appId) setActiveAppDm(null);
+                            void closeAppDm(bot.appId);
+                            setCloseDialogState(null);
+                            return;
+                        }
                         handleCloseConversation(closeDialogState.id, deleteDataChecked, !!closeDialogState.isGroup);
                     }}
                 />
@@ -19361,7 +19682,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 userId={userId}
                 servers={servers}
                 activeServerId={activeRailServerId}
-                serverRemovedEvent={serverRemovedEvent && serverRemovedEvent.reason !== 'deleted' ? { server_id: serverRemovedEvent.server_id, reason: serverRemovedEvent.reason } : null}
+                serverRemovedEvent={serverRemovedEvent}
                 onOsNotice={(title, text, serverId) => notify({ category: 'message', conv_id: `mod:${serverId}`, sender_name: title, sender_user_id: null, text, mode: 'all', active_conv_id: null, ctx: notifCtxRef.current })}
             />
             {/* Moderation Phase 3b: server rules (verify + enforce signed rule sets, stamp channel posts, flag/refusal toasts). */}
@@ -19698,7 +20019,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 if (call.isVoiceChannel) {
                     // Voice channel call — always group-style UI, title = channel name.
                     isGroup = true;
-                    activeCallTitle = call.voiceChannelName;
+                    // A running server call has the title its card shows; the call window's strip names it too.
+                    const live = (huddleCalls[activeHuddleChannelId ?? ''] ?? []).find(c => c.call_id === call.id);
+                    activeCallTitle = live ? callTitle(activeHuddleChannel, live.name, live.participants) : call.voiceChannelName;
                 } else if (call.conversation_id) {
                     // Shared with the joining view's ringing tile (ringTargetFor),
                     // so the tile reads the same before and after the hand-over.
@@ -19770,7 +20093,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 if (!shouldActOnPaneDisconnect(call.id, activeCallRef.current?.id)) return;
                                 void handleDisconnectCall(wasLastPerson, deliberate === true, displaced === true);
                             }}
-                            failureTitle={failureTitleFor(call.id, call.voiceChannelName)}
+                            failureTitle={failureTitleFor(call.id, call.voiceChannelName && callTitle(activeHuddleChannel, call.voiceChannelName, (huddleCalls[activeHuddleChannelId ?? ''] ?? []).find(c => c.call_id === call.id)?.participants ?? []))}
                             onInactivityWarning={(active) => {
                                 // Note: writing ref.current here trips the strict
                                 // react-hooks/refs lint rule (a known false-positive
@@ -19911,6 +20234,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             cleanupLocal: () => {
                                 dropRoster(sid);
                                 dropServerChannelViewers(sid);
+                                miniappsStore.closeServer(sid); // its app, also one in the small window
                                 noteServerLeft(sid); // the revolving-door moment (memory only)
                                 // Out of its rail folder too (which may dissolve it),
                                 // persisted now — so a later re-join lands at the end
@@ -19953,6 +20277,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 FullscreenOverlay sets — it is inert and invisible otherwise. */}
             <div id="call-fullscreen-controls-root" />
 
+            {/* The call's own window: follows the call, the app lock and signing out (components/call/popout/). */}
+            <CallPopoutLife callId={activeCall?.id ?? null} moving={joinPending || isStartingCall} />
+
             {/* Solo kick dialog */}
             {showSoloKickDialog && (
                 <SoloKickDialog onClose={() => setShowSoloKickDialog(false)} />
@@ -19977,7 +20304,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     myGame={myActivity.game}
                     myGameDetail={myActivity.detail}
                     myCustom={{ text: myCustomText, emoji: myCustomEmoji, expiresAt: myCustomExpiresAt }}
-                    isFriend={!!globalFriends?.accepted.some(f => f.user_id === profileModalUserId)}
+                    isFriend={!!globalFriends?.accepted.some(f => f.user_id === profileModalUserId) || !!globalFriends?.bots?.some(f => f.user_id === profileModalUserId)}
                     onClose={() => { setProfileModalUserId(null); setProfileModalAnchor(null); setProfileModalRoleCtx(null); }}
                     onMessage={(uid) => {
                         setProfileModalUserId(null);

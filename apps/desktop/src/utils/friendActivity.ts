@@ -26,6 +26,7 @@
  */
 
 import * as i18n from '../i18n';
+import type { CallTitleOf } from './callNaming';
 export type FriendActivityKind =
     | 'online'
     | 'playing'
@@ -247,7 +248,10 @@ export interface FriendCall {
     /** Voice: the channel id. Huddle: the CALL id. */
     id: string;
     channelId: string;
+    /** What the call shows as its title (a game most people in it play, if its channel allows). */
     channelName: string;
+    /** The name the server has: what a join is given. */
+    storedName: string;
     serverId: string;
     serverName: string;
     participantIds: readonly string[];
@@ -255,7 +259,7 @@ export interface FriendCall {
     mine: boolean;
 }
 
-interface ChannelLike { channel_id: string; server_id: string; name: string }
+interface ChannelLike { channel_id: string; server_id: string; name: string; call_naming?: unknown }
 interface ServerLike { server_id: string; name: string }
 interface HuddleLike { call_id: string; name?: string | null; participants: readonly string[] }
 
@@ -271,6 +275,7 @@ export function deriveFriendCalls(
     channels: readonly ChannelLike[],
     servers: readonly ServerLike[],
     session: { voiceChannelId: string | null; huddleCallId: string | null } | null,
+    callTitle?: CallTitleOf,
 ): Map<string, FriendCall> {
     const byChannel = new Map(channels.map(c => [c.channel_id, c]));
     const byServer = new Map(servers.map(s => [s.server_id, s]));
@@ -284,7 +289,7 @@ export function deriveFriendCalls(
         const srv = ch ? byServer.get(ch.server_id) : undefined;
         if (!ch || !srv) continue;
         place({
-            kind: 'voice', id: channelId, channelId, channelName: ch.name, serverId: srv.server_id, serverName: srv.name,
+            kind: 'voice', id: channelId, channelId, channelName: ch.name, storedName: ch.name, serverId: srv.server_id, serverName: srv.name,
             participantIds: ids, mine: !!session?.voiceChannelId && session.voiceChannelId === channelId,
         });
     }
@@ -295,7 +300,8 @@ export function deriveFriendCalls(
         for (const c of calls) {
             if (c.participants.length === 0) continue;
             place({
-                kind: 'huddle', id: c.call_id, channelId: huddleId, channelName: c.name || ch.name, serverId: srv.server_id, serverName: srv.name,
+                kind: 'huddle', id: c.call_id, channelId: huddleId, storedName: c.name || ch.name,
+                channelName: callTitle?.(ch, c.name || ch.name, c.participants) ?? (c.name || ch.name), serverId: srv.server_id, serverName: srv.name,
                 participantIds: c.participants, mine: !!session?.huddleCallId && session.huddleCallId === c.call_id,
             });
         }

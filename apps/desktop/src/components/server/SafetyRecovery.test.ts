@@ -135,6 +135,15 @@ describe('SafetyRecovery', () => {
         expect(push).toHaveBeenCalledWith({ kind: 'success', message: '#announcements is back with its messages.' });
     });
 
+    it('re-reads when someone is let go elsewhere, so no stale Unfreeze button is left', async () => {
+        routes(); await mount();
+        expect(btn(/Unfreeze/)).toBeDefined();
+        get.mockImplementation(async () => ({ data: [] }));
+        await act(async () => { window.dispatchEvent(new CustomEvent('cipherline:server-blocked-changed', { detail: { server_id: SID } })); });
+        await settle();
+        expect(btn(/Unfreeze/)).toBeUndefined();
+    });
+
     it('Unfreeze (owner only) posts and reports the roles given back', async () => {
         routes(); post.mockResolvedValueOnce({ data: { ok: true, roles_returned: 2 } });
         await mount();

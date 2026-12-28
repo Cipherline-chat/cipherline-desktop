@@ -6,6 +6,7 @@
  */
 import secureLocalStore from './secureLocalStore';
 import { isSeasonOpenLocal } from './profileCosmetics';
+import { saysMerryChristmas } from './christmasDay';
 import { t } from '../i18n';
 
 export const CHRISTMAS_SEASON = 'christmas-2026';
@@ -36,7 +37,7 @@ export function writeChristmasDismissed(): void {
 
 export const CHRISTMAS_COPY = {
     get eyebrow() { return t('Until New Year’s'); },
-    get title() { return t('Merry Christmas!'); },
+    get title() { return saysMerryChristmas(new Date(Date.now())) ? t('Merry Christmas!') : t('Christmas 2026'); },
     get sub() { return t('A little present from us: a Christmas set for your profile.'); },
     get body() { return t('A Santa hat, holiday lights, a holly wreath, Santa’s sleigh and wrapping paper. Claim it and they stay yours, forever.'); },
     get hover() { return t('Your card, with the Santa hat and sleigh'); },

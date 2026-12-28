@@ -75,7 +75,7 @@ describe('every place the Pro badge renders goes through ProPill', () => {
         expect(src).toContain('label="Username"');
         expect(src).not.toMatch(/variant="gold"/);
         // Your own card preview still gets the Pro state + "member since" date.
-        expect(src).toMatch(/isPro, proSince: isPro \? proSince : null/);
+        expect(src).toMatch(/isPro, isUltra: subscription\.status\?\.plan_tier === 'plus', proSince: isPro \? proSince : null/);
     });
 
     it('the public-profile type carries the optional field', () => {

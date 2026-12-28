@@ -1,9 +1,10 @@
 /* eslint-disable -- harness, not shipped */
 /**
- * Server calls as rows of the channel list (owner 2026-12-24, design B), drawn by the real ServerCallsSection +
- * ServerChannelList, the real member panel and the real ControlBar. Stand-ins: the server rail, the chat, the pictures.
+ * The server's calls on a server whose call channels stand anywhere among the text channels (0.2.7 stored them that way), drawn by
+ * the real ServerContextPanel, ServerCallsSection + ServerChannelList and ControlBar. Where they go is utils/callPlacement's answer:
+ * the right panel, or the channel list's own Calls block while the panel is hidden. Stand-ins: the server rail, the chat, the pictures.
  * Nothing leaves the page: axios is answered here.
- *   ?theme=<id>   ?bar=muted|live|joining   ?panel=full|hidden   ?listw=<px>   ?dock=0   ?me=<call id|none>   ?scene=normal|long|big
+ *   ?theme=<id>   ?bar=muted|live|joining   ?panel=full|hidden   ?listw=<px>   ?panelw=<px>   ?me=<call id|none>   ?scene=normal|long|big
  * scene=big: 200 channels, 50 live calls, 1,000 people. window.__cac drives speaking, joins and reads what happened.
  */
 import { createRoot } from 'react-dom/client';
@@ -24,10 +25,12 @@ import './calls-as-channels.css';
 import { PanelToggleButton, ChatHeaderSearch } from '../src/components/server/ChatHeaderPanelControls';
 import { ServerChannelList } from '../src/components/server/ServerChannelList';
 import { ServerContextPanel, type ServerContextPanelProps } from '../src/components/server/ServerContextPanel';
+import { ServerHappeningNow } from '../src/components/server/ServerHappeningNow';
 import { ServerCallsSection } from '../src/components/server/ServerCallsSection';
 import { ControlBar } from '../src/components/call/ControlBar';
 import { JoiningControlBar } from '../src/components/call/JoiningControlBar';
 import { CallDock } from '../src/components/call/CallDock';
+import { callPlacement } from '../src/utils/callPlacement';
 import { CallProvider } from '../src/contexts/CallContext';
 import { useCallTelemetrySettersSafe } from '../src/contexts/callTelemetrySlices';
 import { setCallParticipantSpeaking } from '../src/utils/callSpeakingStore';
@@ -48,7 +51,7 @@ applyTheme((THEMES as any)[theme]);
 document.body.style.background = 'var(--cl-abyss)';
 const scene = q.get('scene') ?? 'normal';
 const myCall = q.get('me') === 'none' ? null : q.get('me') ?? (scene === 'big' ? 'k0' : 'c2');
-const panel = q.get('panel') === 'hidden' ? 'hidden' : 'full';
+const panel = q.get('panel') === 'hidden' && !myCall ? 'hidden' : 'full'; // a running call holds the panel open (utils/rightPanelMode)
 
 const server = { server_id: 's1', name: 'Night Owls', description: null, owner_user_id: ME, created_at: '' } as unknown as ServerInfo;
 const cat = (id: string, name: string, position: number, kind?: string) => ({ category_id: id, server_id: 's1', name, position, kind, icon_name: null, parent_category_id: null, icon_emoji: null }) as unknown as CategoryInfo;
@@ -118,7 +121,7 @@ axios.defaults.adapter = async (config) => {
 const noop = () => {}, NONE: never[] = [], EMPTY = {}, SET = new Set<string>();
 const W = window.innerWidth;
 const LEFT = Number(q.get('listw')) || Math.max(200, Math.min(Math.max(500, Math.round(W * 0.35)), 0.18 * W)); // Dashboard's pane rule
-const RIGHT = Math.max(240, Math.min(Math.max(500, Math.round(W * 0.35)), 0.2 * W));
+const RIGHT = Number(q.get('panelw')) || Math.max(240, Math.min(Math.max(500, Math.round(W * 0.35)), 0.2 * W));
 
 const MSGS: Array<[string, string, string]> = [
     ['priya', '9:41 PM', 'Movie night starts in Watch Room at ten. Tonight is the one Hana has been going on about.'],
@@ -164,7 +167,7 @@ const Rail = () => (
 const voice = { settings: { noiseSuppression: true, noiseSuppressionMode: 'light' }, setNoiseSuppression: noop, setNoiseSuppressionMode: noop } as never;
 const bar = q.get('bar') ?? '';
 const Dock = () => (
-    <CallDock place="list">
+    <CallDock>
         {bar === 'joining' ? <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} voice={voice} />
             : <ControlBar localParticipant={{ isMicrophoneEnabled: bar !== 'muted', isCameraEnabled: bar === 'live', isScreenShareEnabled: bar === 'live' } as never} isLocalDeafened={bar === 'muted'}
                 pingStats={{ pingMs: bar === 'live' ? 187 : 21, packetLossPercent: 0, serverUrl: 'wss://rtc.cipherline.chat' } as never}
@@ -209,29 +212,31 @@ function Frame() {
         (window as any).__ready = true;
     }, []);
     const props = {
-        server, channel: text[2], token: 'harness', userId: ME, myPermissions: ALL_PERMISSIONS, allChannels: channels,
+        server, channel: text[2], token: 'harness', userId: ME, myPermissions: ALL_PERMISSIONS, allChannels: channels, categories,
         voiceParticipants: EMPTY, friendStatuses: statusMap as never, presenceAuthoritative: true, myStatus: 'online', myCurrentGame: null, globalFriends: null, conversations: NONE,
         sentFriendRequests: SET, setSentFriendRequests: noop, huddleCalls, activeHuddleCallId: myCall, myCallEncryptionState: myCall ? 'connected' : null,
         searchableMessages: NONE, channelPermissionsMap, onOpenProfile: (id: string) => { did.push(`profile ${id}`); }, onStartChat: noop, onOpenDMWithUser: async () => {}, onStartCall: noop, onBlock: noop,
         onSpawnHuddleCall: (c: ChannelInfo) => { did.push(`start ${c.channel_id}`); }, onJoinExistingHuddleCall: (id: string) => { did.push(`join ${id}`); }, onLeaveHuddleCall: () => { did.push('leave'); },
     } as unknown as ServerContextPanelProps;
+    const at = callPlacement({ panel: mode, hasActiveChannel: true, panelTaken: false, activeTab: 'servers' });
+    // As Dashboard: the calls block and "Happening now" are slots of the list.
+    const list = <ServerChannelList {...listProps} topSlot={at.happeningNow && <ServerHappeningNow serverId="s1" voiceParticipants={EMPTY} huddleCalls={huddleCalls} channels={channels} servers={[server]} localCallSession={null} friendIds={SET} token="harness" serverMemberAvatarMaps={EMPTY} voiceUserAvatarIds={EMPTY} onJoinVoice={noop} onJoinHuddleCall={noop} onOpenCall={noop} />}
+        bottomSlot={at.calls === 'list' && <ServerCallsSection {...props} />} />;
     return (
         <ToastProvider><CallProvider>
             <InCall callId={myCall} />
             <div id="app" style={{ display: 'flex', height: '100vh', padding: '8px 8px 8px 0', boxSizing: 'border-box', gap: 8 }}>
                 <Rail />
-                <aside id="list" className={myCall && q.get('dock') !== '0' ? 'cl-has-calldock' : undefined} style={{ width: LEFT, flexShrink: 0, background: 'var(--cl-deep)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                <aside id="list" style={{ width: LEFT, flexShrink: 0, background: 'var(--cl-deep)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
                     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                        <ServerCallsSection {...props}>
-                            <ServerChannelList {...listProps} />
-                        </ServerCallsSection>
+                        {list}
                     </div>
-                    {myCall && q.get('dock') !== '0' && <Dock />}
                 </aside>
                 <Chat mode={mode} setMode={setMode} />
                 {mode === 'full' && (
                     <aside id="panel" style={{ width: RIGHT, flexShrink: 0, background: 'var(--cl-deep)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} className="custom-scrollbar"><ServerContextPanel {...props} section="members" /></div>
+                        <div data-call-scroll-zone="" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} className={`custom-scrollbar isolate${myCall ? ' pb-24' : ''}`}><ServerContextPanel {...props} section={at.calls === 'panel' ? 'all' : 'members'} /></div>
+                        {myCall && <Dock />}
                     </aside>
                 )}
             </div>

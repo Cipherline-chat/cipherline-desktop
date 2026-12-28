@@ -309,3 +309,15 @@ describe('automatic refunds (owner 2026-11-17)', () => {
         expect(giftCardKind(fetchedView(base({ ended_reason: 'disputed' })))).toBe('refunded');
     });
 });
+
+describe('Ultra gift offers', () => {
+    const cfg = {
+        offers: [{ months: 1 as const, amount: 499, currency: 'usd' }],
+        plus_offers: [{ months: 1 as const, amount: 999, currency: 'usd' }],
+    };
+    it('lists each plan on its own, and marks Ultra ones', () => {
+        expect(giftOffers(cfg)).toEqual([{ months: 1, amount: 499, currency: 'usd' }]);
+        expect(giftOffers(cfg, 'plus')).toEqual([{ months: 1, amount: 999, currency: 'usd', plan: 'plus' }]);
+        expect(giftOffers({ offers: cfg.offers }, 'plus')).toEqual([]);
+    });
+});

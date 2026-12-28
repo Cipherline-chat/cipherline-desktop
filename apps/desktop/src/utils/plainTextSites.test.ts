@@ -23,6 +23,8 @@ const RAW_TEXT_SITES: { file: string; line: string; why: string }[] = [
     { file: 'components/ChatPane.tsx', line: "const text: string = msg.content.text ?? '';", why: 'embed URLs, via embedUrlsOf (parses)' },
     { file: 'components/ChatPane.tsx', line: "const t = String(msg.content?.text ?? '').trim();", why: 'where the undelivered "!" sits; nothing shown' },
     { file: 'components/ChatPane.tsx', line: "const sysText  = (msg.content.text as string)", why: 'local system rows: app-authored text, not user formatting' },
+    { file: 'components/ChatPane.tsx', line: "const isTextLike = isTextLikeMessageType(msg.content?.type) || (msg.content?.type === 'app_dm'", why: 'whether a bot DM has text to copy or save: a decision, nothing shown' },
+    { file: 'utils/apps/appDmChat.ts', line: "content: { type: 'text', text: row.content.text }", why: 'a bot DM row becomes an ordinary message body, rendered like one' },
     // ── kept raw on purpose ─────────────────────────────────────────────────
     { file: 'components/ChatPane.tsx', line: "const rawText = msg.content.text || '';", why: 'opening an EDIT: the composer shows the raw syntax' },
     { file: 'components/ChatPane.tsx', line: "? (msg.content?.text ?? '')", why: 'Report Message evidence: the exact text, as sent' },
@@ -111,7 +113,7 @@ describe('every read of message text is plain-text-safe or classified', () => {
         expect(chat).toContain("replyQuoteLine(replyTarget?.content, c => previewSnippet(toPlainText(c.text)))");
         expect(chat).toContain('const replyText   = previewSnippet(toPlainText(replyTarget?.content?.text))');
         // Search excerpts and matching strip too.
-        expect(read('utils/messagePreviewText.ts')).toMatch(/const shown = mentionsToDisplayText\(stripFormatting\(text\)\);/);
+        expect(read('utils/messagePreviewText.ts')).toMatch(/const plain = stripFormatting\(text\);/);
         // Shared links come from the parse (no URL out of a spoiler).
         expect(read('components/SharedContentModal.tsx')).toContain('for (const url of sharedLinksOf(c.text))');
     });

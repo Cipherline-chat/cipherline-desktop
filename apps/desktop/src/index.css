@@ -50,6 +50,9 @@ input::-ms-clear { display: none; }
   --cl-glow:    #FFC94D;
   --cl-on-glow: #4A3406;
   --cl-ok:      #4ADE80;
+  /* "Somebody is in a party app" (the server rail). Follows the theme through the two it borrows. */
+  --cl-party:    var(--cl-code-kw);
+  --cl-on-party: var(--cl-abyss);
   --cl-danger:  #FF5C7A;
 
   /* Text hierarchy */
@@ -1036,15 +1039,15 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
    that position:fixed children (noise panel, share menu) are placed in. */
 .cl-calldock::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  /* Denser behind the small text of the status row (measured 4.6:1 or better whatever passes behind, 4.1:1 for a bad ping), clearer behind the buttons. */
-  background: linear-gradient(color-mix(in srgb, var(--cl-deep) 72%, transparent) 32px, color-mix(in srgb, var(--cl-deep) 52%, transparent) 60px);
-  backdrop-filter: blur(6px) saturate(150%);
-  -webkit-backdrop-filter: blur(6px) saturate(150%);
+  /* Dense enough that a picture scrolled under it is no colored spot behind a button, only a slight change of light: the
+     blur is wider than a face in the list, most of the color is taken out, and little of the rest comes through. */
+  background: linear-gradient(color-mix(in srgb, var(--cl-deep) 92%, transparent) 32px, color-mix(in srgb, var(--cl-deep) 86%, transparent) 60px);
+  backdrop-filter: blur(20px) saturate(45%);
+  -webkit-backdrop-filter: blur(20px) saturate(45%);
 }
-/* What scrolls behind it ends this much earlier, so the last row comes clear of it: the strip's height at its tallest
-   (callConsoleFit.stripHeight). On the column, so that the list, its unread arrow and keyboard focus all read it. */
-.cl-has-calldock { --cl-calldock-h: 88px; }
-.cl-behind-calldock { scroll-padding-bottom: var(--cl-calldock-h, 0px); }
+/* What scrolls behind it ends 96px earlier (pb-24 on [data-call-scroll-zone]; the strip is 88px at its tallest,
+   callConsoleFit.stripHeight), so the last row comes clear of it; keyboard focus stops short of it too. */
+[data-call-scroll-zone]:has(+ .cl-calldock) { scroll-padding-bottom: 96px; }
 /* Solid for the high contrast themes and for people who turned transparency off in their system. */
 :root[data-theme^="hc-"] .cl-calldock::before { background: var(--cl-deep); backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
@@ -1218,13 +1221,6 @@ html.cl-drag-refused, html.cl-drag-refused * { cursor: not-allowed !important; }
 /* Narrowest panels: a little less gap (the cells keep the rest). */
 @container (max-width: 251.98px) {
   .cl-console-inner { --cg: 5px; }
-}
-/* Under a narrow channel list (it goes down to 200px where the right panel stops at 240): Leave is its icon, in the
-   same coral (title and aria-label stay), so that no language's label pushes the ping or the noise switch away. */
-@container (max-width: 211.98px) {
-  .cl-calldock .cl-console-inner { --cg: 4px; }
-  .cl-calldock .cl-console-inner > .cl-ctrlbtn--wide { width: 34px; padding: 0; justify-content: center; }
-  .cl-calldock .cl-console-inner > .cl-ctrlbtn--wide .cl-ctrl-label { display: none; }
 }
 /* The city only where it fits beside the ping, the noise switch and Leave
    (it is always in the ping's hover card). */
@@ -2123,7 +2119,7 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
 @keyframes cl-pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
 
 /* RailTrack animated nav indicator */
-.cl-rail-track{position:relative;display:flex;flex-direction:column;gap:6px;padding:6px;background:rgb(var(--cl-shade-rgb) / .28);border-radius:16px;box-shadow:inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .06);flex:none}
+.cl-rail-track{position:relative;display:flex;flex-direction:column;gap:6px;padding:6px;background:rgb(var(--cl-shade-rgb) / .28);border-radius:10px;box-shadow:inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .06);flex:none}
 /* The rail indicator is a MEMBRANE, driven frame-by-frame by the spring in
    components/rail/railMembrane.ts — top/left/width/height are set inline from
    it on every frame.
@@ -2185,7 +2181,9 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
   position:relative;flex:0 1 auto;min-height:0;
   display:flex;flex-direction:column;
   /* Clips the overlay scrollbar to the same rounded rect as the track. */
-  border-radius:16px;overflow:hidden;
+  /* 10px, like the track: any rounder slices the corner badges of the first
+     and last tile (16px circles that reach the edge, 6px of padding). */
+  border-radius:10px;overflow:hidden;
   /* The track inside is clipped by this box, so its elevation (Light) has to
      be cast from here (the bottom track, which has no box, casts its own). */
   box-shadow:var(--cl-elev-2);
@@ -2200,6 +2198,25 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
   scrollbar-width:none;
 }
 .cl-rail-track--scroll::-webkit-scrollbar{display:none;width:0;height:0}
+/* Corner badges hang up to 6px above and below their 44px tile (the track's own
+ * padding). So the ICON leaves the box 6px inside the edge and its badges at the
+ * edge itself: both are cut together while scrolling, a badge is never sliced off
+ * an icon that still looks whole, and nothing is drawn outside the box. Only the
+ * tile's button is clipped; the badges are its siblings. Scroll-linked, so no
+ * JavaScript. */
+@supports (animation-timeline: view()) {
+  .cl-rail-track--scroll button{
+    animation:cl-rail-tile-edge linear both;
+    animation-timeline:view(block 6px);
+  }
+}
+@keyframes cl-rail-tile-edge{
+  entry 0%{clip-path:inset(0 -8px 100% -8px)}
+  entry 100%,exit 0%{clip-path:inset(0 -8px)}
+  exit 100%{clip-path:inset(100% -8px 0 -8px)}
+}
+/* A focused tile is scrolled into view; its focus ring must not be cut. */
+.cl-rail-track--scroll button:focus-visible{animation:none}
 .cl-rail-sb{
   position:absolute;left:0;top:12px;bottom:12px;width:6px;z-index:2;
   /* visibility, NOT display:none — the strip's own height is what the thumb
@@ -2675,9 +2692,54 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
    characters are not in the DOM and can never be drag-selected or copied along
    with the message text. */
 .cl-chrome-text { user-select: none; -webkit-user-select: none; }
+/* Interface chrome is not text to copy: a drag that starts at the window's edge must not highlight the whole app
+   (server rail, lists, headers, menus, an app's area). What people do copy stays selectable inside it. */
+nav, header, aside, [role="menu"], [role="menubar"], [role="tablist"], .mapp-head, .mapp-stage { user-select: none; -webkit-user-select: none; }
+:is(nav, header, aside, .mapp-stage) :is(input, textarea, [contenteditable="true"], pre, code, [data-selectable], [id^="msg-"]) { user-select: text; -webkit-user-select: text; }
+/* An empty box's hint is not text either (the search box sits at the window's edge). */
+input:placeholder-shown, textarea:placeholder-shown { user-select: none !important; -webkit-user-select: none !important; }
 .cl-chrome-text::before { content: attr(data-chrome-text); }
 /* A picked image may have transparent pixels (kept as PNG by the cropper): once an <img> is in the frame the placeholder fill comes off so it shows through to the surface behind. The fill stays for the empty/loading state. */
 .cl-newgroup-avatar-picker:has(img) { background: transparent; }
+
+/* A call's video in the right-hand panel when full-width tiles do not fit (a chat window below, or many cameras):
+   16:9 tiles in as many columns as suit the room (hooks/useTileFit), centered rows. */
+.cl-tilefit, .cl-tilefit-cams { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--tile-gap); }
+.cl-tilefit > :not(.cl-tilefit-cams):not([aria-hidden]), .cl-tilefit-cams > * { width: var(--tile-w) !important; flex: none; }
+/* The cameras flow on in the same rows as a shared screen, so the rows are the ones the columns were counted for. */
+.cl-tilefit > .cl-tilefit-cams { display: contents; }
+.cl-tilefit .aspect-video { min-height: 0; }
+/* The line that marks the end of the tiles (SidebarConference's overflow sentinel) stands there without taking a row, and the
+   panel below starts closer: the tiles have their own margin. */
+.cl-tilefit { position: relative; }
+.cl-tilefit > [aria-hidden] { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0 !important; }
+#call-video-root:has(.cl-tilefit) ~ * [data-above-chat] { padding-top: 4px; }
+/* The people who are not on camera in one line (call/CallPeopleLine), where their list has no room: tiles and line fill what
+   is in sight, so no row of the list peeks out half cut. The list starts right under it, a scroll away. */
+[data-call-people="line"] #call-video-root:not(:empty) { min-height: var(--cl-call-room); display: flex; flex-direction: column; }
+[data-call-people="line"] #call-video-root > * { flex: none; margin-block: auto; }
+[data-call-people="line"] [data-call-cards] { display: none; }
+.cl-peopleline { flex: none; min-height: 52px; padding: 2px 8px 10px; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+[data-call-people="line"] #call-video-root > .cl-tilefit ~ .cl-peopleline { margin-block: 0; }
+.cl-peopleline-person { position: relative; flex: none; width: 32px; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 999px; background: none; cursor: pointer; outline: none; }
+.cl-peopleline-face { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--cl-surface); box-shadow: 0 0 0 1px var(--cl-border); }
+.cl-peopleline-person:hover .cl-peopleline-face:not([data-talks]) { box-shadow: 0 0 0 2px var(--cl-border-strong, var(--cl-border)); }
+.cl-peopleline-person:focus-visible .cl-peopleline-face { outline: 2px solid var(--cl-lume); outline-offset: 3px; }
+.cl-peopleline-more .cl-peopleline-face { color: var(--cl-text); font-size: 11.5px; font-weight: 700; }
+.cl-peopleline-mark { position: absolute; left: 21px; top: 19px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--cl-deep); }
+.cl-peopleline-mark[data-soft] { background: var(--cl-raise); color: var(--cl-muted); }
+.cl-peopleline[data-named] .cl-peopleline-person { width: 60px; }
+.cl-peopleline[data-named] .cl-peopleline-mark { left: 35px; }
+.cl-peopleline-name { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; color: var(--cl-muted); }
+/* On a small tile the name alone, so it does not cover the face; the picture in the label stays when it carries the muted sign. */
+.cl-tilefit[data-small-tiles] [data-tile-face="plain"] { display: none; }
+.cl-tilefit[data-small-tiles] [data-tile-face="badge"] { width: 16px; height: 16px; }
+.cl-tilefit[data-small-tiles] :has(> [data-tile-face]) { padding: 1px 6px; border-radius: 6px; gap: 4px; }
+
+/* Happening now rows (server channel list): in a narrow list (1000x720 window) the faces give way so
+   "server · N in call" and the Join / Return button keep their room. */
+.cl-hn-row { container-type: inline-size; }
+@container (max-width: 230px) { .cl-hn-faces { display: none; } }
 
 /* The small "saved" glyph in a message row's header (shown on hover). Drawn as ONE masked box instead of an
    inline <svg> with three <path>s: with "save forever" every row carries it, and a history page mounts 20 rows,

@@ -174,6 +174,9 @@ const ALLOWED_KEYS = new Set([
     'replaced', 'gaps', 'idr_asks', 'delta_discarded', 'au_in',
     // native_standin_starved: injector pull/AU counts over the starved window (numbers only).
     'pulls', 'aus', 'secs',
+    // Hardware share, what each layer of the stand-in may send / is given (native_share_layers, native_standin_stalled) and what the link
+    // carried before a share's start rate was set (share_start_rate): kbit/s and frames a second only.
+    'full_kbps', 'low_kbps', 'full_max_kbps', 'full_max_fps', 'low_max_kbps', 'low_max_fps', 'was_kbps',
     'speech_db', 'gain_db',
     // output_kind / echo_detected / echo_prompt / aec_stats: enums, a correlation, a delay, seconds, dB figures.
     'via', 'corr', 'delay_ms', 'aec_on', 'speech_s', 'action', 'erl_db', 'erle_db',

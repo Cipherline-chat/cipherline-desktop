@@ -40,10 +40,11 @@ describe('page-zoom lock wiring', () => {
         expect(body).toContain('zoomFactor: initialZoom,');
     });
 
-    it('ONLY the main window is scalable (overlay/splash/popup/notice stay at 1)', () => {
+    it('ONLY the main window and the call window it draws into are scalable (overlay/splash/popup/notice stay at 1)', () => {
         const all = fs.readdirSync(__dirname).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'page-zoom-lock.ts')
             .flatMap(f => (fs.readFileSync(path.join(__dirname, f), 'utf8').match(/scalable: true/g) ?? []).map(() => f));
-        expect(all).toEqual(['main.ts']);
+        expect(all).toEqual(['main.ts', 'main.ts']);
+        expect(bodyOf(MAIN, /function callPopout\(/)).toContain('scalable: true');
         expect(OVERLAY).toContain('lockPageZoom(win.webContents)');
     });
 
@@ -80,6 +81,12 @@ describe('page-zoom lock wiring', () => {
         expect(bodyOf(SHELL, /function runStorageShell\(/)).toContain('lockPageZoom(win.webContents)');
     });
 
+    it('the payment windows are locked in harden', () => {
+        const PAY = fs.readFileSync(path.join(__dirname, 'payment-windows.ts'), 'utf8');
+        expect(PAY).toMatch(/import \{ lockPageZoom \} from '\.\/page-zoom-lock';/);
+        expect(bodyOf(PAY, /function harden\(/)).toContain('lockPageZoom(wc)');
+    });
+
     it('every `new BrowserWindow(` in electron/ is accounted for (a new window must be locked or listed here)', () => {
         const hits: string[] = [];
         for (const f of fs.readdirSync(__dirname)) {
@@ -87,7 +94,7 @@ describe('page-zoom lock wiring', () => {
             const n = (fs.readFileSync(path.join(__dirname, f), 'utf8').match(/new BrowserWindow\(/g) ?? []).length;
             if (n) hits.push(`${f}:${n}`);
         }
-        expect(hits.sort()).toEqual(['annotation-overlay.ts:1', 'applying-update-window.ts:1', 'keyring-notice.ts:1', 'main.ts:2', 'storage-shell.ts:1']);
+        expect(hits.sort()).toEqual(['annotation-overlay.ts:1', 'applying-update-window.ts:1', 'keyring-notice.ts:1', 'main.ts:2', 'payment-windows.ts:1', 'paypal-window.ts:1', 'storage-shell.ts:1']);
     });
 
     it('nothing else sets the zoom (the UI scale feeds page-zoom-lock, never setZoomFactor directly)', () => {

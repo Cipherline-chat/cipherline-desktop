@@ -5,7 +5,7 @@
  * with the same strict validator the API runs again.
  */
 import {
-    BLUEPRINT_FEATURES_DESKTOP, isUuid, mapRefFields, migrateBlueprint, requiredFeatures, toPortable, validateBlueprint,
+    BLUEPRINT_FEATURES_DESKTOP, appChannelRefs, isUuid, withoutAppChannels, mapRefFields, migrateBlueprint, requiredFeatures, toPortable, validateBlueprint,
     type BlueprintCapabilities, type BlueprintIssue, type BlueprintV1, type RuleListBp,
 } from '@cipherline/shared';
 import * as i18n from '../../i18n';
@@ -29,8 +29,10 @@ export function buildExport(described: BlueprintV1, deviceRules: DeviceRules | n
     const idToRef = new Map<string, string>();
     for (const r of described.structure?.roles ?? []) if (r.id) idToRef.set(r.id.toLowerCase(), r.ref);
     for (const c of described.structure?.channels ?? []) if (c.id) idToRef.set(c.id.toLowerCase(), c.ref);
-    const { doc, warnings: w } = toPortable(described);
+    const { doc: portable, warnings: w, appChannels } = toPortable(described);
+    let doc = portable;
     const warnings = [...w];
+    if (appChannels) warnings.push(appChannelsNote());
 
     if (deviceRules && deviceRules.rules.length) {
         const rules: Array<Record<string, unknown>> = [];
@@ -49,13 +51,17 @@ export function buildExport(described: BlueprintV1, deviceRules: DeviceRules | n
         }
         if (rules.length) doc.rules = { rules, lists };
     }
+    // This device's filters may name an app channel.
+    doc = withoutAppChannels(doc, appChannelRefs(described));
     doc.meta = { ...doc.meta, exported_from: { app_version: appVersion, at: now.toISOString() }, features: requiredFeatures(doc as never) };
     return { doc, warnings, filename: exportFilename(doc.meta.title) };
 }
 
 // ------------------------------------------------------------------ import
 
-export type ParsedSetup = { ok: true; doc: BlueprintV1 } | { ok: false; problems: string[] };
+const appChannelsNote = () => i18n.t('Apps can’t be part of a setup file, so their channels were left out. Add the apps again after applying it.');
+
+export type ParsedSetup = { ok: true; doc: BlueprintV1; notes: string[] } | { ok: false; problems: string[] };
 
 const prettyPath = (p: string): string => {
     if (!p) return 'The file';
@@ -75,10 +81,13 @@ export function parseSetupFile(text: string, caps: BlueprintCapabilities | null)
     const mig = migrateBlueprint(raw);
     if (!mig.ok) return { ok: false, problems: [mig.message] };
     const live = caps ? caps.live.filter((t) => (BLUEPRINT_FEATURES_DESKTOP as readonly string[]).includes(t)) : [];
-    const v = validateBlueprint(mig.doc, { where: 'client', liveFeatures: live });
+    // Files saved before app channels were left out still list them.
+    const apps = appChannelRefs(mig.doc).length > 0;
+    const doc = withoutAppChannels(mig.doc, appChannelRefs(mig.doc));
+    const v = validateBlueprint(doc, { where: 'client', liveFeatures: live });
     if (!v.ok) {
         const lines = v.errors.map(friendlyIssue);
         return { ok: false, problems: lines.length > 8 ? [...lines.slice(0, 8), `…and ${lines.length - 8} more problems.`] : lines };
     }
-    return { ok: true, doc: mig.doc as unknown as BlueprintV1 };
+    return { ok: true, doc: doc as unknown as BlueprintV1, notes: apps ? [appChannelsNote()] : [] };
 }

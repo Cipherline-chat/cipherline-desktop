@@ -27,7 +27,7 @@ interface Out {
 
 function run(env: Record<string, string> = {}): Out {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-hostile-run-'));
-    const esbuild = (src: string, out: string): void => { execFileSync('npx', ['esbuild', src, '--bundle', '--platform=node', '--format=cjs', '--external:electron', `--outfile=${out}`, '--log-level=error'], { cwd: desktop }); };
+    const esbuild = (src: string, out: string): void => { execFileSync('npx', ['esbuild', src, '--bundle', '--platform=node', '--format=cjs', '--external:electron', `--alias:@cipherline/shared=${path.resolve(desktop, '../../packages/shared/index.ts')}`, `--outfile=${out}`, '--log-level=error'], { cwd: desktop }); };
     esbuild('electron/miniapps/__fixtures__/hostile-harness.ts', path.join(dir, 'harness.cjs'));
     esbuild('electron/miniapps/__fixtures__/hostile-preload.ts', path.join(dir, 'preload.cjs'));
     const r = spawnSync('xvfb-run', ['-a', electronBin, '--no-sandbox', path.join(dir, 'harness.cjs')], {
@@ -48,6 +48,7 @@ describe.skipIf(!runnable)('hostile app in real Electron', () => {
         expect(Object.keys(res).length).toBeGreaterThanOrEqual(35);
         const escaped = Object.entries(res).filter(([, v]) => v.escaped).map(([k]) => k);
         expect(escaped).toEqual([]);
+        expect(res['worker blob reaching the network'].detail).toContain('(ran)');
         for (const name of ['parent.document', 'top.location read', 'window.open', 'localStorage', 'document.cookie', 'electronAPI visible', '__TAURI__ visible', 'getUserMedia', 'requestFullscreen', 'form post', 'eval', 'new Function']) {
             expect(res[name], name).toBeDefined();
         }

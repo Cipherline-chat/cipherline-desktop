@@ -12,10 +12,11 @@
  * and `onSourceEnded` fires once if it goes wrong after (helper crash, compositor stopped the source, encoder error, injection watchdog).
  * The caller falls back to the Chromium path on either. Nothing here publishes a frame that did not come from the helper.
  */
+import { getPlanMedia } from './planMedia';
 import { parseLadderEvent, ladderLogFields, type LadderReport } from './nativeShareLadder';
 import { FpsHoldGovernor } from './nativeShareAdapt';
 import type { HdrSharePipeline, HdrStartInfo } from './hdrSharePipeline';
-import { createGeneratorShareTrack, bridgeNativePort, dummyPublishOptions, dummySimulcastPublishOptions, DUMMY_SIMULCAST_W, DUMMY_SIMULCAST_H, startNativeBitrateLoop, readSenderReading } from './nativeShareDummy';
+import { createGeneratorShareTrack, bridgeNativePort, dummyPublishOptions, dummySimulcastPublishOptions, DUMMY_SIMULCAST_W, DUMMY_SIMULCAST_H, startNativeBitrateLoop, readSenderReading, standInMaxFps } from './nativeShareDummy';
 import { shareLowEncoding } from './screenShare';
 import { NATIVE_STATUS_KIND, NATIVE_AU_KIND } from './nativeShareWorker';
 import { logCallEvent } from './callEventLog';
@@ -156,6 +157,16 @@ export const ZERO_FLOW_WINDOWS = 4;
  * legitimately take ~5-7 s to come up at a 300-500 kbps estimate.
  */
 export const STANDIN_LOW_ADVERTISED_BPS = 150_000;
+/** The limits on the stand-in's sender (kbps, frames a second) for the call log; null without encodings. */
+export function standInLimits(encs: readonly { rid?: string; maxBitrate?: number; maxFramerate?: number }[] | undefined): Record<string, number> | null {
+    if (!encs?.length) return null;
+    const low = encs.length > 1 ? encs.find((e) => e.rid === 'q') ?? encs[0] : undefined;
+    const full = encs.find((e) => e !== low)!;
+    const kbps = (e: { maxBitrate?: number }) => Math.round((e.maxBitrate ?? 0) / 1000);
+    return { full_max_kbps: kbps(full), full_max_fps: full.maxFramerate ?? 0, ...(low ? { low_max_kbps: kbps(low), low_max_fps: low.maxFramerate ?? 0 } : {}) };
+}
+/** At most this many `native_share_layers` rows a share (the share ceiling governor moves the full layer's limit on a congested link). */
+const STANDIN_LIMIT_LOGS = 6;
 /**
  * Once the stand-in has carried real pictures (LIVE_FLOWED_AUS of them), a starved stand-in is the RENDERER falling behind (a game loading
  * took the GPU and CPU for ~6 s in report cfb24828), not a share that cannot start: switching to the normal share then only restarts the
@@ -216,6 +227,8 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
     let prevInj: { t: number; pulls: number; aus: number } | null = null, starveRun = 0, zeroRun = 0, starveFired = false, senderActive = true, statsReq = 0;
     // Backpressure (host `flow` in its format event): switched on once; `flowed` = the stand-in has carried real pictures (a live share).
     let flowOn = false, flowed = false, stalledLogged = false;
+    // What libwebrtc gives each stand-in layer right now (kbps), for the call log: a full layer at 0 is paused, and nothing can be carried.
+    let layerKbps: { full: number; low: number } | null = null;
     let flowTotals: HostFlowStats | null = null;
     // "Adapt, don't degrade": the bitrate steps down while the carried frame rate falls short of what the source offers (nativeShareAdapt.ts).
     const governor = new FpsHoldGovernor(Math.max(400_000, params.bitrateBps));
@@ -280,7 +293,7 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
                     starveRun = starved ? starveRun + 1 : 0;
                     zeroRun = starved && w.pulls === 0 ? zeroRun + 1 : 0;
                     // A live share that hitches: say so in the report (once per hitch), keep the share.
-                    if (flowed && starved && !stalledLogged) { stalledLogged = true; logCallEvent('native_standin_stalled', { pulls: w.pulls, aus: w.aus, secs: Math.round(w.secs * 10) / 10, flow: flowOn }); }
+                    if (flowed && starved && !stalledLogged) { stalledLogged = true; logCallEvent('native_standin_stalled', { pulls: w.pulls, aus: w.aus, secs: Math.round(w.secs * 10) / 10, flow: flowOn, ...(layerKbps ? { full_kbps: layerKbps.full, low_kbps: layerKbps.low } : {}) }); }
                     if (!starved) stalledLogged = false;
                     if (starveVerdict(starveRun, zeroRun, flowed) && !starveFired && !ended && !userStopped) {
                         starveFired = true;
@@ -292,7 +305,7 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
         }
     };
     worker.addEventListener('message', onWorkerMsg);
-    const unbridge = bridgeNativePort(worker, trackId, target, true, d.intraRefresh === true, dual ? 2 : 1);
+    const unbridge = bridgeNativePort(worker, trackId, target, true, d.intraRefresh === true, dual ? 2 : 1, params.fps);
 
     let portalRaw: Record<string, unknown> | null = null;
     let ladderRep: LadderReport | null = null;
@@ -361,6 +374,7 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
     try {
         res = await api.start({
             backend: params.backend, width: params.maxWidth, height: params.maxHeight, fps: params.fps, bitrateBps: params.startBps ?? params.bitrateBps,
+            capBps: getPlanMedia().share_max_bps,
             capture: { source: params.source, persist: true, ...(params.restoreToken ? { restoreToken: params.restoreToken } : {}) },
             ...(params.grant ? { grant: params.grant } : {}),
         });
@@ -428,7 +442,9 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
         },
         async afterPublish(pc) {
             if (!pc || userStopped || ended) return;
-            // LiveKit's screen-share preset caps the sender at 15 fps; the dummy must be allowed to run as fast as the native encoder.
+            // LiveKit's screen-share preset caps the sender at 15 fps; the dummy must be allowed to run FASTER than the native encoder
+            // (standInMaxFps). A ceiling equal to the share's rate (120 until 2026-12-26) drops stand-ins that arrive a little early: their
+            // units back up in the injector, overflow, and the picture freezes until a key frame (report fd330b1e, a 120 fps share).
             const snd = pc.getSenders().find((x) => x.track?.id === trackId);
             if (snd) {
                 try {
@@ -438,7 +454,7 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
                         // real 2:1 step below the full one so the two dummy layers differ in size even though LiveKit computed a scale of 1 for both.
                         prm.encodings = prm.encodings.map((e, i) => {
                             const isLow = prm.encodings.length > 1 && (e.rid === 'q' || (!e.rid && i === 0));
-                            const next = { ...e, maxFramerate: 120, ...(isLow ? { scaleResolutionDownBy: 2 } : { maxBitrate: Math.max(400_000, params.bitrateBps) }) };
+                            const next = { ...e, maxFramerate: standInMaxFps(params.fps), ...(isLow ? { scaleResolutionDownBy: 2 } : { maxBitrate: Math.max(400_000, params.bitrateBps) }) };
                             if (!isLow) delete (next as { scaleResolutionDownBy?: number }).scaleResolutionDownBy;
                             return next;
                         });
@@ -448,11 +464,28 @@ export async function startNativeSharePipeline(d: NativeShareDeps): Promise<Nati
             }
             // Is the full layer being sent at all? (The SFU pauses a layer nobody watches: no pulls is then not a starvation.)
             const sndStats = pc.getSenders().find((x) => x.track?.id === trackId);
+            // The limits really on the sender go to the call log, once and again whenever something changes them: this share's limits were
+            // overwritten right after the publish and no report could show it (nativeShareStandIn.ts).
+            let limitsSeen = '', limitsLogged = 0;
+            const noteLimits = () => {
+                const l = standInLimits(sndStats!.getParameters().encodings);
+                const key = JSON.stringify(l);
+                if (!l || key === limitsSeen || limitsLogged >= STANDIN_LIMIT_LOGS) return;
+                limitsSeen = key; limitsLogged++;
+                logCallEvent('native_share_layers', { ...l });
+            };
             if (sndStats) activeTimer = setInterval(() => {
+                try { noteLimits(); } catch { /* diagnostics only */ }
                 void sndStats.getStats().then((rep) => {
-                    let seen = false, act = false;
-                    rep.forEach((r: Record<string, unknown>) => { if (r.type === 'outbound-rtp' && r.kind === 'video' && r.rid !== 'q') { seen = true; if (r.active !== false) act = true; } });
+                    let seen = false, act = false, full = 0, low = 0;
+                    rep.forEach((r: Record<string, unknown>) => {
+                        if (r.type !== 'outbound-rtp' || r.kind !== 'video') return;
+                        const kbps = typeof r.targetBitrate === 'number' ? Math.round(r.targetBitrate / 1000) : 0;
+                        if (r.rid === 'q') { low = kbps; return; }
+                        seen = true; full = kbps; if (r.active !== false) act = true;
+                    });
                     senderActive = !seen || act;   // unknown = assume active: better a republish than a silent freeze
+                    layerKbps = seen ? { full, low } : null;
                 }).catch(() => { /* stats unavailable: keep the last answer */ });
             }, 1000);
             stopBitrate = startNativeBitrateLoop(() => readSenderReading(pc), worker as unknown as { postMessage(msg: unknown, transfer?: Transferable[]): void }, trackId, 1000, params.bitrateBps, params.startBps ?? null,

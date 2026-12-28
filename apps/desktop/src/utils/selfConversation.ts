@@ -102,8 +102,10 @@ export interface ChatAffordances {
     friendshipLookup: boolean;
 }
 
-export function chatAffordances(isSelf: boolean): ChatAffordances {
-    const on = !isSelf;
+export function chatAffordances(isSelf: boolean, isBot = false): ChatAffordances {
+    // A DM with a bot drops the same things for the same reason (nobody to call, type at or verify); its menu has its
+    // own Block / Report.
+    const on = !isSelf && !isBot;
     return {
         typingIndicators: on,
         readReceipts: on,

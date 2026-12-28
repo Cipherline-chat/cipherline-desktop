@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CALL_NAMING, CALL_NAMES_LOCKED, CALL_RENAME_MANAGERS_ONLY, type CallNamingSettings } from '@cipherline/shared';
 import {
-    callNamingOf, liveCallTitle, canRenameHuddleCall, isQuietRenameRefusal,
+    callNamingOf, callTitler, liveCallTitle, canRenameHuddleCall, isQuietRenameRefusal,
     callNamingFormError, callNamingPayload, callNamingEqual, previewCallNames,
 } from './callNaming';
 
@@ -30,6 +32,33 @@ describe('liveCallTitle — the client never shows a game when the channel says 
         expect(liveCallTitle("Dawson's Call", ['me', 'a'], s({ game: 'off' }), spy)).toBe("Dawson's Call");
         expect(liveCallTitle("Dawson's Call", ['me', 'a'], s({ locked: true }), spy)).toBe("Dawson's Call");
         expect(asked).toBe(0);
+    });
+});
+
+describe('callTitler: the one title of a running call', () => {
+    const title = callTitler(u => (u === 'x' ? null : 'Elden Ring'));
+    it('is the title of the card in the server panel: same rule, same setting of the channel', () => {
+        expect(title({}, "Dawson's Call", ['me', 'x'])).toBe(liveCallTitle("Dawson's Call", ['me', 'x'], s(), u => (u === 'x' ? null : 'Elden Ring')));
+        expect(title({}, "Dawson's Call", ['me', 'x'])).toBe('Elden Ring');
+        expect(title({ call_naming: { game: 'off' } }, "Dawson's Call", ['me'])).toBe("Dawson's Call");
+        expect(title({ call_naming: { locked: true } }, "Dawson's Call", ['me'])).toBe("Dawson's Call");
+    });
+    it('keeps the stored name of a call in a channel we cannot see: its setting is unknown', () => {
+        expect(title(null, "Dawson's Call", ['me'])).toBe("Dawson's Call");
+    });
+    it('every place that names a running call asks for it, and a join is given the stored name', () => {
+        const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+        const dash = read('components/Dashboard.tsx');
+        expect(dash).toContain('callName={callTitle(activeHuddleChannel, liveHuddleCall?.name');
+        expect(dash).toContain('channelName={activeHuddleChannel?.name ?? callServerInfo.channelName}');
+        for (const el of ['<ServerHappeningNow', '<HomePanel', '<FriendsActivityPanel']) {
+            const at = dash.indexOf(`${el}\n`);
+            expect(at, el).toBeGreaterThan(-1);
+            expect(dash.slice(at, at + 1600), el).toContain('callTitle={callTitle}');
+        }
+        expect(dash).toContain('handleJoinExistingHuddleCall(call.id, call.storedName)');
+        expect(read('components/server/ServerHappeningNow.tsx')).toContain('onJoinHuddleCall(c.row.callId, c.storedName)');
+        expect(read('components/HomePanel.tsx')).toContain('onJoinHuddleCall(c.call_id, c.name || channel.name)');
     });
 });
 

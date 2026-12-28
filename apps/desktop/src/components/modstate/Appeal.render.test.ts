@@ -20,7 +20,7 @@ import { ListeningOnlyPill } from './ListeningOnly';
 import { RailGhostTiles, WaitingRoomPage } from './WaitingRoom';
 import { appealViewOf, toneOf, type AppealView } from '../../utils/modAppeals/appealView';
 import type { AppealContext } from '../../utils/modAppeals/appealApi';
-import { memberStateStore } from '../../utils/modState/memberStateStore';
+import { EMPTY_STATE, memberStateStore, reduceActioned, removedTiles, type MemberState } from '../../utils/modState/memberStateStore';
 import { parseWaiting, waitingStore } from '../../utils/modState/waitingStore';
 import { BANNED_WORDS } from '../../utils/modState/copy';
 import { formatWhen } from '../../utils/modState/formatUntil';
@@ -157,7 +157,7 @@ describe('waiting room + rail ghost tiles', () => {
         waitingStore.set([{ id: SID, serverId: SID, serverName: 'Cool Club', since: null }]);
         waitingStore.markDenied(SID, NOW);
         expect(waitingStore.get()[0]).toMatchObject({ status: 'denied', decidedAt: NOW });
-        const tiles = () => html(h(RailGhostTiles, { memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined }));
+        const tiles = () => html(h(RailGhostTiles, { memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined, onDismissRemoved: () => undefined }));
         expect(tiles()).toContain('data-testid="rail-denied-tile"');
         expect(tiles()).not.toContain('rail-waiting-tile');
         expect(tiles()).toContain('Cool Club didn’t accept your request this time. Only you see this.');
@@ -187,23 +187,46 @@ describe('waiting room + rail ghost tiles', () => {
     });
     it('a dashed tile per waiting request, a greyed tile per removal, and neither when the server is already in the rail', () => {
         waitingStore.set([{ id: SID, serverId: SID, serverName: 'Cool Club', since: null }]);
-        memberStateStore.update((s) => ({ ...s, removed: { r1: { serverId: 'r1', serverName: 'Old Place', action: 'ban', reasonPublic: null, expiresAt: null, caseNumber: null, appealable: false, at: NOW } } }));
-        const out = html(h(RailGhostTiles, { memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined }));
+        memberStateStore.update((s) => ({ ...s, removed: { r1: { serverId: 'r1', serverName: 'Old Place', action: 'ban', reasonPublic: null, expiresAt: null, caseNumber: null, appealable: false, at: NOW, wasOpen: true } } }));
+        const out = html(h(RailGhostTiles, { now: NOW, memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined, onDismissRemoved: () => undefined }));
         expect(out).toContain('data-testid="rail-waiting-tile"');
         expect(out).toContain('dashed');
         expect(out).toContain('data-testid="rail-removed-tile"');
         expect(out).toContain('grayscale(1)');
-        expect(html(h(RailGhostTiles, { memberServerIds: new Set([SID, 'r1']), activeServerId: null, onOpen: () => undefined }))).toBe('');
+        expect(html(h(RailGhostTiles, { now: NOW, memberServerIds: new Set([SID, 'r1']), activeServerId: null, onOpen: () => undefined, onDismissRemoved: () => undefined }))).toBe('');
     });
     it('the tiles and the waiting room use the SAME initials as the member tile (serverAbbreviation), not the first two letters (screen 35)', () => {
         waitingStore.set([{ id: SID, serverId: SID, serverName: 'Northwind Community', since: null }]);
-        memberStateStore.update((s) => ({ ...s, removed: { r1: { serverId: 'r1', serverName: 'Old Place', action: 'kick', reasonPublic: null, expiresAt: null, caseNumber: null, appealable: false, at: NOW } } }));
-        const out = html(h(RailGhostTiles, { memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined }));
+        memberStateStore.update((s) => ({ ...s, removed: { r1: { serverId: 'r1', serverName: 'Old Place', action: 'kick', reasonPublic: null, expiresAt: null, caseNumber: null, appealable: false, at: NOW, wasOpen: true } } }));
+        const out = html(h(RailGhostTiles, { now: NOW, memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined, onDismissRemoved: () => undefined }));
         expect(out).toMatch(/data-testid="rail-waiting-tile"[^>]*>NC</);
         expect(out).toMatch(/data-testid="rail-removed-tile"[^>]*>OP</);
         expect(out).not.toMatch(/>NO</);
         const page = html(h(WaitingRoomPage, { entry: { id: SID, serverId: SID, serverName: 'Northwind Community', since: null }, onHome: () => undefined, onWithdraw: () => undefined, now: NOW }));
         expect(page).toMatch(/class="ms-page__tile"[^>]*>NC</);
+    });
+});
+
+describe('the removed server’s greyed tile (owner, 2026-12-28)', () => {
+    beforeEach(() => { waitingStore.reset(); memberStateStore.reset(); });
+    const DAY = 24 * 3_600_000;
+    const kicked = (serverId: string, wasOpen: boolean) => (s: MemberState) =>
+        reduceActioned(s, { serverId, action: 'kick', reasonPublic: null, expiresAt: null, caseNumber: null, automatic: false, appealable: false }, { serverName: 'Old Place', now: NOW, wasOpen });
+    it('only for a server that was on screen at removal, and only for a day', () => {
+        const s = kicked('away', false)(kicked('open', true)(EMPTY_STATE));
+        expect(removedTiles(s.removed, new Set(), NOW).map((r) => r.serverId)).toEqual(['open']);
+        expect(removedTiles(s.removed, new Set(), NOW + DAY - 1)).toHaveLength(1);
+        expect(removedTiles(s.removed, new Set(), NOW + DAY)).toHaveLength(0);
+        expect(removedTiles(s.removed, new Set(['open']), NOW)).toHaveLength(0);
+    });
+    it('a second event for the same removal does not change whether it was on screen', () => {
+        expect(kicked('a', false)(kicked('a', true)(EMPTY_STATE)).removed.a.wasOpen).toBe(true);
+    });
+    it('can be dismissed', () => {
+        memberStateStore.update(kicked('open', true));
+        const out = html(h(RailGhostTiles, { now: NOW, memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined, onDismissRemoved: () => undefined }));
+        expect(out).toContain('data-testid="rail-removed-dismiss"');
+        expect(out).toContain('aria-label="Dismiss"');
     });
 });
 

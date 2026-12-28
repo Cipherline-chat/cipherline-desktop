@@ -21,6 +21,7 @@ export interface ProfileCardData {
     decorationOptions?: ItemOptions | null;
     effectOptions?: ItemOptions | null;
     isPro?: boolean;
+    isUltra?: boolean;
     proSince?: string | null;
     badges?: readonly ProfileBadge[] | null;
     level?: number;

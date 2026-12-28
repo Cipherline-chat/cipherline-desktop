@@ -66,6 +66,7 @@ import {
     lookupUserAvatarId,
     lookupUserBannerId,
 } from './peerIdentityCache';
+import { noteBot } from './apps/botRegistry';
 import type { ProfileBadge } from './profileBadges';
 import type { UserStatus } from '../hooks/useUserStatus';
 import { t } from '../i18n';
@@ -75,6 +76,8 @@ export interface PublicProfile {
     user_id: string;
     username: string;
     discriminator: number | null;
+    /** Present when this account is a bot. */
+    bot?: { application_id: string; name: string } | null;
     avatar_url: string | null;
     banner_url: string | null;
     bio: string | null;
@@ -88,6 +91,8 @@ export interface PublicProfile {
     on_mobile?: boolean;
     /** Paying (or comped) account. Server-derived; absent on older servers. */
     is_pro?: boolean;
+    /** True on Ultra (only ever with `is_pro`). Absent on an older server. */
+    is_ultra?: boolean;
     /** Month ("YYYY-MM", UTC) the current Pro period began; month precision
      *  only. Null for a comped/undated account or a non-Pro one, absent on an
      *  older server. Drives the Pro badge's "member since" tooltip. */
@@ -282,6 +287,7 @@ function store(profile: PublicProfile): void {
     rememberUserAvatarId(uid, profile.avatar_url);
     rememberUserBannerId(uid, profile.banner_url);
     rememberUserName(uid, profile.username);
+    noteBot(uid, profile.bot);
 }
 
 /**

@@ -15,7 +15,8 @@
  *
  * Share: an unprompted end is logged as `share_end` with a reason. No sound or
  * toast here - CallPane's cue controller already plays screenshare_off for a
- * real unpublish (and for a hold that ends 'stopped').
+ * real unpublish (and for a hold that ends 'stopped'), and a capture the host could
+ * not get a picture from has its sentence in the share notice (SidebarConference).
  *
  * Nothing logged names a device, a window or a person: enums, booleans and ms.
  */
@@ -32,7 +33,7 @@ import { logCallEvent } from '../../utils/callEventLog';
 import { cameraStopCue } from '../../utils/callTrackCues';
 import { isCameraRepublishing } from '../../utils/cameraPublish';
 import {
-    classifyCameraStop, classifyShareEnd, cameraStopNotice, userCameraActionRecent, deliberateShareChangeRecent, tryAutoRestartShare,
+    classifyCameraStop, classifyShareEnd, cameraStopNotice, userCameraActionRecent, deliberateShareChangeRecent, shareCaptureFailedRecent, tryAutoRestartShare,
     UNPUBLISH_SETTLE_MS,
 } from '../../utils/mediaSelfStop';
 import * as i18n from '../../i18n';
@@ -136,6 +137,7 @@ export const LocalMediaStopGuard: React.FC = () => {
                     const reason = classifyShareEnd({
                         roomConnected: connected(), deliberate: deliberateShareChangeRecent(now()),
                         replacementPresent: !!lp.getTrackPublication(Track.Source.ScreenShare), sinceEndedMs: sinceEnded('share'),
+                        captureFailed: shareCaptureFailedRecent(now()),
                     });
                     if (reason) {
                         const restarted = tryAutoRestartShare(reason);

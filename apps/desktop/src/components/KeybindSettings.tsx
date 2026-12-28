@@ -7,6 +7,7 @@ import {
 } from '../hooks/useKeybinds';
 import { ClButton, ClToggle } from './cl';
 import { PttKeybind } from './PttKeybind';
+import { AppKeysCard } from './AppKeysCard';
 import { PTT_NO_KEY_HINT } from '../utils/pushToTalk';
 import { ELEVATED_GAME_HELP, holdKeyFocusNote, isWindowsPlatform } from '../utils/holdKeys';
 import { useHoldKeySupport } from '../hooks/useHoldKeySupport';
@@ -297,6 +298,8 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                     </div>
                 );
             })}
+
+            <AppKeysCard />
 
             <div className="sd-card">
                 <div className="sd-row" style={{ padding: 0, border: 'none' }}>

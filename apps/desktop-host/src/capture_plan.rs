@@ -47,6 +47,19 @@ pub fn chain(is_screen: bool, first: Option<Method>) -> Vec<Method> {
     first.into_iter().chain(base.iter().copied().filter(|m| Some(*m) != first)).collect()
 }
 
+/// Is a method that gave no first picture itself the trouble (so that it is remembered, and the sharer told)? Not when it was a window that
+/// sent nothing: a minimised or hidden one has no picture to give, on a PC where the method works perfectly well.
+pub fn method_to_blame(is_screen: bool, hung: bool, arrived: u64) -> bool {
+    is_screen || hung || arrived > 0
+}
+
+/// The same chain with `last` moved to its end: a method that hung on this PC before (share_memory.rs) stays as the last resort.
+pub fn demote(chain: Vec<Method>, last: Method) -> Vec<Method> {
+    let (tail, mut head): (Vec<_>, Vec<_>) = chain.into_iter().partition(|m| *m == last);
+    head.extend(tail);
+    head
+}
+
 pub const FIRST_FRAME_WITHIN: Duration = Duration::from_secs(3);
 pub const MAX_CONSECUTIVE_ERRORS: u64 = 30;
 /// A stall: the source changed at least this many times in the window…
@@ -64,6 +77,11 @@ pub struct Observed {
     pub fatal: bool,
     /// When the last frame was delivered, since start (None = never).
     pub last_frame_at: Option<Duration>,
+    /// Pictures arrive, and the method is waiting for a hardware encoder to open. Another capture method would wait for the same encoder;
+    /// the opening has its own deadline (share_encode.rs), which ends the hardware share, not the capture.
+    pub opening_encoder: bool,
+    /// The first picture is owed from here on, since start (zero, or when the encoder finished opening).
+    pub owed_from: Duration,
 }
 
 /// Stall detection: remembers when the source's sampled thumbnail changed.
@@ -89,7 +107,7 @@ impl Watchdog {
         if o.fatal {
             return Some("fatal");
         }
-        if o.frames == 0 && o.since_start >= FIRST_FRAME_WITHIN {
+        if o.frames == 0 && !o.opening_encoder && o.since_start.saturating_sub(o.owed_from) >= FIRST_FRAME_WITHIN {
             return Some("no_first_frame");
         }
         if o.consecutive_errors >= MAX_CONSECUTIVE_ERRORS {
@@ -274,12 +292,39 @@ mod tests {
     #[test]
     fn first_frame_and_errors() {
         let w = Watchdog::new();
-        let o = |since, frames, errs| Observed { since_start: since, frames, consecutive_errors: errs, fatal: false, last_frame_at: (frames > 0).then_some(Duration::ZERO) };
+        let o = |since, frames, errs| Observed { since_start: since, frames, consecutive_errors: errs, last_frame_at: (frames > 0).then_some(Duration::ZERO), ..Default::default() };
         assert_eq!(w.verdict(o(Duration::from_millis(2999), 0, 0)), None);
         assert_eq!(w.verdict(o(S(3), 0, 0)), Some("no_first_frame"));
         assert_eq!(w.verdict(o(S(3), 1, 29)), None);
         assert_eq!(w.verdict(o(S(3), 1, 30)), Some("errors"));
         assert_eq!(w.verdict(Observed { fatal: true, frames: 100, ..o(S(1), 1, 0) }), Some("fatal"));
+    }
+
+    #[test]
+    fn a_minimised_window_is_not_the_methods_fault() {
+        assert!(!method_to_blame(false, false, 0));
+        assert!(method_to_blame(false, true, 0), "a step that hangs is");
+        assert!(method_to_blame(false, false, 7), "pictures came and none went out");
+        assert!(method_to_blame(true, false, 0), "a screen always has a picture");
+    }
+
+    #[test]
+    fn a_method_that_hung_here_goes_last_and_is_never_dropped() {
+        use Method::*;
+        assert_eq!(demote(chain(true, None), Wgc), vec![Dxgi, Gdi, Wgc]);
+        assert_eq!(demote(chain(false, None), Wgc), vec![Gdi, Wgc]);
+        assert_eq!(demote(vec![Gdi], Wgc), vec![Gdi]);
+    }
+
+    #[test]
+    fn an_encoder_that_is_opening_is_not_a_capture_without_pictures() {
+        let w = Watchdog::new();
+        let o = Observed { since_start: S(8), opening_encoder: true, ..Default::default() };
+        assert_eq!(w.verdict(o), None, "the opening has its own deadline");
+        // Opened after 8 s: the first picture is owed from then on.
+        let o = Observed { since_start: S(10), owed_from: S(8), ..Default::default() };
+        assert_eq!(w.verdict(o), None);
+        assert_eq!(w.verdict(Observed { since_start: S(11), ..o }), Some("no_first_frame"));
     }
 
     #[test]

@@ -52,7 +52,7 @@ describe('messageTextMatches', () => {
 describe('searchExcerpt', () => {
     it('excerpts the display text, so the highlight lines up with the query', () => {
         const ex = searchExcerpt(WIRE, 'recorded');
-        expect(ex).toEqual({ before: '@dawson you ', match: 'recorded', after: ' the whole raid? @Mods :party:' });
+        expect(ex).toEqual({ before: '@dawson you ', match: 'recorded', after: ' the whole raid? @Mods party' });
     });
 
     it('shows a mention near the match as @name, not as its token', () => {
@@ -126,7 +126,7 @@ describe('call sites use the display transform', () => {
     it('notifications already render the display text', () => {
         expect(read('hooks/useNotificationDispatch.ts')).toMatch(/const displayText = toPlainText\(text\);/);
         expect(read('utils/messagePreviewText.ts')).toContain('const plain = labelThemeLinks(stripFormatting(clipForPreview(text, opts.max)));');
-        expect(read('utils/messagePreviewText.ts')).toContain("return opts.tokens === 'keep' ? plain : mentionsToDisplayText(plain);");
+        expect(read('utils/messagePreviewText.ts')).toContain("return opts.tokens === 'keep' ? plain : mentionsToDisplayText(emojiTokensToNames(plain));");
     });
 });
 

@@ -14,6 +14,8 @@
  * gate the premium affordances (UX only — the server enforces every limit).
  * Server creation is NOT gated for any plan (2026-10-04).
  */
+import { setPlanMedia } from '../utils/planMedia';
+import type { MediaLimits, PlanChangePreview, PlanTier, PlusOffer, RenewalConsentPayload } from '@cipherline/shared';
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import axios from 'axios';
@@ -36,6 +38,12 @@ export type SubscriptionStatus ='trial' | 'active' | 'canceled_pending' | 'past_
 export type EffectiveStatus = 'active' | 'expired';
 
 interface BillingStatus extends PlanIntervalStatus {
+    /** 'plus' while the account has Ultra. Absent on an older API. */
+    plan_tier?: PlanTier;
+    /** Call media limits for this account (utils/planMedia.ts applies them). Absent on an older API. */
+    media?: MediaLimits;
+    /** The Ultra offer; null when it is not on sale (and the account does not have it). */
+    plus?: PlusOffer | null;
     /** Present only on an API that requires renewal consent (feature detection; see RenewalConsentSupport). */
     renewal_consent?: { required: true; version: string; text_hash: string | null } | null;
     subscription_status: SubscriptionStatus;
@@ -126,7 +134,11 @@ interface SubscriptionContextValue {
      */
     promptUpgrade: (reason: UpgradeReason, detail?: string) => void;
     /** Open the animated in-app Stripe Payment Element checkout (upgrade path). */
-    openInAppCheckout: () => void;
+    openInAppCheckout: (plan?: PlanTier) => void;
+    /** Read-only: what moving the running subscription between Pro and Ultra would charge. */
+    previewPlanChange: (plan: PlanTier) => Promise<{ ok: boolean; preview?: PlanChangePreview; message?: string }>;
+    /** Move between Pro and Ultra. `consent` is the renewal consent for the new price, when the API asks for one. */
+    changePlan: (plan: PlanTier, consent?: RenewalConsentPayload) => Promise<{ ok: boolean; message?: string }>;
     /**
      * Cancel at period end, or undo a pending cancellation. Refreshes status on
      * success so the pane reflects it immediately — the server writes through
@@ -135,7 +147,7 @@ interface SubscriptionContextValue {
      */
     setCancellation: (cancel: boolean) => Promise<{ ok: boolean; message?: string; settled?: boolean }>;
     /** The card that will be charged next renewal. `null` when none is on file. */
-    fetchPaymentMethod: () => Promise<{ ok: boolean; paymentMethod?: PaymentMethodView | null; message?: string }>;
+    fetchPaymentMethod: () => Promise<{ ok: boolean; paymentMethod?: PaymentMethodView | null; paypalAvailable?: boolean; message?: string }>;
     /** Past charges, newest first. */
     fetchInvoices: () => Promise<{ ok: boolean; invoices?: InvoiceView[]; message?: string }>;
     /**
@@ -145,6 +157,7 @@ interface SubscriptionContextValue {
      * reload never replays it.
      */
     proCelebration: boolean;
+    celebrationPlan: PlanTier;
     dismissProCelebration: () => void;
     /**
      * Play the Pro welcome NOW, for a Pro grant this device just watched happen
@@ -153,7 +166,7 @@ interface SubscriptionContextValue {
      * never treats it as a purchase. The gift card calls this exactly once,
      * after its unwrap animation has finished (owner 2026-11-17).
      */
-    celebratePro: () => void;
+    celebratePro: (plan?: PlanTier) => void;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
@@ -163,7 +176,7 @@ const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(
  * window focus) makes a new `status` object and so a new full value, which re-rendered the whole Dashboard even when
  * nothing it shows changed. This slice changes only when one of its own fields does.
  */
-export type SubscriptionBasics = Pick<SubscriptionContextValue, 'isPaid' | 'maxUploadBytes' | 'proCelebration' | 'dismissProCelebration'>;
+export type SubscriptionBasics = Pick<SubscriptionContextValue, 'isPaid' | 'maxUploadBytes' | 'proCelebration' | 'celebrationPlan' | 'dismissProCelebration'>;
 const SubscriptionBasicsContext = createContext<SubscriptionBasics | undefined>(undefined);
 
 export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -176,11 +189,14 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
      *  value inside its own loop rather than the render-time closure. */
     const statusRef = useRef<BillingStatus | null>(null);
     useEffect(() => { statusRef.current = status; }, [status]);
-    const [checkoutOpen, setCheckoutOpen] = useState(false);
+    /** The plan the open checkout sells ('choose' = the two plan boxes); null = closed. */
+    const [checkoutPlan, setCheckoutPlan] = useState<PlanTier | 'choose' | null>(null);
     const [upgradePrompt, setUpgradePrompt] = useState<{ reason: UpgradeReason; detail?: string } | null>(null);
     const [proCelebration, setProCelebration] = useState(false);
+    /** Which plan the celebration is for: Ultra has its own, bigger one. */
+    const [celebrationPlan, setCelebrationPlan] = useState<PlanTier>('pro');
     const dismissProCelebration = useCallback(() => setProCelebration(false), []);
-    const celebratePro = useCallback(() => setProCelebration(true), []);
+    const celebratePro = useCallback((plan?: PlanTier) => { setCelebrationPlan(plan === 'plus' ? 'plus' : 'pro'); setProCelebration(true); }, []);
 
     const refresh = useCallback(async () => {
         if (!isAuthenticated || !token) {
@@ -228,7 +244,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
             // opens hosted Stripe Checkout, so a free -> paid edge is simply
             // observed (a first-ever status read with no record does not celebrate).
             const celebrate = observeProStatus(secureLocalStore, userId, status, false);
-            if (celebrate) setProCelebration(true);
+            if (celebrate) { setCelebrationPlan(status.plan_tier === 'plus' ? 'plus' : 'pro'); setProCelebration(true); }
         };
         if (secureLocalStore.isAccountReady(userId)) observe();
         else void secureLocalStore.whenAccountReady().then(observe, () => { /* stays unobserved */ });
@@ -358,7 +374,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
             const res = await axios.get(`${API_BASE}/billing/payment-method`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
-            return { ok: true, paymentMethod: (res.data?.payment_method ?? null) as PaymentMethodView | null };
+            return { ok: true, paymentMethod: (res.data?.payment_method ?? null) as PaymentMethodView | null, paypalAvailable: res.data?.paypal_available === true };
         } catch (err: unknown) {
             return { ok: false, message: apiMessage(err, t('Could not load your payment method.')) };
         }
@@ -400,7 +416,44 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
         return false;
     }, [refresh]);
 
-    const openInAppCheckout = useCallback(() => setCheckoutOpen(true), []);
+    // Anything but a plan name (nothing, or a click event) lets the buyer pick.
+    const openInAppCheckout = useCallback((plan?: PlanTier) => setCheckoutPlan(plan === 'plus' || plan === 'pro' ? plan : 'choose'), []);
+
+    const previewPlanChange = useCallback(async (plan: PlanTier) => {
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
+        try {
+            const res = await axios.post<PlanChangePreview>(`${API_BASE}/billing/plan-preview`, { plan }, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            return { ok: true, preview: res.data };
+        } catch (err: unknown) {
+            return { ok: false, message: apiErrorMessage(err, t('Could not work out that change. Please try again.')) };
+        }
+    }, [token]);
+
+    const changePlan = useCallback(async (plan: PlanTier, consent?: RenewalConsentPayload) => {
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
+        try {
+            await axios.post(`${API_BASE}/billing/plan`, { plan, platform: 'desktop', ...(consent ? { consent } : {}) }, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            // The server already applied it, so a failed re-read must not read as a failed switch.
+            // A real move up only: "Keep Ultra" (cancelling a booked move down) is not a purchase.
+            if (plan === 'plus' && status?.plan_tier !== 'plus') {
+                if (userId) recordProPurchase(secureLocalStore, userId, 'plus');
+                setCelebrationPlan('plus');
+                setProCelebration(true);
+            }
+            await refresh().catch(() => { /* statusError is recorded */ });
+            return { ok: true };
+        } catch (err: unknown) {
+            console.warn('[SubscriptionContext] plan change failed', err);
+            return { ok: false, message: apiErrorMessage(err, t('That didn’t work. Please try again.')) };
+        }
+    }, [token, userId, refresh, status?.plan_tier]);
+
+    // Calls read the plan's media limits from here (screen share FPS and bitrate, microphone quality, stereo).
+    useEffect(() => { setPlanMedia(status?.media); }, [status?.media]);
     const promptUpgrade = useCallback((reason: UpgradeReason, detail?: string) => setUpgradePrompt({ reason, detail }), []);
 
     // Tier derivation. Until status loads we treat the account as free tier so
@@ -419,13 +472,13 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
     const pendingIntervalAt = status?.pending_interval_at ?? null;
 
     const value = useMemo(
-        () => ({ status, statusError, isPaid, isFreeTier, canPublishVideo, maxUploadBytes, planInterval, isYearlyOffered, planPrices, pendingInterval, pendingIntervalAt, previewIntervalChange, changeInterval, refresh, extendTrial, promptUpgrade, openInAppCheckout, setCancellation, fetchPaymentMethod, fetchInvoices, proCelebration, dismissProCelebration, celebratePro }),
-        [status, statusError, isPaid, isFreeTier, canPublishVideo, maxUploadBytes, planInterval, isYearlyOffered, planPrices, pendingInterval, pendingIntervalAt, previewIntervalChange, changeInterval, refresh, extendTrial, promptUpgrade, openInAppCheckout, setCancellation, fetchPaymentMethod, fetchInvoices, proCelebration, dismissProCelebration, celebratePro],
+        () => ({ status, statusError, isPaid, isFreeTier, canPublishVideo, maxUploadBytes, planInterval, isYearlyOffered, planPrices, pendingInterval, pendingIntervalAt, previewIntervalChange, changeInterval, refresh, extendTrial, promptUpgrade, openInAppCheckout, previewPlanChange, changePlan, setCancellation, fetchPaymentMethod, fetchInvoices, proCelebration, celebrationPlan, dismissProCelebration, celebratePro }),
+        [status, statusError, isPaid, isFreeTier, canPublishVideo, maxUploadBytes, planInterval, isYearlyOffered, planPrices, pendingInterval, pendingIntervalAt, previewIntervalChange, changeInterval, refresh, extendTrial, promptUpgrade, openInAppCheckout, previewPlanChange, changePlan, setCancellation, fetchPaymentMethod, fetchInvoices, proCelebration, dismissProCelebration, celebrationPlan, celebratePro],
     );
 
     const basics = useMemo<SubscriptionBasics>(
-        () => ({ isPaid, maxUploadBytes, proCelebration, dismissProCelebration }),
-        [isPaid, maxUploadBytes, proCelebration, dismissProCelebration],
+        () => ({ isPaid, maxUploadBytes, proCelebration, celebrationPlan, dismissProCelebration }),
+        [isPaid, maxUploadBytes, proCelebration, celebrationPlan, dismissProCelebration],
     );
 
     return (
@@ -440,10 +493,11 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
                 detail={upgradePrompt?.detail}
                 onClose={() => setUpgradePrompt(null)}
             />
-            {checkoutOpen && (
+            {checkoutPlan && (
                 <InAppCheckout
                     context="upgrade"
-                    onSuccess={() => {
+                    plan={checkoutPlan === 'choose' ? undefined : checkoutPlan}
+                    onSuccess={(bought) => {
                         // InAppCheckout reports success only once the SERVER says
                         // the subscription is active (POST /billing/activate or
                         // its status poll), so this is a confirmed purchase:
@@ -454,15 +508,16 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
                         // mounted underneath until the veil has faded in fully
                         // and only then unmounts: no flash of the app between
                         // the two.
-                        if (userId) recordProPurchase(secureLocalStore, userId);
+                        if (userId) recordProPurchase(secureLocalStore, userId, bought);
+                        setCelebrationPlan(bought);
                         setProCelebration(true);
-                        setTimeout(() => setCheckoutOpen(false), CHECKOUT_HANDOFF_MS);
+                        setTimeout(() => setCheckoutPlan(null), CHECKOUT_HANDOFF_MS);
                         // Bring the shared status (isPaid etc.) up to date. Poll
                         // rather than fetch once: one fetch can lose the race
                         // with the webhook.
                         void pollUntilActive();
                     }}
-                    onClose={() => setCheckoutOpen(false)}
+                    onClose={() => setCheckoutPlan(null)}
                 />
             )}
         </SubscriptionContext.Provider>

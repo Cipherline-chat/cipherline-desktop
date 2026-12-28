@@ -27,7 +27,7 @@
  * Exports (RegisterKeyState, called from the Windows and Linux addons' Init):
  *
  *   watchKeys(slot: number, groups: number[][], callback: (down: boolean) => void): boolean
- *     Replaces any previous watch in `slot` (0..3). `groups` = 1..4 groups; a group
+ *     Replaces any previous watch in `slot` (0..9). `groups` = 1..4 groups; a group
  *     is "any of these codes" (Alt = left OR right Alt). `callback(true)` when every
  *     group has a key down, `callback(false)` when that stops being true, on the JS
  *     main thread. Returns false for bad arguments or when the OS cannot be watched.
@@ -96,7 +96,7 @@
 namespace {
 
 constexpr uint32_t kMaxGroups = 4;
-constexpr uint32_t kMaxSlots = 4;
+constexpr uint32_t kMaxSlots = 10;
 constexpr uint32_t kMaxAlternatives = 4;
 constexpr int kPollMs = 8;
 
@@ -259,7 +259,7 @@ struct KeyWatch {
 };
 
 // Touched only from the JS main thread (watchKeys / stopWatchingKeys / env cleanup).
-KeyWatch* g_watch[kMaxSlots] = {nullptr, nullptr, nullptr, nullptr};
+KeyWatch* g_watch[kMaxSlots] = {};
 
 void CallJs(napi_env env, napi_value jsCallback, void* /*context*/, void* data) {
     if (env == nullptr || jsCallback == nullptr) return;

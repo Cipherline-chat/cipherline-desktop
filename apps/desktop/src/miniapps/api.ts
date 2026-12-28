@@ -7,6 +7,7 @@
  */
 import axios from 'axios';
 import { apiUrl } from '../utils/apiPath';
+import { noteRelease, type AppIconAnswer, type AppIconFeed } from './appIcons';
 import type { Miniapps } from '@cipherline/shared';
 import type { ActionDecl, AppUserId, Capability, Layout, MiniappManifest, Platform } from './contract';
 import { setAbilitiesOff } from './abilities/off';
@@ -26,6 +27,10 @@ export const MINIAPPS_FEATURE_HEADERS = { 'X-CL-Features': 'miniapps1' } as cons
 
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
+/** What a list page waits for: axios has no time limit of its own, so one stuck request left "Loading apps…" for good. */
+export const LIST_TIMEOUT_MS = 10_000;
+const listRead = (token: string) => ({ ...auth(token), timeout: LIST_TIMEOUT_MS });
+
 function wrap(e: unknown): MiniappsApiError {
     const r = (e as { response?: { status?: number; data?: { code?: unknown; cl_code?: unknown; message?: unknown; why?: unknown } } })?.response;
     const status = r?.status ?? null;
@@ -33,7 +38,9 @@ function wrap(e: unknown): MiniappsApiError {
         : typeof r?.data?.code === 'string' ? r.data.code
         : status === 429 ? 'RATE_LIMITED' : status === 404 ? 'MINIAPPS_NOT_AVAILABLE' : status === 403 ? 'FORBIDDEN'
         : status === 410 ? 'MINIAPP_DISABLED' : status ? 'ERROR' : 'OFFLINE';
-    const msg = r?.data?.message;
+    // A refused field comes as a list of sentences (the API's validation); the first one says what was wrong.
+    const said = r?.data?.message;
+    const msg = Array.isArray(said) ? said[0] : said;
     const why = r?.data?.why;
     return new MiniappsApiError(code, status, typeof msg === 'string' && msg.length <= 300 ? msg : null, typeof why === 'string' && /^[a-z_]{1,32}$/.test(why) ? why : null);
 }
@@ -68,6 +75,9 @@ export interface CatalogEntry {
     updated_at?: string | null;
     /** Average and count of visible store reviews; absent with no reviews, or an API without them. */
     rating?: { average: number; count: number } | null;
+    /** Store pictures (public). Absent from an API without them. Checked by `toPicture` before use. */
+    banner?: { url: string; sha256: string; width: number; height: number } | null;
+    screenshots?: Array<{ url: string; sha256: string; width: number; height: number; caption: string }>;
 }
 /** A catalog entry with its manifest, as Server Settings shows it. */
 export interface CatalogApp extends CatalogEntry { manifest: MiniappManifest }
@@ -90,12 +100,20 @@ export interface AppUpdatesView { auto_update: boolean; waiting_count: number; a
 
 /** One install row (`GET /servers/:id/installs`, only installs whose channel the caller can see). */
 export interface InstallRow {
+    /** Over the server's app limit (boosts). `remove_at` = when the app and its data are removed, if it will be. */
+    boost_locked?: { remove_at: string | null } | null;
     install_id: string;
     channel_id: string;
     app_id: string;
     release_id: string;
     pending_release_id: string | null;
     capabilities: Capability[];
+    /** The installed version was taken back: the server no longer hands out its release. `name` and `actions` come only then. */
+    withdrawn?: boolean;
+    /** Cipherline turned the app off (kill switch). Listed only for people who manage apps, so they can remove it. */
+    disabled?: boolean;
+    name?: string;
+    actions?: ActionDecl[];
     settings: Record<string, boolean | number | string>;
     storage_cap_bytes: number | null;
     stored_bytes: number;
@@ -162,39 +180,73 @@ export interface InstallInfo extends InstallRow {
     grants: Record<string, string[]>;
     /** A newer release that asks for more, waiting for an admin (contract §12). */
     pending: { release_id: string; version: string; added_capabilities: Capability[]; added_risky_actions: string[] } | null;
-    /** Cipherline turned the app off (kill switch). P2 hides such installs today; kept for when it lists them. */
-    disabled?: boolean;
+}
+
+/** The server refused because the maker took this version back (the app itself is not turned off). */
+export const isWithdrawn = (e: unknown): boolean => (e as { why?: unknown } | null)?.why === 'version_withdrawn';
+
+/** A release, or null when it is gone for good (410). Anything else still fails: it may work on the next try. */
+export function releaseUnlessGone(p: Promise<ReleaseRecord>): Promise<ReleaseRecord | null> {
+    return p.catch((e: unknown) => {
+        if (e instanceof MiniappsApiError && e.status === 410) return null;
+        throw e;
+    });
+}
+
+/** What stands in for a taken-back version's manifest, so a waiting one still lists everything new before an admin says
+ *  yes: the nearest manifest we can still read, holding only the abilities and actions this install holds. */
+export function withdrawnManifest(row: Pick<InstallRow, 'app_id' | 'name' | 'capabilities' | 'actions'>, near: MiniappManifest | null | undefined): MiniappManifest {
+    const base = near ?? ({ description: '', platforms: ['desktop'], kind: 'on_device' } as unknown as MiniappManifest);
+    return { ...base, name: near?.name ?? row.name ?? row.app_id, capabilities: row.capabilities ?? [], actions: row.actions ?? [] };
 }
 
 /** The catalog with each app's manifest (Discover → Apps). Releases are fetched once each. */
 export async function loadServerAppsCatalog(token: string): Promise<CatalogApp[]> {
     const c = await miniappsApi.catalog(token);
-    return Promise.all(c.apps.map(async a => ({ ...a, manifest: (await miniappsApi.release(token, a.release_id)).manifest })));
+    const apps = await Promise.all(c.apps.map(async a => {
+        const r = await releaseUnlessGone(miniappsApi.release(token, a.release_id));
+        return r ? { ...a, manifest: r.manifest } : null;
+    }));
+    return apps.filter((a): a is Awaited<CatalogApp> => !!a);
 }
 
 /** Catalog + installs with their manifests, grants and waiting releases, for Server Settings → Apps. */
 export async function loadServerApps(token: string, serverId: string): Promise<{ catalog: CatalogApp[]; installs: InstallInfo[] }> {
+    // One quiet second try when a request got no answer at all (a connection that died under it).
+    try { return await readServerApps(token, serverId); }
+    catch (e) {
+        if (!(e instanceof MiniappsApiError) || e.code !== 'OFFLINE') throw e;
+        return readServerApps(token, serverId);
+    }
+}
+
+async function readServerApps(token: string, serverId: string): Promise<{ catalog: CatalogApp[]; installs: InstallInfo[] }> {
     const [c, i] = await Promise.all([miniappsApi.catalog(token), miniappsApi.installs(token, serverId)]);
-    const releases = new Map<string, Promise<ReleaseRecord>>();
-    const rel = (id: string) => { let r = releases.get(id); if (!r) { r = miniappsApi.release(token, id); releases.set(id, r); } return r; };
-    const catalog = await Promise.all(c.apps.map(async a => ({ ...a, manifest: (await rel(a.release_id)).manifest })));
+    const releases = new Map<string, Promise<ReleaseRecord | null>>();
+    const rel = (id: string) => { let r = releases.get(id); if (!r) { r = releaseUnlessGone(miniappsApi.release(token, id)); releases.set(id, r); } return r; };
+    // One version taken back must never take the whole page with it.
+    const catalog = (await Promise.all(c.apps.map(async a => {
+        const r = await rel(a.release_id);
+        return r ? { ...a, manifest: r.manifest } : null;
+    }))).filter((a): a is CatalogApp => !!a);
     const installs = await Promise.all(i.installs.map(async (row): Promise<InstallInfo> => {
         const [r, g, pend] = await Promise.all([
             rel(row.release_id),
             miniappsApi.grants(token, row.install_id).catch(() => ({ grants: {} as Record<string, string[]> })),
             row.pending_release_id ? rel(row.pending_release_id) : Promise.resolve(null),
         ]);
+        const manifest = r ? r.manifest : withdrawnManifest(row, pend?.manifest ?? catalog.find(a => a.app_id === row.app_id)?.manifest);
         let pending: InstallInfo['pending'] = null;
         if (pend) {
-            const had = new Set(r.manifest.capabilities);
-            const hadRisky = new Set(r.manifest.actions.filter(a => a.risky).map(a => a.id));
+            const had = new Set(manifest.capabilities);
+            const hadRisky = new Set(manifest.actions.filter(a => a.risky).map(a => a.id));
             pending = {
                 release_id: pend.release_id, version: pend.version,
                 added_capabilities: pend.manifest.capabilities.filter(x => !had.has(x)),
                 added_risky_actions: pend.manifest.actions.filter(a => a.risky && !hadRisky.has(a.id)).map(a => a.id),
             };
         }
-        return { ...row, version: r.version, manifest: r.manifest, grants: g.grants, pending };
+        return { ...row, version: r?.version ?? '', manifest, grants: g.grants, pending, ...(r ? {} : { withdrawn: true }) };
     }));
     return { catalog, installs };
 }
@@ -222,8 +274,12 @@ export interface InstallMe {
     abilities_off?: string[];
     /** §31.6: abilities this member may not use in this app (under 18 or unknown age, in an app that is not reviewed). */
     abilities_blocked?: string[];
+    /** §35: abilities this server has no configuration for (also in `abilities_blocked`). Absent from an older API. */
+    abilities_unconfigured?: string[];
     /** §19.5: the server can be told a room is for a game played over days. */
     rooms_keep?: boolean;
+    /** §22: the server takes `faces.set`. */
+    faces?: boolean;
 }
 
 /** `GET /installs/:id/account/:provider` (§36). `needs`: what a yes would give now (1 = the app, 2 = its helper). */
@@ -232,7 +288,11 @@ export interface AccountView { state: 'allowed' | 'not_allowed' | 'not_linked' |
 export interface ServerYes { install_id: string; what: string; words: number; hidden: boolean; gives?: number; granted_at?: string; app_id: string; server_id: string; app_name: string; server_name: string | null }
 
 /** `GET /releases/:release_id` (contract §3.2), as far as the renderer reads it. */
-export interface ReleaseRecord { release_id: string; app_id: string; version: string; bundle_hash: string; manifest: MiniappManifest }
+export interface ReleaseRecord {
+    release_id: string; app_id: string; version: string; bundle_hash: string; manifest: MiniappManifest;
+    /** Set when the app's maker serves its files (hosting.md section 1); absent or null when Cipherline does. */
+    host_url?: string | null;
+}
 
 /** A session row (`GET /installs/:id/sessions`). Ids are MEMBER ids here; the frame only ever gets AppUserIds. */
 export interface SessionRow {
@@ -357,7 +417,7 @@ export const miniappsApi = {
         call<{ level: NotifyLevel }>(axios.put(apiUrl`/miniapps/installs/${installId}/notify-pref`, { level }, auth(token))),
     /** The caller's own "email me" choice for an app (contract §17.3). No address crosses either way. */
     emailStatus: (token: string, installId: string, box?: string) =>
-        call<{ available: boolean; on: boolean; confirmed: boolean }>(axios.get(apiUrl`/miniapps/installs/${installId}/email`, box ? { ...auth(token), params: { box } } : auth(token))),
+        call<{ available: boolean; on: boolean; confirmed: boolean; why_not?: 'cipherline_off' | 'no_permission' | 'server' | 'no_automation' }>(axios.get(apiUrl`/miniapps/installs/${installId}/email`, box ? { ...auth(token), params: { box } } : auth(token))),
     setEmail: (token: string, installId: string, on: boolean) =>
         call<{ on: boolean; confirmed: boolean }>(axios.put(apiUrl`/miniapps/installs/${installId}/email`, { on }, auth(token))),
     /** The account's access to in-chat apps. 404 means the account is outside MINIAPPS_ACCESS (or an older API: see `probeMiniapps`). */
@@ -375,10 +435,16 @@ export const miniappsApi = {
         }
         return { grants: out, truncated: r.truncated === true };
     },
-    catalog: (token: string) => call<{ apps: CatalogEntry[] }>(axios.get(apiUrl`/miniapps/catalog`, auth(token))),
-    release: (token: string, releaseId: string) => call<ReleaseRecord>(axios.get(apiUrl`/miniapps/releases/${releaseId}`, auth(token))),
+    catalog: (token: string) => call<{ apps: CatalogEntry[] }>(axios.get(apiUrl`/miniapps/catalog`, listRead(token))),
+    release: (token: string, releaseId: string) => call<ReleaseRecord>(axios.get(apiUrl`/miniapps/releases/${releaseId}`, listRead(token))).then(r => {
+        // The app's tile is its own icon, out of this release.
+        void noteRelease(r, async (hash, path) => new Uint8Array(await call<ArrayBuffer>(axios.get(apiUrl`/miniapps/bundles/${hash}/` + path.split('/').map(encodeURIComponent).join('/'), { ...auth(token), responseType: 'arraybuffer' }))));
+        return r;
+    }),
+    /** The maker's picture from the developer portal. Absent from an older API (404). */
+    appIcon: (token: string, appId: string) => call<AppIconAnswer>(axios.get(apiUrl`/miniapps/apps/${appId}/icon`, listRead(token))),
     installs: (token: string, serverId: string) =>
-        call<{ installs: InstallRow[] }>(axios.get(apiUrl`/miniapps/servers/${serverId}/installs`, auth(token))),
+        call<{ installs: InstallRow[] }>(axios.get(apiUrl`/miniapps/servers/${serverId}/installs`, listRead(token))),
     install: (token: string, serverId: string, body: { app_id: string; capabilities: Capability[]; settings?: Record<string, boolean | number | string> }) =>
         call<{ install_id: string; channel_id: string; app_id: string; release_id: string }>(axios.post(apiUrl`/miniapps/servers/${serverId}/installs`, body, auth(token))),
     update: (token: string, installId: string, body: {
@@ -408,7 +474,7 @@ export const miniappsApi = {
     installFromLink: (token: string, serverId: string, linkToken: string, body: { capabilities: Capability[]; domains?: string[]; understood: true }) =>
         call<{ install_id: string; channel_id: string; app_id: string; release_id: string }>(axios.post(apiUrl`/miniapps/servers/${serverId}/links/${linkToken}/install`, body, auth(token))),
     grants: (token: string, installId: string) =>
-        call<{ grants: Record<string, string[]> }>(axios.get(apiUrl`/miniapps/installs/${installId}/grants`, auth(token))),
+        call<{ grants: Record<string, string[]> }>(axios.get(apiUrl`/miniapps/installs/${installId}/grants`, listRead(token))),
     /** App settings → Permissions (manage this app). */
     access: (token: string, installId: string) =>
         call<AppAccessView>(axios.get(apiUrl`/miniapps/installs/${installId}/access`, auth(token))),
@@ -504,3 +570,8 @@ export function channelPlatforms(raw: unknown): Platform[] {
     const out = raw.filter((p): p is Platform => p === 'desktop' || p === 'phone');
     return out.length ? out : ['desktop'];
 }
+
+export const appIconFeed = (token: string): AppIconFeed => ({
+    icon: appId => miniappsApi.appIcon(token, appId),
+    release: releaseId => miniappsApi.release(token, releaseId),
+});

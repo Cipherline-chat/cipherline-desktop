@@ -1,11 +1,14 @@
 /** An app's tile as a picture for an OS notification, where a message has its sender's avatar. */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { rasterizeCircleIcon, NOTIF_ICON_SIZE } from '../../utils/notificationAvatar';
+import { appIcon } from '../appIcons';
 import { AppTile } from '../ui/AppIdentity';
 
 const cache = new Map<string, string>();
 
 export async function appIconDataUrl(appId: string, name: string): Promise<string | null> {
+    const own = appIcon(appId);
+    if (own) return (await rasterizeCircleIcon(own, NOTIF_ICON_SIZE)) || null;
     const key = appId || name;
     const had = cache.get(key);
     if (had) return had;

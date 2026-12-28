@@ -28,12 +28,13 @@
  * (`has_subscription` is false), so it is not a purchase.
  */
 
-export type ProTier = 'pro' | 'free';
+export type ProTier = 'ultra' | 'pro' | 'free';
 
 /** The fields of GET /v1/billing/status this decision reads. */
 export interface ProStatusLike {
     has_subscription: boolean;
     subscription_status: string;
+    plan_tier?: 'pro' | 'plus';
 }
 
 /** Per-account, per-device record of the last tier this device observed. */
@@ -50,7 +51,7 @@ export function proTierOf(status: ProStatusLike): ProTier {
     return status.subscription_status === 'active'
         || status.subscription_status === 'canceled_pending'
         || status.subscription_status === 'past_due'
-        ? 'pro' : 'free';
+        ? (status.plan_tier === 'plus' ? 'ultra' : 'pro') : 'free';
 }
 
 /** True only for a fully active, Stripe-backed subscription. */
@@ -59,7 +60,7 @@ export function isActivePaid(status: ProStatusLike): boolean {
 }
 
 export function parseProTier(raw: string | null | undefined): ProTier | null {
-    return raw === 'pro' || raw === 'free' ? raw : null;
+    return raw === 'ultra' || raw === 'pro' || raw === 'free' ? raw : null;
 }
 
 /**
@@ -74,6 +75,8 @@ export function shouldCelebratePro(
 ): boolean {
     if (!isActivePaid(status)) return false;
     if (previous === 'free') return true;
+    // Moving up from Pro to Ultra is a purchase too (here or on the website).
+    if (previous === 'pro' && status.plan_tier === 'plus') return true;
     if (previous === null) return hostedCheckoutPending;
     return false;
 }
@@ -106,6 +109,6 @@ export function observeProStatus(
 }
 
 /** The in-app checkout already knows it succeeded: record Pro and celebrate. */
-export function recordProPurchase(store: ProSeenStore, userId: string): void {
-    try { store.setItem(proSeenKey(userId), 'pro'); } catch { /* best effort */ }
+export function recordProPurchase(store: ProSeenStore, userId: string, plan: 'pro' | 'plus' = 'pro'): void {
+    try { store.setItem(proSeenKey(userId), plan === 'plus' ? 'ultra' : 'pro'); } catch { /* best effort */ }
 }

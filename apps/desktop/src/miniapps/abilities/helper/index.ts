@@ -25,7 +25,7 @@ export const helperAbility: DesktopAbility = {
     methods: METHODS,
     features: (d) => (d.host?.helper && d.manifest.capabilities.includes('helper') ? ['helper', 'helper.files'] : []),
     handlers: (deps) => Object.fromEntries(METHODS.map((m) => [m, async (p: Record<string, unknown>) => {
-        if (!deps.host?.helper) throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available on this device');
+        if (!deps.host?.helper) throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available on this device', 'not_here');
         return (await clientFor(deps)).handlers[m]!(p as never);
     }])),
     // A push for a frame that never asked for anything is not looked at: it could not tell the app what it means yet.

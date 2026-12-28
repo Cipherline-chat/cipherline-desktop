@@ -10,10 +10,11 @@ import { APP_BOX_RE, APP_CHECK_WHYS, APP_DOOR_RE, APP_TRIGGER_ONS } from '../app
 import {
     ACTION_ID_RE, APP_USER_ID_RE, CLIENT_EVENT_ID_RE, EVENT_TYPE_RE, INBOX_BOX_RE, OPAQUE_ID_RE, SETTING_ID_RE, UUID_RE, YOUTUBE_ID_RE,
 } from './ids';
-import { MiniappErrorCode, isMiniappErrorCode } from './errors';
+import { MEDIA_KEY_RE } from './mediakey';
+import { isMiniappErrorCode, isRefusalReason, type MiniappErrorCode, type RefusalReason } from './errors';
 import { EnvelopeWords } from './envelope-words';
 import type { Capability, Layout } from './manifest';
-import { Schema, jsonSize, s, validate } from './schema';
+import { type Schema, jsonSize, s, validate } from './schema';
 import { MENTION_TOKEN_EXACT_RE } from './mentions';
 import { SAVE_FILE_KINDS } from './savefile';
 import { VERIFY_METHODS } from './verify-bridge';
@@ -26,7 +27,7 @@ import { ABILITY_EVENTS, ABILITY_METHODS, ABILITY_PERSON_METHODS, ABILITY_PRESS_
 export type Req = { v: 1; id: number; m: string; p?: unknown };
 export type Res =
     | { v: 1; id: number; ok: true; r?: unknown }
-    | { v: 1; id: number; ok: false; e: { code: MiniappErrorCode; message: string } };
+    | { v: 1; id: number; ok: false; e: { code: MiniappErrorCode; message: string; reason?: RefusalReason } };
 export type Evt = { v: 1; ev: string; p?: unknown };
 
 export type HostHello = { cl: 'hello'; v: number[] };
@@ -119,7 +120,7 @@ export function envelopeBytes(v: unknown, depth = 0): number {
 }
 
 export const okRes = (id: number, r?: unknown): Res => (r === undefined ? { v: 1, id, ok: true } : { v: 1, id, ok: true, r });
-export const errRes = (id: number, code: MiniappErrorCode, message: string): Res => ({ v: 1, id, ok: false, e: { code, message } });
+export const errRes = (id: number, code: MiniappErrorCode, message: string, reason?: RefusalReason): Res => ({ v: 1, id, ok: false, e: { code, message, ...(reason ? { reason } : {}) } });
 
 export function parseResponse(raw: unknown): Res | null {
     if (typeof raw !== 'object' || raw === null) return null;
@@ -127,8 +128,9 @@ export function parseResponse(raw: unknown): Res | null {
     if (o.v !== 1 || !Number.isInteger(o.id)) return null;
     if (o.ok === true) return { v: 1, id: o.id as number, ok: true, r: o.r };
     if (o.ok === false && typeof o.e === 'object' && o.e !== null) {
-        const e = o.e as { code?: unknown; message?: unknown };
-        if (isMiniappErrorCode(e.code) && typeof e.message === 'string') return { v: 1, id: o.id as number, ok: false, e: { code: e.code, message: e.message } };
+        const e = o.e as { code?: unknown; message?: unknown; reason?: unknown };
+        // A reason this build does not know is dropped, not refused: a newer host may have more.
+        if (isMiniappErrorCode(e.code) && typeof e.message === 'string') return errRes(o.id as number, e.code, e.message, isRefusalReason(e.reason) ? e.reason : undefined);
     }
     return null;
 }
@@ -304,6 +306,9 @@ const slowMode = s.int(0, MiniappLimits.TOPIC_SLOW_MODE_MAX_S);
 const topicOnly = s.obj({ topic_id: uuid });
 const seqList = s.arr(s.int(1), { min: 1, max: MiniappLimits.TOPIC_REDACT_SEQS });
 
+/** Why `email.status` says the box is not offered. Only `no_automation` can be changed inside the server. */
+export const EMAIL_WHY_NOT = ['cipherline_off', 'no_permission', 'server', 'no_automation'] as const;
+
 // ---------------------------------------------------------------- inbox (contract §16.3-16.6)
 
 const box = s.str({ re: INBOX_BOX_RE });
@@ -456,9 +461,16 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
      */
     'rooms.live': { params: s.obj({ on: s.bool }), result: empty },
     /**
+     * §22: this member is (or is no longer) taking part, for an app that lives in its shared session: their picture shows on
+     * the app's row in the channel list. Off until the app says so; gone when they close the app or lose connection.
+     * `label` (say, the party's name) is sealed on the device and shown when somebody points at the picture.
+     */
+    'faces.set': { params: s.obj({ on: s.bool, label: s.str({ max: 60 }) }, ['label']), result: empty },
+    /**
      * §23 (owner, 2026-12-24): what the app is in the middle of, for when the member looks at something else. `on`: a game or table
      * worth keeping in sight, so the host may show this same frame small and floating while the member is in another server or a
      * direct message. `need`: what waits for the member; the host says it in its own words and makes it stand out. Announced as 'ui.mini'.
+     * For every app, on computers and phones, except one with `web.page`.
      */
     'ui.mini': { params: s.obj({ on: s.bool, need: s.str({ oneOf: ['turn', 'again', 'ready'] }) }, ['need']), result: empty },
     'state.load': { params: empty, result: StateLoadSchema, resultBytes: MiniappLimits.BRIDGE_STATE_LOAD_BYTES },
@@ -494,6 +506,7 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
         result: empty,
     },
     'files.delete': { needs: 'files', params: s.obj({ id: fileId }), result: empty },
+    /** No host has a report window yet: it answers UNSUPPORTED everywhere. */
     'files.report': { needs: 'files', params: s.obj({ id: fileId }), result: empty },
     /** Additive (announced in `features`), §9.5: the host copies an app link; the app never reads the clipboard. */
     'chat.copyLink': {
@@ -524,6 +537,7 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
     /** §30: this member has played that day's puzzle, so their copy of its result cards offers the results. Kept on this device only. */
     'chat.cardDone': { needs: 'chat.post_card', params: s.obj({ day: s.int(1, 1_000_000), lang: s.str({ oneOf: [...CARD_DATA_LANGS] }) }), result: empty },
     'call.state': { needs: 'call.sound', params: empty, result: s.obj({ in_call: s.bool, can_speak: s.bool }) },
+    /** Plays into the call for everyone. Computers and phones. */
     'call.playSound': {
         needs: 'call.sound',
         params: s.obj({ file_id: fileId, volume: s.num({ min: 0, max: 1 }) }, ['volume']),
@@ -533,12 +547,12 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
     /** + click. Cipherline's own list of this server's calls; the member picks one there or closes it, and the app is not told. */
     'call.join': { needs: 'call.sound', params: empty, result: empty },
     // `start` (P7): a late joiner loads straight at the party's second instead of loading at 0 and seeking.
-    'media.youtube.load': { needs: 'media.youtube', params: s.obj({ video_id: s.str({ re: YOUTUBE_ID_RE }), start: s.num({ min: 0, max: 86400 }) }, ['start']), result: empty },
+    'media.youtube.load': { needs: 'media.youtube', params: s.obj({ video_id: s.str({ re: MEDIA_KEY_RE, max: 200 }), start: s.num({ min: 0, max: 86400 }), play: s.bool }, ['start', 'play']), result: empty },
     // P7: title and channel for the queue, through the host's oEmbed fetch. Needs the member's YouTube consent;
     // null when unknown. The frame itself has no internet.
     'media.youtube.info': {
         needs: 'media.youtube',
-        params: s.obj({ video_id: s.str({ re: YOUTUBE_ID_RE }) }),
+        params: s.obj({ video_id: s.str({ re: MEDIA_KEY_RE, max: 200 }) }),
         result: s.any(s.nul, s.obj({ title: s.str({ max: 200 }), author: s.str({ max: 100 }) })),
     },
     'media.youtube.play': mediaSimple,
@@ -555,6 +569,21 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
     'media.youtube.makeRoom': { needs: 'media.youtube', params: s.obj({ on: s.bool, height: s.int(0, 4000) }, ['height']), result: empty },
     /** From now on `media.state` carries `hands`. Asked for, because an app drops events with fields it does not know. */
     'media.youtube.hands': mediaSimple,
+    /**
+     * §24: the app decides where the video goes. The rectangle is in the app frame's own CSS pixels; the frame then gets the whole
+     * area and the host draws the player over that spot (never under 200 x 200, never outside the frame, corners at most 12 px).
+     * `rect: null` gives the choice back to the host.
+     */
+    'media.youtube.place': {
+        needs: 'media.youtube',
+        params: s.obj({ rect: s.any(s.nul, s.obj({
+            x: s.num({ min: -20000, max: 20000 }), y: s.num({ min: -20000, max: 20000 }),
+            width: s.num({ min: 1, max: 20000 }), height: s.num({ min: 1, max: 20000 }), radius: s.num({ min: 0, max: 20000 }),
+        }, ['radius'])) }),
+        result: empty,
+    },
+    /** §24: how loud the video is for this member only. Not every site's player takes a level (Twitch: none; TikTok: off or on). */
+    'media.youtube.volume': { needs: 'media.youtube', params: s.obj({ volume: s.int(0, 100), muted: s.bool }, ['muted']), result: empty },
     // §9.6: host-resolved channel and member mentions in app text. `resolve` turns tokens into labels on the viewer's
     // device (only what they may see); `pick` is a host-drawn chooser (needs a click); `open` navigates (needs a click).
     'mentions.resolve': {
@@ -603,7 +632,8 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
         result: empty,
     },
     // §17.3: the member's own "email me" choice for this app. No address ever crosses the bridge.
-    'email.status': { needs: 'email', params: s.obj({ box: boxName }, ['box']), result: s.obj({ available: s.bool, on: s.bool, confirmed: s.bool }) },
+    // `why` (only with the feature word `email.why`) asks for `why_not`: older apps' SDKs refuse a result field they do not know.
+    'email.status': { needs: 'email', params: s.obj({ box: boxName, why: s.bool }, ['box', 'why']), result: s.obj({ available: s.bool, on: s.bool, confirmed: s.bool, why_not: s.str({ oneOf: EMAIL_WHY_NOT }) }, ['why_not']) },
     'email.set': { needs: 'email', params: s.obj({ on: s.bool }), result: s.obj({ on: s.bool, confirmed: s.bool }) },
     // §17.2: what happens after a submission or a check, set by a server manager in the host's own sheet.
     'automations.summary': { needs: 'automations', params: appTriggerRef, result: s.obj({ can_edit: s.bool, lines: s.arr(s.str({ max: 200 }), { max: 50 }) }) },
@@ -814,6 +844,7 @@ export const BRIDGE_METHODS: Record<string, MethodSpec> = {
     /**
      * Additive (announced in `features`), §21: Cipherline's own emoji picker, over the app. `at` is the button that asked, in the
      * frame's CSS pixels. The answer is one emoji, a server emoji as `<:name:id>`, or null when the person closed it.
+     * A member's personal emojis are never an answer (an app can only draw this server's, with `emoji.get`).
      */
     'ui.pickEmoji': {
         params: s.obj({ at: s.obj({ x: s.num(), y: s.num(), w: s.num({ min: 0 }), h: s.num({ min: 0 }) }) }, ['at']),
@@ -846,11 +877,15 @@ export const ROOM_FEATURES = ['rooms', 'session.here', 'members.look'] as const;
 /** §19.5: announced by its own name when the server can keep a room open for a game played over days (`keep`). */
 export const ROOM_KEEP_FEATURES = ['rooms.keep'] as const;
 /** §24: announced by their own names when this host's player has them. */
-export const YOUTUBE_METHODS = ['media.youtube.thumbs', 'media.youtube.makeRoom', 'media.youtube.hands'] as const;
+export const YOUTUBE_METHODS = ['media.youtube.thumbs', 'media.youtube.makeRoom', 'media.youtube.hands', 'media.youtube.place', 'media.youtube.volume'] as const;
 /** §23: announced by its own name when this host can keep an app in sight in a small floating window. */
 export const MINI_METHODS = ['ui.mini'] as const;
 /** §22: announced by its own name when this host shows faces beside apps in the channel list. */
 export const ROOM_LIVE_METHODS = ['rooms.live'] as const;
+/** §22: announced by its own name when this host and server put `faces.set` pictures on the app's row. */
+export const FACE_METHODS = ['faces.set'] as const;
+/** Announced to an app that lists both `center` and `right_panel`: the `layout.changed` event is sent. */
+export const LAYOUT_FEATURE = 'layout.changed';
 /** §21: announced by their own names when this host has the picker and can open server emojis. */
 export const EMOJI_METHODS = ['ui.pickEmoji', 'emoji.get'] as const;
 /** §27: announced by these names when this host can put a picture of a listed page in a card, and hand a manager the open address. */
@@ -859,6 +894,8 @@ export const WEB_FEATURES = ['web.cardPicture', 'web.pickStart'] as const;
 export const MANAGE_METHODS: ReadonlySet<string> = new Set(SETTINGS_TAB_METHODS);
 
 /** Capabilities a host announces in `AppContext.features` when it speaks them and the app holds them. The desktop host and the SDK's stand-in both read this list; phones leave out what they do not offer. */
+/** §17.3: announced to an app with `email` when `email.status` can say why the box is not offered (`why: true`). */
+export const EMAIL_WHY_FEATURE = 'email.why';
 /** §26: announced by its own name when this host can keep forms for some people only. */
 export const INBOX_DOC_FEATURE = 'inbox.docs';
 export const ANNOUNCED_CAPABILITIES = ['mentions', 'topics', 'inbox', 'notify', 'email', 'automations'] as const;
@@ -914,7 +951,7 @@ const mediaState = s.obj({
     seconds: s.num({ min: 0 }),
     rate: s.num({ min: 0.25, max: 2 }),
     duration: s.num({ min: 0 }),
-    video_id: s.any(s.nul, s.str({ re: YOUTUBE_ID_RE })),
+    video_id: s.any(s.nul, s.str({ re: MEDIA_KEY_RE, max: 200 })),
     consent: s.str({ oneOf: ['unknown', 'granted', 'declined'] }),
     error: s.str({ oneOf: ['not_found', 'not_embeddable', 'failed'] }),
     hands: s.bool,
@@ -951,6 +988,8 @@ export const BRIDGE_EVENTS: Record<string, Schema> = {
     /** §9.7: the site list changed (someone added or removed one, or a check switched one off). */
     'web.sites': empty,
     'visibility': s.obj({ visible: s.bool }),
+    /** The member switched an app that lists both `center` and `right_panel` (announced as a feature word). */
+    'layout.changed': s.obj({ layout: s.str({ oneOf: layout }) }),
     'theme.changed': s.obj({ theme: ThemeSchema }),
     'fullscreen.changed': s.obj({ on: s.bool }),
     'host.closing': s.obj({ reason: s.str({ max: 80 }) }, ['reason']),

@@ -230,6 +230,7 @@ pub fn apply_ui_scale(app: &AppHandle, engine: &Shared, source: &str) -> Value {
             }
             if !unchanged {
                 let _ = w.set_zoom(eff as f64 / 100.0);
+                crate::call_popout_host::set_zoom(app, eff);
             }
         }
     }

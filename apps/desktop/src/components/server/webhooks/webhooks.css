@@ -1,9 +1,6 @@
 /* Webhooks page (Channel settings → Webhooks, Server settings → Webhooks). Builds on apps.css's app-card family. */
 
 .wh-panel { gap: 12px; }
-.wh-head { align-items: flex-start; flex-wrap: wrap; row-gap: 8px; }
-.wh-intro { flex: 1 1 260px; min-width: 0; }
-.wh-intro .app-card-sub { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 
 .wh-note {
   display: flex; align-items: flex-start; gap: 8px; min-width: 0;
@@ -28,17 +25,10 @@
 }
 .wh-switch-title { font-size: 14px; font-weight: 700; color: var(--cl-text); margin-bottom: 2px; }
 
-.wh-empty { display: flex; align-items: center; gap: 8px; }
 
-.wh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.wh-row { gap: 10px; }
-.wh-row--editing { border-color: rgb(var(--cl-lume-rgb, 120 160 255) / .45); }
-.wh-row-head { flex-wrap: wrap; row-gap: 8px; }
-.wh-row-main { flex: 1 1 180px; min-width: 0; }
 .wh-row-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; }
 .wh-posts-to { min-width: 0; overflow-wrap: anywhere; }
 .wh-channel { color: var(--cl-text); font-weight: 600; }
-.wh-actions { flex-wrap: wrap; }
 
 .wh-avatar-slot { position: relative; flex: none; width: 40px; height: 40px; }
 .wh-avatar-img { display: block; border-radius: 50%; object-fit: cover; flex: none; background: rgb(var(--cl-bright-rgb) / .05); }
@@ -96,3 +86,5 @@
   display: grid; place-items: center; color: var(--cl-on-lume);
   background: var(--cl-lume); border: 2px solid var(--cl-deep);
 }
+
+.wh-row--editing { background: rgb(var(--cl-lume-rgb) / .06) !important; }

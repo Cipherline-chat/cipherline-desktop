@@ -21,7 +21,9 @@ import { t } from '../i18n';
 
 export type DisconnectTarget =
     | { kind: 'huddle'; callId: string }
-    | { kind: 'voice'; channelId: string };
+    | { kind: 'voice'; channelId: string }
+    /** A speaking bot in a Calls-channel call (it is not a participant: its own route). */
+    | { kind: 'bot'; callId: string };
 
 /** MANAGE_CALL_MEMBERS (move + disconnect), or the ADMINISTRATOR trump card. */
 export function hasManageCallMembers(perms: bigint): boolean {
@@ -63,6 +65,7 @@ export function disconnectConfirmCopy(displayName: string): { title: string; mes
 
 /** Where to POST. */
 export function disconnectPath(target: DisconnectTarget, userId: string): string {
+    if (target.kind === 'bot') return apiPath`/huddles/calls/${target.callId}/bots/${userId}/moderate`;
     return target.kind === 'huddle'
         ? apiPath`/huddles/calls/${target.callId}/participants/${userId}/disconnect`
         : apiPath`/channels/${target.channelId}/participants/${userId}/disconnect`;
@@ -78,7 +81,7 @@ export async function requestDisconnect(
     target: DisconnectTarget,
     userId: string,
 ): Promise<void> {
-    await post(apiBase + disconnectPath(target, userId), {}, {
+    await post(apiBase + disconnectPath(target, userId), target.kind === 'bot' ? { action: 'remove' } : {}, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 15000,
     });

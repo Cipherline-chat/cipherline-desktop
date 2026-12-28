@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Users, Check, X, UserMinus } from 'lucide-react';
 import { useMaybeRoomContext } from '@livekit/components-react';
 import { annotationStore, useAnnotationStore, selectTrackGrants, selectTrackRequests } from '../../utils/annotationStore';
+import { windowOf } from '../../contexts/ViewWindowContext';
 import { useEscape } from '../../hooks/useEscape';
 import { t } from '../../i18n';
 
@@ -38,8 +39,9 @@ export const AnnotationRequestsMenu: React.FC<AnnotationRequestsMenuProps> = ({ 
     useEffect(() => {
         if (!open) return;
         const onDown = (e: MouseEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
-        document.addEventListener('mousedown', onDown);
-        return () => { document.removeEventListener('mousedown', onDown); };
+        const doc = windowOf(rootRef.current).document; // the app's, or the call's own window
+        doc.addEventListener('mousedown', onDown);
+        return () => { doc.removeEventListener('mousedown', onDown); };
     }, [open]);
     useEscape(() => setOpen(false), open);
 

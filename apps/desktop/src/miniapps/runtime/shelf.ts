@@ -50,8 +50,8 @@ async function prepare(input: ArrayBuffer, files: NonNullable<MiniappManifest['f
     };
     const encode = shelfEncoder();
     if (raw && (!media.length || !encode)) return asIs();
-    if (!media.length) throw new MiniappError('MINIAPP_UNSUPPORTED', 'Cipherline has switched this off for now');
-    if (!encode) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline cannot convert files');
+    if (!media.length) throw new MiniappError('MINIAPP_UNSUPPORTED', 'Cipherline has switched this off for now', 'switched_off');
+    if (!encode) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline cannot convert files', 'old_version');
     try {
         return await encode(input, { accept: media, maxBytes: files.max_bytes, ...(files.max_audio_seconds ? { maxAudioSeconds: files.max_audio_seconds } : {}) });
     } catch (e) {
@@ -155,7 +155,7 @@ export function createShelfHandlers(d: ShelfDeps): Record<string, Handler> {
     /** Rename / relabel: re-seal the file's meta (same key and mime) and replace it. Only the uploader can. */
     async function replaceMeta(id: string, change: { name?: string; labels?: string[] }): Promise<void> {
         const f = await fileOf(id);
-        if (f.uploader !== d.me.app_user_id) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only the person who added it can change it');
+        if (f.uploader !== d.me.app_user_id) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only the person who added it can change it', 'no_action');
         const s = d.scope();
         const meta: FileMeta = {
             name: change.name ?? f.name, labels: change.labels ?? f.labels, mime: f.mime,
@@ -183,8 +183,8 @@ export function createShelfHandlers(d: ShelfDeps): Record<string, Handler> {
             return { mime: f.mime, bytes: await bytesOf(f) };
         },
         'files.upload': async p => {
-            if (!files) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app has no file shelf');
-            if (files.upload_action && !d.me.actions.includes(files.upload_action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can\'t add files here');
+            if (!files) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app has no file shelf', 'no_capability');
+            if (files.upload_action && !d.me.actions.includes(files.upload_action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can\'t add files here', 'no_action');
             const enc = await prepare(p.bytes as ArrayBuffer, files);
             // Belt and braces: the encoder promises this, the host checks it (contract §8.2 step 3).
             if (enc.bytes.byteLength > files.max_bytes) throw new MiniappError('MINIAPP_TOO_LARGE', 'file too large after converting');
@@ -220,8 +220,8 @@ export function createShelfHandlers(d: ShelfDeps): Record<string, Handler> {
         'call.state': async () => callSoundHost()?.state(viewer()) ?? { in_call: false, can_speak: false },
         'call.playSound': async p => {
             const host = callSoundHost();
-            if (!host) throw new MiniappError('MINIAPP_UNSUPPORTED', 'call sound is not available');
-            if (!mayPlay()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can\'t play sounds here');
+            if (!host) throw new MiniappError('MINIAPP_UNSUPPORTED', 'call sound is not available', 'old_version');
+            if (!mayPlay()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can\'t play sounds here', 'no_action');
             const f = await fileOf(p.file_id as string);
             if (f.class !== 'audio') throw new MiniappError('MINIAPP_BAD_REQUEST', 'not a sound');
             let why;
@@ -236,7 +236,7 @@ export function createShelfHandlers(d: ShelfDeps): Record<string, Handler> {
                 if (/decode|EncodingError/i.test(m)) throw new MiniappError('MINIAPP_BAD_REQUEST', 'that sound could not be played');
                 throw new MiniappError('MINIAPP_INTERNAL', 'the sound could not be sent into the call');
             }
-            if (why) throw new MiniappError(why === 'rate_limited' ? 'MINIAPP_RATE_LIMITED' : 'MINIAPP_NOT_ALLOWED', why.replace('_', ' '));
+            if (why) throw new MiniappError(why === 'rate_limited' ? 'MINIAPP_RATE_LIMITED' : 'MINIAPP_NOT_ALLOWED', why.replace('_', ' '), why === 'rate_limited' ? 'too_fast' : why);
         },
         'call.stopSound': async () => { callSoundHost()?.stop(d.scope().installId); },
         'call.join': async () => { openCallChoice(d.serverId); },

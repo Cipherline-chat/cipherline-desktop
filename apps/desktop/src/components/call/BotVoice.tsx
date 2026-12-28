@@ -6,8 +6,9 @@
  *   - BotVoiceBridge (inside <LiveKitRoom>): keeps the per-person key provider's roster in step with the room
  *     (room key under people, the bot's send key under the bot only), advertises cl.bvk / cl.bvh, answers the bot's
  *     key requests through BotVoiceHandoff, and stops receiving a bot this member muted.
- *   - BotVoiceStrip (in the call controls): each bot as a row with the BOT tag, speaking light, a volume (capped at
- *     100 %), mute for me, Report, and for moderators Remove / Turn voice off (and back on).
+ *   - useBotCard / BotPopoverMenu: a bot is a card and a channel-list row like a member, with volume (capped at 100 %),
+ *     mute for me, profile, Report, and for moderators Disconnect / Server mute.
+ *   - BotVoiceStrip (in the call controls): bots a moderator muted (to lift it) and a failed action's message.
  *
  * Nothing here ever holds the bot's key: B is derived inside the provider, and the sealed copy for the bot is made in
  * the main process from main's own channel key (appsClient.sendVoiceKey).
@@ -15,11 +16,12 @@
 import React from 'react';
 import { ParticipantEvent, RoomEvent, Track, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
 import { useRoomContext } from '@livekit/components-react';
-import { Flag, MicOff, Mic, UserX, VolumeX } from 'lucide-react';
-import { ActionRow, CheckRow } from './PopoverMenu';
-import { ClSlider } from '../ClSlider';
+import { Flag, MessageSquare, MicOff, Mic, VolumeX } from 'lucide-react';
+import { ActionRow, CheckRow, DisconnectRow, PerUserVolumeSlider } from './PopoverMenu';
+import { useAppInFront } from './popout/useAppInFront';
 import { AppAvatar, AppTag } from '../apps/AppIdentity';
-import secureLocalStore from '../../utils/secureLocalStore';
+import { botOf, canOfferBotMessage, messageIfBot } from '../../utils/apps/botPeople';
+import { readBotMuted, subscribeBotMuted, writeBotMuted } from '../../utils/botVoice/botMute';
 import { APPS_WS_EVENT, type AppsWsDetail } from '../../utils/apps/appsEvents';
 import * as appsClient from '../../utils/apps/appsClient';
 import {
@@ -61,13 +63,6 @@ interface BotVoiceState {
     error: string | null;
 }
 
-const MUTE_KEY_PREFIX = 'cipherline_bot_voice_muted_';
-
-/** A bot's mute-for-me, per bot user id, persisted on this device. */
-function readMuted(botUserId: string): boolean {
-    try { return secureLocalStore.getItem(`${MUTE_KEY_PREFIX}${botUserId}`) === '1'; } catch { return false; }
-}
-
 // eslint-disable-next-line react-refresh/only-export-components -- see BotVoiceStoreContext
 export class BotVoiceStore {
     private state: BotVoiceState = { bots: [], voiceOff: [], muted: new Set(), error: null };
@@ -89,7 +84,7 @@ export class BotVoiceStore {
         });
         if (same) return;
         const muted = new Set(this.state.muted);
-        for (const b of bots) if (readMuted(b.botUserId)) muted.add(b.botUserId);
+        for (const b of bots) if (readBotMuted(b.botUserId)) muted.add(b.botUserId);
         const voiceOff = this.state.voiceOff.filter(v => !bots.some(b => b.botUserId === v.botUserId));
         this.set({ bots, muted, voiceOff });
     }
@@ -102,14 +97,17 @@ export class BotVoiceStore {
 
     isMuted(botUserId: string) { return this.state.muted.has(botUserId); }
 
-    setMuted(botUserId: string, muted: boolean) {
+    /** Follows the shared setting (utils/botVoice/botMute), wherever it was changed. */
+    applyMuted(botUserId: string, muted: boolean) {
+        if (this.state.muted.has(botUserId) === muted) return;
         const next = new Set(this.state.muted);
         if (muted) next.add(botUserId); else next.delete(botUserId);
-        try {
-            if (muted) secureLocalStore.setItem(`${MUTE_KEY_PREFIX}${botUserId}`, '1');
-            else secureLocalStore.removeItem(`${MUTE_KEY_PREFIX}${botUserId}`);
-        } catch { /* a UI preference; best-effort */ }
         this.set({ muted: next });
+    }
+
+    setMuted(botUserId: string, muted: boolean) {
+        this.applyMuted(botUserId, muted);
+        writeBotMuted(botUserId, muted);
     }
 
     markVoiceOff(botUserId: string, name: string, appId: string) {
@@ -261,6 +259,8 @@ export const BotVoiceBridge = ({ provider, store, config, myUserId, keyEpoch }: 
         return () => window.removeEventListener(APPS_WS_EVENT, onWs);
     }, [handoff, store]);
 
+    React.useEffect(() => subscribeBotMuted((id, muted) => store.applyMuted(id, muted)), [store]);
+
     // Mute for me: stop receiving the bot's audio at all (no download, no decrypt), not just turn it down.
     const state = useBotVoiceState(store);
     React.useEffect(() => {
@@ -316,8 +316,8 @@ export function useBotCard(p: Participant): BotCard | null {
 
 /**
  * Right-click menu of a bot's card: a member's menu, minus everything that needs a person (profile, noise suppression,
- * entrance sound, annotation, server mute / deafen), plus the bot rules: never louder than 100 %, Report names the bot,
- * and for moderators Turn voice off / Remove.
+ * entrance sound, annotation, server mute / deafen), plus: Report names the bot,
+ * and for moderators Server mute / Remove.
  */
 export const BotPopoverMenu = ({ bot, volume, onVolumeChange, popoverRef, style, onClose }: {
     bot: BotCard;
@@ -328,7 +328,7 @@ export const BotPopoverMenu = ({ bot, volume, onVolumeChange, popoverRef, style,
     onClose: () => void;
 }) => {
     const c = bot.config;
-    const pct = Math.round(Math.min(volume, 1) * 100);
+    const appInFront = useAppInFront();
     return (
         <div className="cl-kit" {...portalEventWall}>
             <div ref={popoverRef} role="menu" aria-orientation="vertical" className="ctxm"
@@ -336,23 +336,21 @@ export const BotPopoverMenu = ({ bot, volume, onVolumeChange, popoverRef, style,
                 onContextMenu={e => e.preventDefault()}>
                 <div className="ctxm-title" aria-hidden="true">{bot.name}</div>
                 <div className="flex flex-col gap-1 px-[11px] mb-2.5">
-                    <label className="flex items-center justify-between text-[11px]">
-                        <span>{t('Volume')}</span><span className="ctxm-acc">{pct}%</span>
-                    </label>
-                    <ClSlider min={0} max={100} step={1} value={pct} resetValue={100} disabled={bot.muted}
-                        ariaLabel={t('Volume for {name}', { name: bot.name })} formatLabel={v => `${v}%`}
-                        onChange={(v) => onVolumeChange(Math.min(1, v / 100))} />
+                    <PerUserVolumeSlider label={t('Volume')} value={volume} onChange={onVolumeChange} />
                 </div>
                 <div className="ctxm-sep" />
                 <CheckRow icon={<VolumeX size={15} />} label={t('Mute')} checked={bot.muted} onChange={bot.setMuted} />
+                {canOfferBotMessage() && botOf(bot.botUserId) && (
+                    <ActionRow icon={<MessageSquare size={15} />} label={t('Message')}
+                        onClick={() => { appInFront(); messageIfBot(bot.botUserId); onClose(); }} />
+                )}
                 {(c?.canVoice || c?.canRemove) && <div className="ctxm-sep" />}
                 {c?.canVoice && (
-                    <CheckRow mod icon={<MicOff size={15} />} label={t('Turn voice off')} checked={false}
+                    <CheckRow mod icon={<MicOff size={15} />} label={t('Server mute')} checked={false}
                         onChange={() => { void bot.moderate('voice_off'); onClose(); }} />
                 )}
                 {c?.canRemove && (
-                    <ActionRow danger icon={<UserX size={15} />} label={t('Remove from call')}
-                        onClick={() => { void bot.moderate('remove'); onClose(); }} />
+                    <DisconnectRow displayName={bot.name} onConfirm={() => { void bot.moderate('remove'); onClose(); }} />
                 )}
                 {c?.onReport && (
                     <>
@@ -387,10 +385,10 @@ export const BotVoiceStrip = (_props: { isLocalDeafened?: boolean }) => {
             {off.map(v => (
                 <div key={v.botUserId} className="bot-voice-row bot-voice-row--off">
                     <span className="bot-voice-avatar"><AppAvatar id={v.appId} name={v.name} size={24} /></span>
-                    <span className="bot-voice-name" title={v.name}>{t('{name} is turned off', { name: v.name })}</span>
+                    <span className="bot-voice-name" title={v.name}>{t('{name} is server muted', { name: v.name })}</span>
                     <AppTag kind="app" />
                     <button type="button" className="bot-voice-btn" onClick={() => void turnOn(v.botUserId, v.name)}
-                        title={t('Turn {name} back on', { name: v.name })} aria-label={t('Turn {name} back on', { name: v.name })}>
+                        title={t('Remove server mute from {name}', { name: v.name })} aria-label={t('Remove server mute from {name}', { name: v.name })}>
                         <Mic size={15} />
                     </button>
                 </div>

@@ -1,3 +1,4 @@
+import { useViewWindow } from '../../contexts/ViewWindowContext';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Track, Participant } from 'livekit-client';
@@ -22,7 +23,7 @@ import { useVoiceModerationTitles } from '../../utils/serverVoiceModeration';
 import { TileNamePill } from './TileCornerChrome';
 import { tileCornerInsets, tileChromeSlots } from './videoRectChrome';
 import { tileMetrics } from './participantTileMetrics';
-import { roleNameStyle } from '../../utils/roleStyle';
+import { callNameInk } from './callNameInk';
 import { useTheme } from '../../theme/engine';
 // Server-moderation flags are derived inline below from useParticipantMetadata
 // (the LiveKit-event-subscribed source) so we don't import the string-input
@@ -92,7 +93,7 @@ export const ParticipantCard = ({
     canServerMute, onServerMuteTrack, showLocalPing = false, cornerChrome = false,
 }: ParticipantCardProps) => {
     const isSpeaking = useFastIsSpeaking(p);
-    // A voice bot is a card like a member's (with the BOT tag); its mute is the bot mute and it is never above 100 %.
+    // A voice bot is a card like a member's (with the BOT tag); its mute is the bot mute.
     const bot = useBotCard(p);
     const isLocalMuted = bot ? bot.muted : isLocalMutedProp;
     const isLocal = p.identity === localParticipant?.identity;
@@ -119,10 +120,11 @@ export const ParticipantCard = ({
     const [nsEnabled, setNsEnabled] = usePersistentNsEnabled(p.identity);
     const popoverRef = React.useRef<HTMLDivElement>(null);
     const buttonRef = React.useRef<HTMLButtonElement>(null);
+    const view = useViewWindow();
 
     // Audio management
     useParticipantAudio(p, localParticipant?.identity, {
-        volume: bot ? Math.min(volume, 1) : volume,
+        volume,
         isLocalMuted,
         isLocalDeafened,
         nsEnabled,
@@ -173,7 +175,7 @@ export const ParticipantCard = ({
             return;
         }
         if (!buttonRef.current) return;
-        setPopoverPos(calcPopoverPos(buttonRef.current.getBoundingClientRect()));
+        setPopoverPos(calcPopoverPos(buttonRef.current.getBoundingClientRect(), view));
         setShowPopover(v => !v);
     };
 
@@ -188,8 +190,8 @@ export const ParticipantCard = ({
         window.dispatchEvent(new Event('close-all-popovers'));
         if (canRestoreOwnShare) {
             setPopoverPos({
-                left: Math.max(16, Math.min(e.clientX, window.innerWidth - 216)),
-                top: Math.max(16, Math.min(e.clientY, window.innerHeight - 96)),
+                left: Math.max(16, Math.min(e.clientX, view.innerWidth - 216)),
+                top: Math.max(16, Math.min(e.clientY, view.innerHeight - 96)),
             });
             setShowPopover(true);
             return;
@@ -210,7 +212,7 @@ export const ParticipantCard = ({
 
     const botMenu = bot && showPopover && !isLocal && ReactDOM.createPortal(
         <BotPopoverMenu bot={bot} volume={volume} onVolumeChange={setVolume} popoverRef={popoverRef} style={popoverPos} onClose={() => setShowPopover(false)} />,
-        document.body,
+        view.document.body,
     );
     const ownShareMenu = showPopover && canRestoreOwnShare && ReactDOM.createPortal(
         <SelfStreamMenu
@@ -221,7 +223,7 @@ export const ParticipantCard = ({
             style={popoverPos}
             onClose={() => setShowPopover(false)}
         />,
-        document.body,
+        view.document.body,
     );
 
     // ── Row mode (voice-channel list) ────────────────────────────────────────
@@ -324,7 +326,7 @@ export const ParticipantCard = ({
                         onServerMuteScreenShare={onServerMuteTrack ? (m) => { onServerMuteTrack(p.identity, 'screenshare', m); setShowPopover(false); } : undefined}
                         onServerDeafen={onServerMuteTrack ? (d) => { onServerMuteTrack(p.identity, 'deafen', d); setShowPopover(false); } : undefined}
                     />,
-                    document.body
+                    view.document.body
                 )}
             </ParticipantRowShell>
         );
@@ -409,7 +411,7 @@ export const ParticipantCard = ({
                     onServerMuteVideo={onServerMuteTrack ? (m) => { onServerMuteTrack(p.identity, 'video', m); setShowPopover(false); } : undefined}
                     onServerMuteScreenShare={onServerMuteTrack ? (m) => { onServerMuteTrack(p.identity, 'screenshare', m); setShowPopover(false); } : undefined}
                 />,
-                document.body
+                view.document.body
             )}
         </ParticipantTileShell>
     );
@@ -441,17 +443,21 @@ export interface ParticipantRowShellProps {
     /** Status badges, right of the name. */
     /** A voice bot: the BOT tag beside the name. */
     isBot?: boolean;
+    /** Beside the name: the BOT tag for a bot, an app's own for an app. */
+    tag?: React.ReactNode;
+    /** Drawn instead of a member's picture (an app in the call). */
+    avatar?: React.ReactNode;
     badges?: React.ReactNode;
     /** Portaled extras (the popover). */
     children?: React.ReactNode;
 }
 
 /** Row mode (voice-channel / huddle list). */
-export const ParticipantRowShell = ({ userId, displayName, avatarId, token, speaking, silenced, roleColor, roleSecondary, onClick, onContextMenu, avatarRef, isBot, badges, children }: ParticipantRowShellProps) => {
+export const ParticipantRowShell = ({ userId, displayName, avatarId, token, speaking, silenced, roleColor, roleSecondary, onClick, onContextMenu, avatarRef, isBot, tag = isBot ? <AppTag kind="app" /> : null, avatar, badges, children }: ParticipantRowShellProps) => {
     // Their ring colour + a faint wash of their profile theme (call personalization).
     const { ring_color } = useCallPersonalization(userId);
     const theme = useTheme();
-    const ns = !silenced && roleColor && roleSecondary ? roleNameStyle(roleColor, roleSecondary, 'rgb(var(--cl-bright-rgb) / 0.8)', theme) : null;
+    const ns = callNameInk(roleColor, roleSecondary, theme, 'row', silenced);
     return (
     <div
         className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-pure-white/[0.04] transition-colors w-full relative cursor-pointer"
@@ -465,7 +471,7 @@ export const ParticipantRowShell = ({ userId, displayName, avatarId, token, spea
                 ${speaking ? 'scale-105' : 'ring-1 ring-pure-white/10'}`}
             style={speaking ? { boxShadow: speakingShadow(ring_color, { glow: 12, alpha: 0.35 }) } : undefined}
         >
-            <EncryptedAvatar
+            {avatar ?? <EncryptedAvatar
                 attachmentId={avatarId}
                 userId={userId}
                 token={token}
@@ -474,17 +480,17 @@ export const ParticipantRowShell = ({ userId, displayName, avatarId, token, spea
                 disableClickProfile
                 bypassFriendGate
                 speaking={speaking}
-            />
+            />}
         </div>
 
         {/* Name — dimmed when silenced, role colour otherwise */}
         <span
-            className={`${isBot ? 'min-w-0' : 'flex-1'} text-[13px] font-medium truncate transition-colors ${silenced ? 'text-white/40' : ''} ${ns?.className ?? ''}`}
-            style={ns ? ns.style : !silenced && roleColor ? { color: roleColor } : !silenced ? { color: 'rgb(var(--cl-bright-rgb) / 0.8)' } : undefined}
+            className={`${tag ? 'min-w-0' : 'flex-1'} text-[13px] font-medium truncate transition-colors ${ns.className ?? ''}`}
+            style={ns.style}
         >
             {displayName}
         </span>
-        {isBot && <><AppTag kind="app" /><span className="flex-1" /></>}
+        {tag && <>{tag}<span className="flex-1" /></>}
         <AnnotationGrantBadge identity={userId} size={12} />
 
         {/* All status badges — horizontal row on the right of the name.
@@ -526,7 +532,7 @@ export const ParticipantTileShell = ({ userId, displayName, avatarId, token, siz
     const { effectiveCompact, effectiveLarge, size, nameTrunc, nameSize } = tileMetrics(sizeMode, compact);
     const { ring_color } = useCallPersonalization(userId);
     const theme = useTheme();
-    const ns = roleColor && roleSecondary ? roleNameStyle(roleColor, roleSecondary, '#d1d5db', theme) : null;
+    const ns = callNameInk(roleColor, roleSecondary, theme, cornerChrome ? 'corner' : 'card');
 
     // ── Corner chrome (fullscreen grid / people cells only) ──────────────────
     //
@@ -555,7 +561,7 @@ export const ParticipantTileShell = ({ userId, displayName, avatarId, token, siz
     const nameCorner = tileChromeSlots(true).name;
     const nameRow = (
         <>
-            <span className={`truncate min-w-0 ${cornerChrome ? 'max-w-full' : nameTrunc} ${ns?.className ?? ''}`} style={ns ? ns.style : { color: roleColor ?? '#d1d5db' }}>
+            <span className={`truncate min-w-0 ${cornerChrome ? 'max-w-full' : nameTrunc} ${ns.className ?? ''}`} style={ns.style}>
                 {displayName}
             </span>
             {isBot && <AppTag kind="app" />}

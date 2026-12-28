@@ -428,6 +428,36 @@ export function isEmptyBody(b: RenderBody): boolean {
  * I10: an app or webhook name may never pass as Cipherline itself or a staff/system row. Such names are shown with a
  * neutral replacement; the APP / WEBHOOK tag is always drawn anyway.
  */
+/**
+ * Every word a member can read on a bot / webhook post, for the server's word rules (server rules are end-to-end
+ * encrypted, so each member's app checks bot posts itself and hides a match, like a member's message).
+ */
+export function ruleTextOfBody(b: RenderBody): string {
+    const out: (string | null | undefined)[] = [b.content, b.authorName];
+    const image = (i: { description?: string | null; filename?: string } | null | undefined) => out.push(i?.description, i?.filename);
+    for (const e of b.embeds) {
+        out.push(e.author?.name, e.author?.url, e.title, e.url, e.description, ...e.fields.flatMap((f) => [f.name, f.value]), e.footer?.text);
+        image(e.image); image(e.thumbnail);
+    }
+    const walk = (c: RenderComponent): void => {
+        switch (c.kind) {
+            case 'row': c.children.forEach(walk); break;
+            case 'button': out.push(c.label, c.url); break;
+            case 'select': out.push(c.placeholder, ...c.options.flatMap((o) => [o.label, o.description])); break;
+            case 'text': out.push(c.content); break;
+            case 'section': out.push(...c.texts); if (c.accessory?.kind === 'button') walk(c.accessory); else if (c.accessory) out.push(c.accessory.description); break;
+            case 'thumbnail': out.push(c.description); image(c.image); break;
+            case 'gallery': for (const i of c.items) { out.push(i.description); image(i.image); } break;
+            case 'file': out.push(c.file?.filename); break;
+            case 'container': c.children.forEach(walk); break;
+        }
+    };
+    b.components.forEach(walk);
+    b.images.forEach(image);
+    out.push(...b.files.map((f) => f.filename));
+    return out.filter(Boolean).join('\n');
+}
+
 export function safeAppName(name: unknown, fallback: string): string {
     // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     const s = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 80) : '';

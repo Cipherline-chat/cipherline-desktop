@@ -8,6 +8,7 @@
 import React from 'react';
 import { ParticipantEvent, RoomEvent, Track, type Participant, type TrackPublication } from 'livekit-client';
 import { useMaybeRoomContext } from '@livekit/components-react';
+import { windowOf } from '../contexts/ViewWindowContext';
 import { logCallEvent } from '../utils/callEventLog';
 import { captureHeldFrame, isRealFrameSize, releaseHeldFrame, type HeldFrame } from '../utils/shareHoldFrame';
 import {
@@ -81,7 +82,7 @@ export function useCameraSwapHold({ enabled, participant, source, videoRef, wrap
         const taken = captureHeldFrame(
             el,
             wrapper ? { width: wrapper.clientWidth, height: wrapper.clientHeight } : null,
-            typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+            windowOf(el).devicePixelRatio || 1,
         );
         if (!taken) return;
         heldRef.current = taken;

@@ -57,7 +57,9 @@ export const DEFAULT_AUDIO_INPUT_ID = 'default';
 export const MIC_CAPTURE_BASE_CONSTRAINTS = {
     autoGainControl: false,
     noiseSuppression: false,
-    channelCount: 1,
+    // Both channels when the device has them: utils/micChannels.ts decides what they carry (a mic wired to one side
+    // must not reach the call that way). A mono device still opens as one channel.
+    channelCount: 2,
     // Match the AudioContext rate in voiceProcessor so nothing has to resample
     // (a rate mismatch there shows up as pitch-shifted or crackly outgoing audio).
     // `ideal`, never `exact` — an unsatisfiable exact constraint fails the whole
@@ -116,8 +118,12 @@ export function resolveEchoCancellation(stored: unknown): boolean {
  * for per-user NS / boost above 100 %, through a shared AudioContext — and
  * screen-share audio the same way — so `true` is the only form covering both.
  */
-export function micCaptureConstraints(echoCancellation: boolean = DEFAULT_ECHO_CANCELLATION) {
-    return { ...MIC_CAPTURE_BASE_CONSTRAINTS, echoCancellation };
+export function micCaptureConstraints(echoCancellation: boolean = DEFAULT_ECHO_CANCELLATION, stereo = false) {
+    // Stereo (Ultra): two channels, and no echo canceller, which would fold them back into one.
+    const echo = stereo ? false : echoCancellation;
+    // With the echo canceller on, ask for one channel (Chromium averages the two): it works per channel, and a silent
+    // second side made it cut the voice off in the first moments of a call.
+    return { ...MIC_CAPTURE_BASE_CONSTRAINTS, channelCount: echo ? 1 : 2, echoCancellation: echo };
 }
 
 /**

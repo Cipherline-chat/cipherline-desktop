@@ -65,7 +65,7 @@ export const ScreenChoiceDialog: React.FC<{
                             className={t.selectable
                                 ? 'absolute flex flex-col items-center justify-center rounded-lg bg-cl-lume/10 text-white hover:bg-cl-lume/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume transition-colors'
                                 : 'absolute flex flex-col items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/30 cursor-not-allowed'}
-                            style={{ left: t.left, top: t.top, width: t.width, height: t.height, ...(t.selectable ? { border: t.id === preselectId ? '3px solid rgba(37,224,200,1)' : '2px solid rgba(37,224,200,0.75)' } : null) }}
+                            style={{ left: t.left, top: t.top, width: t.width, height: t.height, ...(t.selectable ? { border: t.id === preselectId ? '3px solid var(--cl-lume)' : '2px solid color-mix(in srgb, var(--cl-lume) 75%, transparent)' } : null) }}
                         >
                             <span className="text-2xl font-semibold leading-none">{t.number}</span>
                             <span className="text-[11px] mt-1 opacity-80">{(t.primary ? i18n.t('{pxWidth}×{pxHeight} · main', { pxWidth: t.pxWidth, pxHeight: t.pxHeight }) : i18n.t('{pxWidth}×{pxHeight}', { pxWidth: t.pxWidth, pxHeight: t.pxHeight }))}</span>

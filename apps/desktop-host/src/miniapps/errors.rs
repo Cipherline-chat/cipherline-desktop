@@ -20,6 +20,8 @@ pub const NO_KEY: &str = "MINIAPP_NO_KEY";
 pub const BAD_RECORD: &str = "MINIAPP_BAD_RECORD";
 pub const TOO_MANY_FRAMES: &str = "MINIAPP_TOO_MANY_FRAMES";
 pub const FETCH_FAILED: &str = "MINIAPP_FETCH_FAILED";
+/// A self-hosted app's files would come from a host the member has not agreed to (hosting.md section 2).
+pub const HOST_CONSENT: &str = "MINIAPP_HOST_CONSENT";
 /// A "Not reviewed" app is now signed by a different developer key than the one pinned when it was added (S5).
 pub const KEY_CHANGED: &str = "MINIAPP_KEY_CHANGED";
 /// A connected app lists a website the server's admin has not approved (S5).

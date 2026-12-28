@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import * as path from 'path'
 import * as os from 'os'
 import { fileURLToPath } from 'url'
-// Server calls as rows of the channel list (harness/calls-as-channels-main.tsx, checked by harness/calls-as-channels-shots.mjs).
+// The server's calls and the channel list (harness/calls-as-channels-main.tsx, checked by harness/calls-as-channels-shots.mjs).
 // Everything runs unchanged from src/; only profile pictures are drawn here instead of downloaded.
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = path.resolve(__dirname, '..')
@@ -19,11 +19,11 @@ const pictures = (): Plugin => ({
   },
 })
 
-/** Counts how often the list, a call row and a person in a call are drawn (window.__drawn), for harness/calls-as-channels-perf.mjs. */
+/** Counts how often the channel list is drawn (window.__drawn), for harness/calls-as-channels-perf.mjs. */
 const count = (): Plugin => ({
   name: 'calls-as-channels-count', enforce: 'pre',
   transform(code, id) {
-    const at = ([['/src/components/server/ServerChannelList.tsx', 'list', /(const ServerChannelList(?:Body)?: React\.FC<Props> = \(\{[\s\S]*?\n\}\) => \{)/], ['/server/calls/CallChannelRow.tsx', 'room', /(const Room = React\.memo<RoomProps>\([^\n]*=> \{)/], ['/server/calls/CallPeople.tsx', 'person', /(const CallPersonRow = React\.memo<PersonProps>\([^\n]*=> \{)/]] as const).find(([f]) => id.split('?')[0].endsWith(f))
+    const at = ([['/src/components/server/ServerChannelList.tsx', 'list', /(const ServerChannelList(?:Body)?: React\.FC<[^=]*> = \(\{[\s\S]*?\n\}\) => \{)/]] as const).find(([f]) => id.split('?')[0].endsWith(f))
     if (!at) return null
     const out = code.replace(at[2], `$1 { const d = ((window as any).__drawn ??= {}); d.${at[1]} = (d.${at[1]} ?? 0) + 1; }`)
     if (out === code) throw new Error(`calls-as-channels-count: no start of ${at[1]} in ${id}`)

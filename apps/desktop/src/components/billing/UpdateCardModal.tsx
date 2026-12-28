@@ -1,5 +1,5 @@
 /**
- * UpdateCardModal — change the card on file, without leaving the app.
+ * UpdateCardModal — change the payment method, without leaving the app.
  *
  * A SetupIntent rather than a PaymentIntent: nothing is charged, we are only
  * saving a card for future renewals. The card details go straight from the
@@ -28,10 +28,14 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import axios from 'axios';
 import { CreditCard, Lock, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { API_BASE } from '../../constants';
+import { PayOptions } from './PayOptions';
 import { useAuth } from '../../contexts/AuthContext';
 import { ClButton } from '../ClButton';
 import { ClModal } from '../cl';
-import { STRIPE_CARD_ONLY_ELEMENT_OPTIONS, STRIPE_FONTS } from './stripeAppearance';
+import { STRIPE_FONTS } from './stripeAppearance';
+import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, PAY_METHODS_HEADERS, PAY_RETURN_URL } from './checkoutPaymentMethods';
+import { confirmSetupInApp } from './confirmInApp';
+import { PayPalAppButton, canPayPalInApp } from './PayPalAppButton';
 import { stripeAppearanceFor } from './stripeThemeAppearance';
 import { getTheme } from '../../theme/engine';
 import { t } from '../../i18n';
@@ -39,8 +43,10 @@ import { t } from '../../i18n';
 export interface UpdateCardModalProps {
     open: boolean;
     onClose: () => void;
-    /** Fired once the new card is confirmed AND promoted to default. */
+    /** Fired once the new payment method is confirmed AND promoted to default. */
     onUpdated: () => void;
+    /** The server can switch this account's plan to PayPal. */
+    paypalAvailable?: boolean;
 }
 
 type Phase = 'ready' | 'saving' | 'error' | 'attached_not_default';
@@ -54,7 +60,7 @@ function friendlyError(message?: string, code?: string): string {
     return message || 'Something went wrong saving that card.';
 }
 
-const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ onUpdated, onClose }) => {
+const CardForm: React.FC<{ clientSecret: string; onUpdated: () => void; onClose: () => void; paypal?: React.ReactNode }> = ({ clientSecret, onUpdated, onClose, paypal }) => {
     const stripe = useStripe();
     const elements = useElements();
     const { token } = useAuth();
@@ -67,14 +73,13 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
         setPhase('saving');
         setError('');
 
-        // redirect: 'if_required' is mandatory in Electron — there is no
-        // top-level navigation to come back from, so a 3DS challenge has to
-        // resolve inside Stripe's own iframe (the CSP allows hooks.stripe.com
-        // for exactly this).
-        const { error: confirmErr, setupIntent } = await stripe.confirmSetup({
+        // if_required keeps the page where it is (card, 3-D Secure, Bank, Cash App); a method that must redirect
+        // goes to the shell's payment window (confirmInApp.ts).
+        const { error: confirmErr, setupIntent } = await confirmSetupInApp(stripe, clientSecret, () => stripe.confirmSetup({
             elements,
             redirect: 'if_required',
-        });
+            confirmParams: { return_url: PAY_RETURN_URL },
+        }), t('That payment method was not confirmed. Please try again.'));
 
         if (confirmErr) {
             setError(friendlyError(confirmErr.message, confirmErr.code));
@@ -82,7 +87,7 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
             return;
         }
         if (!setupIntent || setupIntent.status !== 'succeeded') {
-            setError(t('That card was not confirmed. Please try again.'));
+            setError(t('That payment method was not confirmed. Please try again.'));
             setPhase('error');
             return;
         }
@@ -104,7 +109,7 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
             console.warn('[UpdateCardModal] promote-to-default failed', err);
             setPhase('attached_not_default');
         }
-    }, [stripe, elements, phase, token, onUpdated]);
+    }, [stripe, elements, clientSecret, phase, token, onUpdated]);
 
     if (phase === 'attached_not_default') {
         return (
@@ -113,7 +118,7 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
                     <AlertTriangle size={18} />
                 </div>
                 <div>
-                    <b style={{ fontSize: 15 }}>{t('Your card was saved')}</b>
+                    <b style={{ fontSize: 15 }}>{t('Your payment method was saved')}</b>
                     <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--cl-muted)', lineHeight: 1.5 }}>
                         {t('We couldn\'t finish switching your renewals over to it just now. Reopen this page in a moment and it\'ll be sorted automatically — nothing to re-enter.')}</p>
                 </div>
@@ -124,7 +129,9 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
 
     return (
         <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
-            <PaymentElement options={STRIPE_CARD_ONLY_ELEMENT_OPTIONS} />
+            <PayOptions paypal={paypal}>
+                <PaymentElement options={DESKTOP_PAYMENT_ELEMENT_OPTIONS} />
+            </PayOptions>
             {error && (
                 <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--cl-flash-text)', fontWeight: 600 }}>
                     {error}
@@ -139,15 +146,15 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
                     loading={phase === 'saving'}
                     disabled={!stripe || phase === 'saving'}
                 >
-                    {t('Save card')}</ClButton>
+                    {t('Save payment method')}</ClButton>
             </div>
             <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cl-faint)' }}>
-                <Lock size={11} /> {' '}{t('Your card details go straight to Stripe — they never touch Cipherline.')}</p>
+                <Lock size={11} /> {' '}{t('Your payment details go straight to Stripe — they never touch Cipherline.')}</p>
         </form>
     );
 };
 
-export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose, onUpdated }) => {
+export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose, onUpdated, paypalAvailable }) => {
     const { token } = useAuth();
     const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
     const [clientSecret, setClientSecret] = useState('');
@@ -163,8 +170,8 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                 // effect: same effect, no cascading re-render on mount.
                 setLoadError('');
                 setClientSecret('');
-                const res = await axios.post(`${API_BASE}/billing/payment-method/setup-intent`, {}, {
-                    headers: { Authorization: `Bearer ${token}` },
+                const res = await axios.post(`${API_BASE}/billing/payment-method/setup-intent`, { platform: 'desktop' }, {
+                    headers: { Authorization: `Bearer ${token}`, ...PAY_METHODS_HEADERS },
                 });
                 if (cancelled) return;
                 const { client_secret, publishable_key } = res.data ?? {};
@@ -174,7 +181,7 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
             } catch (err: unknown) {
                 if (cancelled) return;
                 const msg = (axios.isAxiosError(err) ? err.response?.data?.message : undefined)
-                    || t('Couldn\'t start a card update. Please try again.');
+                    || t('Couldn\'t open your payment options. Please try again.');
                 setLoadError(msg);
             }
         })();
@@ -187,7 +194,7 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
             open={open}
             onClose={onClose}
             width={460}
-            label={t('Update payment method')}
+            label={t('Change payment method')}
             // Stripe's iframe decides its own height, so this card is the one
             // we can't size ourselves — cap it and let it scroll.
             cardClassName="mcard--scroll"
@@ -196,9 +203,9 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span className="sd-tile" style={{ width: 38, height: 38 }}><CreditCard size={18} /></span>
                     <div>
-                        <b style={{ fontSize: 15.5 }}>{t('Update payment method')}</b>
+                        <b style={{ fontSize: 15.5 }}>{t('Change payment method')}</b>
                         <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--cl-muted)' }}>
-                            {t('Your next renewal will use this card.')}</p>
+                            {t('Your next renewal will use it. Nothing is charged now.')}</p>
                     </div>
                 </div>
 
@@ -220,12 +227,16 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                         stripe={stripePromise}
                         options={{ clientSecret, appearance: stripeAppearanceFor(getTheme()), fonts: STRIPE_FONTS }}
                     >
-                        <CardForm onUpdated={onUpdated} onClose={onClose} />
+                        <CardForm
+                            clientSecret={clientSecret}
+                            onUpdated={onUpdated} onClose={onClose}
+                            paypal={!paypalAvailable || !canPayPalInApp() ? undefined : <PayPalAppButton token={token} mode="switch" onDone={onUpdated} />}
+                        />
                     </Elements>
                 )}
 
                 <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cl-faint)' }}>
-                    <ShieldCheck size={11} /> {' '}{t('Encrypted end to end by Stripe. We only ever see the last four digits.')}</p>
+                    <ShieldCheck size={11} /> {' '}{t('Encrypted by Stripe. We never see your full payment details.')}</p>
             </div>
         </ClModal>
     );

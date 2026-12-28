@@ -79,7 +79,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
     const supported = () => !!d.scope().host.inbox;
     const op = <T>(name: string, args: Record<string, unknown>): Promise<T> => {
         const s = d.scope();
-        if (!s.host.inbox) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms');
+        if (!s.host.inbox) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms', 'old_version');
         const id = me();
         return s.host.inbox<T>(name, { channel_id: s.channelId, install_id: s.installId, me: { user_id: id.userId, device_id: id.deviceId }, ...args });
     };
@@ -281,13 +281,13 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             knownBoxes.add(box);
             const b = await api.box(s.token, s.installId, box);
             let v: Verified = { n: 0 };
-            if (supported() && b.latest_n > 0) {
+            if (supported() && !b.unavailable && b.latest_n > 0) {
                 // A list that does not check out still counts as set up: sending then shows the sheet that says why.
                 try { v = await readyForMe(); } catch (e) { if (!isBroken(e)) throw e; }
             }
             const ready = supported() && b.latest_n > 0;
             const now = d.serverNow();
-            const why = !supported() ? 'not_available' : !ready ? 'not_ready' : !b.open ? 'closed' : b.opens_at && now < b.opens_at ? 'not_yet'
+            const why = !supported() || b.unavailable ? 'not_available' : !ready ? 'not_ready' : !b.open ? 'closed' : b.opens_at && now < b.opens_at ? 'not_yet'
                 : b.closes_at && now >= b.closes_at ? 'over' : !b.may_submit_action ? 'action' : b.full ? 'full'
                 : b.per_member && b.mine >= b.per_member ? 'limit' : undefined;
             const opensHere = canRead() && exists(v) && v.listed && v.has_key;
@@ -299,7 +299,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
                 per_member: b.per_member, per_member_counts: b.per_member_counts, ...(b.max_total ? { max_total: b.max_total } : {}),
                 mine: b.mine, ...(canRead() && b.total !== null ? { total: b.total } : {}),
                 can_read: canRead(), can_manage: canManage(), may_submit: !why, ...(why ? { why_not: why } : {}),
-                can_open_here: opensHere, needs_access: supported() && canRead() && !opensHere,
+                can_open_here: opensHere, needs_access: supported() && !b.unavailable && canRead() && !opensHere,
                 ...(newReader ? { new_reader: true } : {}),
             };
         },
@@ -310,8 +310,8 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             await api.setBox(s.token, s.installId, box as string, cfg);
         },
         'inbox.access': async () => {
-            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms');
-            if (!canRead()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not read this form');
+            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms', 'old_version');
+            if (!canRead()) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not read this form', 'no_action');
             const s = d.scope();
             const id = me();
             const v = await ensureKeys(await verifiedAsked());
@@ -331,7 +331,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             const onList = readers.some((r) => r.u === id.userId && r.d.some((x) => x.id === id.deviceId));
 
             if (!exists(v)) {
-                if (!canManage() || !onList) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'somebody who manages this form sets it up first');
+                if (!canManage() || !onList) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'somebody who manages this form sets it up first', 'no_action');
                 await confirm({ ...base, setup: true, locked: false, canReset: false });
                 await writeCert('genesis', { readers });
                 return { ready: true, changed: true };
@@ -350,8 +350,8 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             return { ready: true, changed: true };
         },
         'inbox.attach': async (p: Record<string, unknown>) => {
-            if (!decl?.max_files) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app takes no files');
-            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms');
+            if (!decl?.max_files) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app takes no files', 'no_capability');
+            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms', 'old_version');
             const input = p.bytes as ArrayBuffer;
             if (input.byteLength > FILE_INPUT_BYTES) throw new MiniappError('MINIAPP_TOO_LARGE', 'files are limited to 10 MB');
             const kind = sniff(input);
@@ -371,7 +371,7 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
             return { file_id: slot.file_id };
         },
         'inbox.submit': async (p: Record<string, unknown>) => {
-            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms');
+            if (!supported()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'this version of Cipherline can not do private forms', 'old_version');
             const s = d.scope();
             const box = p.box as string;
             const clientId = p.client_id as string;
@@ -385,10 +385,11 @@ export function createInbox(d: InboxDeps): { handlers: Record<string, Handler>; 
                 return a.name;
             });
             const b = await api.box(s.token, s.installId, box);
+            if (b.unavailable) throw new MiniappError('MINIAPP_UNSUPPORTED', 'apps Cipherline has not reviewed cannot collect forms', 'not_reviewed');
             if (!b.latest_n) throw new MiniappError('MINIAPP_INBOX_NOT_READY', 'nobody has set the form up yet');
             const now = d.serverNow();
-            if (!b.open || (b.opens_at && now < b.opens_at) || (b.closes_at && now >= b.closes_at)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'the form is not open');
-            if (!b.may_submit_action) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not answer this form');
+            if (!b.open || (b.opens_at && now < b.opens_at) || (b.closes_at && now >= b.closes_at)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'the form is not open', 'closed');
+            if (!b.may_submit_action) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'you can not answer this form', 'no_action');
             // The server decides limits (it also recognises a repeat of an answer it already took).
             for (let attempt = 0; ; attempt++) {
                 const v = await verifiedAsked();

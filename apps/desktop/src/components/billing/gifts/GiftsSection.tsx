@@ -156,14 +156,14 @@ export const GiftsSection: React.FC = () => {
             <div className="gft-sec-head">
                 <span className="sd-tile sd-tile--warm"><Gift size={16} /></span>
                 <div>
-                    <h3 style={{ margin: 0 }}>{i18n.t('Gift Pro')}</h3>
+                    <h3 style={{ margin: 0 }}>{i18n.t('Gifts')}</h3>
                     <p className="sd-sub" style={{ margin: 0 }}>
                         {i18n.t('Give a friend 1 or 12 months of Cipherline Pro. One payment, nothing renews.')}</p>
                 </div>
                 {buyable && (
                     <div className="gft-sec-cta">
                         <ClButton onClick={() => setModalOpen(true)}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Gift size={15} aria-hidden /> {' '}{i18n.t('Gift Pro to a friend')}</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Gift size={15} aria-hidden /> {' '}{i18n.t('Gift Ultra or Pro to a friend')}</span>
                         </ClButton>
                     </div>
                 )}

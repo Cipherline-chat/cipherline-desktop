@@ -22,6 +22,8 @@ import {
     STRIP_ROOMY_HEIGHT_PX,
     STRIP_ROOMY_MAX_ITEMS,
     bestGrid,
+    gridTile,
+    GRID_GAP_PX,
     chooseFullscreenLayout,
     clampStripHeight,
     focusToggleMeaningful,
@@ -829,6 +831,41 @@ describe('stripConsoleLaneWidthPx / stripScrollLaneReservationPx — narrowing t
     it('the real console box reserves 272px today (240 + 20 + 12; the dock) — a concrete regression\n'
         + '       pin, not just the formula shape above', () => {
         expect(stripConsoleLaneWidthPx(CONSOLE_W)).toBe(272);
+    });
+});
+
+describe('gridTile', () => {
+    // The call window's smallest, the app's smallest, a laptop, a large monitor, an ultrawide and a tall narrow one.
+    const BOXES = [[384, 206], [984, 670], [1350, 718], [1904, 990], [2560, 1080], [600, 1500]] as const;
+
+    it('one 16:9 size for everybody, and every full row fits the window at any size and count', () => {
+        for (const [w, h] of BOXES) for (let n = 1; n <= 16; n++) {
+            const shape = bestGrid(n, w, h), tile = gridTile(shape, w, h)!;
+            expect(Math.abs(tile.width / tile.height - 16 / 9), `${n} in ${w}x${h}`).toBeLessThan(0.05);
+            expect(tile.rowWidth).toBe(shape.cols * tile.width + (shape.cols - 1) * GRID_GAP_PX);
+            expect(tile.rowWidth).toBeLessThanOrEqual(w);
+            expect(shape.rows * tile.height + (shape.rows - 1) * GRID_GAP_PX).toBeLessThanOrEqual(h);
+        }
+    });
+
+    it('fills the window one way or the other: no smaller than it has to be', () => {
+        for (const [w, h] of BOXES) for (let n = 1; n <= 16; n++) {
+            const shape = bestGrid(n, w, h), tile = gridTile(shape, w, h)!;
+            const freeW = w - tile.rowWidth, freeH = h - (shape.rows * tile.height + (shape.rows - 1) * GRID_GAP_PX);
+            expect(freeW < shape.cols + 1 || freeH < shape.rows * 2 + 1, `${n} in ${w}x${h}: ${freeW} ${freeH}`).toBe(true);
+        }
+    });
+
+    it('a small tile gets the small card, so a face and its marks are never cut off', () => {
+        expect(gridTile({ cols: 3, rows: 2 }, 1264, 710)!.card).toBe('large');
+        const small = gridTile({ cols: 3, rows: 2 }, 384, 206)!;
+        expect(small.height).toBeLessThan(STRIP_ROOMY_CONTENT_PX);
+        expect(small.card).toBe('tiny');
+    });
+
+    it('nothing measured yet: no size, the caller lays it out by percent', () => {
+        expect(gridTile({ cols: 2, rows: 2 }, 0, 0)).toBeNull();
+        expect(gridTile({ cols: 2, rows: 2 }, 800, 0)).toBeNull();
     });
 });
 

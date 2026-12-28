@@ -1,4 +1,6 @@
 import { openInviteKeysAfterJoin } from '../utils/inviteKeySecret';
+import { APPS_WS_EVENT, type AppsWsDetail } from '../utils/apps/appsEvents';
+import { applyBotVoiceEvent } from '../utils/botVoice/botRoster';
 import { acceptWithGates } from '../utils/safety';
 import { MINIAPPS_FEATURE_HEADERS } from '../miniapps/api';
 import { shareInflight } from '../utils/inflightShare';
@@ -232,6 +234,8 @@ export interface HuddleCallInfo {
     spawner_user_id: string;
     spawned_at: string;
     participants: string[];
+    /** Speaking bots in the call (bot user ids), listed like members but never counted as people. */
+    bots?: string[];
     /** Display only, never from the server: a stable React key for a call this
      *  client drew before the server had it (see utils/joinView.ts). */
     render_key?: string;
@@ -627,6 +631,16 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             return { ...prev, [huddleId]: next };
         });
     }, [loadHuddleCalls]);
+
+    // Voice bots joining / leaving a call, for everyone who can see it (utils/botVoice/botRoster).
+    useEffect(() => {
+        const onWs = (ev: Event) => {
+            const detail = (ev as CustomEvent<AppsWsDetail>).detail;
+            if (detail?.event === 'huddle:bot_voice') setHuddleCalls(prev => applyBotVoiceEvent(prev, detail.data));
+        };
+        window.addEventListener(APPS_WS_EVENT, onWs);
+        return () => window.removeEventListener(APPS_WS_EVENT, onWs);
+    }, []);
 
     /** POST a spawn-call request. Returns LiveKit connection details on success. */
     const spawnHuddleCall = useCallback(async (huddleId: string) => {

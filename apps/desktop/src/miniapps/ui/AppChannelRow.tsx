@@ -13,9 +13,12 @@
  * (../platforms.tsx).
  */
 import type { Miniapps } from '@cipherline/shared';
+import { loadInstall } from '../runtime/installData';
 import React from 'react';
-import { Smartphone, X } from 'lucide-react';
+import { Lock, Smartphone, X } from 'lucide-react';
+import { openServerBoost } from '../../components/server/boosts/openServerBoost';
 import { appRunsOnDesktop } from '../platforms';
+import { warmApp } from '../runtime/warm';
 import { AppTile } from './AppIdentity';
 import { AppRowFaces, inRoomsSentence } from './AppRowFaces';
 import { useAppFaces } from '../runtime/roomFaces';
@@ -36,6 +39,8 @@ export interface AppChannelRowData {
     miniapp_notify?: boolean;
     /** §2.1: the app has its own chat, and what it allows. */
     miniapp_chat?: Miniapps.AppChat;
+    /** Over the server's app limit since a boost ran out: greyed, and it cannot be opened. */
+    miniapp_boost_locked?: boolean;
 }
 
 export { appRunsOnDesktop };
@@ -56,11 +61,20 @@ export const AppChannelRow: React.FC<{
     const installId = ch.miniapp_install_id ?? '';
     const open = !!installId && s.stage?.installId === installId;
     const faces = useAppFaces(installId);
+    // Another maker's app shows its own icon on the row, which needs its release once.
+    React.useEffect(() => {
+        if (token && installId && ch.miniapp_app_id && !ch.miniapp_app_id.startsWith('cl.')) void loadInstall(token, installId).catch(() => {});
+    }, [token, installId, ch.miniapp_app_id]);
     const elsewhere = !appRunsOnDesktop(ch.miniapp_platforms);
+    const locked = !!ch.miniapp_boost_locked;
+    const badge = s.badges[installId];
     const toggle = () => {
         if (!installId) return;
+        if (locked) { openServerBoost(); return; }
         miniappsStore.toggleStage({ installId, serverId: ch.server_id, channelId: ch.channel_id, appId: ch.miniapp_app_id ?? '' });
     };
+    // Pointing at the row (or tabbing to it) starts the download before the click.
+    const warm = () => { if (token && installId && !open && !elsewhere && !locked) warmApp(token, installId); };
     return (
         <div
             role="button"
@@ -69,21 +83,25 @@ export const AppChannelRow: React.FC<{
             data-mapp-row={installId}
             aria-current={open ? 'page' : undefined}
             aria-pressed={open}
-            aria-label={t('{app}, app', { app: ch.name }) + (elsewhere ? `, ${t('only for phones')}` : '') + (faces ? `, ${inRoomsSentence(faces)}` : '') + (markLabel ? `, ${markLabel}` : '')}
+            aria-label={t('{app}, app', { app: ch.name }) + (locked ? `, ${t('needs a boost')}` : '') + (elsewhere ? `, ${t('only for phones')}` : '') + (faces ? `, ${inRoomsSentence(faces)}` : '') + (badge ? `, ${t('{count, plural, one {# new in the app} other {# new in the app}}', { count: badge })}` : '') + (markLabel ? `, ${markLabel}` : '')}
             aria-description={open ? t('Open. Press Enter to close it.') : t('Press Enter to open it.')}
-            title={open ? t('Click to close {app}', { app: ch.name }) : elsewhere ? t('{app} is only for phones', { app: ch.name }) : (ch.topic ?? ch.name)}
+            title={locked ? t('{app} needs a boost', { app: ch.name }) : open ? t('Click to close {app}', { app: ch.name }) : elsewhere ? t('{app} is only for phones', { app: ch.name }) : (ch.topic ?? ch.name)}
             onClick={(e) => { if (e.detail <= 1) toggle(); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
+            onKeyDown={(e) => { if (!e.defaultPrevented && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } }}
             onContextMenu={onContextMenu}
+            onPointerEnter={warm}
+            onFocus={warm}
             className={`${className} mapp-chan-row`}
             data-unread-anchor={unreadAnchor}
         >
-            <AppTile appId={ch.miniapp_app_id ?? ''} name={ch.name} size={18} />
-            <span className={`truncate flex-1 mapp-chan-name ${dimmed ? 'opacity-50' : elsewhere ? 'opacity-60' : ''}`}>{ch.name}</span>
+            <span className={locked ? 'opacity-40 grayscale inline-flex' : 'inline-flex'}><AppTile appId={ch.miniapp_app_id ?? ''} name={ch.name} size={18} /></span>
+            <span className={`truncate flex-1 mapp-chan-name ${locked ? 'opacity-40 grayscale' : dimmed ? 'opacity-50' : elsewhere ? 'opacity-60' : ''}`}>{ch.name}</span>
+            {locked && <Lock size={13} className="shrink-0 text-cl-faint" aria-hidden="true" />}
             {elsewhere && <Smartphone size={13} className="mapp-chan-elsewhere" aria-hidden="true" />}
             {muted}
             {open && <span className="mapp-chan-open" aria-hidden="true"><X size={13} /></span>}
             {faces && <AppRowFaces faces={faces} token={token} />}
+            {!!badge && <span className="mapp-chan-badge" data-app-badge="" aria-hidden="true">{badge}</span>}
             {mark}
         </div>
     );

@@ -40,7 +40,7 @@ const eventOf = (t: TransferView) => ({
 function frameOf(d: AbilityDeps): Frame {
     const known = frames.get(d.owner);
     if (known) return known;
-    if (!nativeFiles()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'files are not available here');
+    if (!nativeFiles()) throw new MiniappError('MINIAPP_UNSUPPORTED', 'files are not available here', 'not_here');
     listenForTransfers();
     const ref: FrameRef = { owner: d.newId(), release_id: d.view.releaseId, install_id: d.view.installId };
     const unsubscribe = onTransferChange((t) => { if (t.installId === ref.install_id && has(d, 'net.transfer')) d.emit('transfer.progress', eventOf(t)); });

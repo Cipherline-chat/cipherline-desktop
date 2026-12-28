@@ -1,0 +1,122 @@
+/* Boost tiers. The colours are the tiers' own (the same on every theme, like a medal). */
+.boost-badge, .boost-bar {
+  --boost-a: #8b7bff; --boost-b: #5b4bd6; --boost-ink: #ffffff;
+}
+[data-tier="silver"] { --boost-a: #eef1f6; --boost-b: #9aa3b2; --boost-ink: #1f2430; }
+[data-tier="gold"] { --boost-a: #ffe08a; --boost-b: #d9a21b; --boost-ink: #3a2800; }
+[data-tier="diamond"] { --boost-a: #eafbff; --boost-b: #8fe3ff; --boost-ink: #0b2a3a; }
+
+.boost-badge { flex: none; display: inline-flex; padding: 3px; margin: 0; border: 0; background: none; border-radius: 8px; }
+button.boost-badge { cursor: pointer; }
+.boost-badge-face {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 6px; color: var(--boost-ink);
+  background: linear-gradient(135deg, var(--boost-a), var(--boost-b));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+.boost-badge-face svg { position: relative; z-index: 1; }
+.boost-badge[data-tier="diamond"] .boost-badge-face,
+.boost-bar[data-tier="diamond"] .boost-bar-fill {
+  background: linear-gradient(115deg, #eafbff, #8fe3ff, #c9b8ff, #8fe3ff, #eafbff);
+  background-size: 300% 100%;
+  animation: boost-drift 3s linear infinite;
+}
+/* The passing shine of gold and diamond. */
+.boost-badge[data-tier="gold"] .boost-badge-face::after,
+.boost-badge[data-tier="diamond"] .boost-badge-face::after {
+  content: ""; position: absolute; inset: -4px;
+  background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / 0.9) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: boost-shine 4s ease-in-out infinite;
+}
+.boost-badge[data-tier="diamond"] .boost-badge-face::after { animation-duration: 2.2s; }
+/* Two sparkles on a diamond. */
+.boost-badge[data-tier="diamond"] { position: relative; }
+.boost-badge[data-tier="diamond"]::before,
+.boost-badge[data-tier="diamond"]::after {
+  content: ""; position: absolute; z-index: 2; width: 5px; height: 5px; background: #fff; pointer-events: none;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 2px #8fe3ff);
+  animation: boost-twinkle 1.8s ease-in-out infinite;
+}
+.boost-badge[data-tier="diamond"]::before { top: 0; right: 0; }
+.boost-badge[data-tier="diamond"]::after { bottom: 1px; left: 1px; animation-delay: 0.9s; }
+
+.boost-bar { display: block; width: 100%; margin: 0; padding: 4px 12px 6px; border: 0; background: none; cursor: pointer; text-align: left; }
+.boost-bar-track { display: block; height: 4px; border-radius: 99px; overflow: hidden; background: rgb(var(--cl-shade-rgb, 0 0 0) / 0.35); box-shadow: inset 0 0 0 1px var(--cl-border); }
+.boost-bar-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--boost-b), var(--boost-a)); transition: width 0.3s ease; }
+.boost-bar-detail {
+  display: flex; justify-content: space-between; gap: 8px; overflow: hidden;
+  max-height: 0; opacity: 0; font-size: 11.5px; line-height: 16px; color: var(--cl-muted);
+  transition: max-height 0.16s ease, opacity 0.16s ease, margin-top 0.16s ease;
+}
+.boost-bar-count { flex: none; font-weight: 600; color: var(--cl-text); }
+.boost-bar-goal { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.boost-bar:hover .boost-bar-detail, .boost-bar:focus-visible .boost-bar-detail { max-height: 16px; opacity: 1; margin-top: 4px; }
+.boost-bar:hover .boost-bar-track, .boost-bar:focus-visible .boost-bar-track { height: 6px; }
+
+@keyframes boost-shine { 0%, 70% { transform: translateX(-100%); } 92%, 100% { transform: translateX(100%); } }
+@keyframes boost-drift { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes boost-twinkle { 0%, 100% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .boost-badge-face, .boost-badge-face::after, .boost-badge::before, .boost-badge::after, .boost-bar-fill { animation: none !important; }
+  .boost-badge-face::after { display: none; }
+}
+
+/* Buying boosts in the app. */
+.boost-buy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--cl-text); }
+.boost-buy-step { display: inline-flex; align-items: center; gap: 4px; }
+.boost-buy-step output { min-width: 28px; text-align: center; font-weight: 600; }
+.boost-buy-terms { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--cl-text); }
+.boost-buy-fold summary { font-size: 12.5px; line-height: 1.45; color: var(--cl-text); cursor: pointer; list-style: none; }
+.boost-buy-fold summary::-webkit-details-marker { display: none; }
+.boost-buy-fold summary span { text-decoration: underline; color: var(--cl-muted); }
+.boost-buy-fold[open] summary { margin-bottom: 6px; }
+.boost-buy-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--cl-text); cursor: pointer; }
+.boost-buy-check input { margin-top: 2px; flex: none; }
+
+/* The timeline of levels. */
+.boost-line { list-style: none; margin: 0; padding: 0; }
+.boost-step { display: flex; gap: 12px; }
+.boost-step-rail { flex: none; width: 24px; display: flex; flex-direction: column; align-items: center; }
+.boost-step-dot { height: 24px; display: flex; align-items: center; justify-content: center; }
+.boost-step-zero { width: 12px; height: 12px; border-radius: 99px; border: 2px solid var(--cl-border); background: var(--cl-surface); }
+.boost-step-link { flex: 1; width: 3px; min-height: 14px; margin: 2px 0; border-radius: 99px; background: var(--cl-border); overflow: hidden; }
+.boost-step-link span { display: block; width: 100%; background: var(--cl-lume); }
+.boost-step[data-state="ahead"] .boost-badge { opacity: 0.55; }
+.boost-step-body { flex: 1; min-width: 0; padding-bottom: 14px; display: flex; flex-direction: column; }
+.boost-step:last-child .boost-step-body { padding-bottom: 0; }
+.boost-step-title { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; font-weight: 600; color: var(--cl-text); }
+.boost-step-here { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--cl-lume); color: var(--cl-lume-text, var(--cl-lume)); }
+.boost-step-gets { font-size: 12.5px; color: var(--cl-muted); }
+.boost-buy-save { font-size: 12px; font-weight: 700; color: var(--cl-lume-text, var(--cl-lume)); border: 1px solid var(--cl-lume); border-radius: 99px; padding: 2px 9px; }
+
+/* The announcement in chat. */
+.boost-news { --boost-a: #8b7bff; --boost-b: #5b4bd6; display: flex; gap: 12px; align-items: center; max-width: 440px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--boost-b) 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--boost-b) 20%, transparent), transparent 70%), var(--cl-surface); }
+.boost-news[data-tier="silver"] { --boost-a: #eef1f6; --boost-b: #9aa3b2; }
+.boost-news[data-tier="gold"] { --boost-a: #ffe08a; --boost-b: #d9a21b; }
+.boost-news[data-tier="diamond"] { --boost-a: #eafbff; --boost-b: #8fe3ff; }
+.boost-news-art { flex: none; position: relative; overflow: hidden; width: 56px; height: 56px; border-radius: 12px; background: radial-gradient(circle at 50% 80%, #2b2460, #0a0d1c); }
+.boost-news-art i { position: absolute; width: 2px; height: 7px; border-radius: 9px; background: #fff; opacity: 0; transform: rotate(45deg); animation: boost-streak 1.1s linear infinite; }
+.boost-news-art i:nth-child(1) { left: 14px; } .boost-news-art i:nth-child(2) { left: 30px; animation-delay: 0.45s; } .boost-news-art i:nth-child(3) { left: 46px; animation-delay: 0.2s; }
+.boost-news-art i:nth-child(4) { left: 58px; animation-delay: 0.7s; } .boost-news-art i:nth-child(5) { left: 66px; animation-delay: 0.9s; }
+.boost-news-ship { position: absolute; left: 15px; top: 15px; color: var(--boost-a); filter: drop-shadow(0 0 7px var(--boost-b)); animation: boost-arrive 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both, boost-hover 1.8s ease-in-out 0.9s infinite; }
+.boost-news-ship svg { display: block; }
+.boost-news-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.boost-news-title { font-size: 14px; font-weight: 700; color: var(--cl-text); overflow-wrap: anywhere; }
+.boost-news-time { font-size: 11px; color: var(--cl-faint); }
+.boost-news-progress { display: block; width: 100%; margin: 6px 0 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.boost-news-progress[data-tier] { --boost-a: #eef1f6; --boost-b: #9aa3b2; }
+.boost-news-progress[data-tier="gold"] { --boost-a: #ffe08a; --boost-b: #d9a21b; }
+.boost-news-progress[data-tier="diamond"] { --boost-a: #eafbff; --boost-b: #8fe3ff; }
+.boost-news-progress .boost-bar-track { height: 7px; }
+.boost-news-fill { animation: boost-grow 1.2s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+.boost-news-count { display: block; margin-top: 3px; font-size: 12px; color: var(--cl-muted); }
+@keyframes boost-streak { 0% { transform: translate(8px, -12px) rotate(45deg); opacity: 0; } 30% { opacity: 0.8; } 100% { transform: translate(-30px, 62px) rotate(45deg); opacity: 0; } }
+@keyframes boost-arrive { from { transform: translate(-40px, 40px) scale(0.5); opacity: 0; } }
+@keyframes boost-hover { 50% { transform: translate(2px, -3px); } }
+@keyframes boost-grow { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .boost-news-art i, .boost-news-ship, .boost-news-fill { animation: none !important; } }
+.boost-buy-given { margin: 0; padding: 10px 22px 0; font-size: 12.5px; color: var(--cl-muted); }

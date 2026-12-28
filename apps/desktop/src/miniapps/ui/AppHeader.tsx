@@ -4,7 +4,7 @@
  * outside the frame, so an app can never hide or fake it.
  *
  * Narrow panes (the chat column is ~440 px at 1000x720 with both lists open): the status line and the session label
- * truncate first, then the layout switch folds into the "More" menu. Nothing wraps or leaves the strip.
+ * truncate first. The layout switch is always its own button, in the side panel too. Nothing wraps or leaves the strip.
  */
 import { transferSlot } from '../abilities/files/slot';
 import React, { useRef, useState } from 'react';
@@ -23,6 +23,8 @@ export interface AppHeaderProps {
     name: string;
     /** "Shared · 4 here", "Game with Mira · your turn" … */
     status: string;
+    /** The app's own `ui.setTitle`. Under the name and the APP tag, which it never replaces. */
+    title?: React.ReactNode;
     live?: boolean;
     layout: HostLayout;
     layouts: readonly Layout[];
@@ -82,6 +84,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
     // Centre is always allowed (the host can always fill the pane); the others only when the app supports them.
     const allowed = LAYOUTS.filter(l => l.id === 'center' || p.layouts.includes(l.id));
     const current = p.sessions.find(s => s.id === p.sessionId);
+    const appTitle = p.title ? <><bdi>{p.title}</bdi><span aria-hidden="true">{' · '}</span></> : null;
     return (
         <div className={`mapp-head${p.compact ? ' mapp-head--compact' : ''}`} role="toolbar" aria-label={t('{app} app controls', { app: p.name })}>
             <AppTile appId={p.appId} name={p.name} size={p.compact ? 26 : 32} className="mapp-head-tile" />
@@ -96,10 +99,10 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                         <button ref={sessRef} type="button" className="mapp-head-status mapp-head-status--btn" aria-haspopup="listbox" aria-expanded={sessOpen}
                             onClick={() => setSessOpen(o => !o)}>
                             {p.live && <span className="mapp-live-dot" aria-hidden="true" />}
-                            <span className="mapp-ellipsis">{current?.label ?? p.status}</span>
+                            <span className="mapp-ellipsis">{current?.label ?? p.status}{p.title && <>{' · '}<bdi>{p.title}</bdi></>}</span>
                             <ChevronDown size={13} aria-hidden="true" />
                         </button>
-                        <ClMenu open={sessOpen} onClose={() => setSessOpen(false)} anchorRef={sessRef} role="listbox" label={t('Sessions')} focusFirst>
+                        <ClMenu open={sessOpen} onClose={() => setSessOpen(false)} anchorRef={sessRef} role="listbox" label={t('Sessions')} focusFirst contentWidth={230}>
                             {p.sessions.map(s => (
                                 <ClMenuItem key={s.id} role="option" checked={s.id === p.sessionId} description={s.detail}
                                     onSelect={() => { setSessOpen(false); p.onSession(s.id); }}>{s.label}</ClMenuItem>
@@ -109,7 +112,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                 ) : (
                     <div className="mapp-head-status">
                         {p.live && <span className="mapp-live-dot" aria-hidden="true" />}
-                        <span className="mapp-ellipsis">{p.status}</span>
+                        <span className="mapp-ellipsis">{appTitle}{p.status}</span>
                     </div>
                 )}
             </div>
@@ -128,7 +131,8 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                     </button>
                 )}
                 {p.chat && <AppChatToggle name={p.name} chat={p.chat} />}
-                {!p.compact && allowed.length > 1 && (
+                {/* In the side panel too: the way back is one click, never behind "More" (owner 2026-12-28). */}
+                {allowed.length > 1 && (
                     <div className="mapp-seg" role="radiogroup" aria-label={t('Layout')}>
                         {allowed.map(l => (
                             <button key={l.id} type="button" role="radio" aria-checked={p.layout === l.id} className="mapp-seg-btn"
@@ -164,10 +168,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                 <button ref={moreRef} type="button" className="mapp-icon-btn" aria-label={t('More')} aria-haspopup="menu" aria-expanded={moreOpen}
                     onClick={() => setMoreOpen(o => !o)}><MoreHorizontal size={16} aria-hidden="true" /></button>
                 <ClMenu open={moreOpen} onClose={() => setMoreOpen(false)} anchorRef={moreRef} align="end" label={t('App options')} focusFirst contentWidth={230}>
-                    {allowed.length > 1 && allowed.filter(l => l.id !== p.layout).map(l => (
-                        <ClMenuItem key={l.id} icon={l.icon} onSelect={() => { setMoreOpen(false); p.onLayout(l.id); }}>{l.label()}</ClMenuItem>
-                    ))}
-                    {allowed.length > 1 && <ClMenuSeparator />}
                     {p.onFullscreen && (
                         <ClMenuItem icon={<Maximize2 size={15} />} onSelect={() => { setMoreOpen(false); p.onFullscreen?.(); }}>{t('Full screen')}</ClMenuItem>
                     )}

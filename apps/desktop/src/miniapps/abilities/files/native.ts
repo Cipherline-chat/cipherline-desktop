@@ -29,12 +29,12 @@ export function unwrap<T>(r: Answer): T {
 
 export async function callFiles<T>(op: string, args?: unknown): Promise<T> {
     const n = nativeFiles();
-    if (!n) throw new MiniappError('MINIAPP_UNSUPPORTED', 'files are not available here');
+    if (!n) throw new MiniappError('MINIAPP_UNSUPPORTED', 'files are not available here', 'not_here');
     return unwrap<T>(await n.files(op, args));
 }
 
 export async function callMany<T>(op: string, args?: unknown): Promise<T> {
     const n = nativeFiles();
-    if (!n?.filesMany) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving several files is not available here');
+    if (!n?.filesMany) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving several files is not available here', 'old_version');
     return unwrap<T>(await n.filesMany(op, args));
 }

@@ -15,6 +15,7 @@
  */
 import type { StorageBannerAction } from '../../utils/serverStorageGrace';
 import { t } from '../../i18n';
+import { openServerBoost } from './boosts/openServerBoost';
 
 export type StorageSettingsTarget =
     | { tab: 'storage' }
@@ -54,6 +55,9 @@ export function createStorageActionHandler(deps: StorageActionDeps): (action: St
             case 'manage_storage':
                 deps.openSettings({ tab: 'storage' });
                 return;
+            case 'boost':
+                openServerBoost();
+                return;
             case 'learn_more':
                 deps.openExplainer();
                 return;
@@ -67,4 +71,5 @@ export const STORAGE_ACTION_LABELS: Record<StorageBannerAction, string> = {
     get transfer() { return t('Transfer ownership'); },
     get manage_storage() { return t('Manage storage'); },
     get learn_more() { return t('Learn more'); },
+    get boost() { return t('Boost server'); },
 };

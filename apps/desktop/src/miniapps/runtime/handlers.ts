@@ -6,7 +6,10 @@ import { isOwnRelease } from '../host';
  * `files.*` and `call.*` are in shelf.ts (P8's encoder and call-sound host plug in through runtime/extensions.ts).
  * `media.youtube.*` (P7 `media/`) comes in through `extraHandlers`.
  */
+import { setFace } from './presence';
+import { FACE_LABEL_TYPE } from './roomFaces';
 import { joinMineWords } from '../mini/words';
+import { canFloat } from '../mini/rules';
 import { mediaSlotModule } from './extensions';
 import { Miniapps } from '@cipherline/shared';
 import { t } from '../../i18n';
@@ -21,7 +24,7 @@ import type { RoomInfo } from './rooms';
 import type { HerePush } from './wsBus';
 import { markCardDone } from '../cards/cardDone';
 import { buildCardContent } from '../cards/cardModel';
-import { frameSessions, miniappsIdentity, readAll, rememberSelf, sealAndAppend, sealSnapshot, toAppUserIds, toUserIds, type RecordScope } from './records';
+import { sealHere, frameSessions, miniappsIdentity, readAll, rememberSelf, sealAndAppend, sealSnapshot, toAppUserIds, toUserIds, type RecordScope } from './records';
 import { prefsGet, prefsSet } from './prefs';
 import { createShelfHandlers } from './shelf';
 import { createTopics, redactedMemory, type TopicPush } from './topics';
@@ -43,7 +46,7 @@ import { sendNews, sendNotice, type NotifyRequest } from '../notify/notices';
 import { setLooking } from '../notify/looking';
 import { setReminders, type OwnReminder } from '../notify/reminders';
 import { createAutomationHandlers } from '../automations/host';
-import { createSettingsTabHandlers, settingsTabFeatures, type AppSettingsTabName, type BridgeAccessView } from './settingsTab';
+import { createSettingsTabHandlers, effectiveSettings, settingsTabFeatures, type AppSettingsTabName, type BridgeAccessView } from './settingsTab';
 import { loadAccessView } from './accessView';
 import { requestAppSettings } from '../ui/appSettingsRequest';
 import { dropCardDialogOf, openCardDialog, type CardDialog } from '../cards/postDialogState';
@@ -123,6 +126,8 @@ export interface RuntimeDeps {
     memberAvatar?: (userId: string) => string | null;
     /** Abilities (§31): whether the member pressed inside the frame a moment ago. */
     pressed?: () => boolean;
+    /** A key the member set for this app went down. */
+    press?: () => void;
     /** §42: the keyboard is in this frame (game controllers are passed on only then). */
     hasKeyboard?: () => boolean;
     /** Tests move to another session at once. */
@@ -291,6 +296,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
         view: d.view, manifest: d.manifest, me: d.me, token: d.token, host: d.host, api: d.api, ui: d.ui, newId: d.newId, owner, scope,
         ...(d.surface ? { surface: d.surface } : {}),
         emit: (ev, p) => d.emit?.(ev, p), pressed: () => d.pressed?.() ?? false,
+        press: () => d.press?.(),
         ...(d.hasKeyboard ? { hasKeyboard: d.hasKeyboard } : {}),
     });
     // What this frame may rely on. A function, because an ability can be switched off while the app is open (§31).
@@ -298,21 +304,28 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
         // The inbox only where this device can make and hold the keys; without it an app says answers are not possible here.
         ...Miniapps.ANNOUNCED_CAPABILITIES.filter(c => d.manifest.capabilities.includes(c) && (c !== 'inbox' || !!d.host.inbox)),
         ...(d.manifest.capabilities.includes('inbox') && d.host.inbox ? ['inbox.labels', Miniapps.INBOX_DOC_FEATURE] : []),
+        ...(d.manifest.capabilities.includes('email') ? [Miniapps.EMAIL_WHY_FEATURE] : []),
         ...(d.manifest.capabilities.includes('notify') ? [...Miniapps.OWN_NOTICE_METHODS, ...Miniapps.NEWS_METHODS] : []),
         ...(d.manifest.capabilities.includes('chat.post_card') ? [Miniapps.CARD_DATA_FEATURE] : []),
-        ...saveFileFeature(), ...settingsTabFeatures(d.manifest),
+        ...saveFileFeature(), ...settingsTabFeatures(d.manifest, d.surface),
         // §21
         ...Miniapps.EMOJI_METHODS.filter(f => f !== 'ui.pickEmoji' || !!d.pickEmoji), Miniapps.EMOJI_TEXT_FEATURE,
-        ...(d.surface === 'settings' ? [] : Miniapps.MINI_METHODS),
+        ...(d.surface === 'settings' || !canFloat(d.me) ? [] : Miniapps.MINI_METHODS),
+        // Told when the member switches full view / side panel.
+        ...(d.manifest.layouts?.includes('center') && d.manifest.layouts.includes('right_panel') && d.surface !== 'settings' ? ['layout.changed'] : []),
         // §24: only where this build can draw a player at all.
-        ...(d.manifest.capabilities.includes('media.youtube') && mediaSlotModule() ? Miniapps.YOUTUBE_METHODS : []),
+        ...(d.manifest.capabilities.includes('media.youtube') && mediaSlotModule() ? [...Miniapps.YOUTUBE_METHODS, Miniapps.MEDIA_PROVIDERS_FEATURE, Miniapps.MEDIA_CUE_FEATURE] : []),
         // §27, only where this device has a web slot.
         ...(d.manifest.capabilities.includes('web.page') && d.host.web ? Miniapps.WEB_FEATURES.filter(f => f !== 'web.cardPicture' || d.manifest.capabilities.includes('chat.post_card')) : []),
         // §19, §20: `rooms` and `session.here` only with rooms; `members.look` wherever names are given.
         ...Miniapps.ROOM_FEATURES.filter(f => (f === 'members.look' ? d.manifest.capabilities.includes('members.names') : !!rooms)),
         ...(rooms && d.me.rooms_keep === true ? Miniapps.ROOM_KEEP_FEATURES : []),
         ...(rooms && d.surface !== 'settings' ? Miniapps.ROOM_LIVE_METHODS : []),
+        ...(d.me.faces === true && d.surface !== 'settings' ? Miniapps.FACE_METHODS : []),
         ...abilities.features()];
+    // Never "ok" for what would not happen (§12): say so, with why.
+    const nothing = (m: string, why: string, reason: Miniapps.RefusalReason) => new MiniappError('MINIAPP_UNSUPPORTED', `${m} does nothing here: ${why}`, reason);
+    const onPage = (m: string) => { if (d.surface === 'settings') throw nothing(m, 'not from the settings page', 'not_here'); };
     const handlers: Record<string, Handler> = {
         'app.ready': async () => {
             d.onReady?.();
@@ -339,7 +352,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             if (wireBytes(p.value) > LIMITS.prefsBytes) throw new MiniappError('MINIAPP_TOO_LARGE', 'prefs are limited to 16 KB');
             prefsSet(uid(), d.view.installId, p.value);
         },
-        'settings.get': async () => ({ values: { ...d.settings } }),
+        'settings.get': async () => ({ values: effectiveSettings(d.manifest, d.settings) }),
         ...members.handlers,
         'members.actions': async p => {
             const ids = p.ids as AppUserId[];
@@ -352,7 +365,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             return frameSessions(d.token, d.view.installId, sessions, d.me.app_user_id, p?.heads === true);
         },
         'session.create': async p => {
-            if (!d.manifest.sessions.private) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app has no private sessions');
+            if (!d.manifest.sessions.private) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app has no private sessions', 'no_capability');
             const players = p.players as AppUserId[];
             const { min, max } = d.manifest.sessions.private;
             const all = players.includes(d.me.app_user_id) ? players : [d.me.app_user_id, ...players];
@@ -369,6 +382,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             // Only a session this member may see (the API's list is already filtered): never switch the frame to a ghost.
             const { sessions } = await d.api.sessions(d.token, d.view.installId);
             if (!sessions.some(x => x.session_id === p.session_id)) throw new MiniappError('MINIAPP_NOT_FOUND', 'no such session');
+            onPage('session.open');
             d.ui.openSession(p.session_id as string);
         },
         'session.leave': async p => { await d.api.leaveSession(d.token, p.session_id as string); },
@@ -408,7 +422,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             if (!card.session_id) { try { link = Miniapps.buildAppLink(d.view.installId, card.title, b.payload); } catch { link = null; } }
             // §27: only an app that may show websites can have one pictured. The app is told nothing about the picture.
             const about = p.web_page as { url: string; within?: string; dark?: boolean } | undefined;
-            if (about && !d.me.capabilities.includes('web.page')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'capability not granted');
+            if (about && !d.me.capabilities.includes('web.page')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'capability not granted', 'no_capability');
             const page = about ? await d.cardPage?.(about.url, about.within, about.dark === true) ?? null : null;
             await openCard({ serverId: d.view.serverId, appChannelId: d.view.channelId, appName: d.manifest.name, card, link, owner, ...(page ? { page } : {}) });
         },
@@ -419,7 +433,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             if (wireBytes({ type: p.type, body: p.body }) > LIMITS.eventPlainBytes) throw new MiniappError('MINIAPP_TOO_LARGE', 'events are limited to 16 KB');
             if ((p.type as string).startsWith(HOST_TYPE_PREFIX)) throw new MiniappError('MINIAPP_BAD_REQUEST', `event types starting with ${HOST_TYPE_PREFIX} belong to Cipherline`);
             const rules = p.rules as string[] | undefined;
-            if (rules && !d.manifest.capabilities.includes('access.scoped')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'missing capability access.scoped');
+            if (rules && !d.manifest.capabilities.includes('access.scoped')) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'missing capability access.scoped', 'no_capability');
             return { seq: await sealAndAppend(scope(), p.type as string, p.body, p.client_event_id as string, rules) };
         },
         'state.snapshot': async p => {
@@ -453,7 +467,7 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
         },
         'notify.mine': async p => {
             const uid = miniappsIdentity()?.userId;
-            if (!uid) throw new MiniappError('MINIAPP_UNSUPPORTED', 'reminders are not available');
+            if (!uid) throw new MiniappError('MINIAPP_UNSUPPORTED', 'reminders are not available', 'not_here');
             const list = p.list as OwnReminder[];
             for (const r of list) refuseHostKeys(r.open);
             // The app counts in the server's time, this device's clock shows them.
@@ -461,7 +475,10 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             setReminders(uid, d.view.installId, { serverId: d.view.serverId, channelId: d.view.channelId, appName: d.manifest.name },
                 list.map(r => ({ ...r, text: Miniapps.sanitizeOutbound(r.text), at: r.at - off, until: r.until - off })));
         },
-        'email.status': async p => d.api.emailStatus(d.token, d.view.installId, typeof p.box === 'string' ? p.box : undefined),
+        'email.status': async p => {
+            const { why_not, ...s } = await d.api.emailStatus(d.token, d.view.installId, typeof p.box === 'string' ? p.box : undefined);
+            return p.why === true && why_not && !s.available ? { ...s, why_not } : s;
+        },
         'email.set': async p => {
             // Turning it on is the member's own yes, asked by Cipherline the first time; turning it off needs no question.
             const ask = d.askEmail ?? (async () => (await import('../ui/consent')).requestMemberConsent(d.view.installId, d.manifest.id, d.manifest.name, 'email'));
@@ -472,12 +489,25 @@ export function createHostHandlers(d: RuntimeDeps): HostHandlers {
             return d.api.setEmail(d.token, d.view.installId, p.on === true);
         },
         'time.now': async () => ({ server_ms: Math.round(now() + d.serverOffsetMs()) }),
-        'ui.setTitle': async p => { d.ui.setTitle(p.title as string); },
+        'ui.setTitle': async p => { onPage('ui.setTitle'); d.ui.setTitle(p.title as string); },
         'ui.toast': async p => { d.ui.toast(p.message as string); },
-        'ui.setBadge': async p => { d.ui.setBadge(typeof p.count === 'number' && p.count > 0 ? String(p.count) : null); },
-        'ui.requestFullscreen': async () => { d.ui.requestFullscreen(); },
+        'ui.setBadge': async p => { onPage('ui.setBadge'); d.ui.setBadge(typeof p.count === 'number' && p.count > 0 ? String(p.count) : null); },
+        'ui.requestFullscreen': async () => { onPage('ui.requestFullscreen'); d.ui.requestFullscreen(); },
         'ui.exitFullscreen': async () => { d.ui.exitFullscreen(); },
-        'ui.mini': async p => { d.ui.setMini?.(p.on === true, p.need as 'turn' | 'again' | 'ready' | undefined); },
+        'ui.mini': async p => {
+            onPage('ui.mini');
+            if (!canFloat(d.me)) throw nothing('ui.mini', 'an app that shows websites cannot float', 'not_here');
+            d.ui.setMini?.(p.on === true, p.need as 'turn' | 'again' | 'ready' | undefined);
+        },
+        // §22: only for the shared session (a room shows its people by itself). The label is sealed like any record.
+        'faces.set': async p => {
+            if (d.surface === 'settings' || d.view.sessionId !== d.view.installId) throw new MiniappError('MINIAPP_BAD_REQUEST', 'faces.set is for the shared session');
+            if (d.me.faces !== true) throw nothing('faces.set', 'this server shows no pictures beside apps yet', 'old_version');
+            if (p.on !== true) { setFace(d.view.installId, d.view.sessionId, null); return {}; }
+            const text = typeof p.label === 'string' ? Miniapps.plainEmojiText(p.label).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 60) : '';
+            setFace(d.view.installId, d.view.sessionId, text ? { label: await sealHere(scope(), 'event', FACE_LABEL_TYPE, { text }, d.newId()) } : {});
+            return {};
+        },
         ...saveFileHandlers({ releaseId: d.view.releaseId, installId: d.view.installId, appName: d.manifest.name }),
         ...createEmojiHandlers({ serverId: d.view.serverId, token: d.token, now, ...(d.pickEmoji ? { pick: (at) => d.pickEmoji!(owner, at) } : {}) }),
         ...(d.manifest.capabilities.includes('mentions') ? createMentionHandlers({

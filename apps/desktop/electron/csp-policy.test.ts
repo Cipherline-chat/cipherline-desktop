@@ -66,7 +66,7 @@ describe('renderer CSP (R-09)', () => {
         // Inline clip playback adds NO third-party frame origin (every clip host plays as a file); the only
         // player frames are YouTube and, phase 4, Twitch + TikTok, then Instagram and the six music players — each an exact origin, never a wildcard.
         // clapp: (2026-12-12, in-chat apps) is a scheme with no network behind it: it serves only verified, signed bundles (electron/miniapps/).
-        expect(directive('frame-src')).toBe('clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
+        expect(directive('frame-src')).toBe('clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://player.vimeo.com https://streamable.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
     });
 
     it('clmedia: is declared before ready, streamable, and does NOT bypass CSP or get fetch(); CORS only for the renderer', () => {

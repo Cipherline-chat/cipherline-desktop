@@ -6,7 +6,8 @@
 use super::errors::{err, wrap, HostResult, BAD_INPUT, TOO_LARGE};
 use super::domains::{is_valid_app_domain, MAX_APP_DOMAINS};
 use super::floor::ReleaseFloor;
-use super::fetch::{allowed_api_origins, ensure_release_with, Fetch, Fetched};
+use super::fetch::{allowed_api_origins, ensure_release_hosted, Early, Fetch, Fetched, Maker};
+use super::maker::MakerHttp;
 use super::files::{transfer::Transfers, Files, Pickers};
 use super::pins::DeveloperKeyPins;
 use super::helper::{HelperState, PinStore};
@@ -263,12 +264,19 @@ impl Service {
                         .ok_or_else(|| err(BAD_INPUT, "approved_domains"))?,
                     Some(_) => return Err(err(BAD_INPUT, "approved_domains")),
                 };
+                let approved_host = match a.get("approved_host") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(st(a, "approved_host", "approved_host", 253)?),
+                };
+                let own = MakerHttp::default();
                 let f = HttpFetch { token: st(a, "token", "token", 4096)?.to_owned(), client_version: clean_version(a.get("client_version").and_then(Value::as_str)) };
                 let base = format!("{origin}/v1/miniapps");
-                self.refresh_chain(&f, &base);
+                // the record is asked for while the key chain is read; it is verified only after the chain is in
+                let early = Early::new(&f, id, format!("{base}/releases/{id}"), || self.refresh_chain(&f, &base));
                 let (keys, windows, revoked) = self.trust(true);
                 let o = VerifyOptions { pubkeys: &keys, revoked: Some(&revoked), windows: Some(&windows), now_ms: None };
-                let r = ensure_release_with(id, &base, &f, &self.cache, &o, developer_key, &approved, install.map(|i| (i, &self.floor)))?;
+                let maker = Maker { fetch: &own, approved_host };
+                let r = ensure_release_hosted(id, &base, &early, &self.cache, &o, developer_key, &approved, install.map(|i| (i, &self.floor)), Some(maker))?;
                 json!({ "bundle_hash": r.bundle_hash, "host": host_for_bundle(&r.bundle_hash), "app_id": r.app_id, "version": r.version, "release_id": r.release_id })
             }
             "miniappsFrameOpen" => {
@@ -384,6 +392,10 @@ impl Service {
     pub fn tick(&self, env: &mut dyn HostEnv, notify: &dyn Fn(&str, &str)) {
         let stop = self.frames().tick(env);
         for (id, why) in stop {
+            if why == StopReason::Busy {
+                notify(&id, why.as_str()); // a warning: the frame stays
+                continue;
+            }
             self.stop(&id, why, notify);
         }
     }

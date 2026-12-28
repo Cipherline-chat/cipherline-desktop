@@ -8,7 +8,7 @@
 import { Miniapps } from '@cipherline/shared';
 import { t } from '../../i18n';
 import { peekRoster } from '../../utils/serverRosterCache';
-import { miniappsApi, MiniappsApiError, roomOver, type RoomRow } from '../api';
+import { miniappsApi, MiniappsApiError, isWithdrawn, roomOver, type RoomRow } from '../api';
 import { miniappsHost } from '../host';
 import { mentionsLinks } from '../mentions/host';
 import { installRunsHere } from '../platforms';
@@ -18,12 +18,13 @@ import { openRoomCard, type RoomCard } from '../runtime/rooms';
 import { onRoomPush } from '../runtime/wsBus';
 import { openMiniapp } from './openMiniapp';
 import { asksBefore, GAME_APPS, mayTakeTable } from '../rooms/oneTable';
+import { withdrawnText } from '../ui/appErrText';
 
 export const ROOM_REFRESH_MS = 20_000;
 /** A copy older than this is not shown again before the room was read. */
 const OLD_MS = 60_000;
 
-export type RoomWhy = 'full' | 'ended' | 'removed' | 'stale' | 'noaccess' | 'off' | 'failed';
+export type RoomWhy = 'full' | 'ended' | 'removed' | 'stale' | 'noaccess' | 'off' | 'withdrawn' | 'failed';
 
 export const roomWhyText = (why: RoomWhy): string => ({
     full: t('This room is full.'),
@@ -32,11 +33,12 @@ export const roomWhyText = (why: RoomWhy): string => ({
     stale: t('This invite no longer works. Ask for a new one.'),
     noaccess: t('You can\'t open this app in its server.'),
     off: t('This app has been turned off.'),
+    withdrawn: withdrawnText(),
     failed: t('That did not work. Try again.'),
 }[why]);
 
 export interface RoomView {
-    status: 'loading' | 'live' | 'ended' | 'stale' | 'noaccess' | 'off' | 'unavailable';
+    status: 'loading' | 'live' | 'ended' | 'stale' | 'noaccess' | 'off' | 'withdrawn' | 'unavailable';
     row: RoomRow | null;
     card: RoomCard | null;
     /** Learned from a refused join: the server does not say it on a read. */
@@ -122,11 +124,11 @@ const statusOf = (e: unknown) => (e instanceof MiniappsApiError ? e.status : nul
  * What stands in the way when the app itself is asked, fresh: the server answers a room somebody may not see and a room that
  * is not there alike, so "no longer works" is only said once the app is known to be this member's to open. Null = it is.
  */
-async function appRefusal(token: string, installId: string): Promise<'noaccess' | 'off' | 'failed' | null> {
+async function appRefusal(token: string, installId: string): Promise<'noaccess' | 'off' | 'withdrawn' | 'failed' | null> {
     invalidateInstall(installId);
     try { await loadInstall(token, installId); return null; } catch (err) {
         const status = statusOf(err);
-        return codeOf(err) === 'MINIAPP_DISABLED' || status === 410 ? 'off' : status === 403 || status === 404 ? 'noaccess' : 'failed';
+        return isWithdrawn(err) ? 'withdrawn' : codeOf(err) === 'MINIAPP_DISABLED' || status === 410 ? 'off' : status === 403 || status === 404 ? 'noaccess' : 'failed';
     }
 }
 
@@ -157,7 +159,7 @@ async function read(e: Entry): Promise<void> {
         // 410 is the app being turned off; a room that is over answers in the body, or with its own code.
         if (codeOf(err) === 'MINIAPP_ROOM_ENDED') { set(e, { ...e.view, status: 'ended', row: null }); return; }
         const app = status === 404 || status === 403 || status === 410 ? await appRefusal(token, installId) : 'failed';
-        if (app === 'noaccess' || app === 'off') set(e, { ...e.view, status: app, row: null });
+        if (app === 'noaccess' || app === 'off' || app === 'withdrawn') set(e, { ...e.view, status: app, row: null });
         else if (app === null && status !== 410) set(e, { ...e.view, status: 'stale', row: null });
         // A passing failure keeps what was already shown.
         else if (e.view.status !== 'live') set(e, { ...e.view, status: 'unavailable' });
@@ -217,7 +219,7 @@ export async function joinAndOpenRoom(ref: RoomRef): Promise<RoomWhy | null> {
     let appId: string | undefined;
     try { appId = (await loadInstall(token, installId))?.me.app_id; } catch (err) {
         const status = statusOf(err);
-        return fail(codeOf(err) === 'MINIAPP_DISABLED' || status === 410 ? 'off' : status === 403 || status === 404 ? 'noaccess' : 'failed');
+        return fail(isWithdrawn(err) ? 'withdrawn' : codeOf(err) === 'MINIAPP_DISABLED' || status === 410 ? 'off' : status === 403 || status === 404 ? 'noaccess' : 'failed');
     }
     try {
         const r = await miniappsApi.room(token, room, code);

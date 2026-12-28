@@ -1,3 +1,4 @@
+import { useViewWindow } from '../../contexts/ViewWindowContext';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { PhoneCall, ScreenShare, Loader2, X, ChevronDown, ChevronLeft, Maximize2, Minimize2, Monitor, Sliders, Check, Volume2, VolumeX, LifeBuoy, Settings2, Eye, EyeOff, ShieldAlert } from 'lucide-react';
@@ -10,7 +11,6 @@ import { useMediaDevices, buildDeviceRowModel } from '../../hooks/useMediaDevice
 import { DEFAULT_VOICE_SETTINGS, MIC_VOLUME_MAX, SPEAKER_VOLUME_MAX, type VoiceSettingsHook } from '../../hooks/useVoiceSettings';
 import { MAX_VOLUME_PERCENT } from '../../utils/volumeLimits';
 import { VolumeCeilingWatch } from '../moments/VolumeCeilingWatch';
-import { SoundboardVolumeSlider } from '../../miniapps/callsound/SoundboardVolumeSlider';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
 import type { ScreenShareOptions } from '../ScreenSharePickerModal';
 import { maxShareFpsFor, clampShareFpsFor } from '../../utils/screenShare';
@@ -34,6 +34,8 @@ import { layoutsEqual, WHOLE_LAYOUT, type ShareLayout } from '../../utils/shareL
 import * as i18n from '../../i18n';
 import { PingReadout } from './PingReadout';
 import { NoiseSwitch } from './NoiseSwitch';
+import { PopoutButton } from './popout/PopoutButton';
+import { useAppInFront, useCallWindowElsewhere } from './popout/useAppInFront';
 import type { CallEncryptionState } from './PingInsights';
 import type { CallStats } from '../../hooks/useCallStats';
 
@@ -277,18 +279,6 @@ function volumeRow(label: string, value: number, onChange: (v: number) => void, 
     };
 }
 
-// Other people's soundboard sounds (apps), turned down or off for me only. 0 = Off: not even received.
-function soundboardVolumeRow(): ContextMenuItem {
-    return {
-        custom: (
-            <div className="ctxm-vol-row">
-                <span className="ctxm-vol-label">{i18n.t('Soundboard volume')}</span>
-                <SoundboardVolumeSlider style={{}} />
-            </div>
-        ),
-    };
-}
-
 const reducedMotion = () =>
     typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -412,6 +402,8 @@ export const ControlBar = ({
     const { canPublishVideo, promptUpgrade, status: subStatus } = useSubscription();
     const proPriceLabel = formatPlanPrice(subStatus?.plan_amount, subStatus?.plan_currency);
     const videoLocked = !canPublishVideo;
+    const appInFront = useAppInFront();
+    const showCallWindow = useCallWindowElsewhere();
     const callCtx = useCallContextSafe();
     const isScreensharing = !!localParticipant?.isScreenShareEnabled;
     const shareStarting = !!screenShareStarting;
@@ -497,7 +489,6 @@ export const ControlBar = ({
             }),
             { divider: true },
             volumeRow('Output Volume', voice.settings.speakerVolume, voice.setSpeakerVolume, DEFAULT_VOICE_SETTINGS.speakerVolume, SPEAKER_VOLUME_MAX),
-            soundboardVolumeRow(),
             { divider: true },
             voiceSettingsItem,
             reportQualityItem(),
@@ -570,6 +561,7 @@ export const ControlBar = ({
     // window width and push the panel's left edge off-screen. Reusing the
     // shared primitive gets edge-of-display clamping, and an automatic
     // top/bottom flip, for free.
+    const view = useViewWindow();
     const chevronRef = React.useRef<HTMLDivElement>(null);
     const menuPanelRef = React.useRef<HTMLDivElement>(null);
     const [menuPlacement, setMenuPlacement] = React.useState<TooltipPlacement | null>(null);
@@ -581,10 +573,10 @@ export const ControlBar = ({
         setMenuPlacement(computeTooltipPlacement(
             { left: a.left, top: a.top, width: a.width, height: a.height },
             { width: t.width, height: t.height },
-            { width: window.innerWidth, height: window.innerHeight },
+            { width: view.innerWidth, height: view.innerHeight },
             { preferred: 'top', gap: 8 },
         ));
-    }, []);
+    }, [view]);
 
     const openMenu = () => {
         // Cleared (not immediately recomputed) — the panel isn't in the DOM
@@ -639,9 +631,9 @@ export const ControlBar = ({
     React.useEffect(() => {
         if (!ssMenuOpen) return;
         const handler = () => positionMenu();
-        window.addEventListener('resize', handler);
-        return () => window.removeEventListener('resize', handler);
-    }, [ssMenuOpen, positionMenu]);
+        view.addEventListener('resize', handler);
+        return () => view.removeEventListener('resize', handler);
+    }, [ssMenuOpen, positionMenu, view]);
 
     // Re-sync the panel whenever the active share's quality changes externally
     // (e.g. Change Source replaces the active resolution). We intentionally do
@@ -942,7 +934,7 @@ export const ControlBar = ({
                 </div>
             </div>
         </div>,
-        document.body
+        view.document.body
     );
 
     const micLive  = !!localParticipant?.isMicrophoneEnabled;
@@ -972,6 +964,7 @@ export const ControlBar = ({
                     <PingReadout stats={pingStats} variant="dock" encryption={encryption} className="px-1 py-0.5" />
                     {/* Noise suppression Off / Light / Strong (owner 2026-12-13), right of the ping. */}
                     <NoiseSwitch voice={voice} />
+                    <PopoutButton />
                 </div>
 
                 <CtrlBtn
@@ -1045,7 +1038,7 @@ export const ControlBar = ({
                     disabled={cameraDisabled}
                     tone={camOn ? 'live' : 'neutral'}
                     onClick={() => {
-                        if (videoLocked) { promptUpgrade('video'); return; }
+                        if (videoLocked) { appInFront(); promptUpgrade('video'); return; }
                         onToggleCamera();
                     }}
                     onContextMenu={openCameraMenu}
@@ -1117,7 +1110,7 @@ export const ControlBar = ({
                                 onClick={shareStarting ? undefined : openMenu}
                                 className="cl-ctrlbtn cl-share-chev"
                                 style={{
-                                    background: ssMenuOpen ? 'var(--cl-lume)' : 'rgba(37,224,200,0.55)',
+                                    background: ssMenuOpen ? 'var(--cl-lume)' : 'color-mix(in srgb, var(--cl-lume) 55%, transparent)',
                                     color: 'var(--cl-on-lume)',
                                 } as React.CSSProperties}
                             >
@@ -1138,7 +1131,7 @@ export const ControlBar = ({
                         busy={shareStarting}
                         tone="neutral"
                         onClick={() => {
-                            if (videoLocked) { promptUpgrade('screenshare'); return; }
+                            if (videoLocked) { appInFront(); promptUpgrade('screenshare'); return; }
                             onToggleScreenshare();
                         }}
                         onMouseEnter={videoLocked || shareDisabled || shareStarting ? undefined : () => onScreenShareIntent?.()}
@@ -1167,14 +1160,16 @@ export const ControlBar = ({
                 {callCtx && (
                     <CtrlBtn
                         bumpSpam={bumpSpam}
-                        disabled={!showFullscreenButton}
+                        disabled={!showFullscreenButton && !showCallWindow}
                         tone={callCtx.isFullscreen ? 'live' : 'neutral'}
                         onClick={() => {
+                            if (showCallWindow) { showCallWindow(); return; }
                             if (!showFullscreenButton) return;
                             callCtx.setIsFullscreen(!callCtx.isFullscreen);
                         }}
                         title={
-                            !showFullscreenButton ? i18n.t('Fullscreen — available when video or a screen share is up')
+                            showCallWindow ? i18n.t('Show the call window')
+                            : !showFullscreenButton ? i18n.t('Fullscreen — available when video or a screen share is up')
                             : callCtx.isFullscreen ? i18n.t('Exit Fullscreen') : i18n.t('Fullscreen')
                         }
                     >

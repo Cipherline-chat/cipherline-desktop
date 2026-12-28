@@ -764,7 +764,10 @@
           "protected_roles",
           "mod_settings",
           "join_checks",
-          "logs"
+          "logs",
+          "spam",
+          "landing",
+          "automod"
         ]
       }
     },

@@ -143,7 +143,7 @@ describe('every capture path carries the setting (no hard-coded echoCancellation
     it('join: CallPane builds audioCaptureDefaults from the setting, frozen like the device id', () => {
         const t = read('components', 'CallPane.tsx');
         expect(t).toMatch(/\[initialEchoCancellation\] = useState\(\(\) => resolveEchoCancellation\(voice\?\.settings\.echoCancellation\)\)/);
-        expect(t).toMatch(/\.\.\.micCaptureConstraints\(initialEchoCancellation\)/);
+        expect(t).toMatch(/\.\.\.micCaptureConstraints\(initialEchoCancellation, initialStereo\)/);
     });
 
     it('join-time warm-up: Dashboard passes the live setting to prewarmMic', () => {
@@ -154,7 +154,7 @@ describe('every capture path carries the setting (no hard-coded echoCancellation
 
     it('re-opens (default-follow, device recovery) read the CURRENT value through a lazy captureConstraints', () => {
         const t = read('components', 'SidebarConference.tsx');
-        expect(t).toMatch(/captureConstraints: \(\) => micCaptureConstraints\(echoCancellationRef\.current\)/);
+        expect(t).toMatch(/captureConstraints: \(\) => micCaptureConstraints\(echoCancellationRef\.current, getCallStereo\(\)\)/);
         expect(t).not.toMatch(/captureConstraints:\s*micCaptureConstraints\(/); // a frozen snapshot would be the bug
     });
 

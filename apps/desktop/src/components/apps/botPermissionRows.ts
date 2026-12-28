@@ -29,7 +29,7 @@ export const PERMISSION_TEXT: Record<string, { label: () => string; hint: () => 
     ATTACH_FILES: { label: () => t('Attach files'), hint: () => t('Upload images and files (encrypted like everyone’s).') },
     ADD_REACTIONS: { label: () => t('Add reactions'), hint: () => t('React to messages.') },
     MENTION_EVERYONE: { label: () => t('Mention @everyone'), hint: () => t('Ping the whole server.') },
-    MANAGE_MESSAGES: { label: () => t('Manage messages'), hint: () => t('Delete and pin other members’ messages.') },
+    MANAGE_MESSAGES: { label: () => t('Manage messages'), hint: () => t('Skips slow mode. A bot cannot pin or delete other people’s messages.') },
     STYLE_MESSAGES: { label: () => t('Style messages'), hint: () => t('Post messages with a card style.') },
     CONNECT: { label: () => t('Join calls'), hint: () => t('Join a call. Voice bots need this with Speak. It never hears anyone.') },
     SPEAK: { label: () => t('Speak in calls'), hint: () => t('Play audio in a call it joined. It cannot listen.') },
@@ -51,8 +51,20 @@ export const SCOPE_TEXT: Record<string, { label: () => string; hint: () => strin
     'server.automations': { label: () => t('Automations'), hint: () => t('Automation runs and settings.') },
 };
 
+/** A data scope said as a permission, for the one "Permissions" list (owner 12-25). */
+const SEE_TEXT: Record<string, () => string> = {
+    'server.structure': () => t('See server layout'),
+    'server.members': () => t('See members'),
+    'server.moderation': () => t('See moderation'),
+    'server.invites': () => t('See invites'),
+    'voice.state': () => t('See who is in calls'),
+    'messages.shared': () => t('See messages you share with it'),
+    'server.activity': () => t('See activity counts'),
+    'server.automations': () => t('See automations'),
+};
+
 export const NEVER_TEXT: { label: () => string; hint: () => string }[] = [
-    { label: () => t('Messages nobody sends it'), hint: () => t('It only gets a message when someone uses its command, replies to it, mentions it or shares one with it.') },
+    { label: () => t('Messages nobody sends it'), hint: () => t('It gets a message only when someone writes to it directly, uses one of its commands or buttons, or shares one with it. Replies and @mentions in a channel never reach it.') },
     { label: () => t('Reactions on other messages'), hint: () => t('Only reactions on its own messages reach it.') },
     { label: () => t('Calls'), hint: () => t('It can’t hear, see or record any call.') },
     { label: () => t('DMs between members'), hint: () => t('Your private chats stay between you.') },
@@ -75,7 +87,7 @@ export function permissionRows(requested: bigint): ConsentRow[] {
 }
 
 export function scopeRows(scopes: readonly string[]): ConsentRow[] {
-    return scopes.map((s) => ({ id: s.replace(/\./g, '-'), label: SCOPE_TEXT[s]?.label() ?? s, hint: SCOPE_TEXT[s]?.hint() ?? '' }));
+    return scopes.map((s) => ({ id: s.replace(/\./g, '-'), label: SEE_TEXT[s]?.() ?? s, hint: SCOPE_TEXT[s]?.hint() ?? '' }));
 }
 
 export function neverRows(): ConsentRow[] {
@@ -109,4 +121,5 @@ export const APP_PERMISSION_ROWS: { bit: bigint; label: () => string; danger?: b
 
 export const NEVER_SEE = (): string[] => NEVER_TEXT.map((n) => n.label());
 
-export const scopeLabel = (s: string): string => SCOPE_TEXT[s]?.label() ?? s;
+/** `applications.commands` is an install scope, not a data scope, so it is worded here and not in the shared lists. */
+export const scopeLabel = (s: string): string => s === 'applications.commands' ? t('Slash commands') : SEE_TEXT[s]?.() ?? s;

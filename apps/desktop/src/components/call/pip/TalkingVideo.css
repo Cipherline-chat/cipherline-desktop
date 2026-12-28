@@ -1,0 +1,32 @@
+/* The video of whoever is talking, over a full-screen app. Above the app (z 45, miniapps.css), below menus and dialogs. */
+.cl-talk {
+  position: fixed; z-index: 46; box-sizing: border-box; pointer-events: auto; user-select: none; cursor: grab; touch-action: none; overflow: visible;
+  border-radius: 20px; /* the tile's own: rounded-xl */ background: var(--cl-abyss); box-shadow: 0 0 0 1px var(--cl-border), 0 10px 30px rgb(var(--cl-shade-rgb) / .5); -webkit-app-region: no-drag;
+}
+.cl-talk[data-covered] { visibility: hidden; }
+.cl-talk[data-dragging] { cursor: grabbing; }
+/* Let go, it floats over to its side, as the small app window does (miniapps/mini/mini.css). */
+.cl-talk[data-gliding] { transition: left 420ms cubic-bezier(.22,1,.36,1), top 420ms cubic-bezier(.22,1,.36,1); }
+.cl-talk:focus-visible { outline: 2px solid var(--cl-glow); outline-offset: 3px; }
+.cl-talk-face { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; display: flex; animation: cl-talk-in .18s ease-out; }
+.cl-talk-face > * { flex: 1; min-width: 0; min-height: 0; }
+@keyframes cl-talk-in { from { opacity: .25; } }
+.cl-talk-bar {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 20; display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+  background: rgb(var(--cl-shade-rgb) / .72); opacity: 0; pointer-events: none; transition: opacity .15s ease;
+}
+.cl-talk:hover .cl-talk-bar, .cl-talk:focus-within .cl-talk-bar, .cl-talk:focus .cl-talk-bar { opacity: 1; pointer-events: auto; }
+.cl-talk-bar button {
+  width: 28px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent;
+  color: var(--cl-pure-white); cursor: pointer; transition: background-color .15s ease;
+}
+.cl-talk-bar button:hover { background: rgb(var(--cl-pure-white-rgb) / .18); }
+.cl-talk-bar button:focus-visible, .cl-talk-grip:focus-visible { outline: 2px solid var(--cl-glow); outline-offset: 1px; }
+.cl-talk-bar svg { width: 15px; height: 15px; }
+.cl-talk-grip { position: absolute; z-index: 21; width: 16px; height: 16px; touch-action: none; border-radius: 6px; }
+.cl-talk-grip--tl { left: -3px; top: -3px; cursor: nwse-resize; }
+.cl-talk-grip--br { right: -3px; bottom: -3px; cursor: nwse-resize; }
+.cl-talk-grip--tr { right: -3px; top: -3px; cursor: nesw-resize; }
+.cl-talk-grip--bl { left: -3px; bottom: -3px; cursor: nesw-resize; }
+@media (hover: none) { .cl-talk-bar { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .cl-talk[data-gliding] { transition: none; } .cl-talk-face { animation: none; } .cl-talk-bar, .cl-talk-bar button { transition: none; } }

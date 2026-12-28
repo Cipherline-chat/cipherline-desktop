@@ -12,10 +12,14 @@
  * is `position: sticky; bottom: 0`. Either way Pay is always reachable and
  * Stripe's iframe can grow (Link's "Save my info") without pushing it off.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, MonitorUp, ShieldCheck, Sparkles, Upload, Video, HardDrive, Hash } from 'lucide-react';
+import { ArrowLeft, Check, Crown, MonitorUp, ShieldCheck, Sparkles, Upload, Video, HardDrive, Hash } from 'lucide-react';
 import { formatConfirmedTotal, formatTotalBreakdown, type BillingInterval, type SubscribeResult } from '@cipherline/shared';
+import { PLUS_PERK_MESSAGES } from './plusCopy';
+import { CheckoutBackContext, CheckoutPlanContext } from './checkoutPlan';
+import { PlanMark } from './PlanBoxes';
+import { UltraIcon } from '../cl/ultra/UltraIcon';
 import { Keys, type KeysSignal } from '../mascot/Keys';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../../utils/uploadLimitCopy';
 import { PRO_TAG_FEATURE_TITLE, PRO_TAG_FEATURE_DETAIL } from '../../utils/discriminatorField';
@@ -70,16 +74,23 @@ export interface CheckoutSummaryProps {
     bubble: string;
     /** False when the bubble repeats an error shown elsewhere. */
     announceBubble?: boolean;
+    /** Payment is under way: no going back to the plans. */
+    backHidden?: boolean;
 }
 
-export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLabel, interval = 'month', intervalPicker, total, signal, bubble, announceBubble = true }) => (
+export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLabel, interval = 'month', intervalPicker, total, signal, bubble, announceBubble = true, backHidden }) => {
+    const plan = useContext(CheckoutPlanContext);
+    const back = useContext(CheckoutBackContext);
+    return (
     <aside className="ckt-summary" data-testid="checkout-summary" aria-labelledby="ckt-plan-title">
+        {back && !backHidden && (
+            <button type="button" className="ckt-back" onClick={back}><ArrowLeft size={14} aria-hidden /> {t('Both plans')}</button>
+        )}
         <div className="ckt-brand">
-            <div className="ckt-keys">
-                <Keys size={wide ? 88 : 56} signal={signal} interactive={false} waveOnMount={false} />
-            </div>
+            <PlanMark plan={plan} size={wide ? 80 : 48} />
             <div className="ckt-plan">
-                <h2 id="ckt-plan-title" className="ckt-plan-title">Cipherline Pro</h2>
+                {/* i18n-ignore: plan names are brand names */}
+                <h2 id="ckt-plan-title" className="ckt-plan-title">{plan === 'plus' ? 'Cipherline Ultra' : 'Cipherline Pro'}</h2>
                 <div className="ckt-price" data-testid="checkout-price">
                     {total ? formatConfirmedTotal(total, interval) : priceLabel}
                 </div>
@@ -89,10 +100,29 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLab
 
         {intervalPicker}
 
-        <KeysBubble text={bubble} announce={announceBubble} />
+        {/* Keys says the line under him. */}
+        <div className="ckt-says">
+            <div className="ckt-keys">
+                <Keys size={40} signal={signal} interactive={false} waveOnMount={false} />
+            </div>
+            <KeysBubble text={bubble} announce={announceBubble} />
+        </div>
 
         {wide && (
             <>
+                {plan === 'plus' && (
+                    <>
+                        <ul className="ckt-features" data-testid="checkout-ultra-features">
+                            {PLUS_PERK_MESSAGES.map((perk) => (
+                                <li key={perk}>
+                                    <span className="ckt-feat-ico ckt-feat-ico--ultra"><UltraIcon size={16} /></span>
+                                    <span><span className="ckt-feat-title">{tDynamic(perk)}</span></span>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="ckt-group"><Crown size={14} aria-hidden /> {t('Plus everything in Pro')}</div>
+                    </>
+                )}
                 <ul className="ckt-features" data-testid="checkout-features">
                     {CHECKOUT_FEATURES.map(({ key, Icon, title, detail }) => (
                         <li key={key}>
@@ -116,7 +146,8 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLab
             <Sparkles size={13} aria-hidden /> {tDynamic(UNLOCK_LINE)}
         </p>
     </aside>
-);
+    );
+};
 
 export interface CheckoutShellProps {
     wide: boolean;

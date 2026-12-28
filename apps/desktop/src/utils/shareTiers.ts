@@ -10,8 +10,12 @@
  * (`HARD_CAP_BPS`); shareTiers.test.ts fails when the two disagree.
  */
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
+import { getPlanMedia } from './planMedia';
 
-/** The hard ceiling for every share tier (bits per second, over any 1 s window). */
+/**
+ * The hard ceiling for every share tier (bits per second, over any 1 s window). Ultra alone may send more
+ * (owner 2026-12-26): its ceiling comes from the plan (planMedia.ts, `share_max_bps`; the host's `PLUS_HARD_CAP_BPS`).
+ */
 export const SHARE_HARD_CAP_BPS = 20_000_000;
 /** The window the cap is measured over. */
 export const SHARE_PEAK_WINDOW_MS = 1000;
@@ -19,7 +23,7 @@ export const SHARE_PEAK_WINDOW_MS = 1000;
 /** `bps` held to the hard cap. Anything not a positive finite number is returned as the cap's floor (0), never as a larger number. */
 export function clampShareBps(bps: number): number {
     if (!Number.isFinite(bps) || bps <= 0) return 0;
-    return Math.min(bps, SHARE_HARD_CAP_BPS);
+    return Math.min(bps, getPlanMedia().share_max_bps);
 }
 
 export type ShareTierKey = '1440p90' | '2160p60' | '1080p120';

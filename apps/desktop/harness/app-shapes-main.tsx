@@ -33,7 +33,7 @@ import { miniappsStore, useMiniapps } from '../src/miniapps/store';
 import { stagePlacement, COMPANION_MIN_PX } from '../src/miniapps/stage';
 import { MiniappFrameLayer } from '../src/miniapps/FrameLayer';
 import { MiniappChannelView } from '../src/miniapps/ui/MiniappChannelView';
-import { MiniappRightPanel } from '../src/miniapps/ui/MiniappRightPanel';
+import { MiniappPanelChat, MiniappRightPanel } from '../src/miniapps/ui/MiniappRightPanel';
 import { setMiniappsIdentity } from '../src/miniapps/runtime/records';
 import { ALL_PERMISSIONS, DEFAULT_EVERYONE_PERMISSIONS } from '@cipherline/shared';
 import type { CategoryInfo, ChannelInfo, ServerInfo } from '../src/hooks/useServers';
@@ -76,7 +76,7 @@ const statuses = Object.fromEntries(members.map(m => [m.user_id, { status: m.sta
 
 const manifest = (k: AppKey) => ({
     manifest_version: 1, id: APP_IDS[k], name: NAMES[k], version: '1.0.0', description: '', icon: 'icon.png', age_rating: '0+', kind: 'on_device', bridge: 1,
-    entry: 'index.html', platforms: ['desktop'], sessions: { shared: true }, layouts: ['center'], shape: SHAPES[k],
+    entry: 'index.html', platforms: ['desktop'], sessions: { shared: true }, layouts: q.get('both') ? ['center', 'right_panel'] : ['center'], shape: SHAPES[k],
     capabilities: ['members.names', 'ui.fullscreen'], actions: [],
 });
 const keyOf = (installId: string) => (Object.entries(IDS).find(([, v]) => v === installId)?.[0] ?? 'board') as AppKey;
@@ -187,6 +187,7 @@ function Frame() {
                                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} className="custom-scrollbar">
                                     <ServerContextPanel {...panelProps} section="members" />
                                 </div>
+                                <MiniappPanelChat token="harness" activeServerId="s1" pane4={at?.pane4 ?? null} call={false} />
                             </div>
                         </aside>
                     )}

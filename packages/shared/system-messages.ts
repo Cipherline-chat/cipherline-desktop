@@ -21,6 +21,8 @@
 
 export const SYSTEM_MESSAGE_EVENTS = [
     'member_join', 'member_leave', 'member_kick', 'member_ban',
+    // Someone boosted the server. subject = the booster.
+    'server_boost',
     // Moderator-log feed (moderation Phase 2.5): server-generated METADATA rows written into the one private channel an owner
     // picks as the mod log. subject = the member acted on (null for a purge of everyone), actor = the moderator (null =
     // "Automatic"). Never any message text. Older clients do not know these and drop them.
@@ -132,6 +134,7 @@ export function systemMessageText(
         case 'member_leave': return `${subject} left the server.`;
         case 'member_kick':  return `${subject} was kicked by ${actor}.`;
         case 'member_ban':   return `${subject} was banned by ${actor}.`;
+        case 'server_boost': return `${subject} boosted the server!`;
         case 'mod_warn':     return `${auto} warned ${subject}.`;
         case 'mod_timeout':  return `${auto} timed out ${subject}.`;
         case 'mod_kick':     return `${auto} kicked ${subject}.`;

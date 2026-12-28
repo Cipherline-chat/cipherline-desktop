@@ -40,6 +40,9 @@ export interface CommandEntry {
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const NAME_RE = /^[-_\p{L}\p{N}]{1,32}$/u;
+/** User (2) and message (3) command names are free text shown in a menu, spaces allowed (Discord). */
+const validName = (name: string, type: unknown): boolean =>
+    type === 2 || type === 3 ? name.trim().length > 0 && name.length <= 32 && !/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name) : NAME_RE.test(name);
 
 /** Parse the palette response defensively: an app or command that breaks the contract is dropped, not guessed. */
 export function parsePalette(raw: unknown): PaletteApp[] {
@@ -51,7 +54,7 @@ export function parsePalette(raw: unknown): PaletteApp[] {
         if (!ar || typeof ar.id !== 'string' || typeof ar.name !== 'string' || !Array.isArray(ar.commands)) continue;
         const commands = ar.commands
             .map(rec)
-            .filter((c): c is Record<string, unknown> => !!c && typeof c.id === 'string' && typeof c.name === 'string' && NAME_RE.test(c.name))
+            .filter((c): c is Record<string, unknown> => !!c && typeof c.id === 'string' && typeof c.name === 'string' && validName(c.name, c.type))
             .slice(0, 125) as unknown as Bots.ApplicationCommand[];
         out.push({
             id: ar.id,
@@ -262,3 +265,13 @@ export function usedCommandLabel(data: unknown): string | null {
     }
     return `/${parts.join(' ')}`;
 }
+
+export interface ChannelChoice { id: string; name: string; /** Discord channel type: 0 text, 2 voice / Calls, 4 category. */ type: number }
+
+/** What a channel option offers: the channels the member can see, narrowed to the types the bot asked for. */
+export function channelChoices<C extends ChannelChoice>(option: { channel_types?: number[] }, channels: C[]): C[] {
+    const types = Array.isArray(option.channel_types) && option.channel_types.length ? new Set<number>(option.channel_types) : null;
+    return types ? channels.filter((c) => types.has(c.type)) : channels;
+}
+
+export const channelChoiceLabel = (c: ChannelChoice): string => `${c.type === 2 ? '🔊 ' : c.type === 4 ? '▸ ' : '#'}${c.name}`;

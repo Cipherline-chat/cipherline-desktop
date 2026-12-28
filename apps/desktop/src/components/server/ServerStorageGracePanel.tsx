@@ -80,11 +80,13 @@ export const ServerStorageGraceCard: React.FC<ServerStorageGraceCardProps> = ({ 
 
             {usage !== null && over > 0 && (
                 <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgb(var(--cl-flash-rgb) / 0.35)' }} title={t('{target} free limit', { target: formatBytes(target) })}>
+                    <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgb(var(--cl-flash-rgb) / 0.35)' }} title={status.cause === 'boost' ? t('{target} limit', { target: formatBytes(target) }) : t('{target} free limit', { target: formatBytes(target) })}>
                         <div className="h-full" style={{ width: `${pct}%`, background: 'var(--cl-lume)' }} />
                     </div>
                     <p className="m-0 text-[11px] text-cl-faint font-mono tabular-nums">
-                        {t('{usage} used · {target} free limit · {over} over', { usage: formatBytes(usage), target: formatBytes(target), over: formatBytes(over) })}</p>
+                        {status.cause === 'boost'
+                            ? t('{usage} used · {target} limit · {over} over', { usage: formatBytes(usage), target: formatBytes(target), over: formatBytes(over) })
+                            : t('{usage} used · {target} free limit · {over} over', { usage: formatBytes(usage), target: formatBytes(target), over: formatBytes(over) })}</p>
                 </div>
             )}
 

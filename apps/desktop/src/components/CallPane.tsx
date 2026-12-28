@@ -30,6 +30,8 @@ import { useEntranceSounds } from './call/useEntranceSounds';
 import { useToast } from '../contexts/ToastContext';
 import { playSound, playLoopingSound } from '../utils/notificationSounds';
 import { micCaptureConstraints, resolveEchoCancellation, resolveMicDeviceId } from '../utils/audioInput';
+import { micPublishBitrate, setCallStereo, wantsStereoMic } from '../utils/planMedia';
+import { beginMicCall } from '../utils/micChannels';
 import type { VoiceSettingsHook } from '../hooks/useVoiceSettings';
 import * as voiceProcessorManager from '../utils/voiceProcessorManager';
 import { NoiseFloorWatcher, noisePromptApplies, noisePromptAllowed, snoozeNoisePrompt } from '../utils/noiseFloorPrompt';
@@ -66,6 +68,7 @@ import { CallEventMonitor } from './call/CallEventMonitor';
 import { GpuRecoveryController } from './call/GpuRecoveryController';
 import { publishGrants } from '../utils/livekitPublishGrants';
 import { isMediaDeviceUnavailableError, describeMediaDeviceUnavailable } from '../utils/callMediaDeviceErrors';
+import { warnIfMacMediaBlocked } from '../utils/macMediaPermission';
 import { markCallJoinTrace, finishCallJoinTrace } from '../utils/callJoinTrace';
 import { releaseMicPrewarm } from '../utils/micPrewarm';
 import { ringbackWanted, createRingbackDriver } from '../utils/ringback';
@@ -802,6 +805,17 @@ export const CallPane = ({
     // roomOptions recreates the Room). Toggling it mid-call is applied to the
     // live capture by SidebarConference (micDeviceSync.applyCapture).
     const [initialEchoCancellation] = useState(() => resolveEchoCancellation(voice?.settings.echoCancellation));
+    // Stereo mic (Ultra) is fixed at join too: the mic is published with it.
+    const [initialStereo] = useState(() => {
+        const stereo = wantsStereoMic(voice?.settings);
+        setCallStereo(stereo);
+        beginMicCall(voice?.settings.micDeviceId ?? '');
+        return stereo;
+    });
+    useEffect(() => {
+        setCallStereo(initialStereo);
+        return () => setCallStereo(false);
+    }, [initialStereo]);
     const [initialCameraDeviceId] = useState(() => voice?.settings.cameraDeviceId || undefined);
 
     // ── Connection-failure / timeout guard ────────────────────────────────
@@ -1094,7 +1108,9 @@ export const CallPane = ({
             // 64 kbps mono Opus is HD voice quality with enough headroom that GCC leaves it
             // alone. Screenshare audio publishes at 192 kbps stereo via its own explicit
             // audioPreset in SidebarConference — this default applies only to the mic.
-            audioPreset: { maxBitrate: 64_000 },
+            // Ultra raises the rate and may send stereo (utils/planMedia.ts).
+            audioPreset: { maxBitrate: micPublishBitrate(initialStereo) },
+            forceStereo: initialStereo,
         },
         audioCaptureDefaults: {
             // AGC disabled — voiceProcessor handles volume via MicVolumeGain + DynamicsCompressor.
@@ -1113,7 +1129,7 @@ export const CallPane = ({
             // opens the mic exactly the same way the call does (it used to run
             // with AEC ON while calls had it off, so the level you set your
             // gate against wasn't the level you transmitted).
-            ...micCaptureConstraints(initialEchoCancellation),
+            ...micCaptureConstraints(initialEchoCancellation, initialStereo),
             // Resolved to the literal 'default' device rather than left
             // undefined — see DEFAULT_AUDIO_INPUT_ID for why those differ.
             deviceId: initialMicDeviceId,
@@ -1241,8 +1257,20 @@ export const CallPane = ({
             toast.push({ kind: 'warning', title, message });
             return;
         }
-        console.error('[CallPane] LiveKit connection error:', err);
-        failConnection(err.message || "Couldn't connect to the call.", 'connect', err);
+        const fail = () => {
+            console.error('[CallPane] LiveKit connection error:', err);
+            failConnection(err.message || "Couldn't connect to the call.", 'connect', err);
+        };
+        // macOS refusing the mic or camera isn't a failed call either: stay in
+        // it and point at System Settings. Anything else fails as before.
+        if (err.name === 'NotAllowedError' && window.electronAPI?.platform === 'mac') {
+            void Promise.all([
+                warnIfMacMediaBlocked('microphone', toast.push),
+                videoByDefault && grants.camera ? warnIfMacMediaBlocked('camera', toast.push) : false,
+            ]).then((shown) => { if (!shown.some(Boolean)) fail(); });
+            return;
+        }
+        fail();
     });
     // A CallPane that goes away (left, failed, replaced) ends any warm-up and
     // any join trace still open for it. Deferred and re-checked so React

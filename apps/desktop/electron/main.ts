@@ -62,8 +62,13 @@ import { clearMarker, readBootId, readMarker, shouldPreannounce, writeMarker } f
 import { registerDiscordImportIpc } from './discord-import/ipc';
 import { registerLinkEmbedIpc } from './media-embed/ipc';
 import { attachHtmlFullscreen, type HtmlFullscreenHandle } from './html-fullscreen';
+import { createCallPopout, type CallPopoutHost } from './call-popout';
+import { approveAtPayPal, isPayPalStartUrl } from './paypal-window';
+import { createPaymentWindows } from './payment-windows';
+import { popoutMay } from './call-popout-policy';
 import { MediaRegistry, CLMEDIA_SCHEME } from './media-embed/media-registry';
 import { createClmediaHandler } from './media-embed/media-protocol';
+import { youTubePlayerReferer } from './media-embed/youtube-referer';
 import { registerUnfurlIpc } from './unfurl/ipc';
 import { createPageSnapshotter } from './unfurl/page-snapshot';
 import { createQuitGuard, shouldAskBeforeClose } from './discord-import/quit-guard';
@@ -106,7 +111,7 @@ import { createUiScaleController, isUiScaleStep, UI_SCALE_STORE_KEY, type UiScal
 import { setupTray, updateTrayMenu, getTray, setTrayCallState, setTrayQuitConfirm } from './tray';
 import type { TrayMenuState } from './tray';
 import { THEME_STORE_KEY, bootPalette, isBootThemePreference, type BootPalette } from './theme-boot';
-import { titleBarOverlayFor } from './window-chrome';
+import { callPopoutChromeFor, titleBarOverlayFor } from './window-chrome';
 import { NIGHT_DIVE_CHANNEL, createNightDiveState, titleBarColoursFor } from './night-dive-chrome';
 import {
   CUSTOM_THEME_PREF, THEME_CUSTOM_STORE_KEY, createWindowThemePreview, paletteForState, parseCustomBootPayload,
@@ -144,6 +149,7 @@ function paintWindowColors(colors: BootPalette): void {
   if (overlay) {
     try { mainWindow.setTitleBarOverlay(overlay); } catch { /* no overlay */ }
   }
+  callPopoutHost?.repaint();
 }
 
 /**
@@ -868,6 +874,8 @@ const CAPTURE_LOG_ENABLED = STARTUP_FLAGS.captureLog;
 const PROXY_PATH = path.join(USER_DATA_DIR, PROXY_SETTINGS_FILENAME);
 const PROXY_AT_LAUNCH: ProxyConfig = IS_SMOKE_TEST ? { ...DEFAULT_PROXY } : readProxyFile(PROXY_PATH);
 for (const [name, value] of proxySwitches(PROXY_AT_LAUNCH)) { if (value !== undefined) app.commandLine.appendSwitch(name, value); else app.commandLine.appendSwitch(name); }
+// Electron has no launch switch for WebRTC's UDP (the one above is Chrome-only): every page gets the policy as it is made.
+if (proxyActive(PROXY_AT_LAUNCH)) app.on('web-contents-created', (_e, wc) => wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'));
 let proxyRelayHandle: { port: number; close: () => void } | null = null;
 let proxyUpstream: Upstream | null = null;
 const readProxyPassword = (): string => { try { return secureStore.get(PROXY_PASSWORD_KEY) ?? ''; } catch { return ''; } };
@@ -1332,6 +1340,40 @@ let nearRendererLost: (() => boolean) | null = null;
 // Main window only. Created on first use, after the SecureStore barrier (the
 // first use is createWindow, which runs after it); a locked/unavailable store
 // reads as the default and a write that fails applies for this session only.
+/** The call in a window of its own: the one window the app's page may open (electron/call-popout.ts). */
+let callPopoutHost: CallPopoutHost | null = null;
+const CALL_POPOUT_FILE = () => path.join(app.getPath('userData'), 'call-popout.json');
+let paymentWindowsHost: ReturnType<typeof createPaymentWindows> | null = null;
+function paymentWindows() {
+  return (paymentWindowsHost ??= createPaymentWindows(ipcMain));
+}
+
+function callPopout(): CallPopoutHost {
+  callPopoutHost ??= createCallPopout({
+    ipcMain,
+    other: (r) => paymentWindows().popup(r),
+    displays: () => screen.getAllDisplays(),
+    displayFor: (r) => screen.getDisplayMatching(r),
+    chrome: () => {
+      const colors = paletteForState(deviceThemeState(), bootPalette);
+      return {
+        ...callPopoutChromeFor(process.platform, titleBarColoursFor(colors, nightDive.active())),
+        backgroundColor: colors.windowBackground,
+      };
+    },
+    fullscreen: (win) => attachHtmlFullscreen(win, {
+      displayBoundsFor: (b) => screen.getDisplayMatching(b).bounds,
+      defer: (fn, ms) => { setTimeout(fn, ms); },
+    }),
+    lockZoom: (wc) => lockPageZoom(wc, { scalable: true, onShortcut: (action) => { uiScale().step(mainWindow, action); } }),
+    zoom: (wc) => { resetZoomToIntended(wc); },
+    read: () => JSON.parse(fs.readFileSync(CALL_POPOUT_FILE(), 'utf8')),
+    write: (p) => { fs.writeFileSync(CALL_POPOUT_FILE(), JSON.stringify(p)); },
+    log: (line) => console.log(line),
+  });
+  return callPopoutHost;
+}
+
 let uiScaleCtl: UiScaleController | null = null;
 function uiScale(): UiScaleController {
   if (!uiScaleCtl) {
@@ -1342,6 +1384,7 @@ function uiScale(): UiScaleController {
       applyZoomFactor: (factor) => {
         setIntendedZoomFactor(factor);
         if (mainWindow && !mainWindow.isDestroyed()) resetZoomToIntended(mainWindow.webContents);
+        callPopoutHost?.rezoom();
       },
       notify: (state: UiScaleState) => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ui-scale:changed', state);
@@ -1903,7 +1946,10 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
 
   // CRIT-8: Block all renderer navigations away from the app origin.
   // Prevents HTML injection → external page load → full node privilege escalation.
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // One exception, by a one-time ticket: the empty page the call is drawn into (call-popout.ts sets the window-open rule).
+  callPopout().attach(mainWindow);
+  // A bank's sign-in and a redirect method's page (payment-windows.ts).
+  paymentWindows().attach(mainWindow);
   mainWindow.webContents.on('will-navigate', (event, url) => {
     let parsed: URL;
     try { parsed = new URL(url); } catch { event.preventDefault(); return; }
@@ -3598,13 +3644,13 @@ app.whenReady().then(async () => {
     // in the system browser (electron/googleDriveAuth.ts).
     // js.stripe.com — Payment Element iframe; hooks.stripe.com — 3DS challenge frame.
     // *.js.stripe.com / link.com / *.link.com — sibling element frames and Link's
-    // authentication UI (Link works inside the iframe: it needs no browser wallet
-    // API and no popup, which setWindowOpenHandler would deny).
+    // authentication UI. The one pop-up they need (a bank's sign-in) is let through
+    // by payment-windows.ts.
     // https://cipherline.chat — the website-hosted Turnstile page (turnstile-embed.html)
     // the sign-up form embeds; Cloudflare rejects 127.0.0.1 as a widget hostname, so the
     // widget runs there (components/TurnstileFrame.tsx). challenges.cloudflare.com — the
     // widget's own iframe.
-    "frame-src clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
+    "frame-src clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://player.vimeo.com https://streamable.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -3667,6 +3713,9 @@ app.whenReady().then(async () => {
       if ('sec-ch-ua' in headers) headers['sec-ch-ua'] = stockSecChUa;
       if ('Sec-Ch-Ua-Mobile' in headers) headers['Sec-Ch-Ua-Mobile'] = '?0';
       if ('Sec-Ch-Ua-Platform' in headers) headers['Sec-Ch-Ua-Platform'] = uaPlatformTuple.hint;
+      // The player refuses the app's bare-IP address: ./media-embed/youtube-referer.ts.
+      const referer = details.resourceType === 'subFrame' ? youTubePlayerReferer(details.url, headers['Referer']) : null;
+      if (referer) headers['Referer'] = referer;
       callback({ requestHeaders: headers });
     },
   );
@@ -3691,6 +3740,7 @@ app.whenReady().then(async () => {
   // persisted preference on startup and whenever the toggle flips.
   ipcMain.on('win:set-content-protection', (_e, enabled: boolean) => {
     try { mainWindow?.setContentProtection(!!enabled); } catch { /* older Electron */ }
+    callPopoutHost?.setContentProtection(!!enabled);
   });
   // NOTE: maximize/unmaximize event listeners are registered inside createWindow()
   // after mainWindow is assigned (P2-ELEC-8: optional-chain here would no-op on null).
@@ -5397,6 +5447,12 @@ app.whenReady().then(async () => {
     if (!href) return;
     shell.openExternal(href);
   });
+  // PayPal's approval page in a window of ours (paypal-window.ts). The renderer only gets back
+  // "approved" or "cancelled"; the server verifies the approval with PayPal.
+  ipcMain.handle('paypal:approve', (event, url: unknown) => {
+    if (!mainWindow || mainWindow.isDestroyed() || !isTrustedSender(event) || !isPayPalStartUrl(url)) return 'cancelled';
+    return approveAtPayPal(mainWindow, url);
+  });
   // In-chat apps' "open a link, join a game" (contract §33): checked and, for games, rebuilt again here.
   const openAppLink = createAppLinkOpener({ openExternal: (u) => shell.openExternal(u), handlerName: (u) => app.getApplicationNameForProtocol(u) });
   ipcMain.handle('miniapps:open-link', (_event, url: unknown) => openAppLink(url));
@@ -6523,6 +6579,30 @@ app.whenReady().then(async () => {
     }
   });
 
+  // Camera / microphone equivalents of the two handlers above. macOS asks only
+  // once; after a refusal the renderer needs the status and the Settings pane.
+  // The kind is checked against a fixed map, so no renderer value reaches the URL.
+  const MAC_MEDIA_SETTINGS = {
+    camera: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
+    microphone: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  } as const;
+  const isMacMediaKind = (kind: unknown): kind is keyof typeof MAC_MEDIA_SETTINGS =>
+    kind === 'camera' || kind === 'microphone';
+  ipcMain.handle('media-access:get-status', (_e, kind: unknown) => {
+    if (process.platform !== 'darwin' || !isMacMediaKind(kind)) return 'not-applicable';
+    try {
+      return systemPreferences.getMediaAccessStatus(kind);
+    } catch (err) {
+      console.warn('[IPC] Media access status probe failed:', err);
+      return 'unknown';
+    }
+  });
+  ipcMain.handle('media-access:open-settings', (_e, kind: unknown) => {
+    if (process.platform !== 'darwin' || !isMacMediaKind(kind)) return false;
+    void shell.openExternal(MAC_MEDIA_SETTINGS[kind]).catch((err) => console.warn('[IPC] Failed to open privacy settings:', err));
+    return true;
+  });
+
   // ── Media permission handler ──────────────────────────────────────────────
   // Electron's default behaviour (no handler set) is to DENY all permission
   // requests that originate from the renderer — including getUserMedia() for
@@ -6561,6 +6641,11 @@ app.whenReady().then(async () => {
   });
   session.defaultSession.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     const d = details as { requestingUrl?: string; isMainFrame?: boolean; securityOrigin?: string } | undefined;
+    // The call window has no address of its own: it gets full screen on its monitor and nothing else.
+    if (webContents && webContents.id === callPopoutHost?.window()?.webContents.id) {
+      callback(popoutMay(permission, d?.isMainFrame));
+      return;
+    }
     let topLevelUrl: string | undefined;
     try { topLevelUrl = webContents?.getURL(); } catch { topLevelUrl = undefined; }
     if (!decidePermissionRequest({

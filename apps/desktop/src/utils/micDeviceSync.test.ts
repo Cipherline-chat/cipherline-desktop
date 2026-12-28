@@ -1075,7 +1075,7 @@ describe('the join opens the picked mic with {exact}', () => {
 
     it('CallPane hands the stored pick to audioCaptureDefaults, and livekit-client turns a string id into {exact}', () => {
         expect(callPane).toMatch(/useState\(\(\) => resolveMicDeviceId\(voice\?\.settings\.micDeviceId\)\)/);
-        expect(callPane).toMatch(/\.\.\.micCaptureConstraints\(initialEchoCancellation\),[\s\S]{0,400}deviceId: initialMicDeviceId,/);
+        expect(callPane).toMatch(/\.\.\.micCaptureConstraints\(initialEchoCancellation, initialStereo\),[\s\S]{0,400}deviceId: initialMicDeviceId,/);
         const req = createRequire(import.meta.url);
         const esm = readFileSync(join(dirname(req.resolve('livekit-client')), 'livekit-client.esm.mjs'), 'utf8');
         // createLocalTracks: "if the user passes a device id as a string, we default to exact match"

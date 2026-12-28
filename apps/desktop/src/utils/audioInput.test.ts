@@ -127,13 +127,14 @@ describe('micCaptureConstraints (echo cancellation)', () => {
     it('only echoCancellation differs between ON and OFF; NS, AGC and voiceIsolation stay false', () => {
         const on = micCaptureConstraints(true);
         const off = micCaptureConstraints(false);
-        const withoutEc = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'echoCancellation'));
+        const withoutEc = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'echoCancellation' && k !== 'channelCount'));
+        // One channel for the echo canceller, both otherwise (utils/micChannels.ts).
+        expect([on.channelCount, off.channelCount]).toEqual([1, 2]);
         expect(withoutEc(on)).toEqual(withoutEc(off));
         for (const c of [on, off]) {
             expect(c.noiseSuppression).toBe(false);
             expect(c.autoGainControl).toBe(false);
             expect(c.voiceIsolation).toBe(false);
-            expect(c.channelCount).toBe(1);
             expect(c.sampleRate).toEqual({ ideal: 48000 });
             expect('deviceId' in c).toBe(false);
         }

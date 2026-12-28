@@ -46,7 +46,7 @@ interface UseContextMenu {
         width?: number,
     ) => void;
     /** Replace the items in an already-open menu (e.g. optimistic checkbox flip). */
-    updateItems: (items: ContextMenuItem[]) => void;
+    updateItems: (items: ContextMenuItem[], expected?: ContextMenuItem[]) => void;
     /** Close the menu programmatically. */
     close: () => void;
     isOpen: boolean;
@@ -69,8 +69,12 @@ export function useContextMenu(): UseContextMenu {
 
     const close = React.useCallback(() => setState(null), []);
 
-    const updateItems = React.useCallback((newItems: ContextMenuItem[]) => {
-        setState(prev => prev ? { ...prev, items: newItems } : null);
+    // `expected`: only if the open menu still shows exactly these (not closed, not another menu). No items left: close.
+    const updateItems = React.useCallback((newItems: ContextMenuItem[], expected?: ContextMenuItem[]) => {
+        setState(prev => {
+            if (!prev || (expected && prev.items !== expected)) return prev;
+            return newItems.length ? { ...prev, items: newItems } : null;
+        });
     }, []);
 
     // Memoize anchor so ContextMenu's useLayoutEffect([anchor]) doesn't fire

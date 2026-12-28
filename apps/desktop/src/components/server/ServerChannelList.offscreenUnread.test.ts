@@ -211,12 +211,12 @@ describe('ServerChannelList off-screen unread pill', () => {
         expect(pill('below')).toBeNull();
     });
 
-    it('a row behind the call controls (glass over the end of the list) is not in view: the pill counts it', async () => {
+    it('a row behind something that lies over the end of the list (its scroll-padding) is not in view: the pill counts it', async () => {
         // The last row that is fully in the 300px viewport, and well inside its band without a bar.
-        const covered = 'catB-2', style = document.head.appendChild(document.createElement('style'));
+        const covered = 'catB-2';
         await mount({ unreadCounts: { [covered]: 1 } });
         const inView = VIEWPORT - (slotOf(covered) * ROW + ROW / 2);
-        style.textContent = `.cl-behind-calldock { scroll-padding-bottom: ${inView + 60}px; }`;
+        scroller!.style.scrollPaddingBottom = `${inView + 60}px`;
         scroller!.dispatchEvent(new Event('scroll'));
         await frame();
         expect(pill('below')).not.toBeNull();
@@ -224,7 +224,6 @@ describe('ServerChannelList off-screen unread pill', () => {
         await click(pill('below')!);
         const seen = VIEWPORT - (inView + 60);
         expect(scrollToCalls[0].top).toBe(Math.round(slotOf(covered) * ROW + ROW / 2 - seen / 2));
-        style.remove();
     });
 
     it('the open channel does not count', async () => {

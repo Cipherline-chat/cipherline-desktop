@@ -22,6 +22,7 @@ import { Check, Copy, ImagePlus, KeyRound, Link2, Loader2, Pencil, Plus, Refresh
 import { ClButton, ClConfirm, ClInput, ClModal, ClSegment, ClSelect, ClToggle } from '../../cl';
 import { DialogBody, DialogError, DialogFooter, DialogHeader } from '../../dialog/DialogFrame';
 import { AppAvatar, AppTag } from '../../apps/AppIdentity';
+import { EmptyState, SectionHead } from '../../apps/SettingsKit';
 import { WebhookAvatar } from './WebhookAvatar';
 import { useAttachments } from '../../../hooks/useAttachments';
 import { useEscape } from '../../../hooks/useEscape';
@@ -118,23 +119,17 @@ export const WebhooksPanel: React.FC<WebhooksPanelProps> = ({ serverId, token, c
 
     return (
         <div className="app-settings wh-panel" data-testid="webhooks-panel">
-            <div className="app-card-head wh-head">
-                <div className="wh-intro">
-                    <div className="app-card-sub">
-                        {channelId
-                            ? t('Webhooks let other services post into this channel, like a build server or a feed reader.')
-                            : t('Webhooks let other services post into your channels, like a build server or a feed reader.')}
-                        {' '}{t('Their posts follow this server\'s rules, slowmode and lockdown, like a member\'s.')}
-                    </div>
-                </div>
-                <div className="app-card-actions">
-                    {mayManage && textChannels.length > 0
-                        ? <ClButton size="sm" onClick={() => setCreating(true)} className="wh-new-btn"><Plus size={14} /> {t('New webhook')}</ClButton>
-                        : ageStatus === 'unknown'
-                            ? <ClButton size="sm" variant="ghost" onClick={requestAgePrompt}>{t('Confirm your age to make webhooks')}</ClButton>
-                            : null}
-                </div>
-            </div>
+            <SectionHead title={channelId ? t('In this channel') : t('In this server')} count={hooks?.length}
+                note={<>{channelId
+                    ? t('Webhooks let other services post into this channel, like a build server or a feed reader.')
+                    : t('Webhooks let other services post into your channels, like a build server or a feed reader.')}
+                    {' '}{t('Their posts follow this server\'s rules, slowmode and lockdown, like a member\'s.')}</>}>
+                {mayManage && textChannels.length > 0
+                    ? <ClButton size="sm" onClick={() => setCreating(true)} className="wh-new-btn"><Plus size={14} aria-hidden="true" /> {t('New webhook')}</ClButton>
+                    : ageStatus === 'unknown'
+                        ? <ClButton size="sm" variant="ghost" onClick={requestAgePrompt}>{t('Confirm your age to make webhooks')}</ClButton>
+                        : null}
+            </SectionHead>
 
             {!mayManage && ageStatus === 'minor' && <div className="wh-note" role="note">{t('Only adults can make or change webhooks.')}</div>}
 
@@ -172,14 +167,11 @@ export const WebhooksPanel: React.FC<WebhooksPanelProps> = ({ serverId, token, c
             {error && <div className="dlg-error" role="alert" style={{ margin: 0 }}>{error}</div>}
 
             {hooks === null ? (
-                <div className="app-settings-empty"><Loader2 size={16} className="app-spin" aria-hidden="true" /> {t('Loading webhooks…')}</div>
+                <div className="app-settings-empty ab-loading"><Loader2 size={16} className="app-spin" aria-hidden="true" /> {t('Loading webhooks…')}</div>
             ) : hooks.length === 0 ? (
-                <div className="app-settings-empty wh-empty">
-                    <WebhookIcon size={18} aria-hidden="true" />
-                    <span>{channelId ? t('No webhooks in this channel yet.') : t('No webhooks in this server yet.')}</span>
-                </div>
+                <EmptyState icon={<WebhookIcon size={20} />} title={channelId ? t('No webhooks in this channel yet.') : t('No webhooks in this server yet.')} />
             ) : (
-                <ul className="wh-list" aria-label={t('Webhooks')}>
+                <ul className="wh-list ab-list" aria-label={t('Webhooks')}>
                     {hooks.map((h) => (
                         <WebhookRow
                             key={h.id}
@@ -301,13 +293,13 @@ const WebhookRow: React.FC<{
     };
 
     return (
-        <li className={`app-card wh-row${editing ? ' wh-row--editing' : ''}`} data-testid="webhook-row">
-            <div className="app-card-head wh-row-head">
+        <li className={`ab-item wh-row${editing ? ' wh-row--editing' : ''}`} data-testid="webhook-row">
+            <div className="ab-row">
                 <div className="wh-avatar-slot">
                     <WebhookAvatar hook={hook} serverId={serverId} token={token} size={40} />
                     {busy === 'avatar' && <span className="wh-avatar-busy"><Loader2 size={16} className="app-spin" aria-hidden="true" /></span>}
                 </div>
-                <div className="wh-row-main">
+                <div className="ab-row-main">
                     <div className="app-card-title">
                         <span className="app-card-name">{hook.name}</span>
                         <AppTag kind="webhook" />
@@ -321,20 +313,20 @@ const WebhookRow: React.FC<{
                     </div>
                 </div>
                 {canManage && !editing && (
-                    <div className="app-card-actions wh-actions">
+                    <div className="ab-row-actions">
                         {stored && (
                             <ClButton size="sm" variant="ghost" onClick={() => void copy(stored)} tooltip={t('Copy this webhook\'s URL')}>
                                 {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t('Copied') : t('Copy URL')}
                             </ClButton>
                         )}
                         <ClButton size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm('url')} tooltip={t('Make a new URL. The old one stops working.')}>
-                            <RefreshCw size={13} /> {t('New URL')}
+                            <RefreshCw size={13} aria-hidden="true" /> {t('New URL')}
                         </ClButton>
-                        <ClButton size="sm" variant="ghost" disabled={!!busy} onClick={() => setEditing(true)} ariaLabel={t('Edit {name}', { name: hook.name })}>
-                            <Pencil size={13} /> {t('Edit')}
+                        <ClButton size="sm" variant="ghost" icon disabled={!!busy} onClick={() => setEditing(true)} ariaLabel={t('Edit {name}', { name: hook.name })} tooltip={t('Edit')}>
+                            <Pencil size={14} aria-hidden="true" />
                         </ClButton>
-                        <ClButton size="sm" variant="danger" disabled={!!busy} onClick={() => setConfirm('delete')} ariaLabel={t('Delete {name}', { name: hook.name })}>
-                            <Trash2 size={13} />
+                        <ClButton size="sm" variant="ghost" icon disabled={!!busy} onClick={() => setConfirm('delete')} ariaLabel={t('Delete {name}', { name: hook.name })} tooltip={t('Delete webhook')}>
+                            <Trash2 size={14} aria-hidden="true" color="var(--cl-flash-text, var(--cl-flash))" />
                         </ClButton>
                     </div>
                 )}
@@ -477,7 +469,8 @@ const CreateWebhookDialog: React.FC<{
             void _t; void _u;
             let out: Webhook = hook;
             if (file) {
-                try { out = (await uploadAvatar(w.id, file)) ?? hook; }
+                // Only an answer that is this webhook replaces it: a server fault must not leave a row with no name.
+                try { const set = await uploadAvatar(w.id, file); if (set?.id === w.id) out = set; }
                 catch (e) { console.warn('[webhooks] avatar not set', (e as AppsApiError)?.code); }
             }
             onCreated(out, url);

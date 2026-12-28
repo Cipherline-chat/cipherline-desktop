@@ -15,7 +15,8 @@
 
 use serde_json::{json, Value};
 
-pub const HOLD_SLOTS: [&str; 2] = ["push-to-talk", "push-to-mute"];
+/// `app-0`..`app-7` carry the keys members set for apps.
+pub const HOLD_SLOTS: [&str; 10] = ["push-to-talk", "push-to-mute", "app-0", "app-1", "app-2", "app-3", "app-4", "app-5", "app-6", "app-7"];
 
 /// The addon's flag for "a set-1 scan code, resolve under the keyboard layout".
 pub const WIN_SCAN_CODE: u32 = 0x10000;

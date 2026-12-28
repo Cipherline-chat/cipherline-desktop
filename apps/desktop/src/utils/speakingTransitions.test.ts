@@ -14,6 +14,9 @@ describe('speaking ring has no fade', () => {
     it('FloatingHuddleCard avatar does not transition box-shadow', () => {
         expect(read('FloatingHuddleCard.tsx')).not.toMatch(/transition-\[box-shadow\]/);
     });
+    it('the right panel call rows do not fade their ring', () => {
+        expect(read('../server/ServerContextPanel.tsx')).not.toMatch(/transition-\[box-shadow\]/);
+    });
     it('VideoTile camera-off avatar only transitions its size, not every property', () => {
         const src = read('VideoTile.tsx');
         expect(src).toMatch(/relative rounded-full overflow-hidden transition-\[width,height\]/);

@@ -12,7 +12,7 @@
 //! The isolation itself (the frame is its own renderer process, has no `chrome.webview` line, no WebRTC, no cookies or
 //! storage) was measured on the Windows test PC in the P4 spike (2026-12-12) and is re-checked live by the monitor.
 use cl_host::miniapps::host::HostEnv;
-use cl_host::miniapps::keys::{Held, KeyWatch, TYPING_KEYS};
+use cl_host::miniapps::keys::{Button, Held, KeyWatch, TYPING_KEYS};
 use cl_host::miniapps::links::{LinkSystem, Opener};
 use cl_host::miniapps::files::{transfer::Transfers, Pickers};
 use cl_host::miniapps::service::{Service, Shell, METHODS};
@@ -558,22 +558,22 @@ fn spawn_pointer_watch() {
     use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetCursorPos, GetForegroundWindow};
     let _ = std::thread::Builder::new().name("miniapps-pointer".into()).spawn(move || {
         let held = |k: u16| unsafe { GetAsyncKeyState(i32::from(k)) as u16 & 0x8000 != 0 };
-        let mut was_down = false;
+        let mut button = Button::default();
         let mut was_esc = false;
         let mut keys = KeyWatch::default();
         loop {
             let active = SVC.get().is_some_and(|s| s.frame_count() > 0);
             if !active {
-                was_down = false;
+                button.away();
                 was_esc = false;
                 keys.away();
                 std::thread::sleep(Duration::from_millis(250));
                 continue;
             }
             std::thread::sleep(Duration::from_millis(10));
-            let down = held(VK_LBUTTON.0);
-            let pressed = down && !was_down;
-            was_down = down;
+            let left = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 };
+            let down = left & 0x8000 != 0;
+            let pressed = button.look(down, left & 1 != 0);
             let esc = held(VK_ESCAPE.0);
             let esc_pressed = esc && !was_esc;
             was_esc = esc;
@@ -590,7 +590,7 @@ fn spawn_pointer_watch() {
                 confirm: held(VK_RETURN.0) || held(VK_SPACE.0),
                 typing: TYPING_KEYS.iter().any(|&k| held(k)),
                 shortcut: [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|k| held(k.0)),
-                mouse: down || held(VK_RBUTTON.0) || held(VK_MBUTTON.0),
+                mouse: down || pressed || held(VK_RBUTTON.0) || held(VK_MBUTTON.0),
             });
             if seen.key {
                 let _ = w.emit_to("main", "cl:miniapps-frame-key", json!(null));

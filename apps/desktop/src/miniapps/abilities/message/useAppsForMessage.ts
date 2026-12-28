@@ -4,7 +4,7 @@ import type { ContextMenuItem } from '../../../components/primitives/ContextMenu
 import { readCachedFriends } from '../../../utils/bootListCache';
 import { useMiniappsUsable } from '../../usable';
 import { giveMessageToApp } from './give';
-import { appsMenuItem, messageApps, prefetchMessageApps } from './menu';
+import { appsMenuItem, messageApps, messageAppsLoading, prefetchMessageApps } from './menu';
 import { canHandOver, type ChatRow } from './pick';
 
 export interface ChatForApps {
@@ -27,7 +27,8 @@ export function useAppsForMessage(token: string | null, channel: { server_id: st
     const latest = useRef<{ chat: ChatForApps | null; channelId?: string }>({ chat: null });
     useEffect(() => { latest.current.channelId = channelId; });
 
-    const forMessage = useCallback((msg: ChatRow, chat: ChatForApps): ContextMenuItem | null => {
+    /** `own` reads a row the message list holds in another form (a bot's or webhook's post). */
+    const forMessage = useCallback((msg: ChatRow, chat: ChatForApps, own?: (messages: ChatRow[]) => ChatRow | undefined): ContextMenuItem | null => {
         latest.current.chat = chat;
         if (!usable.enabled || !token || !serverId || !channelId || !canHandOver(msg)) return null;
         prefetchMessageApps(token, serverId);
@@ -36,7 +37,7 @@ export function useAppsForMessage(token: string | null, channel: { server_id: st
             void giveMessageToApp(app, action, label, {
                 token,
                 channelId,
-                rowNow: () => (latest.current.channelId === channelId ? now().messages.find((m) => m.id === msg.id) : undefined),
+                rowNow: () => (latest.current.channelId !== channelId ? undefined : own ? own(now().messages) : now().messages.find((m) => m.id === msg.id)),
                 expiresAt: (row) => now().expiresAt(row),
                 blocked: () => new Set(readCachedFriends(chat.myUserId)?.blocked.map((b) => b.user_id) ?? []),
                 author: (row) => now().authorOf(row),
@@ -47,9 +48,15 @@ export function useAppsForMessage(token: string | null, channel: { server_id: st
         });
     }, [usable.enabled, token, serverId, channelId]);
 
+    /** For a menu drawn while the apps are still being read: the row once they are here. null: nothing is coming. */
+    const later = useCallback((msg: ChatRow, chat: ChatForApps, own?: (messages: ChatRow[]) => ChatRow | undefined): Promise<ContextMenuItem | null> | null => {
+        if (!usable.enabled || !serverId || !canHandOver(msg)) return null;
+        return messageAppsLoading(serverId)?.then(() => forMessage(msg, chat, own)) ?? null;
+    }, [usable.enabled, serverId, forMessage]);
+
     /** Keeps the chat an open window looks at current, once a menu was used. */
     const keep = useCallback((messages: ChatRow[], objectUrls: Record<string, string | undefined>) => {
         if (latest.current.chat) latest.current.chat = { ...latest.current.chat, messages, objectUrls };
     }, []);
-    return [forMessage, keep] as const;
+    return [forMessage, keep, later] as const;
 }

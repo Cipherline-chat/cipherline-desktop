@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MEMBER_ACTIONED_EVENT, MEMBER_WARNED_EVENT, parseRestriction, removesMe, restrictionActive, type MemberActioned, type MemberWarned } from '../../utils/modState/memberState';
 import {
-    memberStateStore, reduceActioned, reduceExpired, reduceWarned, setNotices, setRestriction, setRestrictions,
+    memberStateStore, reduceActioned, reduceExpired, reduceWarned, setNotices, setRestriction, setRestrictions, clearRemoved,
 } from '../../utils/modState/memberStateStore';
 import { fetchModNotices, fetchMyRestriction } from '../../utils/modState/api';
 import * as copy from '../../utils/modState/copy';
@@ -29,7 +29,8 @@ export function MemberStateHost({ token, userId, servers, activeServerId, server
     userId: string | null;
     servers: readonly HostServer[];
     activeServerId: string | null;
-    serverRemovedEvent: { server_id: string; reason: 'kick' | 'ban' } | null;
+    /** The realtime event object itself (stable until the next one): a copy made per render would re-record a removal the member just left. */
+    serverRemovedEvent: { server_id: string; reason: 'kick' | 'ban' | 'deleted' } | null;
     /** Raise an OS notification (obeys the user's notification settings). Optional: tests and the harness omit it. */
     onOsNotice?: (title: string, text: string, serverId: string) => void;
 }) {
@@ -75,7 +76,7 @@ export function MemberStateHost({ token, userId, servers, activeServerId, server
             if (!e) return;
             const now = Date.now();
             const name = nameOf(e.serverId);
-            memberStateStore.update(s => reduceActioned(s, e, { serverName: name, now }));
+            memberStateStore.update(s => reduceActioned(s, e, { serverName: name, now, wasOpen: e.serverId === activeServerIdRef.current }));
             // The server's own answer wins: confirm what a start / end event just said, and pick up the stored notice.
             if (!removesMe(e)) void confirm(e.serverId);
             setTimeout(() => { void loadNotices(); }, 1200);
@@ -108,16 +109,28 @@ export function MemberStateHost({ token, userId, servers, activeServerId, server
     }, [confirm, loadNotices, nameOf, onOsNotice]);
     // `server:removed` carries the reason even if `member:actioned` is late or missed: the page can still draw.
     useEffect(() => {
-        if (!serverRemovedEvent) return;
+        if (!serverRemovedEvent || serverRemovedEvent.reason === 'deleted') return;
+        const { server_id, reason } = serverRemovedEvent;
         const now = Date.now();
         memberStateStore.update(s => {
-            if (s.removed[serverRemovedEvent.server_id]) return s;
+            if (s.removed[server_id]) return s;
             return reduceActioned(s, {
-                serverId: serverRemovedEvent.server_id, action: serverRemovedEvent.reason, reasonPublic: null, expiresAt: null, caseNumber: null, automatic: false, appealable: false,
-            }, { serverName: nameOf(serverRemovedEvent.server_id), now });
+                serverId: server_id, action: reason, reasonPublic: null, expiresAt: null, caseNumber: null, automatic: false, appealable: false,
+            }, { serverName: nameOf(server_id), now, wasOpen: server_id === activeServerIdRef.current });
         });
         setTimeout(() => { void loadNotices(); }, 1200);
     }, [serverRemovedEvent, nameOf, loadNotices]);
+
+    // Rejoined (an invite, or an accepted appeal): a server that left the list and is back is not "removed" any more. It has to
+    // leave first, because the list still holds it for a moment after the removal arrives.
+    const leftList = useRef(new Set<string>());
+    useEffect(() => {
+        for (const id of Object.keys(state.removed)) {
+            if (!servers.some(s => s.server_id === id)) leftList.current.add(id);
+            else if (leftList.current.delete(id)) memberStateStore.update(s => clearRemoved(s, id));
+        }
+        for (const id of leftList.current) if (!state.removed[id]) leftList.current.delete(id);
+    }, [servers, state.removed]);
 
     // The earliest pause that ends by the clock: resolve it locally, then confirm once. One minute before, tell a typist (SR only).
     useEffect(() => {

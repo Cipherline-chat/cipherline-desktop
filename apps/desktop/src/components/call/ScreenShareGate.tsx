@@ -1,3 +1,4 @@
+import { useViewWindow } from '../../contexts/ViewWindowContext';
 import React from 'react';
 import { Track, RemoteParticipant, RemoteTrackPublication, ParticipantEvent } from 'livekit-client';
 import { MicOff, Headphones, Monitor, X } from 'lucide-react';
@@ -84,6 +85,7 @@ export const ScreenShareGate = ({
     const [subscribing, setSubscribing] = React.useState(false);
 
     const [volume, setVolume] = usePersistentVolume(p.identity, 'mic');
+    const view = useViewWindow();
     const [showPopover, setShowPopover] = React.useState(false);
     const [popoverPos, setPopoverPos] = React.useState({ top: 0, left: 0 });
     const popoverRef = React.useRef<HTMLDivElement>(null);
@@ -122,8 +124,8 @@ export const ScreenShareGate = ({
         e.stopPropagation();
         window.dispatchEvent(new Event('close-all-popovers'));
         const popoverWidth = 172;
-        const left = Math.max(16, Math.min(e.clientX, window.innerWidth - popoverWidth - 16));
-        const top = Math.max(16, Math.min(e.clientY, window.innerHeight - 300));
+        const left = Math.max(16, Math.min(e.clientX, view.innerWidth - popoverWidth - 16));
+        const top = Math.max(16, Math.min(e.clientY, view.innerHeight - 300));
         setPopoverPos({ top, left });
         setShowPopover(true);
     };

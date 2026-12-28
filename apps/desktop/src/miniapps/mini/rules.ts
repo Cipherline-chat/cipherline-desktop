@@ -3,14 +3,13 @@
  */
 import { t } from '../../i18n';
 import type { InstallMe } from '../api';
-import { trustTierOf } from '../ui/appTrust';
 
 export type MiniNeed = 'turn' | 'again' | 'ready';
 
-/** Only Cipherline's own apps float, and none with a website view of the host's over its frame. (A video is fine: the
- *  player itself is what the small window then shows.) */
+/** Every app floats, reviewed or not: the window names it and closes it. Not one with a website view of the host's over
+ *  its frame. (A video is fine: the player itself is what the small window then shows.) */
 export function canFloat(me: Pick<InstallMe, 'trust' | 'capabilities'>): boolean {
-    return trustTierOf(me) === 'cipherline' && !me.capabilities.includes('web.page');
+    return !me.capabilities?.includes('web.page');
 }
 
 export const needText = (need: MiniNeed): string => ({

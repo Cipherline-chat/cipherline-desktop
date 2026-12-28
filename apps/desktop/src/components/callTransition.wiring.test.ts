@@ -103,7 +103,7 @@ describe('Dashboard: a replaced CallPane cannot end the call that replaced it', 
     });
 
     it('a failed move is titled for the move, and the room connecting completes it', () => {
-        expect(dash).toContain('failureTitle={failureTitleFor(call.id, call.voiceChannelName)}');
+        expect(dash).toContain('failureTitle={failureTitleFor(call.id, call.voiceChannelName && callTitle(activeHuddleChannel, call.voiceChannelName, ');
         expect(dash).toContain('callTransitions.markConnected(call.id)');
     });
 

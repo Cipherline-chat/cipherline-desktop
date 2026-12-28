@@ -54,7 +54,7 @@ describe('miniapp WebSocket pushes', () => {
         miniappsStore.open({ installId: 'i1', channelId: 'c', serverId: 's', appId: 'cl.watchparty', releaseId: 'r9', sessionId: 'i1', layout: 'center' });
         miniappsStore.open({ installId: 'i2', channelId: 'c2', serverId: 's2', appId: 'cl.watchparty', releaseId: 'r10', sessionId: 'i2', layout: 'center' });
         expect(dispatchMiniappWs('miniapp:disabled', { install_id: 'i1', app_id: 'cl.watchparty', release_id: 'r9' })).toBe(true);
-        expect(miniappsStore.get().views.i1.stopped).toBe('disabled');
+        expect(miniappsStore.get().views.i1.stopped).toBe('withdrawn');
         expect(miniappsStore.get().views.i2.stopped).toBeNull();
         expect(revoke.mock.calls).toEqual([['r9']]);
     });

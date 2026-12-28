@@ -4,7 +4,7 @@
  * reconnect, and shows the two app-wide dialogs: a bot's form (modal) and the "this app changed its security key"
  * warning. Renders nothing at all when bots are off for this account or host.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { APPS_WS_EVENT, type AppsWsDetail } from '../../utils/apps/appsEvents';
@@ -13,7 +13,8 @@ import {
     acceptRootChange, appsUsable, dismissRootWarning, currentModal, drainPending, handleAppRowEvent, handleReply, invalidatePalette,
     listRootWarnings, startApps, stopApps,
 } from '../../utils/apps/appsClient';
-import { ClButton, ClModal } from '../cl';
+import { ClButton, ClConfirm, ClModal } from '../cl';
+import { currentShare, subscribeShare } from '../../utils/apps/contextCommands';
 import { DialogBody, DialogFooter, DialogHeader } from '../dialog/DialogFrame';
 import { AppModal } from './AppModal';
 import { activeAppDmId, handleAppDmEvent, refreshAppDms } from '../../utils/apps/appDms';
@@ -31,6 +32,7 @@ export const AppsHost: React.FC = () => {
     const { token, userId, deviceId } = auth;
     const ageStatus = auth.user?.age_status ?? null;
     useAppsVersion();
+    const share = useSyncExternalStore(subscribeShare, currentShare, currentShare);
 
     useEffect(() => {
         if (!token || !userId || !deviceId) { stopApps(); return; }
@@ -111,6 +113,15 @@ export const AppsHost: React.FC = () => {
     return (
         <>
             {modal && <AppModal key={modal.interactionId} req={modal} />}
+            <ClConfirm
+                open={!!share}
+                onClose={() => share?.cancel()}
+                onConfirm={() => share?.confirm()}
+                title={t('Send this message to {bot}?', { bot: share?.appName ?? '' })}
+                message={t('The bot will be able to read it.')}
+                confirmLabel={t('Send')}
+                cancelLabel={t('Cancel')}
+            />
             {warning && !modal && (
                 <ClModal open onClose={() => dismissRootWarning(warning.appId)} closeOnOverlay={false} width={480} label={t('Security key changed')} cardClassName="dlg-card">
                     <DialogHeader tone="danger" icon={<ShieldAlert size={18} />} title={t('{app} changed its security key', { app: warning.appName })} subtitle={t('Nothing is sent to it or shown from it until you decide.')} />

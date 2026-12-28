@@ -27,6 +27,16 @@ export interface RemovedInfo {
     /** A ban the server lets this member appeal (live from `member:actioned`). */
     appealable: boolean;
     at: number;
+    /** I had this server on screen when I was removed: only then does the rail keep a greyed tile for it. */
+    wasOpen: boolean;
+}
+
+/** How long that greyed tile lasts (owner, 2026-12-28). */
+export const REMOVED_TILE_MS = 24 * 3_600_000;
+
+/** The removed servers the rail draws a tile for: on screen at removal, not rejoined, and less than a day old. */
+export function removedTiles(removed: MemberState['removed'], memberServerIds: ReadonlySet<string>, now: number): RemovedInfo[] {
+    return Object.values(removed).filter(r => r.wasOpen && !memberServerIds.has(r.serverId) && now - r.at < REMOVED_TILE_MS);
 }
 
 export type TimelineKind = 'timeout_start' | 'timeout_end' | 'hold' | 'warn' | 'removed';
@@ -62,7 +72,7 @@ const TIMELINE_CAP = 20;
 let seq = 0;
 const nid = (kind: string, serverId: string, at: number) => `${kind}:${serverId}:${at}:${seq++}`;
 
-export interface EventCtx { serverName: string; now: number }
+export interface EventCtx { serverName: string; now: number; /** The server is the one on screen. */ wasOpen?: boolean }
 
 export function setRestriction(s: MemberState, serverId: string, r: MemberRestriction | null): MemberState {
     const cur = s.restrictions[serverId] ?? null;
@@ -88,13 +98,13 @@ function stopAppealing(notices: readonly ModNotice[], serverId: string): readonl
 
 /** `member:actioned`: start / end a restriction, show the private notice, or record that I was removed. */
 export function reduceActioned(s: MemberState, e: MemberActioned, ctx: EventCtx): MemberState {
-    const { serverName, now } = ctx;
+    const { serverName, now, wasOpen } = ctx;
     if (removesMe(e)) {
         const action: 'kick' | 'ban' = e.action === 'ban' ? 'ban' : 'kick';
         const prior = s.removed[e.serverId];
         const removed: RemovedInfo = {
             serverId: e.serverId, serverName: prior?.serverName ?? serverName, action,
-            reasonPublic: e.reasonPublic, expiresAt: action === 'ban' ? e.expiresAt : null, caseNumber: e.caseNumber, appealable: action === 'ban' && (e.appealable || prior?.appealable === true), at: prior?.at ?? now,
+            reasonPublic: e.reasonPublic, expiresAt: action === 'ban' ? e.expiresAt : null, caseNumber: e.caseNumber, appealable: action === 'ban' && (e.appealable || prior?.appealable === true), at: prior?.at ?? now, wasOpen: prior?.wasOpen ?? wasOpen === true,
         };
         // Being removed ends any pause I was under there; its private notices are moot.
         return {

@@ -9,7 +9,7 @@ const base = { userId: ME, windowFocused: false, isActiveConversation: false };
 describe('decideAppRowUnread (bot posts count like member posts)', () => {
     it('a plain bot post counts unread but not as a mention in "all" mode', () => {
         const r = decideAppRowUnread({ ...base, declared: {}, mode: 'all' });
-        expect(r).toEqual({ countsUnread: true, countsMention: false });
+        expect(r).toMatchObject({ countsUnread: true, countsMention: false });
     });
     it('a bot post naming me counts as a mention', () => {
         const r = decideAppRowUnread({ ...base, declared: { mention_user_ids: [ME.toUpperCase()] }, mode: 'mentions' });
@@ -33,5 +33,34 @@ describe('decideAppRowUnread (bot posts count like member posts)', () => {
     it('junk in mention_user_ids is ignored', () => {
         const r = decideAppRowUnread({ ...base, declared: { mention_user_ids: [42, null, ME] as unknown as string[] }, mode: 'mentions' });
         expect(r.countsMention).toBe(true);
+    });
+});
+
+describe('a bot post rings like a member\'s (owner, 2026-12-27)', () => {
+    const away = { userId: ME, mode: 'all' as const, windowFocused: false, isActiveConversation: false };
+    const ping = { ...away, declared: { mention_user_ids: [ME] } };
+    it('sounds and pops up for a ping, and for any post at "All messages"', () => {
+        expect(decideAppRowUnread(ping)).toMatchObject({ playsSound: true, showsToast: true, countsMention: true });
+        expect(decideAppRowUnread({ ...away, declared: {} })).toMatchObject({ playsSound: true, showsToast: true });
+        expect(decideAppRowUnread({ ...away, declared: {}, mode: 'mentions' }).playsSound).toBe(false);
+    });
+    it('a silent post makes no noise', () => {
+        expect(decideAppRowUnread({ ...ping, declared: { mention_user_ids: [ME], suppress_notifications: true } }))
+            .toMatchObject({ playsSound: false, showsToast: false, countsMention: false });
+    });
+    it('rings for a role you hold, not for another', () => {
+        const declared = { mention_role_ids: ['r1'] };
+        const base2 = { ...away, declared, mode: 'mentions' as const };
+        expect(decideAppRowUnread({ ...base2, myRoleIds: new Set(['r1']) }).playsSound).toBe(true);
+        expect(decideAppRowUnread({ ...base2, myRoleIds: new Set(['r2']) }).playsSound).toBe(false);
+    });
+    it('matches your keywords', () => {
+        expect(decideAppRowUnread({ ...away, declared: {}, mode: 'mentions', text: 'the raid starts', keywords: ['raid'] }))
+            .toMatchObject({ playsSound: true, countsMention: true });
+    });
+    it('follows Do Not Disturb, and in a muted channel only your own name counts', () => {
+        expect(decideAppRowUnread({ ...ping, dndActive: true }).playsSound).toBe(false);
+        expect(decideAppRowUnread({ ...ping, muted: true }).countsMention).toBe(true);
+        expect(decideAppRowUnread({ ...away, declared: { mentions_everyone: true }, muted: true }).countsMention).toBe(false);
     });
 });

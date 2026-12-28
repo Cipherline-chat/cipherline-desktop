@@ -4,7 +4,7 @@ import {
     decideViewportAction,
     correctedScrollTop,
     shouldFollow,
-    followAfterScroll,
+    followAfterScroll, stillPinned,
     countsAsUnseen,
     appendedRows,
     newMessagesLabel,
@@ -313,4 +313,10 @@ describe('newMessagesLabel — the bar\'s wording', () => {
         newMessagesLabel(2, 1234, ms => { seen.push(ms); return 'x'; });
         expect(seen).toEqual([1234]);
     });
+});
+
+describe('stillPinned — a following feed changed size', () => {
+    it('follows growth: scrollTop is where we left it', () => expect(stillPinned(1000, 1000, 1400)).toBe(true));
+    it('follows after content shrank and clamped scrollTop', () => expect(stillPinned(600, 1000, 600)).toBe(true));
+    it('leaves a reader who scrolled up', () => expect(stillPinned(900, 1000, 1400)).toBe(false));
 });

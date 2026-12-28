@@ -21,7 +21,6 @@ const ALLOWED: { file: string; text: RegExp; why: string }[] = [
     { file: 'dots/engine.ts', text: /gl_|uniform|vec[234]/, why: 'shader source' },
     { file: 'update-applying.ts', text: /-webkit-app-region/, why: 'a CSS comment inside the page source' },
     { file: 'storage-shell-page.ts', text: /v\.cancelling/, why: 'a field name inside the page script' },
-    { file: 'shared/billing.ts', text: /^Cancelling stops future charges/, why: 'the renewal disclosure: hashed and versioned with recorded consents; change it with the next RENEWAL_DISCLOSURE_VERSION bump' },
     { file: 'card-style.ts', text: /aliceblue/, why: 'CSS color names, which include "grey"' },
 ];
 

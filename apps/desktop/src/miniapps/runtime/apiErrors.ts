@@ -19,13 +19,13 @@ export function apiErrorToMiniapp(e: MiniappsApiError): MiniappError {
     // §35, §41: names the contract promises to the app.
     if (code === 'MINIAPP_SITE_NOT_APPROVED') return new MiniappError('MINIAPP_SITE_NOT_APPROVED', Miniapps.ServerWords.siteNotApproved);
     if (code === 'MINIAPP_RULE_LIMIT') return new MiniappError('MINIAPP_RULE_LIMIT', Miniapps.ServerWords.ruleLimit);
-    if (code === 'MIGRATION_PENDING') return new MiniappError('MINIAPP_UNSUPPORTED', 'This server cannot do that yet');
-    if (code === 'MINIAPP_ABILITY_OFF') return new MiniappError('MINIAPP_UNSUPPORTED', Miniapps.BridgeWords.switchedOff('this ability'));
+    if (code === 'MIGRATION_PENDING') return new MiniappError('MINIAPP_UNSUPPORTED', 'This server cannot do that yet', 'old_version');
+    if (code === 'MINIAPP_ABILITY_OFF') return new MiniappError('MINIAPP_UNSUPPORTED', Miniapps.BridgeWords.switchedOff('this ability'), 'switched_off');
     if (code === 'MINIAPP_STORAGE_FULL') return new MiniappError('MINIAPP_STORAGE_FULL', Miniapps.ServerWords.storageFull);
     if (code === 'MINIAPP_SNAPSHOT_NEEDED') return new MiniappError('MINIAPP_STORAGE_FULL', Miniapps.ServerWords.snapshotNeeded);
     if (code === 'MINIAPP_TOO_LARGE' || status === 413) return new MiniappError('MINIAPP_TOO_LARGE', 'Too large');
     if (code === 'MINIAPP_RATE_LIMITED' || code === 'RATE_LIMITED' || code === 'MINIAPP_SESSION_LIMIT' || status === 429) return new MiniappError('MINIAPP_RATE_LIMITED', 'Slow down');
-    if (code === 'MINIAPP_ACTION_DENIED' || status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', 'Not allowed');
+    if (code === 'MINIAPP_ACTION_DENIED' || status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', 'Not allowed', 'no_action');
     if (status === 404 || status === 410) return new MiniappError('MINIAPP_NOT_FOUND', 'Not found');
     if (status === 400 || status === 409 || status === 422) return new MiniappError('MINIAPP_BAD_REQUEST', 'The server refused that request');
     // OFFLINE means one thing: nothing came back. A server that answered with a failure is not the member's network.
@@ -36,7 +36,7 @@ export function apiErrorToMiniapp(e: MiniappsApiError): MiniappError {
 /** A storage (presigned URL) answer that was not OK: the network worked, the storage said no. */
 export function storageError(status: number, what: string): MiniappError {
     if (status === 404 || status === 410) return new MiniappError('MINIAPP_NOT_FOUND', `${what}: the file is no longer there`);
-    if (status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', `${what}: the storage refused it`);
+    if (status === 403) return new MiniappError('MINIAPP_NOT_ALLOWED', `${what}: the storage refused it`, 'no_action');
     if (status === 413) return new MiniappError('MINIAPP_TOO_LARGE', 'Too large');
     return new MiniappError('MINIAPP_INTERNAL', `${what}`);
 }

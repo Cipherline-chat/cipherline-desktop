@@ -184,7 +184,7 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                 </div>
                 {data && (
                     <ProfileBadgeStrip
-                        className="ppo-badges" badges={data.badges} isPro={data.isPro} proSince={data.proSince} level={data.level}
+                        className="ppo-badges" badges={data.badges} isPro={data.isPro} isUltra={data.isUltra} proSince={data.proSince} level={data.level}
                         onLevel={onOpenFull ? () => onOpenFull('achievements') : undefined}
                         steam={data.steam ? { label: data.steam.personaName ?? i18n.t('Steam account'), onOpen: () => onOpenFull?.('integrations') } : null}
                     />

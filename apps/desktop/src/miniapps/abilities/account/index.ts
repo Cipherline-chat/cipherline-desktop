@@ -15,7 +15,7 @@ export function frameState(v: AccountView): { state: AccountView['state']; id?: 
 
 function providerOf(d: AbilityDeps, p: Record<string, unknown>): Miniapps.AccountProvider {
     const provider = p.provider as Miniapps.AccountProvider;
-    if (!Miniapps.accountProviders(d.manifest).includes(provider)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app does not ask for that account');
+    if (!Miniapps.accountProviders(d.manifest).includes(provider)) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'this app does not ask for that account', 'no_capability');
     return provider;
 }
 

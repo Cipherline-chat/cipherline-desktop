@@ -131,8 +131,9 @@ export function planLayoutDrop(
     place: DropPlace,
     topLevelCategoryIds: ReadonlySet<string>,
     calls: CallsSide = NO_CALLS,
+    shownTop?: readonly string[],
 ): LayoutDropPlan | null {
-    const v = decideLayoutDrop(start, activeKey, overId, place, topLevelCategoryIds, calls);
+    const v = decideLayoutDrop(start, activeKey, overId, place, topLevelCategoryIds, calls, shownTop);
     return v.kind === 'move' ? v.plan : null;
 }
 
@@ -156,6 +157,11 @@ export type LayoutDropVerdict =
  * Over another sub-category, or anything inside one, is NOT refused: it lands
  * beside that sub-category, inside the same top-level category. Channels and
  * dividers are never refused. Depends only on the target, not on `place`.
+ *
+ * `shownTop`: the top-level rows the list draws, when it does not draw them
+ * all (the calls are in the right panel, callsSplit.ts). The "first category"
+ * and the "end of the list" are then the ones on screen, so a drop at the end
+ * lands below the last row the person sees and not below calls they cannot.
  */
 export function decideLayoutDrop(
     start: LayoutOrder,
@@ -164,6 +170,7 @@ export function decideLayoutDrop(
     place: DropPlace,
     topLevelCategoryIds: ReadonlySet<string>,
     calls: CallsSide = NO_CALLS,
+    shownTop: readonly string[] = start[TOP] ?? [],
 ): LayoutDropVerdict {
     const NOOP: LayoutDropVerdict = { kind: 'noop' };
     const activeIsCat = isCatKey(activeKey);
@@ -178,12 +185,15 @@ export function decideLayoutDrop(
     let atStart = false;
     /** Insert at the end of the items above the first category (top level). */
     let beforeCategories = false;
+    let atEnd = false;
 
     if (overId === UNCATEGORIZED_END_ID) {
         target = TOP;
         beforeCategories = true;
     } else if (overId === LIST_END_ID) {
+        if (shownTop[shownTop.length - 1] === activeKey) return NOOP;
         target = TOP;
+        atEnd = true;
     } else if (isCatKey(overId)) {
         if (activeIsCat || (place === 'before' && active?.kind !== 'subcategory')) {
             // A category over a category: reorder. A channel / divider over the
@@ -227,6 +237,12 @@ export function decideLayoutDrop(
     const without = (c: string) => next[c].filter(k => k !== activeKey);
     const side: 'before' | 'after' = place === 'before' ? 'before' : 'after';
 
+    /** Right below the last row on screen (other than the dragged one). */
+    const endOfShown = (list: string[]) => {
+        const last = shownTop.filter(k => k !== activeKey && list.includes(k)).pop();
+        return last ? list.indexOf(last) + 1 : list.length;
+    };
+
     if (target === source && overKey && !(isCatKey(overKey) && !activeIsCat)) {
         // Same container: ordinary sortable move.
         const list = next[source].slice();
@@ -244,8 +260,10 @@ export function decideLayoutDrop(
             const s2 = isCatKey(overKey) && !activeIsCat ? 'before' : side;
             index = at < 0 ? list.length : at + (s2 === 'after' ? 1 : 0);
         } else if (beforeCategories) {
-            const firstCat = list.findIndex(isCatKey);
-            index = firstCat < 0 ? list.length : firstCat;
+            const firstCat = list.indexOf(shownTop.find(k => isCatKey(k) && k !== activeKey) ?? '');
+            index = firstCat < 0 ? endOfShown(list) : firstCat;
+        } else if (atEnd) {
+            index = endOfShown(list);
         } else {
             index = atStart ? 0 : list.length;
         }

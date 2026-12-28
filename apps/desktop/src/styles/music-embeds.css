@@ -133,6 +133,10 @@
 .cl-mu-deck[data-loaded="true"] iframe { opacity: 1; }
 .cl-mu-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--cl-muted); }
 .cl-mu-deck[data-loaded="true"] .cl-mu-wait { visibility: hidden; }
+/* Their player alone, our open / close buttons beside it (never over it) */
+.cl-mu-solo { position: relative; display: flex; gap: 8px; align-items: flex-start; padding: 10px; }
+.cl-mu-solo .cl-mu-deck { flex: 1; min-width: 0; margin: 0; }
+.cl-mu-solo .cl-mu-tools { flex-direction: column; }
 /* SoundCloud's player, driven by our controls, out of sight (still in the page, so it may play) */
 .cl-mu-engine { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .cl-mu-engine iframe { width: 320px; height: 20px; border: 0; }

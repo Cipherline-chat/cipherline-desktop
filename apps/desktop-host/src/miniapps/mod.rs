@@ -22,6 +22,7 @@ pub mod inbox;
 pub mod inbox_core;
 pub mod keys;
 pub mod links;
+pub mod maker;
 pub mod pins;
 pub mod records;
 pub mod release;

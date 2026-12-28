@@ -11,9 +11,9 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-pub const MAX_FILES: usize = 400;
-pub const MAX_BUNDLE_BYTES: u64 = 25 * 1024 * 1024;
-const ALLOWED_EXT: &[&str] = &["html", "js", "mjs", "css", "json", "wasm", "png", "jpg", "webp", "avif", "gif", "svg", "woff2", "opus", "ogg", "mp3", "webm"];
+pub const MAX_FILES: usize = 2000;
+pub const MAX_BUNDLE_BYTES: u64 = 200 * 1024 * 1024;
+const ALLOWED_EXT: &[&str] = &["html", "js", "mjs", "css", "json", "wasm", "png", "jpg", "webp", "avif", "gif", "svg", "woff2", "opus", "ogg", "mp3", "webm", "woff", "ttf", "otf", "wav", "flac", "m4a", "aac", "mp4", "glb", "gltf", "bin", "ktx2", "basis", "hdr", "exr", "obj", "mtl", "stl", "fbx", "txt", "csv", "xml", "atlas", "fnt", "glsl", "wgsl", "dat", "ico", "bmp"];
 
 /// Public half of the apps release key (Ed25519, raw 32 bytes, base64), the SAME list as Electron's
 /// `electron/miniapps/release-keys.ts`. An array so the key can rotate: a release verifies if ANY entry matches.
@@ -103,6 +103,35 @@ pub fn content_type(ext: &str) -> Option<&'static str> {
         "ogg" => "audio/ogg",
         "mp3" => "audio/mpeg",
         "webm" => "video/webm",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "mp4" => "video/mp4",
+        "glb" => "model/gltf-binary",
+        "gltf" => "model/gltf+json",
+        "bin" => "application/octet-stream",
+        "ktx2" => "image/ktx2",
+        "basis" => "application/octet-stream",
+        "hdr" => "application/octet-stream",
+        "exr" => "application/octet-stream",
+        "obj" => "text/plain; charset=utf-8",
+        "mtl" => "text/plain; charset=utf-8",
+        "stl" => "application/octet-stream",
+        "fbx" => "application/octet-stream",
+        "txt" => "text/plain; charset=utf-8",
+        "csv" => "text/csv; charset=utf-8",
+        "xml" => "text/plain; charset=utf-8",
+        "atlas" => "text/plain; charset=utf-8",
+        "fnt" => "text/plain; charset=utf-8",
+        "glsl" => "text/plain; charset=utf-8",
+        "wgsl" => "text/plain; charset=utf-8",
+        "dat" => "application/octet-stream",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
         _ => return None,
     })
 }
@@ -386,7 +415,7 @@ pub(crate) mod tests {
     #[test]
     fn size_and_count_limits() {
         let k = pk(1);
-        let many: Vec<String> = (0..399).map(|i| format!("f{i}.js")).collect();
+        let many: Vec<String> = (0..MAX_FILES - 1).map(|i| format!("f{i}.js")).collect();
         let files: Vec<(&str, &[u8])> = many.iter().map(|n| (n.as_str(), b"x" as &[u8])).collect();
         assert_eq!(verify_record(&signed(&key(1), &files).0, &opts(&k)).unwrap_err().code, BAD_RELEASE);
         let (mut v, _) = signed(&key(1), &[]);

@@ -90,3 +90,16 @@ describe('AppMessageRow reactions', () => {
         expect(host.innerHTML).toBe('');
     });
 });
+
+describe('AppMessageRow and server word rules', () => {
+    it('hides a post a rule catches behind "Show", judging the words the post carries', () => {
+        views.set(UUID(60), { raw: raw(60), state: 'ok', body, error: null, frankingMismatch: false, iat: 1 });
+        const hiddenByRule = vi.fn(() => ({ reasonText: null }));
+        const onShowHidden = vi.fn();
+        draw(60, { hiddenByRule, onShowHidden });
+        expect(hiddenByRule).toHaveBeenCalledWith(expect.objectContaining({ botUserId: UUID(4), text: 'Pizza on Friday?' }));
+        expect(host.textContent).not.toContain('Pizza on Friday?');
+        act(() => { [...host.querySelectorAll('button')].find((b) => /show/i.test(b.textContent ?? ''))!.click(); });
+        expect(onShowHidden).toHaveBeenCalled();
+    });
+});

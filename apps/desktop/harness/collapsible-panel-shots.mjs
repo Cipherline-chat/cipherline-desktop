@@ -16,7 +16,7 @@
 // `--broken` is the positive control: a header button pushed out of the chat column; the run MUST fail on it.
 //
 //   CP_PORT=5241 npx vite --config harness/collapsible-panel.vite.config.ts   (another shell)
-//   CP_PORT=5241 node harness/collapsible-panel-shots.mjs --out=<dir> [--broken] [--only=<scene>]
+//   CP_PORT=5241 node harness/collapsible-panel-shots.mjs --out=<dir> [--broken] [--only=<scene>] [--size=<1000x720|...>]
 import { chromium, arg } from './reaction-center-measure.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -32,7 +32,7 @@ const SIZES = [
   { id: '1366x768', width: 1366, height: 768, dsf: 1 },
   { id: '1920x1080', width: 1920, height: 1080, dsf: 1 },
   { id: '1280x800@1.5', width: 1280, height: 800, dsf: 1.5 },
-];
+].filter(s => !arg('size', '') || s.id === arg('size', ''));
 const THEMES = ['dark', 'light'];
 const SCENES = [
   { id: 'full', q: 'mode=full' },
@@ -204,7 +204,7 @@ try {
         }[sc.id];
         // Every mode: this server's four live calls, Late night (Return), Movie (Join), Ranked (Full), Lounge (voice);
         // never Raid, the other server's call (owner 2026-12-13).
-        const busyOk = !r.foreign && (sc.id.includes('quiet') || r.happening === 4);
+        const busyOk = !r.foreign && (sc.id.includes('quiet') || r.happening === (r.mode === 'full' ? 0 : 4));
         const ok = r.probs.length === 0 && want() && busyOk;
         if (!ok) fail(`${name}  mode=${r.mode} panelW=${r.panelW} happening=${r.happening} faces=${r.faces}${r.probs.length ? '\n      ' + r.probs.slice(0, 8).join('\n      ') : ''}`);
         else console.log(`PASS  ${name}  mode=${r.mode} panelW=${r.panelW} happening=${r.happening} listCalls=${r.callsBlock ? r.huddleRows : 0} panelCalls=${r.panelCallRows}`);

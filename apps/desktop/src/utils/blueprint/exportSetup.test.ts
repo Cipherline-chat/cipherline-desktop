@@ -68,6 +68,24 @@ describe('Export setup', () => {
     });
 });
 
+describe('a server’s moderation settings survive Save setup → Import', () => {
+    const moderation = (channelId: string) => ({
+        landing: { channel_id: channelId },
+        automod: { allow_kick_ban: true, bypass_action: 'delete_ban', bypass_timeout_s: 7200 },
+        spam: { flood: { enabled: true, messages: 8, window_s: 20, action: 'timeout', timeout_s: 120, test_only: false } },
+    });
+
+    it('the saved file takes the welcome channel as a ref and is accepted unchanged', () => {
+        const d = described(TEMPLATES[0].blueprint);
+        const chan = d.structure!.channels.find((c) => c.kind === 'text')!;
+        const { doc, warnings } = buildExport({ ...d, moderation: moderation(chan.id!) as never }, null, '1.0.0');
+        expect(warnings).toEqual([]);
+        expect(doc.moderation).toEqual(moderation(chan.ref));
+        const parsed = parseSetupFile(JSON.stringify(doc), caps());
+        expect(parsed.ok ? [] : parsed.problems).toEqual([]);
+    });
+});
+
 describe('Import setup: validate before anything is planned', () => {
     const file = (v: unknown) => JSON.stringify(v);
     it('accepts a template-shaped file', () => {
@@ -102,5 +120,49 @@ describe('Import setup: validate before anything is planned', () => {
         expect(r.ok).toBe(false);
         expect(parseSetupFile('x'.repeat(1_200_000), caps())).toEqual({ ok: false, problems: ['That file is too large to be a Cipherline setup.'] });
         expect(friendlyIssue({ path: 'structure.roles[2].name', code: 'NAME', message: 'bad' })).toBe('Role 3: bad');
+    });
+});
+
+describe('a server with apps can save its setup and import it (app channels are left out)', () => {
+    const NOTE = 'Apps can’t be part of a setup file, so their channels were left out. Add the apps again after applying it.';
+    /** A template with an app in a category of its own, one loose in a shared category, and things that point at them. */
+    function withApps(): BlueprintV1 {
+        const d = clone(TEMPLATES.find((t) => t.id === 'gaming')!.blueprint);
+        const s = d.structure!;
+        const text = s.channels.find((c) => c.kind === 'text' && c.category)!;
+        s.categories.push({ ref: 'k:apps', name: 'Apps only', kind: 'text', position: 90000, overrides: [] } as never);
+        s.channels.push(
+            { ref: 'c:board', name: 'Board', kind: 'app', category: 'k:apps', position: 1000, overrides: [] },
+            { ref: 'c:flip', name: 'Table Flip', kind: 'app', category: text.category, position: text.position - 1, overrides: [] },
+        );
+        s.dividers = [...(s.dividers ?? []), { ref: 'd:x', category: text.category, style: 'line', before: 'c:flip' } as never];
+        d.activity = { enabled: true, leaderboard: true, excluded_channels: ['c:board', text.ref], tz: 'UTC' } as never;
+        return d;
+    }
+    const channelNames = (d: BlueprintV1) => d.structure!.channels.map((c) => c.name);
+
+    it('Save setup leaves them out, says so, and keeps the category that held only apps', () => {
+        const out = buildExport(described(withApps()), null, '1.0.0');
+        expect(channelNames(out.doc)).not.toEqual(expect.arrayContaining(['Board']));
+        expect(channelNames(out.doc)).not.toContain('Table Flip');
+        expect(out.doc.structure!.categories.map((c) => c.name)).toContain('Apps only');
+        expect(out.warnings).toContain(NOTE);
+        expect(validateBlueprint(out.doc, { where: 'client' }).errors).toEqual([]);
+        const back = parseSetupFile(JSON.stringify(out.doc), caps());
+        expect(back).toMatchObject({ ok: true, notes: [] });
+    });
+
+    it('a file saved before this is read without them, with the same note, never refused', () => {
+        const old = withApps();
+        const text = old.structure!.channels.find((c) => c.kind === 'text')!.ref;
+        old.rules = { rules: [{ id: 'preset.invite_links', kind: 'links', name: 'Block invite links', scope: { channels: 'exclude', channel_ids: ['c:board', text] }, exempt_roles: [], actions: [{ type: 'block' }] }], lists: [] };
+        old.meta.features = [...old.meta.features, 'rules@1'].filter((v, i, a) => a.indexOf(v) === i);
+        const back = parseSetupFile(JSON.stringify(old), caps());
+        expect(back.ok ? [] : back.problems).toEqual([]);
+        if (!back.ok) return;
+        expect(back.notes).toEqual([NOTE]);
+        expect(channelNames(back.doc)).not.toContain('Board');
+        expect(back.doc.structure!.categories.map((c) => c.name)).toContain('Apps only');
+        expect(JSON.stringify(back.doc)).not.toMatch(/"c:(board|flip)"/);
     });
 });

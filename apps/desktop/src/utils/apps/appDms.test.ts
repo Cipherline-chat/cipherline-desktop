@@ -14,7 +14,7 @@ vi.mock('./appsApi', () => {
 });
 vi.mock('../secureLocalStore', () => ({ secureLocalStore: { getItem: () => null, setItem: () => undefined } }));
 
-import { openDmEnvelope } from './appDms';
+import { appDmActivityAt, openDmEnvelope, type AppDmThread } from './appDms';
 
 const DM = '11111111-1111-4111-8111-111111111111';
 const BOT_DEV = '22222222-2222-4222-8222-222222222222';
@@ -79,5 +79,20 @@ describe('openDmEnvelope', () => {
         const m = await openDmEnvelope(wire({ direction: 'to_app', sender_device_id: ME.deviceId }), ctx);
         expect(m).toMatchObject({ state: 'unreadable', error: 'NOT_KEPT', mine: true });
         expect((window as unknown as { electronAPI: { decryptMessage: { mock: { calls: unknown[] } } } }).electronAPI.decryptMessage.mock.calls).toHaveLength(0);
+    });
+});
+
+describe('appDmActivityAt (where a bot DM sorts in the list)', () => {
+    const th = (over: Partial<AppDmThread>): AppDmThread => ({ appId: 'a', dmId: DM, name: 'B', verified: false, botUserId: null, messages: [], loading: false, error: null, blocked: null, unread: 0, ...over });
+    const msg = (at: string) => ({ id: at, mine: false, at, state: 'ok' as const });
+    const day = (d: number) => `2026-12-0${d}T00:00:00.000Z`;
+
+    it('a DM with no message here sorts by when it was opened, never by now', () => {
+        expect(appDmActivityAt(th({ openedAt: day(1) }))).toBe(Date.parse(day(1)));
+        expect(appDmActivityAt(th({}))).toBe(0);
+    });
+    it('takes the newest of the local message and the server time', () => {
+        expect(appDmActivityAt(th({ openedAt: day(1), messages: [msg(day(2))], lastMessageAt: day(4) }))).toBe(Date.parse(day(4)));
+        expect(appDmActivityAt(th({ openedAt: day(1), messages: [msg(day(5))], lastMessageAt: day(4) }))).toBe(Date.parse(day(5)));
     });
 });

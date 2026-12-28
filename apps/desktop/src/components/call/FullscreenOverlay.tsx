@@ -1,3 +1,4 @@
+import { useViewWindow, windowOf } from '../../contexts/ViewWindowContext';
 import { useSpeakerPromotion } from '../../hooks/useSpeakerPromotion';
 import { prioritizeForOverflow } from '../../utils/overflowPriority';
 import React, { useEffect } from 'react';
@@ -26,6 +27,7 @@ import {
     fullscreenConsoleBottom,
     fullscreenConsoleMetrics,
     fullscreenTitleStripHeight,
+    gridTile,
     fillTargetState,
     orderStage,
     ownShareOnStage,
@@ -233,6 +235,8 @@ interface FullscreenOverlayProps {
     onStopWatchingScreenshare?: (identity: string) => void;
     canServerMute?: boolean;
     onServerMuteTrack?: (targetUserId: string, trackType: 'audio' | 'video' | 'screenshare' | 'deafen', muted: boolean) => void;
+    /** The sound apps in the call (call/CallAppCards), floated over the stage. */
+    appCards?: React.ReactNode;
 }
 
 /** How long the pointer must sit still before the floating chrome fades out. */
@@ -257,6 +261,9 @@ let sessionStripHeight: number | null = null;
 /** How long the stage must stay empty before fullscreen closes itself. */
 const FULLSCREEN_EMPTY_GRACE_MS = 1200;
 
+/** The page this view is drawn in: its <html> carries the geometry for the parts outside this portal. */
+const htmlOf = (w: Window): HTMLElement => w.document.documentElement;
+
 export const FullscreenOverlay = ({
     token,
     isLocalDeafened,
@@ -276,9 +283,13 @@ export const FullscreenOverlay = ({
     onStopWatchingScreenshare,
     canServerMute,
     onServerMuteTrack,
+    appCards,
 }: FullscreenOverlayProps) => {
     const callCtx = useCallContext();
     const { focusedStream, isFullscreen } = callCtx;
+    // The app's window, or the call pop-out (components/call/popout): same view, another document.
+    const view = useViewWindow();
+    const document = view.document;
     const participants = useCallParticipants(ROSTER_ONLY); // see utils/callRosterEvents.ts
     const { localParticipant } = useLocalParticipant();
     // The OS window's OWN fullscreen state — NOT `isFullscreen` above, which
@@ -452,13 +463,13 @@ export const FullscreenOverlay = ({
     const canToggleFocus = focusToggleMeaningful(layout);
 
     // ── Strip sizing ─────────────────────────────────────────────────────────
-    const [windowHeight, setWindowHeight] = React.useState(() =>
-        typeof window === 'undefined' ? 1080 : window.innerHeight);
+    const [windowHeight, setWindowHeight] = React.useState(() => view.innerHeight);
     React.useEffect(() => {
-        const onResize = () => setWindowHeight(window.innerHeight);
-        window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
-    }, []);
+        const onResize = () => setWindowHeight(view.innerHeight);
+        onResize();
+        view.addEventListener('resize', onResize);
+        return () => view.removeEventListener('resize', onResize);
+    }, [view]);
 
     const stripItemsBase = layout.mode === 'solo' || layout.mode === 'focus' ? layout.strip : [];
     // When the strip cannot show everyone, the visible slots go to the
@@ -550,12 +561,13 @@ export const FullscreenOverlay = ({
         if (!isFullscreen) return;
         const el = document.getElementById(CONSOLE_ROOT_ID);
         if (!el || typeof ResizeObserver === 'undefined') return;
+        const { ResizeObserver: RO } = windowOf(el);
         // No eager synchronous read: ResizeObserver delivers an observation for
         // the element right after `observe()`, so the measurement lands a frame
         // later on its own — and a setState in the effect BODY is a cascading
         // render (react-hooks/set-state-in-effect) for a value the nominal box
         // already covers for that one frame.
-        const ro = new ResizeObserver(() => {
+        const ro = new RO(() => {
             const h = el.getBoundingClientRect().height;
             if (h > 0) setMeasuredConsoleH(prev => (prev === h ? prev : h));
         });
@@ -565,7 +577,7 @@ export const FullscreenOverlay = ({
         // better first guess than the nominal box, and the observer corrects it
         // within a frame regardless.
         return () => ro.disconnect();
-    }, [isFullscreen]);
+    }, [isFullscreen, document]);
     /** What the CENTRING is computed against: the measured block, or the
      *  scaled box until the first real measurement lands. Only the centring —
      *  the scale itself is derived from the nominal box, so this can never
@@ -671,7 +683,7 @@ export const FullscreenOverlay = ({
             setStripHiddenCount(hidden);
         };
         measure();
-        const ro = new ResizeObserver(measure);
+        const ro = new (windowOf(el).ResizeObserver)(measure);
         ro.observe(el);
         el.addEventListener('scroll', measure, { passive: true });
         return () => { ro.disconnect(); el.removeEventListener('scroll', measure); };
@@ -731,7 +743,8 @@ export const FullscreenOverlay = ({
     // iterations), so a useMemo here buys nothing and costs the React Compiler
     // a bail-out on this whole component (`preserve-manual-memoization`, since
     // its inputs come from arrays built during render).
-    const { cols: gridCols, rows: gridRows } = bestGrid(gridCount, gridSize.w, gridSize.h);
+    const shape = bestGrid(gridCount, gridSize.w, gridSize.h);
+    const cell = gridTile(shape, gridSize.w, gridSize.h);
 
     // ── Floating-chrome idle fade ────────────────────────────────────────────
     // Standard cinema behaviour: the console and the top cluster fade out once
@@ -747,7 +760,7 @@ export const FullscreenOverlay = ({
     // is written straight to <html> and read only by CSS.
     React.useEffect(() => {
         if (!isFullscreen) return;
-        const root = document.documentElement;
+        const root = htmlOf(view);
         let timer: ReturnType<typeof setTimeout> | null = null;
         let asleep = false;
         const sleep = () => { asleep = true; root.dataset.clFsIdle = 'on'; };
@@ -764,13 +777,13 @@ export const FullscreenOverlay = ({
         // for un-consumed events would leave the chrome hidden exactly while
         // the user is actively working the picture.
         const evs: (keyof WindowEventMap)[] = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
-        for (const ev of evs) window.addEventListener(ev, wake, true);
+        for (const ev of evs) view.addEventListener(ev, wake, true);
         return () => {
-            for (const ev of evs) window.removeEventListener(ev, wake, true);
+            for (const ev of evs) view.removeEventListener(ev, wake, true);
             if (timer) clearTimeout(timer);
             delete root.dataset.clFsIdle;
         };
-    }, [isFullscreen]);
+    }, [isFullscreen, view]);
 
     // ── Publish the chrome geometry to the surfaces we do not own ────────────
     // `#call-fullscreen-controls-root` (Dashboard.tsx) and AnnotationRequestsDock
@@ -780,7 +793,7 @@ export const FullscreenOverlay = ({
     // clears them on the way out so the dock falls back to its docked-call
     // position.
     React.useEffect(() => {
-        const root = document.documentElement;
+        const root = htmlOf(view);
         if (!isFullscreen) return;
         root.dataset.clFullscreen = 'on';
         root.style.setProperty('--cl-fs-console-cols', `${FS_CONSOLE_COLS}`);
@@ -793,7 +806,7 @@ export const FullscreenOverlay = ({
                 '--cl-fs-console-cols', '--cl-fs-console-w', '--cl-fs-console-sh',
             ]) root.style.removeProperty(prop);
         };
-    }, [isFullscreen]);
+    }, [isFullscreen, view]);
 
     // The console's SIZE, republished whenever the strip height changes it.
     //
@@ -810,17 +823,17 @@ export const FullscreenOverlay = ({
     // honestly the size they look (see FS_CONSOLE_MIN_CONTROL_PX).
     React.useEffect(() => {
         if (!isFullscreen) return;
-        const root = document.documentElement;
+        const root = htmlOf(view);
         root.style.setProperty('--cl-fs-console-cs', `${consoleMetrics.control}px`);
         root.style.setProperty('--cl-fs-console-cg', `${consoleMetrics.gap}px`);
         root.style.setProperty('--cl-fs-console-cp', `${consoleMetrics.pad}px`);
         root.style.setProperty('--cl-fs-console-w', `${consoleMetrics.width}px`);
         root.style.setProperty('--cl-fs-console-sh', `${consoleMetrics.status}px`);
-    }, [isFullscreen, consoleMetrics.control, consoleMetrics.gap, consoleMetrics.pad, consoleMetrics.width, consoleMetrics.status]);
+    }, [isFullscreen, consoleMetrics.control, consoleMetrics.gap, consoleMetrics.pad, consoleMetrics.width, consoleMetrics.status, view]);
 
     React.useEffect(() => {
         if (!isFullscreen) return;
-        const root = document.documentElement;
+        const root = htmlOf(view);
         // Always docked inside the strip when there IS one — vertically centred
         // in the band, at every height, with the console scaled to fit rather
         // than allowed to float over the video (owner: "IT SHOULD ALWAYS BE
@@ -840,7 +853,7 @@ export const FullscreenOverlay = ({
         // What the controls lie on decides their look: the strip is in the theme's colours, video is not (themes.ts
         // DARK_ISLAND_SELECTORS).
         document.getElementById(CONSOLE_ROOT_ID)?.setAttribute('data-over', strip.height > 0 ? 'strip' : 'video');
-    }, [isFullscreen, strip.height, consoleHeight]);
+    }, [isFullscreen, strip.height, consoleHeight, view, document]);
 
     // ── All hooks are registered above this line. Safe to early-return now. ──
     if (!isFullscreen) return null;
@@ -965,18 +978,16 @@ export const FullscreenOverlay = ({
         </PresenceEnter>
     );
 
-    const gridStyle: React.CSSProperties = {
-        gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))`,
-        alignContent: 'stretch',
-        justifyContent: 'stretch',
-    };
-    /* Each cell is `minmax(0, 1fr)` so it can shrink below content size; tiles
-       fill via width/height 100% and letterbox through their own object-fit.
-       No `aspect-video` on the wrapper — that is what used to force tiles
-       larger than their cell on ultrawide and overlap the floating chrome. */
-    const cellClass = 'rounded-xl overflow-hidden';
-    const cellStyle: React.CSSProperties = { width: '100%', height: '100%', minWidth: 0, minHeight: 0 };
+    /* Every tile of the grid has the same 16:9 box, with video or without, and the rows sit in the middle (2026-12-26:
+       a person without video used to get the whole, much taller cell). A picture of another shape is
+       letterboxed inside its box by its own object-fit. */
+    const gridBox = 'w-full h-full flex items-center justify-center';
+    const gridRows = 'flex flex-wrap justify-center content-center gap-2';
+    const gridStyle: React.CSSProperties = { width: cell?.rowWidth ?? '100%' };
+    const cellClass = 'shrink-0 rounded-xl overflow-hidden';
+    const cellStyle: React.CSSProperties = cell
+        ? { width: cell.width, height: cell.height }
+        : { width: `calc(${100 / shape.cols}% - 8px)`, aspectRatio: '16 / 9' };
     // Each grid tile picks its own simulcast layer from its rendered size ×
     // DPR, capped by how many VIDEO tiles share the grid (≤4 / 5–9 / 10+) —
     // utils/remoteVideoQuality.ts. Audio-only cells cost no video bandwidth.
@@ -1004,22 +1015,26 @@ export const FullscreenOverlay = ({
                 edge — i.e. already below the titlebar — with no arithmetic
                 needed here. */}
             <div className="relative flex-1 min-h-0 flex flex-col">
+                {appCards && <div className="absolute top-4 left-4 z-20">{appCards}</div>}
                 {/* ── STAGE ───────────────────────────────────────────────────── */}
                 {/* The stage takes whatever height the STRIP below leaves it
                     (`flex-1 min-h-0`), so the focused picture is letterboxed
                     inside the space ABOVE the strip and nothing overlaps. With
                     no strip (solo / nobody else to show) it is the only flex
-                    child and reclaims the whole column. */}
+                    child and reclaims the whole column.
+                    `cl-island-dark`: the stage is black in every theme, so the
+                    tiles on it (people without video, a share to watch) are the
+                    Dark theme's too. The strip and the bars follow the theme. */}
                 <div
                     ref={stageRef}
                     tabIndex={-1}
                     aria-label={filled ? i18n.t('Video filling the screen. Press Escape to go back.') : undefined}
-                    className={`flex-1 min-h-0 overflow-hidden outline-none ${filled ? 'cl-fs-fill' : 'p-2'}`}
+                    className={`cl-island-dark flex-1 min-h-0 overflow-hidden outline-none ${filled ? 'cl-fs-fill' : 'p-2'}`}
                 >
                     {(layout.mode === 'solo' || layout.mode === 'focus') && renderStage(layout.stage)}
 
                     {layout.mode === 'grid' && (
-                        <div ref={gridRef} className="w-full h-full grid gap-2" style={gridStyle}>
+                        <div ref={gridRef} className={gridBox}><div className={gridRows} style={gridStyle} data-call-grid="">
                             {layout.tiles.map(tile => (
                                 <PresenceEnter key={`${tile.identity}-${tile.source}-${tile.gated}`} pid={tile.identity} surface="fs" tracker={presence} className={cellClass} style={cellStyle}>
                                     {tile.gated
@@ -1044,16 +1059,16 @@ export const FullscreenOverlay = ({
                                         collection pass above drops a muted/hidden camera
                                         out of `stage` and into `audioOnly`), which is the
                                         black tile the owner circled. */}
-                                    <ParticipantCard {...cardProps(identity)} sizeMode="large" cornerChrome />
+                                    <ParticipantCard {...cardProps(identity)} sizeMode={cell?.card ?? 'large'} cornerChrome />
                                 </PresenceEnter>
                             ))}
-                        </div>
+                        </div></div>
                     )}
 
                     {layout.mode === 'people' && (
                         // An audio-only call someone put into fullscreen. No stage /
                         // strip split to make: everyone gets an equal cell.
-                        <div ref={gridRef} className="w-full h-full grid gap-2" style={gridStyle}>
+                        <div ref={gridRef} className={gridBox}><div className={gridRows} style={gridStyle} data-call-grid="">
                             {layout.people.map(identity => (
                                 <PresenceEnter
                                     key={`audio-${identity}`}
@@ -1063,10 +1078,10 @@ export const FullscreenOverlay = ({
                                     className={`${cellClass} flex items-center justify-center bg-cl-abyss border border-cl-border/30`}
                                     style={cellStyle}
                                 >
-                                    <ParticipantCard {...cardProps(identity)} sizeMode="large" cornerChrome />
+                                    <ParticipantCard {...cardProps(identity)} sizeMode={cell?.card ?? 'large'} cornerChrome />
                                 </PresenceEnter>
                             ))}
-                        </div>
+                        </div></div>
                     )}
                 </div>
 

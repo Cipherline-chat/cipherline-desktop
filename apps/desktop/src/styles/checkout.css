@@ -84,6 +84,7 @@
 }
 .ckt-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ckt-keys { flex: none; }
+.ckt-says { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ckt-plan { min-width: 0; }
 .ckt-plan-title { margin: 0; font: 600 18px/1.2 var(--cl-font-display); color: var(--cl-text); }
 .ckt-price { font-weight: 800; font-size: 18px; line-height: 1.25; color: var(--cl-lume-text); }
@@ -154,20 +155,21 @@
 }
 .ckt .ckt-fine { margin: 12px 0 0;  /* clears the kit button's 2-4px depth ledge */
    font-size: 11px; line-height: 1.35; text-align: center; color: var(--cl-muted); }
-.ckt-consent { margin: 12px 0 0; }
+.ckt-consent { margin: 0 0 10px; }
+.ckt-saved { padding: 14px 16px; border: 1px solid var(--cl-lume); border-radius: 12px; background: var(--cl-surface); color: var(--cl-text); font-weight: 700; font-size: 14px; }
+.ckt-terms { margin: 6px 0 0 26px; font-size: 12px; line-height: 1.4; color: var(--cl-muted); }
+.ckt-terms summary { cursor: pointer; list-style: none; }
+.ckt-terms summary::-webkit-details-marker { display: none; }
+.ckt-terms-more { text-decoration: underline; white-space: nowrap; }
+.ckt-terms[open] summary { margin-bottom: 6px; }
+.ckt-terms[open] { max-height: 30vh; overflow-y: auto; }
+.ckt .ckt-total { margin: 10px 0 0; font-size: 13.5px; font-weight: 700; text-align: center; color: var(--cl-text); }
 .ckt .ckt-consent-text { margin: 0 0 6px; font-size: 13px; line-height: 1.45; color: var(--cl-text); }
 .ckt .ckt-consent-check {
-  display: flex; align-items: flex-start; gap: 8px; margin-top: 10px;
+  display: flex; align-items: flex-start; gap: 10px;
   font-size: 13px; line-height: 1.4; color: var(--cl-text); cursor: pointer;
 }
 .ckt .ckt-consent-check input { margin-top: 2px; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--cl-lume); cursor: pointer; }
-.ckt .ckt-wallet-hint { margin: 6px 0 0; font-size: 11px; line-height: 1.35; text-align: center; color: var(--cl-muted); }
-.ckt .ckt-wallet-link {
-  display: inline; padding: 0; border: 0; background: none; font: inherit;
-  color: var(--cl-lume-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
-}
-.ckt .ckt-wallet-link:hover { color: var(--cl-text); }
-.ckt .ckt-wallet-link:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 2px; border-radius: 3px; }
 .ckt-secured {
   display: flex;
   align-items: center;
@@ -282,3 +284,14 @@
   border: 1px solid rgb(var(--cl-lume-rgb) / 0.3);
   white-space: nowrap;
 }
+
+/* ── The two-box plan choice, and the way back to it ───────────────────── */
+.ckt-choose { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 22px 22px 18px; }
+.ckt .ckt-choose-title, .ckt-choose-title { margin: 0 40px 16px; text-align: center; font: 600 21px/1.3 var(--cl-font-display); color: var(--cl-text); }
+.ckt-choose-note { margin-top: 10px; text-align: center; font-size: 12px; color: var(--cl-muted); }
+.ckt-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 2px; border: 0; border-radius: 8px; background: transparent; color: var(--cl-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ckt-back:hover { color: var(--cl-text); }
+.ckt-back:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 2px; }
+.ckt-group { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: var(--cl-text); }
+.ckt-group svg { color: var(--cl-glow-text); }
+.ckt .ckt-feat-ico--ultra { color: var(--cl-text); background: rgba(139, 92, 246, 0.22); border-color: rgba(167, 139, 250, 0.45); }

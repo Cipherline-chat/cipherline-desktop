@@ -931,3 +931,24 @@ export function bestGrid(count: number, w: number, h: number): GridShape {
     }
     return { cols: bestCols, rows: bestRows };
 }
+
+/** Space between two tiles of the grid (`gap-2`). */
+export const GRID_GAP_PX = 8;
+
+export interface GridTile {
+    /** The one size every tile of the grid has: 16:9, video or not. */
+    width: number; height: number;
+    /** Width of a full row. The last row is centered inside it when it is shorter. */
+    rowWidth: number;
+    /** The card for somebody without video, small enough not to be cut off in a small tile. */
+    card: 'large' | 'tiny';
+}
+
+/** The largest 16:9 tile of which `cols` by `rows` fit into `w` by `h`; null as long as nothing has been measured. */
+export function gridTile({ cols, rows }: GridShape, w: number, h: number): GridTile | null {
+    if (!(w > 0) || !(h > 0)) return null;
+    const gaps = GRID_GAP_PX * (cols - 1);
+    const width = Math.max(1, Math.floor(Math.min((w - gaps) / cols, ((h - GRID_GAP_PX * (rows - 1)) / rows) * (16 / 9))));
+    const height = Math.max(1, Math.floor(width * 9 / 16));
+    return { width, height, rowWidth: width * cols + gaps, card: height >= STRIP_ROOMY_CONTENT_PX ? 'large' : 'tiny' };
+}

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bug } from 'lucide-react';
-import { ClButton } from '../cl';
+import { ClButton, ClTextarea } from '../cl';
+import { DIAGNOSTIC_LIMITS } from '../../utils/diagnostics/reportTypes';
 import { useEscape } from '../../hooks/useEscape';
 import './reportProblem.css';
 import * as i18n from '../../i18n';
@@ -16,26 +17,34 @@ export const CrashPrompt: React.FC<{
     count: number;
     /** The previous session was killed while hung (reason `hung-exit`), not a crash. */
     hung?: boolean;
-    onReview: () => void;
+    /** The optional "What happened?" text goes into the report the user reviews next. */
+    onReview: (description: string) => void;
     onNotNow: () => void;
 }> = ({ count, hung, onReview, onNotNow }) => {
     const [leaving, setLeaving] = useState<null | 'review' | 'later'>(null);
+    const [description, setDescription] = useState('');
     const primaryRef = useRef<HTMLDivElement>(null);
+    const textRef = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
-        const t = setTimeout(() => primaryRef.current?.querySelector<HTMLButtonElement>('button')?.focus(), 350);
+        const t = setTimeout(() => {
+            // Don't pull focus away from someone who already started typing.
+            if (document.activeElement === textRef.current) return;
+            primaryRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        }, 350);
         return () => clearTimeout(t);
     }, []);
 
     useEffect(() => {
         if (!leaving) return;
-        const t = setTimeout(() => (leaving === 'review' ? onReview() : onNotNow()), 170);
+        const t = setTimeout(() => (leaving === 'review' ? onReview(description) : onNotNow()), 170);
         return () => clearTimeout(t);
-    }, [leaving, onReview, onNotNow]);
+    }, [leaving, description, onReview, onNotNow]);
 
     // Escape = "Not now", through the shared stack: any surface opened after
-    // the prompt (a dialog, a menu) still gets Escape first.
-    useEscape(() => setLeaving('later'), !leaving);
+    // the prompt (a dialog, a menu) still gets Escape first. Once something is
+    // typed, Escape no longer throws it away.
+    useEscape(() => setLeaving('later'), !leaving && !description.trim());
 
     return createPortal(
         <div className="cl-kit" style={{ display: 'contents' }}>
@@ -53,6 +62,23 @@ export const CrashPrompt: React.FC<{
                             {i18n.t('{count, plural, one {Send a crash report so we can fix it? You’ll see exactly what’s in it first — no messages, files or names.} other {Send a crash report so we can fix it? You’ll see exactly what’s in it first — no messages, files or names. This has happened # times.}}', { count })}
                         </p>
                     </div>
+                </div>
+                <div className="rp-field rp-prompt-field">
+                    <label className="rp-label" htmlFor="rp-crash-what">
+                        {i18n.t('What happened?')}<small>{i18n.t('Optional')}</small>
+                    </label>
+                    <ClTextarea
+                        id="rp-crash-what"
+                        ref={textRef}
+                        className="rp-textarea"
+                        rows={3}
+                        value={description}
+                        maxLength={DIAGNOSTIC_LIMITS.maxDescriptionChars}
+                        placeholder={i18n.t('What were you doing right before it closed? Anything you can remember helps.')}
+                        disabled={!!leaving}
+                        onChange={e => setDescription(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setLeaving('review'); } }}
+                    />
                 </div>
                 <div className="rp-prompt-actions">
                     <ClButton variant="ghost" onClick={() => setLeaving('later')} disabled={!!leaving}>{i18n.t('Not now')}</ClButton>

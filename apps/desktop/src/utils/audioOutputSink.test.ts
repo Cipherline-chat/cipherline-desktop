@@ -388,6 +388,8 @@ describe('playback-path coverage scan', () => {
         // Voice notes (docs/plans/voice-notes.md): the bubble / review / pins player, a callback ref that keeps the element for play().
         // Apps call sounds (contract 9.3): the soundboard monitor graph; the context is registered with the output router so the chosen speaker applies.
         'miniapps/callsound/publisher.ts': /registerOutputAudioContext\(ctx\)/,
+        // Another member's app sounds: the element takes the chosen speaker, and so does the context used above 100%.
+        'miniapps/callsound/receive.ts': /applyOutputDevice\(el\)[\s\S]*registerOutputAudioContext\(this\.ctx\)/,
         'components/voice/VoiceNotePlayer.tsx': /audioRef\.current = el; outputSinkRef\(el\)[\s\S]*ref=\{attachAudio\}/,
     };
     // Not playback: never connected to an audible destination, or muted by design.

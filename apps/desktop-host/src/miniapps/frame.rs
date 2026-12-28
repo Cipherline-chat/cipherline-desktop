@@ -57,7 +57,7 @@ pub fn csp(host: &str, ancestors: &[&str], domains: &[String]) -> String {
     let anc = if ancestors.is_empty() { "'none'".to_string() } else { ancestors.join(" ") };
     let net = if domains.is_empty() { String::new() } else { format!(" {}", super::domains::csp_sources(domains)) };
     format!(
-        "default-src 'none'; script-src {s} 'wasm-unsafe-eval'; style-src {s} 'unsafe-inline'; img-src {s} blob: data:{net}; media-src {s} blob:{net}; font-src {s}; connect-src {s}{net}; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {anc}"
+        "default-src 'none'; script-src {s} 'wasm-unsafe-eval'; style-src {s} 'unsafe-inline'; img-src {s} blob: data:{net}; media-src {s} blob:{net}; font-src {s}; connect-src {s}{net}; frame-src 'none'; child-src 'none'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {anc}"
     )
 }
 
@@ -78,33 +78,11 @@ pub fn headers(host: &str, ancestors: &[&str], content_type: Option<&str>, domai
     h
 }
 
-/// Puts the prelude `<script>` after any BOM, comments and doctype, before everything else (never relying on `<head>`).
+/// The host's own doctype and prelude `<script>` go first, always. No position inside the app's HTML is safe to look for:
+/// a browser also ends a comment at `<!-->` and `--!>`, and a script placed before the prelude keeps WebRTC.
 pub fn inject_prelude(html: &str, host: &str) -> String {
-    let tag = format!("<script src=\"{}/{PRELUDE_PATH}\"></script>", origin_for(host));
-    let b = html.as_bytes();
-    let mut i = if html.starts_with('\u{feff}') { 3 } else { 0 };
-    loop {
-        let ws = b[i..].iter().take_while(|c| c.is_ascii_whitespace()).count();
-        let j = i + ws;
-        if html[j..].starts_with("<!--") {
-            match html[j + 4..].find("-->") {
-                Some(e) => i = j + 4 + e + 3,
-                None => break,
-            }
-        } else if html.get(j..j + 9).is_some_and(|s| s.eq_ignore_ascii_case("<!doctype")) {
-            match html[j..].find('>') {
-                Some(e) => {
-                    i = j + e + 1;
-                    break;
-                }
-                None => break,
-            }
-        } else {
-            i = j;
-            break;
-        }
-    }
-    format!("{}{}{}", tame_html(&html[..i]), tag, tame_html(&html[i..]))
+    let html = html.strip_prefix('\u{feff}').unwrap_or(html);
+    format!("<!doctype html><script src=\"{}/{PRELUDE_PATH}\"></script>{}", origin_for(host), tame_html(html))
 }
 
 /// The browser reads the app's own page before any script runs, so what [`NET_GUARD_JS`] refuses later is taken out here: frames, and every
@@ -235,17 +213,15 @@ mod tests {
     }
 
     #[test]
-    fn prelude_goes_after_bom_comments_and_doctype() {
-        let tag = format!("<script src=\"http://clapp.localhost/{H}/__cl/prelude.js\"></script>");
-        assert_eq!(inject_prelude("<!doctype html><p>x", H), format!("<!doctype html>{tag}<p>x"));
-        assert_eq!(inject_prelude("\u{feff}<!-- c --> <!DOCTYPE html>\n<p>", H), format!("\u{feff}<!-- c --> <!DOCTYPE html>{tag}\n<p>"));
-        assert_eq!(inject_prelude("<p>no doctype", H), format!("{tag}<p>no doctype"));
-        assert_eq!(inject_prelude("", H), tag);
-        // an unterminated comment must not panic and must still put the script first
-        assert!(inject_prelude("<!-- never closed", H).starts_with(&tag) || inject_prelude("<!-- never closed", H).contains(&tag));
+    fn prelude_goes_first_whatever_the_page_starts_with() {
+        let head = format!("<!doctype html><script src=\"http://clapp.localhost/{H}/__cl/prelude.js\"></script>");
+        // A browser ends a comment at `<!-->` and `--!>` too; looking for `-->` alone put the app's script first.
+        for page in ["", "<!doctype html><p>x", "<p>no doctype", "<!-- never closed", "<!--><script>a()</script><!-- --><p>", "<!-- --!><script>a()</script><!-- --><p>"] {
+            assert_eq!(inject_prelude(page, H), format!("{head}{page}"));
+        }
+        assert_eq!(inject_prelude("\u{feff}<p>", H), format!("{head}<p>"));
     }
 
-    /// The same list as Electron and the phones (packages/shared/miniapps/vectors).
     #[test]
     fn the_apps_own_page_cannot_ask_for_early_connections() {
         let v: serde_json::Value = serde_json::from_str(include_str!("../../../../packages/shared/miniapps/vectors/frame-html-v1.json")).unwrap();
@@ -257,7 +233,7 @@ mod tests {
         }
         // And it is what the web view is really given, with the guard in the script that runs first.
         assert!(inject_prelude("<!doctype html><link rel=\"preconnect\" href=\"//x\">", H).ends_with("<x-link rel=\"preconnect\" data-href=\"//x\">"));
-        assert!(inject_prelude("<!-- <iframe --><p>", H).starts_with("<!-- <x-iframe -->"));
+        assert!(inject_prelude("<!-- <iframe --><p>", H).ends_with("</script><!-- <x-iframe --><p>"));
         assert!(prelude_source().ends_with(NET_GUARD_JS) && NET_GUARD_JS.contains("'dns-prefetch'"));
     }
 

@@ -20,6 +20,7 @@ import {
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
 import { logCallEvent } from './callEventLog';
 import { REPUBLISH_HOLD_MS, sleepMs } from './cameraPublish';
+import { isStandInTrack } from './nativeShareStandIn';
 
 export interface ShareParticipantLike {
     getTrackPublication(source: Track.Source): { track?: unknown; trackSid?: string } | undefined;
@@ -65,6 +66,8 @@ export async function swapShareCodec(
     const old = lp.getTrackPublication(Track.Source.ScreenShare)?.track as ShareTrackLike | undefined;
     if (!old?.mediaStreamTrack || old.mediaStreamTrack.readyState === 'ended') return false;
     if (old.codec === codec) return false;
+    // A native (hardware) share's stand-in carries no picture of its own, and a clone would lose its mark (nativeShareStandIn.ts).
+    if (isStandInTrack(old.mediaStreamTrack)) return false;
     const clone = old.mediaStreamTrack.clone();
     clone.contentHint = 'motion';
     const fresh = deps.makeTrack(clone) as ShareTrackLike;

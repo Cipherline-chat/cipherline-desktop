@@ -150,7 +150,7 @@ export const CommandPermissionsDialog: React.FC<Props> = ({ serverId, token, app
     }, [save]);
 
     const targets = useMemo(() => [{ id: aid, label: t('Bot-wide defaults'), sub: t('Every command without its own rules') },
-        ...commands.map((c) => ({ id: c.id.toLowerCase(), label: `/${c.name}`, sub: '' }))], [aid, commands]);
+        ...commands.map((c) => ({ id: c.id.toLowerCase(), label: (c.type ?? 1) === 1 ? `/${c.name}` : c.name, sub: '' }))], [aid, commands]);
     const listRef = useRef<HTMLDivElement>(null);
     const onListKey = (e: React.KeyboardEvent) => {
         const i = targets.findIndex((x) => x.id === selected);

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 
 vi.mock('livekit-client', async (orig) => {
@@ -19,7 +19,6 @@ vi.mock('../../utils/audioOutput', () => ({
 import { Encryption_Type, RoomEvent, Track } from 'livekit-client';
 import secureLocalStore from '../../utils/secureLocalStore';
 import { bridgeCallState, isMiniappSoundPublication, listenerGain, refusal, StartLimiter, MINIAPP_SOUND_TRACK_NAME, type CallSoundState } from './policy';
-import { _resetSoundboardVolumeCache, getSoundboardVolume, setSoundboardVolume, SOUNDBOARD_VOLUME_KEY } from './soundboardVolume';
 import { MiniappSoundPublisher } from './publisher';
 import { MiniappSoundReceiver } from './receive';
 import { callSoundHost, _setLiveCallForTest } from './index';
@@ -27,7 +26,7 @@ import { watchBoardUse } from './boardUse';
 /** The SDK's harness, loaded by a computed path: it has its own compiler settings, so tsc here must not follow it. */
 const sdk = async (path: string): Promise<any> => import(/* @vite-ignore */ new URL(`${"../../../../../packages/miniapps-sdk"}/${path}.ts`, import.meta.url).pathname); // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const me = { installId: 'i1', appName: 'Soundboard', serverId: 'srv', own: true };
+const me = { installId: 'i1', appId: 'cl.soundboard', appName: 'Soundboard', serverId: 'srv', own: true };
 const ok: CallSoundState = { inCall: true, canSpeak: true, serverMuted: false, listeningOnly: false, deafened: false };
 
 describe('policy', () => {
@@ -62,26 +61,10 @@ describe('policy', () => {
         expect(isMiniappSoundPublication({ trackName: 'screen_share_audio', kind: 'audio' })).toBe(false);
         expect(isMiniappSoundPublication({ trackName: MINIAPP_SOUND_TRACK_NAME, kind: 'video' })).toBe(false);
     });
-    it('listener gain: soundboard volume, off when deafened or the person is muted', () => {
-        expect(listenerGain({ soundboardVolume: 100, personVolume: 1, deafened: false })).toBe(1);
-        expect(listenerGain({ soundboardVolume: 40, personVolume: 1.5, deafened: false })).toBeCloseTo(0.4);
-        expect(listenerGain({ soundboardVolume: 0, personVolume: 1, deafened: false })).toBe(0);
-        expect(listenerGain({ soundboardVolume: 100, personVolume: 0, deafened: false })).toBe(0);
-        expect(listenerGain({ soundboardVolume: 100, personVolume: 1, deafened: true })).toBe(0);
-    });
-});
-
-describe('soundboard volume setting', () => {
-    beforeEach(() => { secureLocalStore.removeItem(SOUNDBOARD_VOLUME_KEY); _resetSoundboardVolumeCache(); });
-    it('defaults to 100, clamps and persists', () => {
-        expect(getSoundboardVolume()).toBe(100);
-        setSoundboardVolume(150);
-        expect(getSoundboardVolume()).toBe(100);
-        setSoundboardVolume(-3);
-        expect(getSoundboardVolume()).toBe(0);
-        setSoundboardVolume(37.4);
-        _resetSoundboardVolumeCache();
-        expect(getSoundboardVolume()).toBe(37);
+    it('listener gain: off when deafened or the person is muted', () => {
+        expect(listenerGain({ personVolume: 1, deafened: false })).toBe(1);
+        expect(listenerGain({ personVolume: 0, deafened: false })).toBe(0);
+        expect(listenerGain({ personVolume: 1, deafened: true })).toBe(0);
     });
 });
 
@@ -263,10 +246,10 @@ describe('host API for the bridge (call.state / call.playSound)', () => {
         const publisher = { play: vi.fn(async () => true), stop: vi.fn() };
         const seen: unknown[] = [];
         const off = callSoundHost.onChange(me, s => seen.push(s));
-        _setLiveCallForTest({ state: { ...ok, canSpeak: false }, publisher: publisher as never });
+        _setLiveCallForTest({ serverId: 'srv', state: { ...ok, canSpeak: false }, publisher: publisher as never });
         expect(await callSoundHost.play(me, s)).toBe('cannot_speak');
         expect(publisher.play).not.toHaveBeenCalled();
-        _setLiveCallForTest({ state: ok, publisher: publisher as never });
+        _setLiveCallForTest({ serverId: 'srv', state: ok, publisher: publisher as never });
         expect(await callSoundHost.play(me, s)).toBeNull();
         publisher.play.mockResolvedValueOnce(false);
         expect(await callSoundHost.play(me, s)).toBe('not_in_call');
@@ -333,61 +316,64 @@ describe.skipIf(!existsSync(new URL('../../../../../packages/miniapps-sdk/harnes
     }, 30_000); // loads the SDK harness on first use: over 5 s on a busy machine
 });
 
-describe('an unused board is let go (a forgotten soundboard must not send silence for hours)', () => {
+describe('a board on screen keeps its sound track, idle or not', () => {
     const rig = () => {
         const publisher = { play: vi.fn(), stop: vi.fn(), setReady: vi.fn(), prepare: vi.fn(async () => undefined) };
         _setLiveCallForTest(null);
-        _setLiveCallForTest({ state: ok, publisher: publisher as never, people: () => 3 });
+        _setLiveCallForTest({ serverId: 'srv', state: ok, publisher: publisher as never, people: () => 3 });
         return () => publisher.setReady.mock.calls.at(-1)?.[0];
     };
 
-    it('after 3 minutes without a use, at once on rest, and back on use', () => {
+    it('stays ready for hours, is let go off screen, and comes back when shown', () => {
         vi.useFakeTimers();
         try {
             const ready = rig();
             const release = callSoundHost.hold(me);
-            vi.advanceTimersByTime(179_000);
-            callSoundHost.use('i1');
-            vi.advanceTimersByTime(179_000);
-            expect(ready()).toBe(true);
-            vi.advanceTimersByTime(1_000);
-            expect(ready()).toBe(false);
-            callSoundHost.use('i1');
+            vi.advanceTimersByTime(3 * 60 * 60_000);
             expect(ready()).toBe(true);
             callSoundHost.rest('i1');
             expect(ready()).toBe(false);
-            callSoundHost.use('nobody');
-            expect(ready()).toBe(false);
+            callSoundHost.use('i1');
+            expect(ready()).toBe(true);
             release();
+            expect(ready()).toBe(false);
             _setLiveCallForTest(null);
         } finally { vi.useRealTimers(); }
     });
 
-    it('what the host sees counts as use; hidden rests', () => {
+    it('a board that was hidden before it was held stays let go until it is shown', () => {
+        const ready = rig();
+        callSoundHost.rest('i1');
+        const release = callSoundHost.hold(me);
+        expect(ready()).toBe(false);
+        callSoundHost.use('i1');
+        expect(ready()).toBe(true);
+        release();
+        _setLiveCallForTest(null);
+    });
+
+    it('a hidden page, a minimised window and the tray rest it; coming back uses it', () => {
         const on = new Map<string, () => void>();
-        const target = (where: string) => ({
-            addEventListener: (t: string, fn: () => void) => { on.set(`${where}:${t}`, fn); },
-            removeEventListener: (t: string) => { on.delete(`${where}:${t}`); },
+        const sub = (name: string) => (cb: () => void) => { on.set(name, cb); return () => { on.delete(name); }; };
+        const doc = {
+            hidden: false,
+            addEventListener: (t: string, fn: () => void) => { on.set(t, fn); },
+            removeEventListener: (t: string) => { on.delete(t); },
+        };
+        const calls: string[] = [];
+        const off = watchBoardUse({
+            doc, api: { onWindowMinimize: sub('minimize'), onWindowHide: sub('hide'), onWindowFocus: sub('focus') },
+            use: () => calls.push('use'), rest: () => calls.push('rest'),
         });
-        const frame = target('frame') as never as HTMLElement;
-        const doc = { ...target('doc'), hidden: false, activeElement: null as Element | null, elementFromPoint: (x: number) => (x === 1 ? frame : null) };
-        let pointer!: (p: { x: number; y: number }) => void;
-        let key!: () => void;
-        const use = vi.fn(), rest = vi.fn();
-        const off = watchBoardUse({ frame, doc, win: target('win'), pointerDown: (cb) => { pointer = cb; return () => undefined; }, frameKey: (cb) => { key = cb; return () => undefined; }, use, rest });
-        expect(use).toHaveBeenCalledTimes(1); // came into view
-        on.get('frame:mouseenter')!(); on.get('frame:mouseleave')!(); pointer({ x: 1, y: 0 });
-        expect(use).toHaveBeenCalledTimes(4);
-        pointer({ x: 2, y: 0 }); key(); on.get('win:blur')!(); // elsewhere
-        expect(use).toHaveBeenCalledTimes(4);
-        doc.activeElement = frame; key(); on.get('win:blur')!();
-        expect(use).toHaveBeenCalledTimes(6);
-        doc.hidden = true; on.get('doc:visibilitychange')!();
-        expect(rest).toHaveBeenCalledTimes(1);
-        on.get('frame:mouseenter')!();
-        expect(use).toHaveBeenCalledTimes(6);
+        on.get('minimize')!(); on.get('focus')!(); on.get('hide')!();
+        doc.hidden = true; on.get('visibilitychange')!(); on.get('focus')!();
+        doc.hidden = false; on.get('visibilitychange')!();
+        expect(calls).toEqual(['use', 'rest', 'use', 'rest', 'rest', 'rest', 'use']);
         off();
         expect(on.size).toBe(0);
+        calls.length = 0;
+        watchBoardUse({ doc, away: () => true, use: () => calls.push('use'), rest: () => calls.push('rest') })();
+        expect(calls).toEqual(['rest']);
     });
 });
 
@@ -395,7 +381,7 @@ describe('getting ready: only while an app that may play is open, I may speak, a
     it('follows hold, speak permission and the size of the call', () => {
         const publisher = { play: vi.fn(), stop: vi.fn(), setReady: vi.fn(), prepare: vi.fn(async () => undefined) };
         let people = 3;
-        const call = { state: ok, publisher: publisher as never, people: () => people };
+        const call = { serverId: 'srv', state: ok, publisher: publisher as never, people: () => people };
         _setLiveCallForTest(call);
         const release = callSoundHost.hold(me);
         expect(publisher.setReady).toHaveBeenLastCalledWith(true);
@@ -430,10 +416,8 @@ function remotePub(_identity: string, sid: string, name = MINIAPP_SOUND_TRACK_NA
     return pub;
 }
 
-describe('receiver: a listener can turn the soundboard down or off and still hear the speaker', () => {
-    beforeEach(() => { secureLocalStore.removeItem(SOUNDBOARD_VOLUME_KEY); _resetSoundboardVolumeCache(); });
-
-    it('plays soundboard tracks at the soundboard volume and leaves the mic publication alone', () => {
+describe('receiver: app sounds follow deafen and a muted person', () => {
+    it('plays the sound track and leaves the mic publication alone', () => {
         const room = fakeRoom();
         const sound = remotePub('alice', 'TR_s');
         const mic = remotePub('alice', 'TR_m', 'microphone');
@@ -441,20 +425,8 @@ describe('receiver: a listener can turn the soundboard down or off and still hea
         const r = new MiniappSoundReceiver(room as never);
         expect((sound.track as { attach: ReturnType<typeof vi.fn> }).attach).toHaveBeenCalledTimes(1);
         expect(sound.el.volume).toBe(1);
-
-        setSoundboardVolume(30);
-        expect(sound.el.volume).toBeCloseTo(0.3);
-
-        // Off: not received at all, element gone. The mic publication was never touched.
-        setSoundboardVolume(0);
-        expect(sound.setSubscribed).toHaveBeenLastCalledWith(false);
-        expect(sound.el.remove).toHaveBeenCalled();
         expect(mic.setSubscribed).not.toHaveBeenCalled();
         expect((mic.track as { attach: ReturnType<typeof vi.fn> }).attach).not.toHaveBeenCalled();
-
-        // Back on: subscribed again.
-        setSoundboardVolume(80);
-        expect(sound.setSubscribed).toHaveBeenLastCalledWith(true);
         r.dispose();
     });
 

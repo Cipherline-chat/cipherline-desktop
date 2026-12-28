@@ -148,11 +148,11 @@ describe('play', () => {
         expect(f.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation');
         expect(f.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
         expect((f.parentElement as HTMLElement).style.height).toBe('80px');
-        // our card stays around the player: cover, title and the site, with Open and Close
+        // Spotify's player draws the cover and title itself, so it replaces our card: one player, not two
         const c = card('spotify');
-        expect(c.querySelector('.cl-mu-row .cl-se-title')!.textContent).toBe('Never Gonna Give You Up');
-        expect(c.querySelector('.cl-mu-chip')!.textContent).toContain('Spotify');
-        // Spotify's own controls are in its bar now: no second Play button of ours
+        expect(c.querySelector('.cl-se-title')).toBeNull();
+        expect(c.querySelector('.cl-mu-cover')).toBeNull();
+        expect(c.querySelector('.cl-mu-bar')).toBeNull();
         expect(c.querySelector('.cl-mu-play')).toBeNull();
         expect(c.querySelector('.cl-mu-deck iframe')).toBe(f);
         expect(c.querySelector('.cl-mu-deck')!.getAttribute('data-loaded')).toBeNull(); // placeholder until the page loads
@@ -165,25 +165,22 @@ describe('play', () => {
         expect(card('spotify').querySelector('.cl-mu-play')).not.toBeNull();
     });
 
-    it("shows what the player reports (Playing, time, progress), only from its own frame and origin", async () => {
+    it('Spotify: told to play as soon as its player is ready, once, and only by its own frame', async () => {
         render([h(SenderEmbed, { key: 1, embed: SPOTIFY })]);
         await flush();
         click(card('spotify').querySelector('.cl-mu-play'));
         await flush();
         const f = host.querySelector('iframe')!;
-        const update = { type: 'playback_update', payload: { isPaused: false, isBuffering: false, position: 5000, duration: 30000 } };
-        // POSITIVE CONTROL: the same message from the wrong origin, or not from our frame, changes nothing
-        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://evil.example', source: f.contentWindow }));
-        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://open.spotify.com', source: window }));
+        const posted = vi.spyOn(f.contentWindow!, 'postMessage').mockImplementation(() => {});
+        const ready = (origin: string, source: Window) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'ready' }, origin, source }));
+        ready('https://evil.example', f.contentWindow!);
+        ready('https://open.spotify.com', window);
         await flush();
-        expect(card('spotify').querySelector('.cl-mu-state')).toBeNull();
-        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://open.spotify.com', source: f.contentWindow }));
+        expect(posted).not.toHaveBeenCalled();
+        ready('https://open.spotify.com', f.contentWindow!);
+        ready('https://open.spotify.com', f.contentWindow!);
         await flush();
-        expect(card('spotify').querySelector('.cl-mu-state')!.getAttribute('data-state')).toBe('playing');
-        expect(card('spotify').querySelector('.cl-mu-time')!.textContent).toBe('0:05 / 0:30');
-        window.dispatchEvent(new MessageEvent('message', { data: { ...update, payload: { ...update.payload, isPaused: true } }, origin: 'https://open.spotify.com', source: f.contentWindow }));
-        await flush();
-        expect(card('spotify').querySelector('.cl-mu-state')!.getAttribute('data-state')).toBe('paused');
+        expect(posted.mock.calls).toEqual([[{ command: 'play' }, 'https://open.spotify.com']]);
     });
 
     it('one player at a time: the second play unmounts the first', async () => {

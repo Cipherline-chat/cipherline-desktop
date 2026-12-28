@@ -81,7 +81,7 @@ export const TrialBanner: React.FC = () => {
                 </>}
                 actions={[{
                     key: 'update-payment',
-                    label: i18n.t('Update payment'),
+                    label: i18n.t('Change payment method'),
                     variant: 'danger',
                     onClick: () => { setError(''); setCardOpen(true); },
                 }]}

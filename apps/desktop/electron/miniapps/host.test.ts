@@ -95,10 +95,11 @@ describe('tick: isolation and limits', () => {
         pids[f.host] = 200; metrics[200] = { cpuPct: 99, memBytes: 10 };
         host.tick(); now += 19_000; host.tick(); expect(stopped).toEqual([]);
         now += 2_000; host.tick();
-        expect(stopped.map((s) => s[2])).toEqual(['cpu']);
-        const g = await host.openFrame(1, rec.bundle_hash); pids[g.host] = 201; metrics[201] = { cpuPct: 1, memBytes: 600 * 1024 * 1024 };
+        expect(stopped.map((s) => s[2])).toEqual(['busy']); // a warning: the frame stays
+        host.closeFrame(f.frameId);
+        const g = await host.openFrame(1, rec.bundle_hash); pids[g.host] = 201; metrics[201] = { cpuPct: 1, memBytes: 5 * 1024 * 1024 * 1024 };
         host.tick();
-        expect(stopped.map((s) => s[2])).toEqual(['cpu', 'memory']);
+        expect(stopped.map((s) => s[2])).toEqual(['busy', 'memory']);
     });
     it('a frame that has not loaded yet is left alone; hidden frames unload after 60 s', async () => {
         const rec = await install('cl.aaa'); const f = await host.openFrame(1, rec.bundle_hash);

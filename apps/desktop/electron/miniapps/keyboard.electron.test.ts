@@ -21,7 +21,7 @@ type Results = Record<string, { pass: boolean; detail: unknown }>;
 function run(env: Record<string, string> = {}): Results {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-keyboard-run-'));
     const esbuild = (src: string, out: string, platform: 'node' | 'browser'): void => {
-        execFileSync('npx', ['esbuild', src, '--bundle', `--platform=${platform}`, `--format=${platform === 'node' ? 'cjs' : 'iife'}`, '--external:electron', `--outfile=${out}`, '--log-level=error'], { cwd: desktop });
+        execFileSync('npx', ['esbuild', src, '--bundle', `--platform=${platform}`, `--format=${platform === 'node' ? 'cjs' : 'iife'}`, '--external:electron', `--alias:@cipherline/shared=${path.resolve(desktop, '../../packages/shared/index.ts')}`, `--outfile=${out}`, '--log-level=error'], { cwd: desktop });
     };
     esbuild('electron/miniapps/__fixtures__/keyboard-harness.ts', path.join(dir, 'harness.cjs'), 'node');
     esbuild('electron/miniapps/__fixtures__/keyboard-preload.ts', path.join(dir, 'preload.cjs'), 'node');

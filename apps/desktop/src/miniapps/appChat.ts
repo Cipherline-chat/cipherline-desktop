@@ -34,5 +34,5 @@ export function useAppChatButton(channelId: string | null | undefined): AppChatB
     return { open, unread: open ? 0 : unread, toggle: () => (open ? h.close() : h.open(channelId)) };
 }
 
-/** Set around an app's chat where it stands beside the app: its one header row draws the app's icon, "X chat" and the X. */
-export const AppChatHeaderContext = createContext<{ appId: string; name: string; close: () => void } | null>(null);
+/** Set around the chat in the window beside an app: its one header row draws the app's icon and "X chat" (`appId`), or the channel's own, and the X. */
+export const AppChatHeaderContext = createContext<{ appId: string | null; name: string; close: () => void } | null>(null);

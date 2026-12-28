@@ -49,11 +49,11 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
     let mayManage = false;
     let loaded = false;
     const lastN = new Map<string, number>();
-    let asking = false;
+    let asking: Promise<void> | null = null;
     let gone = false;
 
     const main = <T>(op: string, args: Record<string, unknown>): Promise<T> => {
-        if (!deps.host.helper) throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available on this device');
+        if (!deps.host.helper) throw new MiniappError('MINIAPP_UNSUPPORTED', 'not available on this device', 'not_here');
         return deps.host.helper<T>(op, args);
     };
     const send = async <T>(method: 'get' | 'post' | 'put' | 'delete', path: string, body?: unknown): Promise<T> => {
@@ -119,7 +119,7 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
             if (CORE.has(name)) return null;
             throw new MiniappError('MINIAPP_HELPER_REFUSED', `"${name}" is not in this app's manifest (helper.calls).`);
         }
-        if (decl.action !== 'use' && !deps.me.actions.includes(decl.action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', `you need the "${decl.action}" action`);
+        if (decl.action !== 'use' && !deps.me.actions.includes(decl.action)) throw new MiniappError('MINIAPP_NOT_ALLOWED', `you need the "${decl.action}" action`, 'no_action');
         return decl;
     }
 
@@ -225,7 +225,7 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
         // The helper's own calls take no file, and are not the app's to make this way.
         if (CORE.has(name)) throw new MiniappError('MINIAPP_HELPER_REFUSED', 'That call takes no file.');
         const decl = requireCall(name);
-        if (!env.picked) throw new MiniappError('MINIAPP_UNSUPPORTED', 'sending files is not available on this device yet');
+        if (!env.picked) throw new MiniappError('MINIAPP_UNSUPPORTED', 'sending files is not available on this device yet', 'not_here');
         const file = await env.picked(deps.owner, p.h as string);
         if (!file) throw new MiniappError('MINIAPP_NOT_FOUND', 'that file is no longer picked');
         const h = await pick(p.helper);
@@ -269,7 +269,7 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
     async function offered(p: Record<string, unknown>, max: number) {
         const h = await pick(p.helper);
         const r = await relay(h, 'helper.file', { file: p.file_id }, {});
-        if (!r.ok && r.error?.code === 'forbidden') throw new MiniappError('MINIAPP_NOT_ALLOWED', 'You do not have the permission for that file.');
+        if (!r.ok && r.error?.code === 'forbidden') throw new MiniappError('MINIAPP_NOT_ALLOWED', 'You do not have the permission for that file.', 'no_action');
         const meta = r.ok ? (r.result as { ref?: unknown; name?: unknown; mime?: unknown } | null) : null;
         const ref = meta ? parseFileRef(meta.ref) : null;
         if (!ref || ref.file_id !== p.file_id) throw new MiniappError('MINIAPP_NOT_FOUND', 'That file is gone. Ask the helper for it again.');
@@ -285,7 +285,7 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
     }
 
     async function saveFile(p: Record<string, unknown>) {
-        if (!env.save) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving files is not possible here');
+        if (!env.save) throw new MiniappError('MINIAPP_UNSUPPORTED', 'saving files is not possible here', 'not_here');
         const f = await offered(p, Number.MAX_SAFE_INTEGER);
         const saved = await env.save({ releaseId: deps.view.releaseId, installId, appName: deps.manifest.name }, p.name as string, f.bytes);
         if (saved) await f.drop();
@@ -308,9 +308,9 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
             return [['helper.changed', {}]];
         }
         if (!loaded || (d.helper && !known.has(d.helper))) {
-            if (asking) return [];
-            asking = true;
-            await refresh().catch(() => undefined).finally(() => { asking = false; });
+            // One read for all that arrive together: a helper that just came online says all its states at once.
+            asking ??= refresh().catch(() => undefined).finally(() => { asking = null; });
+            await asking;
         }
         if (!d.helper || !known.has(d.helper)) return [];
         // What does not check out (edited, moved, or not ours to read) is as if it was never sent.
@@ -346,7 +346,7 @@ export function createHelperClient(deps: AbilityDeps, env: HelperEnv) {
             return { helpers: [...known.values()].map((h) => ({ id: h.id, name: h.name, online: h.online, last_seen_ms: h.last_seen_ms })), may_manage: mayManage };
         },
         'helper.manage': async () => {
-            if (!deps.me.can_manage) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage apps can do that');
+            if (!deps.me.can_manage) throw new MiniappError('MINIAPP_NOT_ALLOWED', 'only people who manage apps can do that', 'no_action');
             const out = await env.manage(installId, deps.view.serverId);
             if (out.changed) { loaded = false; known = new Map(); }
             return out;

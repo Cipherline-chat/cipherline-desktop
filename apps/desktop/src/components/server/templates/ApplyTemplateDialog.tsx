@@ -23,7 +23,7 @@ import * as i18n from '../../../i18n';
 type Step = 'pick' | 'parts' | 'review' | 'applying' | 'done';
 const STEP_LABEL: Record<'pick' | 'parts' | 'review' | 'done', string> = { get pick() { return i18n.t('Choose'); }, get parts() { return i18n.t('Parts'); }, get review() { return i18n.t('Review'); }, get done() { return i18n.t('Done'); } };
 
-interface Source { kind: 'template' | 'file'; id?: string; title: string; blueprint: BlueprintV1 }
+interface Source { kind: 'template' | 'file'; id?: string; title: string; blueprint: BlueprintV1; notes?: string[] }
 
 /**
  * Server Settings -> Overview -> Templates and backup -> "Apply a template" and "Import setup" (plan 5.4). Pick a template or a file, choose the parts, review
@@ -111,7 +111,7 @@ export const ApplyTemplateDialog: React.FC<{
         if (!file) return;
         const parsed = parseSetupFile(await file.text(), capabilities);
         if (!parsed.ok) { setProblems(parsed.problems); setStep('pick'); return; }
-        const s: Source = { kind: 'file', title: parsed.doc.meta.title, blueprint: parsed.doc };
+        const s: Source = { kind: 'file', title: parsed.doc.meta.title, blueprint: parsed.doc, notes: parsed.notes };
         setSource(s); setParts(new Set(availableParts(parsed.doc))); setChoices({}); setProblems([]); setStep('parts');
     };
 
@@ -216,7 +216,7 @@ export const ApplyTemplateDialog: React.FC<{
                     <>
                         {tree && <CompactChangeReview
                             tree={tree} decisions={decisions} theirs="template" onChoose={(r, c) => void onChoose(r, c)} pendingRef={pendingRef} busy={busy}
-                            blocked={model.blocked.map((b) => b.text)} warnings={plan.warnings} notice={notice} nothingToDo={model.nothingToDo}
+                            blocked={model.blocked.map((b) => b.text)} warnings={[...(source?.notes ?? []), ...plan.warnings]} notice={notice} nothingToDo={model.nothingToDo}
                             note={i18n.t('Nothing is deleted, and you can undo this for 7 days.')}
                             leftAlone={serverNow ? undefined : model.left.map((l) => `${l.kind === 'channel' ? '#' : ''}${l.name}`)}
                             afterDecisions={hasSafetyChange ? (

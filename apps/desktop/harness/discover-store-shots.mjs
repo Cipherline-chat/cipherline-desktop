@@ -44,8 +44,19 @@ const SCENES = [
     ['bots', 'tab=bots', ''],
     ['bot-page', 'tab=bots', 'bot'],
     ['bot-add-menu', 'tab=bots', 'botmenu'],
+    ['bot-add-wait', 'tab=bots&pv=slow', 'botadd'],
+    ['bot-add-fail', 'tab=bots&pv=fail', 'botadd'],
+    ['bot-add-ready', 'tab=bots', 'botadd'],
     ['bot-minor', 'tab=bots&age=minor', 'bot'],
+    ['bots-preset', 'tab=bots&preset=1', ''],
+    ['bots-preset-added', 'tab=bots&preset=1', 'bot'],
+    ['bots-preset-arrow', 'tab=bots&preset=1', 'bot2,arrow'],
+    ['preset-arrow', 'tab=apps&preset=1', 'arrow'],
+    ['preset-long', 'tab=apps&preset=1&s=long', ''],
     ['long', 'tab=apps&s=long', ''],
+    ['app-shots', 'tab=apps', 'open:watch-party,shots'],
+    ['app-shots-long', 'tab=apps&s=long', 'open:watch-party,shots'],
+    ['app-shot-viewer', 'tab=apps', 'open:watch-party,viewer'],
     ['broken', 'tab=apps&broken=1', ''],
 ];
 
@@ -66,10 +77,15 @@ for (const [id, qs, act] of SCENES) {
         if (act.startsWith('search:')) { await p.locator('.dsc-search input').fill(act.slice(7)); await p.waitForTimeout(500); }
         if (act.startsWith('open:')) { await p.locator(`[data-testid=dst-card][data-slug="${act.slice(5).split(',')[0]}"] .dst-card-open`).click(); await p.waitForTimeout(700); }
         if (act.endsWith(',bottom')) { await p.waitForTimeout(600); await p.evaluate(() => { for (const b of document.querySelectorAll('.dst-main, .dsc-body')) b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); }
+        if (act.endsWith(',shots') || act.endsWith(',viewer')) await p.locator('.dst-shots').scrollIntoViewIfNeeded();
+        if (act.endsWith(',viewer')) { await p.locator('.dst-shot').first().click(); await p.waitForTimeout(700); }
         if (act === 'menu') { await p.locator('[data-testid=dst-card]').first().locator('[data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(500); }
         if (act === 'consent') { await p.locator('[data-testid=dst-card][data-slug="table-flip"] [data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(400); await p.getByRole('option', { name: /Pixel Farm/ }).click(); await p.waitForTimeout(700); }
-        if (act === 'bot' || act === 'botmenu') { await p.locator('.bdir-card-btn').first().click(); await p.waitForTimeout(900); }
+        if (act === 'bot' || act === 'botmenu' || act === 'botadd') { await p.locator('.bdir-card-btn').first().click(); await p.waitForTimeout(900); }
         if (act === 'botmenu') { await p.locator('[data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(500); }
+        if (act.startsWith('bot2')) { await p.locator('.bdir-card-btn').nth(1).click(); await p.waitForTimeout(900); }
+        if (act.endsWith('arrow')) { await p.locator('.dst-add-more button').first().click(); await p.waitForTimeout(600); }
+        if (act === 'botadd') { await p.locator('[data-testid=dst-add-to-server] button').click(); await p.waitForTimeout(500); await p.getByRole('option').filter({ hasNot: p.locator('[disabled]') }).first().click(); await p.waitForTimeout(700); }
         await p.waitForTimeout(250);
         const bad = await p.evaluate(() => {
             const out = [];

@@ -42,6 +42,6 @@ describe('ChatPane reply quote shows the original author', () => {
         expect(src).toContain('const replyWho = replyTarget ? senderDisplayName(replyTarget, nameCtx) : null;');
     });
     it('the quote renders the author line above the snippet', () => {
-        expect(src).toMatch(/data-testid="reply-quote"[\s\S]{0,700}?\{replyWho && \([\s\S]{0,200}?data-testid="reply-quote-author"[\s\S]{0,200}?\{replyWho\}[\s\S]{0,200}?\{replyLine\}/);
+        expect(src).toMatch(/data-testid="reply-quote"[\s\S]{0,700}?\{replyWho && \([\s\S]{0,200}?data-testid="reply-quote-author"[\s\S]{0,200}?\{replyWho\}[\s\S]{0,200}?<ConversationPreviewText text=\{replyDrawn\}/);
     });
 });

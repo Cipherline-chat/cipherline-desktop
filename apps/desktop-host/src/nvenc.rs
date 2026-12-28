@@ -145,7 +145,9 @@ impl NvEnc {
                 ..Default::default()
             };
             let mut enc: *mut c_void = std::ptr::null_mut();
+            crate::share_encode::note_open_step("nvenc_session");
             status("nvEncOpenEncodeSessionEx", open_ex(&mut op, &mut enc))?;
+            crate::share_encode::note_open_step("nvenc_configure");
             let mut me = NvEnc {
                 f,
                 enc,

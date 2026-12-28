@@ -44,10 +44,11 @@
  * note in CLAUDE.md) so it is unit-testable outside Electron.
  */
 
-export type HoldSlot = 'push-to-talk' | 'push-to-mute';
-export const HOLD_SLOTS: readonly HoldSlot[] = ['push-to-talk', 'push-to-mute'];
-const SLOT_INDEX: Readonly<Record<HoldSlot, number>> = { 'push-to-talk': 0, 'push-to-mute': 1 };
-export function isHoldSlot(v: unknown): v is HoldSlot { return v === 'push-to-talk' || v === 'push-to-mute'; }
+/** `app-0`..`app-7` carry the keys members set for apps (src/utils/appKeys.ts). */
+export type HoldSlot = 'push-to-talk' | 'push-to-mute' | `app-${number}`;
+export const APP_KEY_SLOTS = 8;
+export const HOLD_SLOTS: readonly HoldSlot[] = ['push-to-talk', 'push-to-mute', ...Array.from({ length: APP_KEY_SLOTS }, (_, i): HoldSlot => `app-${i}`)];
+export function isHoldSlot(v: unknown): v is HoldSlot { return (HOLD_SLOTS as readonly unknown[]).includes(v); }
 
 export type KeyCodeKind = 'win32' | 'x11';
 
@@ -390,6 +391,8 @@ export class GlobalHoldKeyWatcher {
         }
         if (b.kind === 'none') { this.stopSlot(slot); return { ok: false, reason: 'unsupported', detail: b.reason }; }
         if (typeof combo !== 'string') { this.stopSlot(slot); return { ok: false, reason: 'bad-key', detail: 'unmapped-key' }; }
+        // The desktop's shortcuts portal asks the member for each key: not for apps' keys.
+        if (b.kind === 'portal' && slot.startsWith('app-')) return { ok: false, reason: 'unsupported', detail: 'wayland-not-bound' };
         if (b.kind === 'portal') {
             const issue = portalHoldIssue(combo);
             if (issue) {
@@ -408,14 +411,14 @@ export class GlobalHoldKeyWatcher {
         const groups = comboToKeyGroups(combo, b.codes);
         if (!groups) { this.stopSlot(slot); return { ok: false, reason: 'bad-key', detail: 'unmapped-key' }; }
         let started = false;
-        try { started = native.watchKeys(SLOT_INDEX[slot], groups, (down) => this.onState(slot, down === true)); } catch { started = false; }
+        try { started = native.watchKeys(HOLD_SLOTS.indexOf(slot), groups, (down) => this.onState(slot, down === true)); } catch { started = false; }
         if (started) this.active.add(slot); else this.active.delete(slot);
         return started ? { ok: true, watching: true } : { ok: false, reason: 'failed', detail: 'failed' };
     }
 
     private stopSlot(slot: HoldSlot): void {
         if (!this.active.delete(slot)) return;
-        try { this.getNative()?.stopWatchingKeys?.(SLOT_INDEX[slot]); } catch { /* already stopped */ }
+        try { this.getNative()?.stopWatchingKeys?.(HOLD_SLOTS.indexOf(slot)); } catch { /* already stopped */ }
     }
 
     /** Is any slot watched through the native poll right now? */

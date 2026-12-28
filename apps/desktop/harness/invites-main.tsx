@@ -199,7 +199,7 @@ ROWS.push(
     ['data', 'result, four in a row', won('four', 'Four in a Row', 'four', '.'.repeat(21) + '...a......ab.....aba....abbb.'.slice(0, 21))],
     ['data', 'result, reversi', won('reversi', 'Reversi', 'reversi', 'aaaaaaaaabbbbbbaabaabbaaabbaabaaabababaaabbbabaaaabbbaaa...aaaaa')],
     ['data', 'result, ludo (no board)', app('x1', 'cl.boardnight', 'Robin won at Ludo', 'Against Maya. Pieces home: 2, 4.', 'Open the games', { kind: 'result', art: 'ludo' })],
-    ['data', 'result, points', app('x2', 'cl.partynight', 'Quiz Rush: Maya and Jo win', '1. Maya  420\n1. Jo  420', 'Play with us', { kind: 'result', art: 'quiz', players: [{ name: 'Maya', points: 420 }, { name: 'Jo', points: 420 }, { name: 'Somebody with a very long display name indeed', points: 90 }] })],
+    ['data', 'result, points', app('x2', 'cl.partynight', 'Speed Quiz: Maya and Jo win', '1. Maya  420\n1. Jo  420', 'Play with us', { kind: 'result', art: 'quiz', players: [{ name: 'Maya', points: 420 }, { name: 'Jo', points: 420 }, { name: 'Somebody with a very long display name indeed', points: 90 }] })],
     ['data', 'event', app('x3', 'cl.calendar', 'Movie night and pizza', 'Fri, 7:00 PM · The clubhouse', 'Are you going?', { kind: 'event', start: soon.getTime(), end: soon.getTime() + 7200000, where: 'The clubhouse, second floor' })],
     ['data', 'event, whole day', app('x3', 'cl.calendar', 'Server birthday', 'All day', 'Are you going?', { kind: 'event', date: '2026-12-31' })],
     ['data', 'form', app('x4', 'cl.forms', 'Moderator application', 'Tell us a bit about yourself and when you are around.', 'Fill in', { kind: 'form', questions: 9, closes: Date.now() + 5 * 86400000 })],

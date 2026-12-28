@@ -229,9 +229,9 @@ describe('category matrix', () => {
     });
 });
 
-describe('entitlement — 90 fps ceiling', () => {
-    it('paid / trial (canPublishVideo) → 90; free → 0 (no screen share at all)', () => {
-        expect(maxScreenShareFps(true)).toBe(90);
+describe('entitlement — 120 fps ceiling', () => {
+    it('paid / trial (canPublishVideo) → 120; free → 0 (no screen share at all)', () => {
+        expect(maxScreenShareFps(true)).toBe(120);
         expect(maxScreenShareFps(false)).toBe(0);
         const free = buildDiagnosticReport(input('screen_share', { entitlement: { isPaid: false, canPublishVideo: false, maxUploadBytes: 100 * 1024 * 1024 } }));
         expect(free.body.payload.entitlement).toEqual({ is_paid: false, can_publish_video: false, max_screen_share_fps: 0, max_upload_mb: 100 });

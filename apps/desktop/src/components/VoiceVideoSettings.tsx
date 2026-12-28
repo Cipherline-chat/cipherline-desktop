@@ -1,4 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback, useSyncExternalStore } from 'react';
+import type { MicChannelMode } from '../utils/micChannels';
+import { getPlanMedia, subscribePlanMedia } from '../utils/planMedia';
 import { Volume2, Headphones, Video, VideoOff, SlidersHorizontal, AudioLines } from 'lucide-react';
 import { PttKeybind } from './PttKeybind';
 import { PTT_NO_KEY_HINT } from '../utils/pushToTalk';
@@ -41,6 +43,8 @@ import { useCameraQualityTier, setCameraQualityTier, useIncomingVideoMode, setIn
 import type { IncomingVideoMode } from '../utils/remoteVideoQuality';
 import { CAMERA_QUALITY_TIERS, tierLabel, type CameraQualityTier } from '../utils/cameraQuality';
 import { openCameraPreview, describeCameraPreviewError, shouldReopenPreview } from '../utils/cameraPreview';
+import { warnIfMacMediaBlocked } from '../utils/macMediaPermission';
+import { useToast } from '../contexts/ToastContext';
 
 const CAMERA_TIER_OPTIONS: ClSelectOption<CameraQualityTier>[] = CAMERA_QUALITY_TIERS.map(t => ({ value: t, label: tierLabel(t) }));
 const INCOMING_MODE_OPTIONS: ClSelectOption<IncomingVideoMode>[] = [
@@ -59,7 +63,6 @@ import { VvRow as Row } from './settings/VvRow';
 import { AudioDeviceList } from './settings/AudioDeviceList';
 import { requestAudioDeviceResync, type ActiveAudioDevice } from '../hooks/useAudioDeviceProfiles';
 import * as i18n from '../i18n';
-import { SoundboardVolumeSlider } from '../miniapps/callsound/SoundboardVolumeSlider';
 
 /**
  * Twilight · Voice & Video. The two device cards first (Input, Output — where
@@ -267,6 +270,7 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
     const [fellBack, setFellBack] = useState(false);
     // Bumped to reopen the preview when the hardware changed under it.
     const [reopenTick, setReopenTick] = useState(0);
+    const toast = useToast();
     // Camera does NOT auto-start. The user has to opt in explicitly so opening
     // the settings tab never silently flips the webcam on.
     const [active, setActive] = useState(false);
@@ -309,6 +313,11 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
 
         return () => { cancelled = true; stop(); };
     }, [deviceId, active, reopenTick]);
+
+    // macOS asks only once: point a refused camera at System Settings.
+    useEffect(() => {
+        if (err === 'Camera access denied') void warnIfMacMediaBlocked('camera', toast.push);
+    }, [err, toast.push]);
 
     // A camera was plugged in or removed.
     useEffect(() => {
@@ -741,6 +750,8 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
     // re-open the preview (same as the call does with restartTrack). Skipped on
     // mount, where the effect above has just opened it with the current value.
     const echoCancellationSetting = resolveEchoCancellation(settings.echoCancellation);
+    // Stereo mic is Ultra; Auto and Mono are for everyone.
+    const planMedia = useSyncExternalStore(subscribePlanMedia, getPlanMedia);
     // Auto / On / Off: Auto follows the output device until the user picks On or Off (utils/outputKind.ts).
     const echoMode: EchoMode = voice.echoAuto.auto ? 'auto' : echoCancellationSetting ? 'on' : 'off';
     const onEchoMode = (m: EchoMode) => {
@@ -968,9 +979,6 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                 >
                     <ClToggle checked={settings.normalizeIncomingVolume !== false} onChange={voice.setNormalizeIncomingVolume} aria-label={i18n.t('Normalize voice volume')} />
                 </Row>
-                <Row label={i18n.t('Soundboard volume')} info={i18n.t("How loud other people's soundboard sounds play for you. Off stops them reaching you at all. Their voice is not affected.")}>
-                    <SoundboardVolumeSlider />
-                </Row>
             </div>
 
             {/* ── Voice processing (input → what is sent) ──────────────── */}
@@ -1047,6 +1055,17 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                         options={[{ value: 'auto', label: i18n.t('Auto') }, { value: 'on', label: i18n.t('On') }, { value: 'off', label: i18n.t('Off') }]}
                         value={echoMode}
                         onChange={onEchoMode}
+                    />
+                </Row>
+                <Row
+                    label={i18n.t('Microphone channels')}
+                    labels={['Stereo microphone', 'Mono']}
+                    info={i18n.t('Auto checks your mic the first time you talk in a call and then stays that way until you change mic. A mic with sound on only one side is sent as mono and heard in both ears. Stereo sends left and right exactly as they are. It needs Ultra, and turns off voice effects (noise suppression, echo cancellation, gain control, gate and EQ), so wear headphones.')}
+                >
+                    <ClSegment<MicChannelMode>
+                        options={[{ value: 'auto', label: i18n.t('Auto') }, { value: 'stereo', label: i18n.t('Stereo'), disabled: !planMedia.stereo_mic, title: planMedia.stereo_mic ? undefined : i18n.t('Needs Ultra') }, { value: 'mono', label: i18n.t('Mono') }]}
+                        value={!planMedia.stereo_mic && settings.micChannels === 'stereo' ? 'auto' : settings.micChannels ?? 'auto'}
+                        onChange={voice.setMicChannels}
                     />
                 </Row>
                 <Row

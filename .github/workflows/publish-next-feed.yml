@@ -40,6 +40,8 @@ jobs:
     runs-on: windows-2025
     environment: production
     timeout-minutes: 20
+    permissions:
+      contents: write   # attach the installer to the latest GitHub release
     defaults:
       run:
         shell: bash
@@ -90,6 +92,14 @@ jobs:
           curl -fsS https://updates.cipherline.chat/next/latest.yml -o "$RUNNER_TEMP/pub.yml" && cmp "$RUNNER_TEMP/pub.yml" "$F/latest.yml"
           curl -fsS https://updates.cipherline.chat/next/latest.yml.sig -o "$RUNNER_TEMP/pub.sig" && cmp "$RUNNER_TEMP/pub.sig" "$F/latest.yml.sig"
           echo "Published Cipherline Next $VERSION to https://updates.cipherline.chat/next/latest.yml" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Permanent download for the README, the release page and package listings. Never delete old ones.
+      - name: Attach the installer to the latest GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          gh release upload "$TAG" "$RUNNER_TEMP/next-feed/Cipherline-Setup-$VERSION.exe" --clobber --repo "$GITHUB_REPOSITORY"
 
   move:
     if: github.ref == 'refs/heads/main' && inputs.step == 'move'

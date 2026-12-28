@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Gamepad2, Volume2 } from 'lucide-react';
 import * as i18n from '../../i18n';
 import { computeTooltipPlacement, type TooltipRect, type TooltipPlacement } from '../cl/tooltipPlacement';
 
@@ -17,6 +17,8 @@ export interface RailTip {
     muted: boolean;
     /** Who is in a call in this server, already capped for display, or null when nothing visible is happening. */
     call: { names: string[]; overflow: number; total: number } | null;
+    /** Who is in a party app in this server, capped for display, or null. */
+    party?: { names: string[]; overflow: number; total: number; apps: string[] } | null;
 }
 
 let current: RailTip | null = null;
@@ -76,6 +78,23 @@ export const RailHoverTip: React.FC = () => {
                         ))}
                         {tip.call.overflow > 0 && (
                             <li className="text-[11px] text-white/35">{i18n.t('+{overflow} more', { overflow: tip.call.overflow })}</li>
+                        )}
+                    </ul>
+                </div>
+            )}
+            {tip.party && (
+                <div className="mt-1.5 pt-1.5 border-t border-white/[0.08]">
+                    <div className="flex items-center gap-1.5 text-[10px]" style={{ color: 'var(--cl-party)' }}>
+                        <Gamepad2 size={11} strokeWidth={2.5} aria-hidden />
+                        <span>{i18n.t('{total} playing', { total: tip.party.total })}</span>
+                    </div>
+                    {tip.party.apps.length > 0 && <div className="mt-0.5 text-[10px] text-white/45 [overflow-wrap:anywhere]">{tip.party.apps.join(', ')}</div>}
+                    <ul className="mt-1 space-y-0.5">
+                        {tip.party.names.map((n, i) => (
+                            <li key={i} className="text-[11px] text-white/65 truncate">{n}</li>
+                        ))}
+                        {tip.party.overflow > 0 && (
+                            <li className="text-[11px] text-white/35">{i18n.t('+{overflow} more', { overflow: tip.party.overflow })}</li>
                         )}
                     </ul>
                 </div>

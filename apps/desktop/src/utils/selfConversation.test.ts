@@ -200,7 +200,7 @@ describe('wiring (source-level)', () => {
 
     it('Dashboard: no Block entry for your own chat (list menu and details panel)', () => {
         expect(dash).toMatch(/isDm && conv\.other_user_id && !conv\.is_self \? \[\{\s*\n\s*icon: <UserX \/>/);
-        expect(dash).toMatch(/isSelfDm\(activeChat, authUserId\) \? null : \(/);
+        expect(dash).toMatch(/isSelfDm\(panelChat, authUserId\) \? null : \(/);
     });
 
     it('StartDMModal: results come from buildDmPickerResults', () => {

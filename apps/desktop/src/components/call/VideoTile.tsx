@@ -1,3 +1,4 @@
+import { useViewWindow, windowOf } from '../../contexts/ViewWindowContext';
 import secureLocalStore from '../../utils/secureLocalStore';
 import React from 'react';
 import ReactDOM from 'react-dom';
@@ -32,7 +33,7 @@ import { TileNamePill, TileToolCluster, TileStatsReadout } from './TileCornerChr
 import { StreamStatsHud } from './StreamStatsHud';
 import { useStreamStatsHudEnabled } from '../../utils/streamDiagnosticsPrefs';
 import { useVideoZoomPan } from '../../hooks/useVideoZoomPan';
-import { acquireSpeakingAnalyser, releaseSpeakingAnalyser } from '../../utils/speakingAnalyser';
+import { followSpeaking } from '../../utils/speakingAnalyser';
 import { retainRemoteVideo } from '../../utils/remoteVideoDemand';
 import { useDocumentHidden } from '../../hooks/useDocumentHidden';
 import {
@@ -136,54 +137,44 @@ function useParticipantMetadata(p: Participant) {
  *  this same logic for single-participant, tile-shaped components. */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export function subscribeFastSpeaking(p: Participant, onChange: (speaking: boolean) => void): () => void {
-    let tokenCur: symbol | null = null;
     let lkSpeaking = p.isSpeaking;
     let fastSpeaking = false;
 
     const emit = () => onChange(lkSpeaking || fastSpeaking);
 
-    const tryAcquire = () => {
-        // Release any current subscription before re-acquiring (track may have changed)
-        if (tokenCur !== null) {
-            releaseSpeakingAnalyser(p.identity, tokenCur);
-            tokenCur = null;
-        }
-        const pub = p.getTrackPublication(Track.Source.Microphone);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
-        const mst: MediaStreamTrack | undefined = (pub?.track as any)?.mediaStreamTrack;
-        if (!mst || mst.readyState !== 'live') return;
-        tokenCur = acquireSpeakingAnalyser(p.identity, mst, (speaking) => {
-            fastSpeaking = speaking;
-            emit();
-        }, p.isLocal);
-    };
-
-    tryAcquire();
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-    const onTrackSubscribed = (_track: any, pub: any) => {
-        if (pub?.source === Track.Source.Microphone) tryAcquire();
-    };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-    const onTrackUnmuted = (pub: any) => {
-        if (pub?.source === Track.Source.Microphone) tryAcquire();
-    };
+    const stopFollowing = followMic(p, (speaking) => {
+        fastSpeaking = speaking;
+        emit();
+    });
     const onIsSpeakingChanged = (speaking: boolean) => {
         lkSpeaking = speaking;
         emit();
     };
-    p.on(ParticipantEvent.TrackSubscribed, onTrackSubscribed);
-    p.on(ParticipantEvent.TrackUnmuted, onTrackUnmuted);
     p.on(ParticipantEvent.IsSpeakingChanged, onIsSpeakingChanged);
 
     return () => {
-        p.off(ParticipantEvent.TrackSubscribed, onTrackSubscribed);
-        p.off(ParticipantEvent.TrackUnmuted, onTrackUnmuted);
         p.off(ParticipantEvent.IsSpeakingChanged, onIsSpeakingChanged);
-        if (tokenCur !== null) {
-            releaseSpeakingAnalyser(p.identity, tokenCur);
-            tokenCur = null;
-        }
+        stopFollowing();
+    };
+}
+
+/** The analyser on this participant's microphone, whenever it is published or swapped (followSpeaking). The events
+ *  only make it immediate: our own mic has its own publish event, and none of them is needed for it to be found. */
+function followMic(p: Participant, onSpeaking: (speaking: boolean) => void): () => void {
+    const follower = followSpeaking(
+        p.identity,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
+        () => (p.getTrackPublication(Track.Source.Microphone)?.track as any)?.mediaStreamTrack,
+        onSpeaking,
+        p.isLocal,
+    );
+    const events = [ParticipantEvent.TrackSubscribed, ParticipantEvent.TrackUnmuted, ParticipantEvent.LocalTrackPublished];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one handler for events with different payloads, none of which it reads
+    const on = p.on.bind(p) as any, off = p.off.bind(p) as any;
+    events.forEach(e => on(e, follower.refresh));
+    return () => {
+        events.forEach(e => off(e, follower.refresh));
+        follower.stop();
     };
 }
 
@@ -199,46 +190,10 @@ export function subscribeFastSpeaking(p: Participant, onChange: (speaking: boole
 export function useFastIsSpeaking(p: Participant): boolean {
     const lkSpeaking = useIsSpeaking(p);
     const [fastSpeaking, setFastSpeaking] = React.useState(false);
-    const tokenRef = React.useRef<symbol | null>(null);
 
     React.useEffect(() => {
         setFastSpeaking(false);
-
-        const tryAcquire = () => {
-            // Release any current subscription before re-acquiring (track may have changed)
-            if (tokenRef.current !== null) {
-                releaseSpeakingAnalyser(p.identity, tokenRef.current);
-                tokenRef.current = null;
-            }
-            const pub = p.getTrackPublication(Track.Source.Microphone);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
-            const mst: MediaStreamTrack | undefined = (pub?.track as any)?.mediaStreamTrack;
-            if (!mst || mst.readyState !== 'live') return;
-            const token = acquireSpeakingAnalyser(p.identity, mst, (speaking) => setFastSpeaking(speaking), p.isLocal);
-            tokenRef.current = token;
-        };
-
-        tryAcquire();
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-        const onTrackSubscribed = (_track: any, pub: any) => {
-            if (pub?.source === Track.Source.Microphone) tryAcquire();
-        };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-        const onTrackUnmuted = (pub: any) => {
-            if (pub?.source === Track.Source.Microphone) tryAcquire();
-        };
-        p.on(ParticipantEvent.TrackSubscribed, onTrackSubscribed);
-        p.on(ParticipantEvent.TrackUnmuted, onTrackUnmuted);
-
-        return () => {
-            p.off(ParticipantEvent.TrackSubscribed, onTrackSubscribed);
-            p.off(ParticipantEvent.TrackUnmuted, onTrackUnmuted);
-            if (tokenRef.current !== null) {
-                releaseSpeakingAnalyser(p.identity, tokenRef.current);
-                tokenRef.current = null;
-            }
-        };
+        return followMic(p, setFastSpeaking);
     }, [p]);
 
     return lkSpeaking || fastSpeaking;
@@ -708,12 +663,13 @@ export const VideoTile = ({
         const el = wrapperRef.current;
         if (!el || typeof IntersectionObserver === 'undefined') return;
         // 200px margin: a tile about to scroll into view is already resumed.
-        const io = new IntersectionObserver(entries => setOnScreen(entries[entries.length - 1].isIntersecting), { rootMargin: '200px' });
+        const io = new (windowOf(el).IntersectionObserver)(entries => setOnScreen(entries[entries.length - 1].isIntersecting), { rootMargin: '200px' });
         io.observe(el);
         return () => io.disconnect();
     }, []);
     // A minimised / tray-hidden window shows nothing: same pause (after the same grace) and the same instant resume
     // with a keyframe on restore. Audio is a separate subscription and is untouched.
+    const view = useViewWindow();
     const windowHidden = useDocumentHidden();
     const demandPub = p.getTrackPublication(source);
     React.useEffect(() => {
@@ -791,7 +747,7 @@ export const VideoTile = ({
         if (!el || typeof ResizeObserver === 'undefined') return;
         // 16 px buckets: a drag-resize must not re-render the tile per pixel.
         const q = (n: number) => Math.round(n / 16) * 16;
-        const ro = new ResizeObserver(entries => {
+        const ro = new (windowOf(el).ResizeObserver)(entries => {
             const r = entries[entries.length - 1].contentRect;
             const next = { w: q(r.width), h: q(r.height) };
             setTileBox(prev => (prev.w === next.w && prev.h === next.h ? prev : next));
@@ -825,7 +781,7 @@ export const VideoTile = ({
             q = quality;
         } else if (isScreenShare) {
             const aspect = pubDims && pubDims.height > 0 ? pubDims.width / pubDims.height : 16 / 9;
-            const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+            const dpr = view?.devicePixelRatio || 1;
             q = pickShareLayer({
                 layers: normaliseLayers(layerPub.trackInfo?.layers),
                 role: tileRole,
@@ -835,7 +791,7 @@ export const VideoTile = ({
             });
         } else {
             const aspect = pubDims && pubDims.height > 0 ? pubDims.width / pubDims.height : 16 / 9;
-            const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+            const dpr = view?.devicePixelRatio || 1;
             q = pickTileLayer({
                 need: displayedPixels(tileBox.w, tileBox.h, dpr, aspect, isFocusedView || isGridView ? 'contain' : 'cover'),
                 layers: normaliseLayers(layerPub.trackInfo?.layers),
@@ -853,7 +809,7 @@ export const VideoTile = ({
         c.set(q);
     // layersKey stands in for trackInfo.layers (a fresh array on every update).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [layerPub, layerTrack, tileBox, tileRole, videoCount, isSpeaking, quality, layersKey, pubDims?.width, pubDims?.height, incomingMode]);
+    }, [layerPub, layerTrack, tileBox, tileRole, videoCount, isSpeaking, quality, layersKey, pubDims?.width, pubDims?.height, incomingMode, view]);
 
     // Diagnostics: when the decoded picture changes size shortly after an
     // upgrade request, log how long the switch took — the focus-switch time,
@@ -971,8 +927,8 @@ export const VideoTile = ({
         e.stopPropagation();
         window.dispatchEvent(new Event('close-all-popovers'));
         const popoverWidth = 200; // matches PopoverMenu.tsx's .ctxm width
-        const left = Math.max(16, Math.min(e.clientX, window.innerWidth - popoverWidth - 16));
-        const top = Math.max(16, Math.min(e.clientY, window.innerHeight - 300));
+        const left = Math.max(16, Math.min(e.clientX, view.innerWidth - popoverWidth - 16));
+        const top = Math.max(16, Math.min(e.clientY, view.innerHeight - 300));
         setPopoverPos({ top, left });
         setShowPopover(true);
     };
@@ -984,10 +940,10 @@ export const VideoTile = ({
         const el = popoverRef.current;
         if (!showPopover || !el) return;
         setPopoverPos(prev => {
-            const over = prev.top + el.offsetHeight - (window.innerHeight - 16);
+            const over = prev.top + el.offsetHeight - (view.innerHeight - 16);
             return over > 0 ? { ...prev, top: Math.max(16, prev.top - over) } : prev;
         });
-    }, [showPopover]);
+    }, [showPopover, view]);
 
     const handleClick = (e: React.MouseEvent) => {
         // Don't focus on right-click
@@ -1100,7 +1056,7 @@ export const VideoTile = ({
         // recompute is idempotent.
         const EVENTS = ['loadedmetadata', 'resize', 'canplay', 'playing'] as const;
         for (const ev of EVENTS) video.addEventListener(ev, recompute);
-        const observer = new ResizeObserver(recompute);
+        const observer = new (windowOf(wrapper).ResizeObserver)(recompute);
         observer.observe(wrapper);
         return () => {
             for (const ev of EVENTS) video.removeEventListener(ev, recompute);
@@ -1643,7 +1599,7 @@ export const VideoTile = ({
                 letterboxing work settled for good. */}
             {!chromeHidden && (
             <TileNamePill insets={chrome} corner={slots.name} large={!!isFocusedView} className={fillChromeClass}>
-                <div className={`relative ${isFocusedView ? 'w-7 h-7' : 'w-5 h-5'} rounded-full overflow-hidden shrink-0`} style={showAvatarSpeaking ? { boxShadow: speakingShadow(ringColor, { glow: 12, alpha: 0.5 }) } : undefined}>
+                <div data-tile-face={isMuted || isDeafened || isLocalMuted ? 'badge' : 'plain'} className={`relative ${isFocusedView ? 'w-7 h-7' : 'w-5 h-5'} rounded-full overflow-hidden shrink-0`} style={showAvatarSpeaking ? { boxShadow: speakingShadow(ringColor, { glow: 12, alpha: 0.5 }) } : undefined}>
                     <EncryptedAvatar
                         attachmentId={actualAvatarAttachmentId}
                         userId={p.identity}
@@ -1729,11 +1685,12 @@ export const VideoTile = ({
                 onHideOwnShareChange={onHideScreenShareChange}
                 isFilled={isFilled}
                 onToggleFill={onToggleFill}
+                stream={{ identity: p.identity, source }}
                 popoverRef={popoverRef}
                 style={popoverPos}
                 onClose={() => setShowPopover(false)}
             />,
-            document.body
+            view.document.body
         )}
         {showPopover && !isLocal && ReactDOM.createPortal(
             <PopoverMenu
@@ -1774,8 +1731,9 @@ export const VideoTile = ({
                 onServerDeafen={onServerMuteTrack && !isLocal ? (d) => { onServerMuteTrack(p.identity, 'deafen', d); setShowPopover(false); } : undefined}
                 isFilled={isFilled}
                 onToggleFill={onToggleFill ? () => { onToggleFill(); setShowPopover(false); } : undefined}
+                stream={{ identity: p.identity, source }}
             />,
-            document.body
+            view.document.body
         )}
         </>
     );

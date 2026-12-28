@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewWindow } from '../../contexts/ViewWindowContext';
 import { computeTooltipPlacement, type TooltipPlacement, type TooltipSide } from './tooltipPlacement';
 import { useEscape } from '../../hooks/useEscape';
 
@@ -81,6 +82,7 @@ export function useClTooltip(
     const { preferred, wide } = options;
     const id = useId();
     const enabled = !!text;
+    const view = useViewWindow();
 
     const anchorRef = useRef<HTMLElement | null>(null);
     const tipRef = useRef<HTMLDivElement | null>(null);
@@ -140,7 +142,7 @@ export function useClTooltip(
         const next = computeTooltipPlacement(
             { left: a.left, top: a.top, width: a.width, height: a.height },
             { width: t.width, height: t.height },
-            { width: window.innerWidth, height: window.innerHeight },
+            { width: view.innerWidth, height: view.innerHeight },
             { preferred },
         );
         // Bail when the measurement is unchanged. `text` is in the deps because
@@ -155,28 +157,28 @@ export function useClTooltip(
             if (p && p.side === next.side && p.left === next.left && p.top === next.top) return prev;
             return { placement: next, shown: false };
         });
-    }, [open, text, preferred, wide]);
+    }, [open, text, preferred, wide, view]);
 
     // Flip to `shown` a frame later so the opacity/transform transition plays.
     useEffect(() => {
         if (!state.placement || state.shown) return;
-        const raf = requestAnimationFrame(() => setState((s) => (s.placement ? { ...s, shown: true } : s)));
-        return () => cancelAnimationFrame(raf);
-    }, [state.placement, state.shown]);
+        const raf = view.requestAnimationFrame(() => setState((s) => (s.placement ? { ...s, shown: true } : s)));
+        return () => view.cancelAnimationFrame(raf);
+    }, [state.placement, state.shown, view]);
 
     // Anything that moves the anchor or changes intent dismisses the tooltip.
     useEffect(() => {
         if (!open) return;
         // Capture-phase scroll catches scrolling in any ancestor, not just window.
-        window.addEventListener('scroll', close, true);
-        window.addEventListener('resize', close);
-        window.addEventListener('blur', close);
+        view.addEventListener('scroll', close, true);
+        view.addEventListener('resize', close);
+        view.addEventListener('blur', close);
         return () => {
-            window.removeEventListener('scroll', close, true);
-            window.removeEventListener('resize', close);
-            window.removeEventListener('blur', close);
+            view.removeEventListener('scroll', close, true);
+            view.removeEventListener('resize', close);
+            view.removeEventListener('blur', close);
         };
-    }, [open, close]);
+    }, [open, close, view]);
 
     // Escape through the shared stack — a tooltip open over a dialog should
     // dismiss on its own press without also closing the dialog underneath it.
@@ -222,7 +224,7 @@ export function useClTooltip(
             >
                 {text}
             </div>,
-            document.body,
+            view.document.body,
         )
         : null;
 

@@ -5,7 +5,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 /// One key combo: groups of virtual-key codes (see `hotkeys`).
 pub type Groups = Arc<Vec<Vec<u16>>>;
-pub type Slots = [Option<Groups>; 2];
+pub type Slots = [Option<Groups>; crate::hotkeys::HOLD_SLOTS.len()];
 
 pub struct HoldKeys {
     slots: Mutex<Slots>,
@@ -20,7 +20,7 @@ impl Default for HoldKeys {
 
 impl HoldKeys {
     pub const fn new() -> Self {
-        HoldKeys { slots: Mutex::new([None, None]), armed: Condvar::new() }
+        HoldKeys { slots: Mutex::new([const { None }; crate::hotkeys::HOLD_SLOTS.len()]), armed: Condvar::new() }
     }
 
     fn lock(&self) -> MutexGuard<'_, Slots> {

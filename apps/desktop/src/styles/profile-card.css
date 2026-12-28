@@ -198,6 +198,27 @@ button.pcd-chip:active { transform: scale(.97); }
   background: var(--pcd-ring, #131A30); box-shadow: 0 0 0 1.5px currentColor;
 }
 .pbm:has(.pbm-count) { margin-right: 5px; }
+/* Ultra: a gem on a shifting violet-to-teal face with a passing glint (owner 2026-12-26: shinier than Pro). */
+.pbm-ultra {
+    color: #fff; overflow: hidden; position: relative; border-color: rgba(255, 255, 255, .55);
+    background: linear-gradient(135deg, #8b5cf6, #ec4899 45%, #22d3ee);
+    background-size: 220% 220%;
+    box-shadow: 0 0 10px rgba(139, 92, 246, .65);
+    animation: pbm-ultra-hue 4s ease-in-out infinite alternate;
+}
+.pbm-ultra::after {
+    content: ''; position: absolute; inset: -40%;
+    background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%);
+    transform: translateX(-100%);
+    animation: pbm-ultra-glint 3.2s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes pbm-ultra-hue { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes pbm-ultra-glint { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+    .pbm-ultra { animation: none; }
+    .pbm-ultra::after { display: none; }
+}
 .pbm-level { color: var(--cl-lume, #25E0C8); background: rgba(37, 224, 200, .1); border-color: transparent; }
 .pbm-level svg { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; }
 /* Arcs start at 12 o'clock: the rotation lives on the circle (its box is the whole circle, dashed or not). */

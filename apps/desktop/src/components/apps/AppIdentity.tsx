@@ -10,7 +10,7 @@
  * components/server/webhooks/WebhookAvatar.tsx (role-icon design, the server emoji pipeline).
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, Server } from 'lucide-react';
 import type { Bots } from '@cipherline/shared';
 import { botStatusText } from '../../utils/apps/botStatus';
 
@@ -139,6 +139,14 @@ export const AppBio: React.FC<{ text: string | null | undefined; lines?: number;
  * A bot's profile card: banner, picture overlapping it, name + BOT tag, its status line, a short line under it and
  * its bio. Used by the install review and the popover from a bot's post or the member list.
  */
+/** Shown on an installed bot that Cipherline runs; a self-hosted bot can be moved there after it was added. */
+export const HostedNote: React.FC = () => (
+    <div className="app-hosted-note">
+        <Server size={13} aria-hidden="true" />
+        <span>{t('Runs on Cipherline: what you send it can be read there.')}</span>
+    </div>
+);
+
 export const AppProfileCard: React.FC<{
     appId: string;
     name: string;

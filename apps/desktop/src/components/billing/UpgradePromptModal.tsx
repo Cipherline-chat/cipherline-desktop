@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ClModal, ClButton } from '../cl';
 import { useSubscription } from '../../contexts/SubscriptionContext';
 import { yearlyUpsellLabel } from './planInterval';
+import { canBuyUltra } from './planOffer';
 import { formatPlanPrice } from '@cipherline/shared';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../../utils/uploadLimitCopy';
 import { msg, t, tDynamic } from '../../i18n';
@@ -152,7 +153,7 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
 
                 <motion.div variants={rise} className="flex flex-col gap-2.5">
                     <ClButton fullWidth onClick={handleUpgrade}>
-                        {t('Upgrade — {plan_amount}', { plan_amount: formatPlanPrice(status?.plan_amount, status?.plan_currency) })}
+                        {canBuyUltra(status) ? t('See Ultra and Pro') : t('Upgrade — {plan_amount}', { plan_amount: formatPlanPrice(status?.plan_amount, status?.plan_currency) })}
                     </ClButton>
                     {yearly && (
                         <div className="text-[12.5px] text-cl-muted text-center m-0 leading-snug" data-testid="upgrade-yearly">

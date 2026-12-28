@@ -127,3 +127,23 @@ describe('quiet 429s (owner report 2026-12-23)', () => {
         expect(personJustActed(10_000, 10_000 - PERSON_ACTED_WINDOW_MS - 1)).toBe(false);
     });
 });
+
+describe('channel-key sharing and other app traffic never toasts (2026-12-27)', () => {
+    const ID = '3f2a1b4c-0000-4000-8000-000000000001';
+    it('key-handshake, single and batch, is background and paced by its own caller', () => {
+        for (const path of [`/v1/servers/${ID}/key-handshake`, `/v1/servers/${ID}/key-handshake/batch`]) {
+            expect(isBackgroundRequest('post', `https://api.cipherline.chat${path}`)).toBe(true);
+            expect(isSelfPacedRequest(path)).toBe(true);
+        }
+    });
+    it('other sends the app makes by itself are background', () => {
+        for (const path of [`/v1/huddles/calls/${ID}/guest-key`, '/v1/calls/publish-ready', '/v1/messages/ack', '/v1/keys/upload_bundle', '/v1/devices/register', `/v1/history/upload/${ID}`, '/v1/attachments/emoji-downloads']) {
+            expect(isBackgroundRequest('post', path), path).toBe(true);
+        }
+    });
+    it('things a person does still toast', () => {
+        for (const path of [`/v1/channels/${ID}/messages`, `/v1/servers/${ID}/roles`, `/v1/calls/${ID}/join`, '/v1/attachments/initiate', '/v1/friends/request']) {
+            expect(isBackgroundRequest('post', path), path).toBe(false);
+        }
+    });
+});
