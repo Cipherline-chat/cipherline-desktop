@@ -17,7 +17,7 @@ import { ClButton, ClConfirm, ClModal } from '../cl';
 import { currentShare, subscribeShare } from '../../utils/apps/contextCommands';
 import { DialogBody, DialogFooter, DialogHeader } from '../dialog/DialogFrame';
 import { AppModal } from './AppModal';
-import { activeAppDmId, handleAppDmEvent, refreshAppDms } from '../../utils/apps/appDms';
+import { activeAppDmId, handleAppDmDelete, handleAppDmEvent, handleAppDmUpdate, refreshAppDms } from '../../utils/apps/appDms';
 import { useAppsVersion } from './useApps';
 import { invalidateServerBots } from '../../utils/apps/serverBots';
 import { t } from '../../i18n';
@@ -74,6 +74,12 @@ export const AppsHost: React.FC = () => {
                 case 'app:dm_message':
                     // A bot wrote (or this member wrote from another device): open, check, keep (utils/apps/appDms.ts).
                     void handleAppDmEvent(d.data, activeAppDmId());
+                    break;
+                case 'app:dm_message_update':
+                    void handleAppDmUpdate(d.data);
+                    break;
+                case 'app:dm_message_delete':
+                    handleAppDmDelete(d.data);
                     break;
                 case 'app:dm_read':
                     // Read on another of this member's devices: refresh the DM list so the unread badge clears here too.

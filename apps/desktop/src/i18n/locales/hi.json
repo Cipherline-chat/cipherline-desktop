@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ रद्द करें",
  "🎁 Sent you a gift": "🎁 ने आपको गिफ़्ट भेजा",
  "📎 Attachment": "📎 अटैचमेंट",
- "🔐 Shared their safety code": "🔐 ने अपना सेफ़्टी कोड शेयर किया"
+ "🔐 Shared their safety code": "🔐 ने अपना सेफ़्टी कोड शेयर किया",
+ "Not reviewed by Cipherline": "Cipherline ने नहीं जाँचा",
+ "Use it only if you trust who made it.": "इसे तभी इस्तेमाल करें जब आप इसे बनाने वाले पर भरोसा करते हों।",
+ "Websites it reaches": "यह जिन वेबसाइटों तक पहुँचता है",
+ "from {dev}": "{dev} की ओर से"
 }

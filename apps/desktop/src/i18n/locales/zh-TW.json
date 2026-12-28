@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ 取消",
  "🎁 Sent you a gift": "🎁 送了你一份禮物",
  "📎 Attachment": "📎 附件",
- "🔐 Shared their safety code": "🔐 分享了他們的安全碼"
+ "🔐 Shared their safety code": "🔐 分享了他們的安全碼",
+ "Not reviewed by Cipherline": "未經 Cipherline 審查",
+ "Use it only if you trust who made it.": "只有在信任開發者時才使用。",
+ "Websites it reaches": "它會連到的網站",
+ "from {dev}": "來自 {dev}"
 }

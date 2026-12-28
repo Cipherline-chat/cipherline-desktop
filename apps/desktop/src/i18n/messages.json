@@ -7361,6 +7361,7 @@
  },
  "Boost server": {
   "files": [
+   "src/components/Dashboard.tsx",
    "src/components/server/boosts/ServerBoostsPage.tsx",
    "src/components/server/menu/serverMenu.tsx",
    "src/components/server/storageGraceActions.ts"
@@ -7382,6 +7383,11 @@
    "src/components/server/boosts/BuyBoostsDialog.tsx",
    "src/components/server/settingsHelp.ts",
    "src/components/server/settingsSearch.ts"
+  ]
+ },
+ "Boosts are switched off right now. Please try again later.": {
+  "files": [
+   "src/components/server/boosts/ServerBoostDialog.tsx"
   ]
  },
  "Boosts cannot be bought in the app right now.": {
@@ -7752,11 +7758,6 @@
  "Button {n}'s label is too long.": {
   "files": [
    "src/components/messageCard/infoCardModel.ts"
-  ]
- },
- "Buttons in DMs are not supported yet.": {
-  "files": [
-   "src/components/apps/AppDmContent.tsx"
   ]
  },
  "Buttons on this card": {
@@ -8283,6 +8284,12 @@
    "src/components/AdvancedSettings.tsx"
   ]
  },
+ "Cancel all {count}": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Cancel anytime in Settings → Subscription": {
   "files": [
    "src/components/billing/CheckoutLayout.tsx",
@@ -8329,11 +8336,15 @@
    "src/components/server/community/messages/ScheduledList.tsx"
   ]
  },
- "Cancel subscription": {
+ "Cancel some": {
   "files": [
-   "src/components/billing/BillingTab.tsx",
    "src/components/billing/BoostsSection.tsx",
    "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
+ "Cancel subscription": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
   ]
  },
  "Cancel this repeating message?": {
@@ -8351,6 +8362,11 @@
    "src/components/billing/BillingTab.tsx"
   ]
  },
+ "Cancel {boosts}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Cancel {name}": {
   "files": [
    "src/miniapps/abilities/files/FilesHost.tsx"
@@ -8363,12 +8379,22 @@
    "src/miniapps/abilities/files/SaveMany.tsx"
   ]
  },
+ "Canceled {boosts}. You now pay for {left}. The unused part is credited on your next bill.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "Canceled. Nothing was created.": {
   "files": [
    "src/utils/discordImport/backgroundImport.ts"
   ]
  },
  "Canceled. You keep Pro until the end of the period you already paid for.": {
+  "files": [
+   "src/components/billing/BillingTab.tsx"
+  ]
+ },
+ "Canceled. You keep Ultra until the end of the period you already paid for.": {
   "files": [
    "src/components/billing/BillingTab.tsx"
   ]
@@ -12365,7 +12391,9 @@
  },
  "Could not load. Check your connection and try again.": {
   "files": [
-   "src/components/server/boosts/BuyBoostsDialog.tsx"
+   "src/components/server/boosts/BuyBoostsDialog.tsx",
+   "src/components/server/boosts/ServerBoostDialog.tsx",
+   "src/components/server/boosts/ServerBoostsPage.tsx"
   ]
  },
  "Could not mark {count} done. Try again.": {
@@ -21385,6 +21413,11 @@
    "src/components/server/ServerModerationTab.tsx"
   ]
  },
+ "How many do you want to cancel?": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "How many people can use it": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx"
@@ -29255,7 +29288,8 @@
  },
  "Never mind": {
   "files": [
-   "src/components/billing/IntervalSwitch.tsx"
+   "src/components/billing/IntervalSwitch.tsx",
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Never show this app's Rich Presence again": {
@@ -31628,6 +31662,7 @@
  },
  "Not reviewed by Cipherline": {
   "files": [
+   "src/miniapps/ui/AppHeader.tsx",
    "src/miniapps/ui/AppSettingsDialog.tsx"
   ]
  },
@@ -50487,6 +50522,11 @@
    "src/services/backupGenerationFloor.ts"
   ]
  },
+ "This bot has no commands for messages.": {
+  "files": [
+   "src/components/apps/CommandComposer.tsx"
+  ]
+ },
  "This bot has no commands here yet. The defaults still apply to any it adds.": {
   "files": [
    "src/components/apps/CommandPermissionsDialog.tsx"
@@ -54466,6 +54506,11 @@
    "src/components/settings/panes/ProfilePane.tsx"
   ]
  },
+ "Use it only if you trust who made it.": {
+  "files": [
+   "src/miniapps/ui/AppHeader.tsx"
+  ]
+ },
  "Use my authenticator app instead": {
   "files": [
    "src/components/link/PhoneLinkPanel.tsx"
@@ -55922,6 +55967,7 @@
  },
  "Websites it reaches": {
   "files": [
+   "src/miniapps/ui/AppHeader.tsx",
    "src/miniapps/ui/AppSettingsDialog.tsx",
    "src/miniapps/ui/unreviewed.tsx"
   ]
@@ -57936,7 +57982,8 @@
  },
  "You blocked {bot}. It can not message you, and you can not message it.": {
   "files": [
-   "src/components/ChatPane.tsx"
+   "src/components/ChatPane.tsx",
+   "src/components/apps/AppDmContent.tsx"
   ]
  },
  "You both get +7 trial days when they sign up with your code. Up to {maxRef} friends.": {
@@ -58760,6 +58807,11 @@
    "src/components/billing/PlanPlusCard.tsx"
   ]
  },
+ "You keep {boosts} for {price} a month.": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
+  ]
+ },
  "You lead the board.": {
   "files": [
    "src/components/server/community/activityModel.ts"
@@ -59444,6 +59496,11 @@
    "src/components/billing/InAppCheckout.tsx"
   ]
  },
+ "Your bank is still clearing this payment. Ultra switches on by itself once it settles — don’t pay again.": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
  "Your banner could not be uploaded. Try again.": {
   "files": [
    "src/components/settings/panes/ProfilePane.tsx"
@@ -59467,6 +59524,11 @@
  "Your birth date is saved. Open the app again to use it.": {
   "files": [
    "src/miniapps/ui/IdentityNotice.tsx"
+  ]
+ },
+ "Your boosts": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "Your boosts are ready!": {
@@ -61992,6 +62054,7 @@
  },
  "from {dev}": {
   "files": [
+   "src/miniapps/ui/AppHeader.tsx",
    "src/miniapps/ui/AppSettingsDialog.tsx",
    "src/miniapps/ui/ServerAppsPage.tsx"
   ]
@@ -65839,6 +65902,11 @@
  "{count, plural, one {You can’t change {noPerm}, so it stays open.} other {You can’t change {noPerm}, so they stay open.}}": {
   "files": [
    "src/utils/lockdownPlan.ts"
+  ]
+ },
+ "{count, plural, one {Your # free boost is separate. Canceling here does not touch it.} other {Your # free boosts are separate. Canceling here does not touch them.}}": {
+  "files": [
+   "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
  "{count, plural, one {Your AutoMod rules become # message filter that run on each member’s device (your word lists stay encrypted).} other {Your AutoMod rules become # message filters that run on each member’s device (your word lists stay encrypted).}}": {

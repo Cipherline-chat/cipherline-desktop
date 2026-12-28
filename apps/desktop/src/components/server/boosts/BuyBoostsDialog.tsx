@@ -54,7 +54,8 @@ interface Loaded {
 const money = (minor: number) => `$${(minor / 100).toFixed(2)}`;
 const boosts = (count: number) => t('{count, plural, one {# boost} other {# boosts}}', { count });
 
-export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onBought?: () => void }> = ({ token, onClose, onBought }) => {
+/** `cancelSome` opens it at "how many do you want to cancel?". */
+export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onBought?: () => void; cancelSome?: boolean }> = ({ token, onClose, onBought, cancelSome }) => {
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [failed, setFailed] = useState(false);
     /** Picked by the buyer; null = the usual start. */
@@ -137,7 +138,7 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
         <ClModal open onClose={requestClose} closeOnOverlay={false} cardClassName="dlg-card dlg-card--confirm" label={t('Get boosts')}>
             <DialogHeader
                 icon={<Rocket size={18} strokeWidth={2.2} />}
-                title={t('Get boosts')}
+                title={running ? t('Your boosts') : t('Get boosts')}
                 subtitle={t('{price} a month each, less when you buy more', { price: money(BOOST_PRICE_MINOR) })}
             />
             {gifted > 0 && (
@@ -150,7 +151,7 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
                     <NewPurchase {...shared} had={loaded.mine.paid} paypal={loaded.paypal} tax={loaded.tax} refused={refused} />
                 </Elements>
             ) : loaded?.canBuy && running ? (
-                <ChangeCount {...shared} sub={running} onChanged={reload} />
+                <ChangeCount {...shared} sub={running} onChanged={reload} setCount={setCount} cancelSome={!!cancelSome} free={gifted + (loaded.mine.pro_free ?? 0)} />
             ) : (
                 <>
                     <DialogBody>
@@ -465,15 +466,25 @@ const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boo
 };
 
 /** Someone who already buys boosts: a different number of them on the card they used before, or none. */
-const ChangeCount: React.FC<FormProps & { sub: NonNullable<MyBoosts['subscription']>; onChanged: () => void }> = ({ headers, count, stepper, onClose, setBusy, onBought, onChanged, sub }) => {
+const ChangeCount: React.FC<FormProps & {
+    sub: NonNullable<MyBoosts['subscription']>; onChanged: () => void; setCount: (n: number | null) => void; cancelSome: boolean; free: number;
+}> = ({ headers, count, stepper, onClose, setBusy, onBought, onChanged, sub, setCount, cancelSome, free }) => {
     const paid = sub.quantity;
     const added = count - paid;
     const ending = sub.cancel_at_period_end;
+    const cancelMost = paid - BOOST_MIN_PURCHASE;
+    /** Counting boosts to cancel instead of boosts to keep. */
+    const [cancelling, setCancelling] = useState(cancelSome && !ending && cancelMost > 0);
+    const picking = cancelling && added < 0;
     const consent = useConsent(count);
     const [working, setWorking] = useState<'buy' | 'portal' | 'cancel' | null>(null);
     const [done, setDone] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
+    const startCancelling = () => { setError(null); setNote(null); setCount(paid - Math.min(2, cancelMost)); setCancelling(true); };
+    // Opened at "Cancel some": start counting once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
+    useEffect(() => { if (cancelling) startCancelling(); }, []);
     const [nudged, setNudged] = useState(0);
     const { quote, setQuote, error: quoteError, retry } = useQuote(headers, count, added !== 0 && !(added > 0 && ending), paid);
 
@@ -487,7 +498,8 @@ const ChangeCount: React.FC<FormProps & { sub: NonNullable<MyBoosts['subscriptio
             }, { headers });
             announce();
             if (added > 0) { onBought?.(); setDone(added); return; }
-            setNote(t('You now pay for {boosts}. The unused part is credited on your next bill.', { boosts: boosts(count) }));
+            if (picking) { setCancelling(false); setNote(t('Canceled {boosts}. You now pay for {left}. The unused part is credited on your next bill.', { boosts: boosts(-added), left: boosts(count) })); }
+            else setNote(t('You now pay for {boosts}. The unused part is credited on your next bill.', { boosts: boosts(count) }));
             onChanged();
         } catch (e) {
             const changed = changedTotal(e);
@@ -539,11 +551,29 @@ const ChangeCount: React.FC<FormProps & { sub: NonNullable<MyBoosts['subscriptio
                                 : until ? t('Canceled. Your {boosts} stay until {date}. You will not be charged again.', { boosts: boosts(paid), date: until })
                                     : t('Canceled. You will not be charged again.')}
                         </DialogText>
-                        <ClButton variant="ghost" size="sm" loading={working === 'cancel'} disabled={working !== null} onClick={() => void setCancel(!ending)}>
-                            {ending ? t('Keep my boosts') : t('Cancel subscription')}
-                        </ClButton>
+                        <div className="flex flex-wrap gap-2">
+                            {!ending && cancelMost > 0 && !picking && (
+                                <ClButton variant="ghost" size="sm" disabled={working !== null} onClick={startCancelling}>{t('Cancel some')}</ClButton>
+                            )}
+                            <ClButton variant="ghost" size="sm" loading={working === 'cancel'} disabled={working !== null} onClick={() => { setCancelling(false); if (!ending) setCount(paid); void setCancel(!ending); }}>
+                                {ending ? t('Keep my boosts') : t('Cancel all {count}', { count: paid })}
+                            </ClButton>
+                        </div>
+                        {!ending && free > 0 && <p className="m-0 text-sm" data-testid="boost-free-stay">{t('{count, plural, one {Your # free boost is separate. Canceling here does not touch it.} other {Your # free boosts are separate. Canceling here does not touch them.}}', { count: free })}</p>}
                     </div>
-                    {stepper}
+                    {picking ? (
+                        <>
+                            <div className="boost-buy-row">
+                                <span>{t('How many do you want to cancel?')}</span>
+                                <span className="boost-buy-step">
+                                    <ClButton variant="ghost" size="sm" ariaLabel={t('One fewer')} disabled={working !== null || -added <= 1} onClick={() => setCount(count + 1)}><Minus size={14} /></ClButton>
+                                    <output aria-live="polite">{-added}</output>
+                                    <ClButton variant="ghost" size="sm" ariaLabel={t('One more')} disabled={working !== null || -added >= cancelMost} onClick={() => setCount(count - 1)}><Plus size={14} /></ClButton>
+                                </span>
+                            </div>
+                            <p className="m-0 text-sm" data-testid="boost-keep">{t('You keep {boosts} for {price} a month.', { boosts: boosts(count), price: money(boostTotalMinor(count)) })}</p>
+                        </>
+                    ) : stepper}
                     {quoteError && <Shown><DialogError>{quoteError}</DialogError><ClButton variant="ghost" size="sm" onClick={retry}>{t('Try again')}</ClButton></Shown>}
                     {quote && added > 0 && (
                         <p className="m-0 text-sm" data-testid="boost-quote">
@@ -563,14 +593,16 @@ const ChangeCount: React.FC<FormProps & { sub: NonNullable<MyBoosts['subscriptio
                 </div>
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="ghost" size="sm" loading={working === 'portal'} disabled={working !== null} onClick={() => void portal()}>{t('Change payment method')}</ClButton>
+                {picking
+                    ? <ClButton variant="ghost" size="sm" disabled={working !== null} onClick={() => { setCancelling(false); setCount(paid); }}>{t('Never mind')}</ClButton>
+                    : <ClButton variant="ghost" size="sm" loading={working === 'portal'} disabled={working !== null} onClick={() => void portal()}>{t('Change payment method')}</ClButton>}
                 {added !== 0 && !(added > 0 && ending) ? (
                     <ClButton size="sm" loading={working === 'buy' || (!quote && !quoteError)} disabled={working !== null || !quote}
                         onClick={() => {
                             if (added > 0 && !consent.ok) { setError(t('Tick the box above first.')); setNudged(n => n + 1); return; }
                             void change();
                         }}>
-                        {added < 0 ? t('Lower to {boosts}', { boosts: boosts(count) })
+                        {picking ? t('Cancel {boosts}', { boosts: boosts(-added) }) : added < 0 ? t('Lower to {boosts}', { boosts: boosts(count) })
                             : quote ? t('Pay {price} now', { price: formatMoney(quote.due_now_minor, quote.currency) }) : t('Working out the price')}
                     </ClButton>
                 ) : (

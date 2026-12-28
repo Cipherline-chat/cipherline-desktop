@@ -117,9 +117,24 @@ describe('invoke', () => {
         const b = bridge({ verifyInboxKey: vi.fn(async () => false) });
         await start(b);
         api.epoch.mockResolvedValue({ epoch: 3, fingerprint_b64: 'FP', inbox_pub_b64: 'OTHER' });
-        const r = await client.invoke({ serverId: null, channelId: CH, appId: APP, appName: 'Bot', type: 2, data: {} });
+        const r = await client.invoke({ serverId: UUID(3), channelId: CH, appId: APP, appName: 'Bot', type: 2, data: {} });
         expect(r).toEqual({ ok: false, code: 'NO_CHANNEL_KEY' });
         expect(b.sealInvocation).not.toHaveBeenCalled();
+    });
+
+    it('in a bot DM (no server) seals with no channel key and sends no server id', async () => {
+        const b = bridge();
+        await start(b);
+        const r = await client.invoke({ serverId: null, channelId: CH, appId: APP, appName: 'Bot', type: Bots.InteractionType.MessageComponent, data: { custom_id: 'go' }, messageId: UUID(50), componentType: 2 });
+        expect(r.ok).toBe(true);
+        expect(api.epoch).not.toHaveBeenCalled();
+        const sealed = (b.sealInvocation as ReturnType<typeof vi.fn>).mock.calls[0][0];
+        expect(sealed).not.toHaveProperty('inbox');
+        expect(sealed.ctx.guild_id).toBeNull();
+        expect(api.invoke.mock.calls[0][1]).not.toHaveProperty('guild_id');
+        // The bot's answer arrives as a DM message or an edit of one: the waiting row goes.
+        client.settleAnswered(null, UUID(50));
+        expect(client.listPending(CH)).toEqual([]);
     });
 
     it('blocks an app whose root key changed until the member accepts', async () => {

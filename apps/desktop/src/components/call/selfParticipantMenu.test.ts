@@ -13,11 +13,12 @@ describe('buildSelfParticipantMenuItems', () => {
     it('always includes View Profile as the first item', () => {
         const onViewProfile = vi.fn();
         const items = buildSelfParticipantMenuItems({
+            userId: 'u1',
             canChangeOwnNick: false,
             onViewProfile,
             onChangeNickname: vi.fn(),
         });
-        expect(items).toHaveLength(1);
+        expect(items).toHaveLength(2);
         expect(asAction(items[0]).label).toBe('View Profile');
         asAction(items[0]).onSelect();
         expect(onViewProfile).toHaveBeenCalledTimes(1);
@@ -26,11 +27,12 @@ describe('buildSelfParticipantMenuItems', () => {
     it('adds Change Nickname when canChangeOwnNick is true', () => {
         const onChangeNickname = vi.fn();
         const items = buildSelfParticipantMenuItems({
+            userId: 'u1',
             canChangeOwnNick: true,
             onViewProfile: vi.fn(),
             onChangeNickname,
         });
-        expect(items).toHaveLength(2);
+        expect(items).toHaveLength(3);
         expect(asAction(items[1]).label).toBe('Change Nickname');
         asAction(items[1]).onSelect();
         expect(onChangeNickname).toHaveBeenCalledTimes(1);
@@ -38,11 +40,12 @@ describe('buildSelfParticipantMenuItems', () => {
 
     it('omits Change Nickname when canChangeOwnNick is false', () => {
         const items = buildSelfParticipantMenuItems({
+            userId: 'u1',
             canChangeOwnNick: false,
             onViewProfile: vi.fn(),
             onChangeNickname: vi.fn(),
         });
-        expect(items.map(i => asAction(i).label)).toEqual(['View Profile']);
+        expect(items.map(i => asAction(i).label)).toEqual(['View Profile', 'Copy User ID']);
     });
 
     it('never calls onChangeNickname when the item is not offered', () => {
@@ -50,6 +53,7 @@ describe('buildSelfParticipantMenuItems', () => {
         // to something else that fires unconditionally.
         const onChangeNickname = vi.fn();
         buildSelfParticipantMenuItems({
+            userId: 'u1',
             canChangeOwnNick: false,
             onViewProfile: vi.fn(),
             onChangeNickname,

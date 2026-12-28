@@ -39,7 +39,10 @@ export interface PickerLists {
 
 export interface CommandComposerArgs {
     serverId: string | null;
+    /** The channel, or with `dm` the bot DM. */
     channelId: string | null;
+    /** A DM with a bot (no server): the palette is that bot's own commands. */
+    dm?: boolean;
     /** The composer's current text. */
     text: string;
     /** Clear the composer (after a command is chosen). */
@@ -80,7 +83,7 @@ function optionTypeLabel(type: number): string {
 
 export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
     useAppsVersion();
-    const usable = appsUsable() && !!a.serverId && !!a.channelId;
+    const usable = appsUsable() && (!!a.serverId || !!a.dm) && !!a.channelId;
     const query = usable ? commandQuery(a.text) : null;
     const [dismissedFor, setDismissedFor] = useState<string | null>(null);
     const [sel, setSel] = useState(0);
@@ -91,7 +94,7 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
     const recalled = useRef<string | null>(null);
 
     useEffect(() => {
-        if (query === null || !a.serverId) return;
+        if (query === null) return;
         // Item 11: per channel, so commands turned off in this channel are simply not offered.
         if (cachedPalette(a.serverId, a.channelId)) return;
         setLoading(true);
@@ -100,7 +103,7 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
 
     useEffect(() => { setForm(null); setDismissedFor(null); recalled.current = null; }, [a.channelId]);
 
-    const palette = a.serverId ? cachedPalette(a.serverId, a.channelId) : null;
+    const palette = usable ? cachedPalette(a.serverId, a.channelId) : null;
     const entries = useMemo(() => flattenCommands(palette ?? []), [palette]);
     const shown = useMemo(() => (query === null ? [] : filterEntries(entries, query, 25)), [entries, query]);
     const paletteOpen = query !== null && dismissedFor !== a.text && !form && (shown.length > 0 || loading || entries.length === 0);
@@ -159,7 +162,7 @@ export function useCommandComposer(a: CommandComposerArgs): CommandComposer {
     const element = (
         <>
             {paletteOpen && a.anchorEl && createPortal(
-                <CommandPalette anchorEl={a.anchorEl} entries={shown} selected={sel} loading={loading} empty={!loading && entries.length === 0} onHover={setSel} onChoose={choose} />,
+                <CommandPalette anchorEl={a.anchorEl} entries={shown} selected={sel} loading={loading} empty={!loading && entries.length === 0} dm={!!a.dm} onHover={setSel} onChoose={choose} />,
                 document.body,
             )}
             {form && a.channelId && (
@@ -185,9 +188,9 @@ const entryKey = (e: CommandEntry) => `${e.app.id}:${e.command.id}:${e.fullName}
 // ── palette ────────────────────────────────────────────────────────────────
 
 const CommandPalette: React.FC<{
-    anchorEl: HTMLElement; entries: CommandEntry[]; selected: number; loading: boolean; empty: boolean;
+    anchorEl: HTMLElement; entries: CommandEntry[]; selected: number; loading: boolean; empty: boolean; dm: boolean;
     onHover: (i: number) => void; onChoose: (e: CommandEntry) => void;
-}> = ({ anchorEl, entries, selected, loading, empty, onHover, onChoose }) => {
+}> = ({ anchorEl, entries, selected, loading, empty, dm, onHover, onChoose }) => {
     const selRef = useRef<HTMLButtonElement | null>(null);
     useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }); }, [selected]);
     const r = anchorEl.getBoundingClientRect();
@@ -203,7 +206,7 @@ const CommandPalette: React.FC<{
             onMouseDown={(e) => e.preventDefault()}
         >
             {loading && !entries.length && <div className="app-palette-empty"><Loader2 size={14} className="app-spin" aria-hidden="true" />{t('Loading commands…')}</div>}
-            {empty && <div className="app-palette-empty">{t('No bots with commands in this server yet.')}</div>}
+            {empty && <div className="app-palette-empty">{dm ? t('This bot has no commands for messages.') : t('No bots with commands in this server yet.')}</div>}
             {!loading && !empty && !entries.length && <div className="app-palette-empty">{t('No matching commands.')}</div>}
             {entries.map((e, i) => {
                 const head = e.app.id !== lastApp;

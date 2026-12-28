@@ -90,7 +90,7 @@ describe('the server menu', () => {
         await openMenu();
         expect(trigger().getAttribute('aria-expanded')).toBe('true');
         expect(labels()).toEqual([
-            'Server guide', 'Roles', 'Leaderboard', 'Notifications', 'My profile here', 'Storage', 'Invite people', 'Leave server',
+            'Server guide', 'Roles', 'Leaderboard', 'Notifications', 'My profile here', 'Storage', 'Invite people', 'Boost server', 'Leave server',
         ]);
     });
 

@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ 취소",
  "🎁 Sent you a gift": "🎁 선물을 보냈어요",
  "📎 Attachment": "📎 첨부 파일",
- "🔐 Shared their safety code": "🔐 보안 코드를 공유했어요"
+ "🔐 Shared their safety code": "🔐 보안 코드를 공유했어요",
+ "Not reviewed by Cipherline": "Cipherline 미검토",
+ "Use it only if you trust who made it.": "만든 사람을 신뢰하는 경우에만 사용하세요.",
+ "Websites it reaches": "접속하는 웹사이트",
+ "from {dev}": "출처: {dev}"
 }

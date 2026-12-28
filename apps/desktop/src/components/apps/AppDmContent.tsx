@@ -2,9 +2,10 @@
  * The body of a bot DM message that is more than words (embeds, pictures, components), or one that is still sending,
  * failed, or could not be checked. ChatPane draws it inside the ordinary message row.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { Loader2, RotateCcw, ShieldAlert } from 'lucide-react';
 import { appDmThread, discardFailed, renderDmBody, sendAppDm } from '../../utils/apps/appDms';
+import { chooseOptions, pressButton, type RowCtx } from './appActions';
 import { appDmErrorText } from '../../utils/apps/appDmChat';
 import { AppMessageBody } from './AppMessageBody';
 import { MessageCard } from '../messageCard/MessageCard';
@@ -14,11 +15,18 @@ import { t } from '../../i18n';
 import './apps.css';
 
 export const AppDmContent: React.FC<{ appId: string; messageId: string; state: string; cardCtx: CardRenderContext; plain?: boolean }> = ({ appId, messageId, cardCtx, plain = false }) => {
+    const [busyId, setBusyId] = useState<string | null>(null);
     const th = appDmThread(appId);
     const m = th?.messages.find((x) => x.id === messageId);
     if (!th || !m) return null;
     const body = !m.mine && m.state === 'ok' ? renderDmBody(m) : null;
     const card = body?.cardStyle ? resolveCard(normalizeCardStyle(body.cardStyle), cardModeFor(cardCtx, plain)) : null;
+    // A bot DM has no server: a press goes to the bot alone, named by this DM and this message.
+    const ctx: RowCtx | null = th.dmId ? { serverId: null, channelId: th.dmId, appId, appName: th.name, messageId } : null;
+    const run = async (id: string | null, f: () => Promise<void>) => {
+        setBusyId(id);
+        try { await f(); } finally { setBusyId(null); }
+    };
     return (
         <div className="app-dm-content" data-state={m.state}>
             {m.state === 'unreadable' ? (
@@ -27,7 +35,15 @@ export const AppDmContent: React.FC<{ appId: string; messageId: string; state: s
                     : t('This message could not be checked, so it is not shown.')}</div>
             ) : body ? (
                 <MessageCard resolved={card}>
-                    <AppMessageBody body={body} handlers={{ disabledReason: t('Buttons in DMs are not supported yet.') }} />
+                    <AppMessageBody
+                        body={body}
+                        handlers={{
+                            busyId,
+                            disabledReason: th.blocked ? t('You blocked {bot}. It can not message you, and you can not message it.', { bot: th.name }) : null,
+                            onButton: ctx ? (b) => void run(b.customId, () => pressButton(ctx, b)) : undefined,
+                            onSelect: ctx ? (s, v) => void run(s.customId, () => chooseOptions(ctx, s, v)) : undefined,
+                        }}
+                    />
                 </MessageCard>
             ) : (
                 <div className="app-text">{m.text}</div>

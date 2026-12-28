@@ -25,9 +25,10 @@ function useToday(): number {
     return day;
 }
 
-const LANG: Record<FiveCardData['lang'], () => string> = {
+// A Map, not an object: the language comes from the app's card, and a Map has no inherited names to hit.
+const LANG = new Map<string, () => string>(Object.entries({
     en: () => t('English'), de: () => t('German'), fr: () => t('French'), es: () => t('Spanish'), nl: () => t('Dutch'),
-};
+} satisfies Record<FiveCardData['lang'], () => string>));
 
 const solved = (rows: readonly string[]): boolean => rows[rows.length - 1] === '22222';
 
@@ -66,6 +67,7 @@ export const FiveResultCard: React.FC<{
     note?: React.ReactNode;
 }> = ({ data, appId, appName, serverName, player, done, action, note }) => {
     const today = useToday();
+    const langName = LANG.get(data.lang);
     const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(data.day * DAY_MS));
     const head = solved(data.rows) ? t('Solved in {count}', { count: data.rows.length }) : t('Not today');
     const past = data.day < today;
@@ -79,7 +81,7 @@ export const FiveResultCard: React.FC<{
             title={head} titleText={head}
             action={action?.(label)}
         >
-            <div className="inv-line"><span>{t('{when} #{no}', { when, no: data.no })}</span><span>· {date}</span><span>· {Object.prototype.hasOwnProperty.call(LANG, data.lang) ? LANG[data.lang]() : data.lang}</span></div>
+            <div className="inv-line"><span>{t('{when} #{no}', { when, no: data.no })}</span><span>· {date}</span><span>· {typeof langName === 'function' ? langName() : data.lang}</span></div>
             {player && (
                 <div className="inv-player">
                     {player.avatar && <span className="inv-face" aria-hidden="true">{player.avatar}</span>}

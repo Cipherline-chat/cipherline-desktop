@@ -53,6 +53,7 @@ const onboardingFlow = lazyNamed(() => import('./onboarding/OnboardingFlow').the
 const profileModal = lazyNamed(() => import('./ProfileModal').then(m => m.ProfileModal));
 const serverInvite = lazyNamed(() => import('./server/ServerInviteModal').then(m => m.ServerInviteModal));
 const invitePreview = lazyNamed(() => import('./server/JoinServerModal').then(m => m.InvitePreviewModal));
+const serverBoost = lazyNamed(() => import('./server/boosts/ServerBoostDialog').then(m => m.ServerBoostDialog));
 const createGroup = lazyNamed(() => import('./CreateGroupModal').then(m => m.CreateGroupModal));
 const startDm = lazyNamed(() => import('./StartDMModal').then(m => m.StartDMModal));
 const addToGroup = lazyNamed(() => import('./AddToGroupModal').then(m => m.AddToGroupModal));
@@ -94,6 +95,7 @@ export const OnboardingFlow = onboardingFlow.Component;
 export const ProfileModal = profileModal.Component;
 export const ServerInviteModal = serverInvite.Component;
 export const InvitePreviewModal = invitePreview.Component;
+export const ServerBoostDialog = serverBoost.Component;
 export const CreateGroupModal = createGroup.Component;
 export const StartDMModal = startDm.Component;
 export const AddToGroupModal = addToGroup.Component;

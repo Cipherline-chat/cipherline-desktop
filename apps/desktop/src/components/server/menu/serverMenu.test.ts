@@ -8,7 +8,7 @@ const row = (items: ContextMenuItem[], label: string) => items.find(i => !('divi
 
 const base = (over: Partial<ServerMenuActions> = {}): ServerMenuActions => ({
     onGuide: vi.fn(), onRoles: vi.fn(), onActivity: vi.fn(), onNotifications: vi.fn(), onProfile: vi.fn(), onStorage: vi.fn(),
-    onLeave: vi.fn(), isOwner: false, ...over,
+    onBoost: vi.fn(), onLeave: vi.fn(), isOwner: false, ...over,
 });
 
 describe('buildServerMenuItems', () => {
@@ -17,7 +17,7 @@ describe('buildServerMenuItems', () => {
         expect(labels(items)).toEqual([
             'Server guide', 'Roles', 'Leaderboard', '—',
             'Notifications', 'My profile here', 'Storage', '—',
-            'Invite people', '—',
+            'Invite people', 'Boost server', '—',
             'Leave server',
         ]);
         expect(row(items, 'Leave server')!.danger).toBe(true);
@@ -29,6 +29,14 @@ describe('buildServerMenuItems', () => {
         const items = buildServerMenuItems(base());
         expect(labels(items)).toContain('My profile here');
         expect(labels(items)).not.toContain('Identity');
+    });
+
+    it('anyone can boost: the row is there with nothing else allowed', () => {
+        const onBoost = vi.fn();
+        const items = buildServerMenuItems({ isOwner: false, onBoost });
+        expect(labels(items)).toEqual(['Boost server']);
+        row(items, 'Boost server')!.onSelect();
+        expect(onBoost).toHaveBeenCalledTimes(1);
     });
 
     it('no invite right: no Invite row (never a dead row)', () => {
@@ -68,7 +76,7 @@ describe('buildServerMenuItems', () => {
         const items = buildServerMenuItems(a);
         const pairs: Array<[string, keyof ServerMenuActions]> = [
             ['Server guide', 'onGuide'], ['Roles', 'onRoles'], ['Leaderboard', 'onActivity'], ['Notifications', 'onNotifications'],
-            ['My profile here', 'onProfile'], ['Storage', 'onStorage'], ['Invite people', 'onInvite'], ['Server settings', 'onServerSettings'], ['Leave server', 'onLeave'],
+            ['My profile here', 'onProfile'], ['Storage', 'onStorage'], ['Invite people', 'onInvite'], ['Boost server', 'onBoost'], ['Server settings', 'onServerSettings'], ['Leave server', 'onLeave'],
         ];
         for (const [label, key] of pairs) {
             row(items, label)!.onSelect();
@@ -78,12 +86,12 @@ describe('buildServerMenuItems', () => {
 
     it('without the member-settings callbacks those three rows and their divider are left out', () => {
         const l = labels(buildServerMenuItems(base({ onNotifications: undefined, onProfile: undefined, onStorage: undefined })));
-        expect(l).toEqual(['Server guide', 'Roles', 'Leaderboard', '—', 'Leave server']);
+        expect(l).toEqual(['Server guide', 'Roles', 'Leaderboard', '—', 'Boost server', '—', 'Leave server']);
     });
 
     it('a feature that is off or empty: its row is left out, no stray divider', () => {
         const none = buildServerMenuItems(base({ onGuide: undefined, onRoles: undefined, onActivity: undefined }));
-        expect(labels(none)).toEqual(['Notifications', 'My profile here', 'Storage', '—', 'Leave server']);
+        expect(labels(none)).toEqual(['Notifications', 'My profile here', 'Storage', '—', 'Boost server', '—', 'Leave server']);
         const some = buildServerMenuItems(base({ onRoles: undefined, onActivity: undefined }));
         expect(labels(some).slice(0, 3)).toEqual(['Server guide', '—', 'Notifications']);
     });

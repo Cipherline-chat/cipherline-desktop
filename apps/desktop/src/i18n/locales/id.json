@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Batal",
  "🎁 Sent you a gift": "🎁 Mengirimimu hadiah",
  "📎 Attachment": "📎 Lampiran",
- "🔐 Shared their safety code": "🔐 Membagikan kode keamanannya"
+ "🔐 Shared their safety code": "🔐 Membagikan kode keamanannya",
+ "Not reviewed by Cipherline": "Belum ditinjau Cipherline",
+ "Use it only if you trust who made it.": "Gunakan hanya jika kamu percaya pembuatnya.",
+ "Websites it reaches": "Situs web yang dijangkau",
+ "from {dev}": "dari {dev}"
 }

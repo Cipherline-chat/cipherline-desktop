@@ -74,7 +74,7 @@ describe('ChatPane replaces the list, keeps header and composer', () => {
         expect(pane).toMatch(/useChannelKeyWait\(\{\s*enabled: isServerChannel,\s*channelId: activeChannel\?\.channel_id \?\? null,\s*messages,\s*loading: messagesFetching,\s*coolingOff: channelKeyCoolingOff,\s*\}\)/);
     });
     it('while held, no row, no "load earlier", no history-start line renders', () => {
-        expect(pane).toContain('{keyWait.holdList ? null : messages.length === 0 ? (');
+        expect(pane).toContain('{keyWait.holdList ? null : messages.length === 0 && !hasPrivateRows ? (');
         expect(pane).toContain('{pagination.hasMore && !chatSearch.trim() && !keyWait.holdList && (');
         expect(pane).toMatch(/historyStart && !pagination\.hasMore && !chatSearch\.trim\(\) && messages\.length > 0 && !keyWait\.holdList/);
     });

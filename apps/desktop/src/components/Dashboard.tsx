@@ -108,6 +108,7 @@ import UpdateRailTile from './UpdateRailTile';
 import { useBackupAutoSchedule } from '../hooks/useBackupAutoSchedule';
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { copyUserIdItem } from './copyUserId';
 import { useConversationRailMenu } from '../hooks/useConversationRailMenu';
 import { runMarkRead, unreadConversationIds, type ConversationScope } from '../utils/markAllRead';
 import { HoverActions } from './primitives/HoverActions';
@@ -253,7 +254,7 @@ import { LonelyChatPane } from './LonelyChatPane';
 import { ProWelcome } from './ProWelcome';
 import { UltraWelcome } from './UltraWelcome';
 import { useSubscriptionBasics } from '../contexts/SubscriptionContext';
-import { MessageSquare, MessagesSquare, Users, Compass, Settings, Search, Server, FolderOpen, Calendar, Plus, PhoneCall, Pin, ChevronDown, Bell, BellOff, BellDot, AtSign, LogOut, User, UserX, UserMinus, CheckCheck, Link as LinkIcon, Trash2, UserPlus, Image as ImageIcon, Gift, Flag, Phone, PhoneOff, PhoneIncoming, AlertTriangle } from 'lucide-react';
+import { Rocket, MessageSquare, MessagesSquare, Users, Compass, Settings, Search, Server, FolderOpen, Calendar, Plus, PhoneCall, Pin, ChevronDown, Bell, BellOff, BellDot, AtSign, LogOut, User, UserX, UserMinus, CheckCheck, Link as LinkIcon, Trash2, UserPlus, Image as ImageIcon, Gift, Flag, Phone, PhoneOff, PhoneIncoming, AlertTriangle } from 'lucide-react';
 import { HomePanel as HomePanelBase } from './HomePanel';
 import { memoWithStableCallbacks } from '../utils/memoWithStableCallbacks';
 import { moveVisiblePin, pinKey, type PinnedHomeItem } from '../utils/homePins';
@@ -297,6 +298,7 @@ import { useListeningShare } from '../hooks/useListeningShare';
 import { useClTooltip } from './cl/useClTooltip';
 import { RailHoverTip, railHoverTip } from './rail/RailHoverTip';
 import { CreateGroupModal } from './lazyScreens';
+import { ServerBoostDialog } from './lazyScreens';
 import { StartDMModal } from './lazyScreens';
 import { AddToGroupModal } from './lazyScreens';
 import { GroupSettingsModal } from './lazyScreens';
@@ -3088,6 +3090,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Which server the invite dialog is for when it wasn't opened from the open
     // server's own menu (null = the open server).
     const [inviteServerId, setInviteServerId] = useState<string | null>(null);
+    /** "Boost server" from a server's right-click menu. */
+    const [boostServer, setBoostServer] = useState<{ id: string; name: string } | null>(null);
     // A moment's "Invite friends" button (the @everyone-into-an-empty-server
     // echo) opens this same dialog for the server the @everyone was sent in.
     useMomentInviteRequest(sid => { setInviteServerId(sid); setShowInviteModal(true); });
@@ -5832,6 +5836,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     // header button, for THIS server (no need to open it first).
                     onSelect: () => { setInviteServerId(srv.server_id); setShowInviteModal(true); },
                 }] : []),
+                // Every member, every server, no exceptions (owner 2026-12-28).
+                { icon: <Rocket />, label: i18n.t('Boost server'), onSelect: () => setBoostServer({ id: srv.server_id, name: srv.name }) },
                 ...(canManageSrv || isOwner ? [{
                     icon: <Settings />,
                     label: i18n.t('Server Settings'),
@@ -17105,7 +17111,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                 openProfileAt(m.user_id, { x: e.clientX, y: e.clientY });
                                                             }}
                                                             onContextMenu={(e) => {
-                                                                if (isMe) return;
+                                                                if (isMe) {
+                                                                    groupMemberMenu.open(e, [copyUserIdItem(m.user_id, (message) => toast.push({ kind: 'error', message }))], m.username);
+                                                                    return;
+                                                                }
                                                                 const _items: import('./primitives/ContextMenu').ContextMenuItem[] = isFriend ? [
                                                                     { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
                                                                     { icon: <MessageSquare size={14} />, label: i18n.t('Message'), onSelect: () => { openDMWithUser(m.user_id, m.username, m.avatar_url); } },
@@ -17124,6 +17133,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                     { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
                                                                     { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                 ];
+                                                                _items.push({ divider: true }, copyUserIdItem(m.user_id, (message) => toast.push({ kind: 'error', message })));
                                                                 groupMemberMenu.open(e, _items, m.username);
                                                             }}
                                                         >
@@ -17203,6 +17213,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                             { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
                                                                             { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                         ];
+                                                                        _items.push({ divider: true }, copyUserIdItem(m.user_id, (message) => toast.push({ kind: 'error', message })));
                                                                         groupMemberMenu.open(e, _items, m.username);
                                                                     }}
                                                                 >
@@ -18589,6 +18600,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                         ...buildMuteItems(channelMute, convId, 'Conversation'),
                                                                     ],
                                                                 },
+                                                                copyUserIdItem(botApp.botUserId, (message) => toast.push({ kind: 'error', message })),
                                                                 { divider: true as const },
                                                                 botApp.blocked
                                                                     ? { icon: <UserX />, label: i18n.t('Unblock'), onSelect: () => { void setAppDmBlocked(botApp.appId, false); } }
@@ -18641,6 +18653,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                     icon: <LinkIcon />, label: i18n.t('Copy ID'),
                                                                     onSelect: () => writeToClipboard(convId).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                                                                 },
+                                                                ...(isDm && conv.other_user_id ? [copyUserIdItem(conv.other_user_id, (message) => toast.push({ kind: 'error', message }))] : []),
                                                                 ...(conv.type === 'group' ? [{
                                                                     icon: <Settings />, label: i18n.t('Manage Group'),
                                                                     onSelect: () => { handleStartChat({ id: convId, title: conv.title, type: conv.type }); setManageGroupOpen(true); },
@@ -19860,6 +19873,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 })()}
             </AnimatePresence>
 
+            {boostServer && token && (
+                <ServerBoostDialog serverId={boostServer.id} serverName={boostServer.name} token={token} onClose={() => setBoostServer(null)} />
+            )}
             {showInviteModal && (inviteServerId ?? activeServerView?.serverId) && (() => {
                 const sid = inviteServerId ?? activeServerView?.serverId;
                 const srv = servers.find(s => s.server_id === sid);

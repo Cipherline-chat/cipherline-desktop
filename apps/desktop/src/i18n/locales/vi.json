@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Hủy",
  "🎁 Sent you a gift": "🎁 Đã gửi cho bạn một món quà",
  "📎 Attachment": "📎 Tệp đính kèm",
- "🔐 Shared their safety code": "🔐 Đã chia sẻ mã an toàn của họ"
+ "🔐 Shared their safety code": "🔐 Đã chia sẻ mã an toàn của họ",
+ "Not reviewed by Cipherline": "Cipherline chưa xem xét",
+ "Use it only if you trust who made it.": "Chỉ dùng nếu bạn tin người làm ra nó.",
+ "Websites it reaches": "Trang web nó truy cập",
+ "from {dev}": "từ {dev}"
 }

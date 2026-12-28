@@ -243,7 +243,7 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
             <>
                 <AppHeader
                     compact={place === 'panel'} appId={appId} name={name} status={t('Phone only')} live={false}
-                    badge={data ? <HeaderTrust trust={data.me.trust} compact={place === 'panel'} /> : null}
+                    badge={data ? <HeaderTrust trust={data.me.trust} compact={place === 'panel'} /> : null} trust={data?.me.trust}
                     layout="center" layouts={['center']} onLayout={() => { /* nothing is open */ }}
                     sessions={[]} sessionId={installId} onSession={() => { /* nothing is open */ }}
                     talk={null} onFullscreen={null} onClose={close} chat={chat}
@@ -264,7 +264,7 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
                 <AppHeader
                     compact={place === 'panel'}
                     appId={data.me.app_id} name={name} status={data.me.trust.developer_name ? t('by {dev}', { dev: data.me.trust.developer_name }) : ''} live={false}
-                    badge={<HeaderTrust trust={data.me.trust} compact={place === 'panel'} />}
+                    badge={<HeaderTrust trust={data.me.trust} compact={place === 'panel'} />} trust={data.me.trust}
                     layout="center" layouts={['center']} onLayout={() => { /* not open yet */ }}
                     sessions={[]} sessionId={installId} onSession={() => { /* not open yet */ }}
                     talk={null} onFullscreen={null} onClose={close}
@@ -290,7 +290,7 @@ export const AppStage: React.FC<{ token: string; stage: StageApp; place: 'main' 
                 compact={place === 'panel'}
                 appId={view.appId} name={name} status={status} live={false}
                 title={appTitle ? <EmojiText text={appTitle} serverId={stage.serverId} /> : undefined}
-                badge={<HeaderTrust trust={data.me.trust} compact={place === 'panel'} />}
+                badge={<HeaderTrust trust={data.me.trust} compact={place === 'panel'} />} trust={data.me.trust}
                 layout={view.layout} layouts={switchableLayouts(data.release.manifest)}
                 onLayout={(l) => { miniappsStore.setLayout(installId, l); miniappsStore.setStageShape(installId, appShapeChosen(data.release.manifest, l)); }}
                 sessions={choices} sessionId={view.sessionId} onSession={(id) => miniappsStore.setSession(installId, id)}

@@ -10,7 +10,8 @@ vi.hoisted(() => {
     // the theme code reads matchMedia as it loads
     window.matchMedia = ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
 });
-vi.mock('../usable', () => ({ useAppsClosed: () => true, useMiniappsUsable: () => ({ enabled: false, canInstall: false }) }));
+const apps = vi.hoisted(() => ({ closed: true }));
+vi.mock('../usable', () => ({ useAppsClosed: () => apps.closed, useMiniappsUsable: () => ({ enabled: false, canInstall: false }) }));
 
 import { MiniappCardView } from '../cards/MiniappCardView';
 import { AppLinkChip } from '../cards/AppLinkChip';
@@ -27,13 +28,25 @@ function draw(node: React.ReactElement): HTMLElement {
     return el;
 }
 const cleanup: Array<() => void> = [];
-afterEach(() => { cleanup.splice(0).forEach((f) => f()); });
+afterEach(() => { cleanup.splice(0).forEach((f) => f()); apps.closed = true; });
 
 describe('apps are not open to this account', () => {
     it('a card says nothing of the app and has nothing to press', () => {
         const el = draw(h(MiniappCardView, { content: CARD, serverId: 'srv1' }));
         expect(el.textContent).toBe('Apps are not available.');
         expect(el.querySelector('button')).toBeNull();
+    });
+    it('apps closing under a card already drawn swaps in the line instead of crashing the chat', () => {
+        apps.closed = false;
+        const el = document.createElement('div');
+        const root = createRoot(el);
+        cleanup.push(() => act(() => root.unmount()));
+        const node = () => h(ToastProvider, null, h(MiniappCardView, { content: { ...CARD }, serverId: 'srv1' }));
+        act(() => root.render(node()));
+        expect(el.querySelector('button')).not.toBeNull();
+        apps.closed = true;
+        act(() => root.render(node()));
+        expect(el.textContent).toBe('Apps are not available.');
     });
     it('an app link is the same quiet line', () => {
         const url = Miniapps.buildAppLink('abcdefgh12345678', 'Join my table', {});

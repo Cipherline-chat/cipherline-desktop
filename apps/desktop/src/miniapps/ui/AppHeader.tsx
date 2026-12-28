@@ -8,10 +8,11 @@
  */
 import { transferSlot } from '../abilities/files/slot';
 import React, { useRef, useState } from 'react';
-import { ArrowUpCircle, Bell, BellOff, ChevronDown, Columns2, Flag, Maximize2, MessageSquare, MoreHorizontal, PanelRight, RotateCw, Square, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpCircle, Bell, BellOff, ChevronDown, Columns2, Flag, Maximize2, MessageSquare, MoreHorizontal, PanelRight, RotateCw, Square, X } from 'lucide-react';
 import { ClMenu, ClMenuItem, ClMenuLabel, ClMenuSeparator } from '../../components/cl';
-import type { NotifyLevel } from '../api';
+import type { InstallTrust, NotifyLevel } from '../api';
 import { AppTile, MiniAppTag } from './AppIdentity';
+import { DomainList } from './unreviewed';
 import type { HostLayout } from '../store';
 import type { Layout } from '../contract';
 import { t } from '../../i18n';
@@ -37,8 +38,10 @@ export interface AppHeaderProps {
     onClose: () => void;
     /** Compact strip for the right-hand panel (no layout labels, no Talk). */
     compact?: boolean;
-    /** Beside the APP tag: who stands behind the app ("Not reviewed", apps-store S5). */
+    /** Beside the APP tag: who stands behind the app ("Reviewed", apps-store S5). */
     badge?: React.ReactNode;
+    /** For an app nobody reviewed: a small warning right of its icon, which opens the explanation under the header. */
+    trust?: InstallTrust | null;
     /** A newer version is waiting for this member's yes (they manage the app): opens App Settings, where it is approved. */
     onUpdate?: (() => void) | null;
     /** The app moved to a newer version while it was open here: loads it. Nobody is thrown out of what they are doing. */
@@ -79,6 +82,9 @@ export const AppChatToggle: React.FC<{ name: string; chat: NonNullable<AppHeader
 export const AppHeader: React.FC<AppHeaderProps> = (p) => {
     const [sessOpen, setSessOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
+    const [whyFor, setWhyFor] = useState<string | null>(null);
+    const unreviewed = p.trust?.tier === 'unreviewed' ? p.trust : null;
+    const why = !!unreviewed && whyFor === p.appId;
     const sessRef = useRef<HTMLButtonElement>(null);
     const moreRef = useRef<HTMLButtonElement>(null);
     // Centre is always allowed (the host can always fill the pane); the others only when the app supports them.
@@ -86,8 +92,13 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
     const current = p.sessions.find(s => s.id === p.sessionId);
     const appTitle = p.title ? <><bdi>{p.title}</bdi><span aria-hidden="true">{' · '}</span></> : null;
     return (
+        <>
         <div className={`mapp-head${p.compact ? ' mapp-head--compact' : ''}`} role="toolbar" aria-label={t('{app} app controls', { app: p.name })}>
             <AppTile appId={p.appId} name={p.name} size={p.compact ? 26 : 32} className="mapp-head-tile" />
+            {unreviewed && (
+                <button type="button" className="mapp-warn-btn" aria-expanded={why} title={t('Not reviewed by Cipherline')} aria-label={t('Not reviewed by Cipherline')}
+                    onClick={() => setWhyFor(why ? null : p.appId)}><AlertTriangle size={16} aria-hidden="true" /></button>
+            )}
             <div className="mapp-head-text">
                 <div className="mapp-head-title">
                     <span className="mapp-head-name">{p.name}</span>
@@ -190,5 +201,19 @@ export const AppHeader: React.FC<AppHeaderProps> = (p) => {
                 <button type="button" className="mapp-icon-btn" aria-label={t('Close {app}', { app: p.name })} onClick={p.onClose}><X size={16} aria-hidden="true" /></button>
             </div>
         </div>
+        {why && (
+            <div className="mapp-warn-panel" role="status">
+                <div className="mapp-warn-title">{t('Not reviewed by Cipherline')}</div>
+                {unreviewed.developer_name && <div className="mapp-warn-dev">{t('from {dev}', { dev: unreviewed.developer_name })}</div>}
+                <div>{t('Use it only if you trust who made it.')}</div>
+                {unreviewed.approved_domains.length > 0 && (
+                    <>
+                        <div className="mapp-warn-dev">{t('Websites it reaches')}</div>
+                        <DomainList domains={unreviewed.approved_domains} />
+                    </>
+                )}
+            </div>
+        )}
+        </>
     );
 };

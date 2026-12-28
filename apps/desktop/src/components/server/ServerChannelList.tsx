@@ -500,7 +500,7 @@ const ServerChannelListBody: React.FC<Omit<Props, 'topSlot' | 'bottomSlot'>> = (
             onProfile: onOpenMemberOptions && run(() => onOpenMemberOptions('identity')),
             onStorage: onOpenMemberOptions && run(() => onOpenMemberOptions('storage')),
             onInvite: onOpenInvite && run(onOpenInvite),
-            onBoost: boosts?.enabled && token ? run(() => setBoostFor(sid)) : undefined,
+            onBoost: run(() => setBoostFor(sid)),
             onModeration: onOpenModInbox && run(onOpenModInbox),
             onServerSettings: onOpenServerSettings && run(onOpenServerSettings),
             settingsMark: blocked.length ? React.createElement(BlockedMark) : undefined,

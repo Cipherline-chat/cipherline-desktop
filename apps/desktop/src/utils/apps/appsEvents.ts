@@ -15,6 +15,9 @@ export const APPS_WS_EVENTS: ReadonlySet<string> = new Set([
     'server:app_installed',
     'server:app_removed',
     'app:dm_message',
+    // A bot changed or removed one of its own DM messages (a button's answer, an edited reply).
+    'app:dm_message_update',
+    'app:dm_message_delete',
     // Bot gap 12: another of my devices read a bot DM (its unread badge clears).
     'app:dm_read',
     // Speak-only voice bots (spec 20.5): join / leave / key_request / key_ack, consumed by BotVoiceBridge in a call.

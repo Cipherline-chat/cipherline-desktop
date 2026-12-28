@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Скасувати",
  "🎁 Sent you a gift": "🎁 Надіслав(ла) тобі подарунок",
  "📎 Attachment": "📎 Вкладення",
- "🔐 Shared their safety code": "🔐 Поділився(лась) кодом безпеки"
+ "🔐 Shared their safety code": "🔐 Поділився(лась) кодом безпеки",
+ "Not reviewed by Cipherline": "Не перевірено Cipherline",
+ "Use it only if you trust who made it.": "Користуйтеся ним, лише якщо довіряєте автору.",
+ "Websites it reaches": "Сайти, до яких звертається",
+ "from {dev}": "від {dev}"
 }

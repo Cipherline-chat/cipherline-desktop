@@ -797,7 +797,7 @@ const CheckoutForm: React.FC<{
                 {phase === 'pending' ? (
                     <div>
                         <div className="text-sm text-cl-text mb-3">
-                            {(settling ? i18n.t('Your bank is still clearing this payment. Pro switches on by itself once it settles — don’t pay again.') : i18n.t('That’s on our side, not your card. It unlocks by itself, usually within a few minutes.'))}
+                            {(settling ? (plan === 'plus' ? i18n.t('Your bank is still clearing this payment. Ultra switches on by itself once it settles — don’t pay again.') : i18n.t('Your bank is still clearing this payment. Pro switches on by itself once it settles — don’t pay again.')) : i18n.t('That’s on our side, not your card. It unlocks by itself, usually within a few minutes.'))}
                         </div>
                         <div className="text-xs text-cl-muted">
                             {i18n.t('Still locked after an hour? Email {SUPPORT_EMAIL} — your payment is safe and we’ll finish it by hand.', { SUPPORT_EMAIL })}</div>

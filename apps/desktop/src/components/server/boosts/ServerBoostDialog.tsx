@@ -23,7 +23,7 @@ export const ServerBoostDialog: React.FC<{
     token: string;
     onClose: () => void;
 }> = ({ serverId, serverName, token, onClose }) => {
-    const { data, reload } = useServerBoosts(serverId, token);
+    const { data, failed, reload } = useServerBoosts(serverId, token);
     const [busy, setBusy] = useState(false);
     /** A boost stays on the server it is added to, so the button asks once more before spending it. */
     const [sure, setSure] = useState(false);
@@ -57,7 +57,9 @@ export const ServerBoostDialog: React.FC<{
             />
             <DialogBody>
                 {!data ? (
-                    <DialogText>{t('Loading…')}</DialogText>
+                    <DialogText>{failed ? t('Could not load. Check your connection and try again.') : t('Loading…')}</DialogText>
+                ) : !data.enabled ? (
+                    <DialogText>{t('Boosts are switched off right now. Please try again later.')}</DialogText>
                 ) : (
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-cl-text">
@@ -82,10 +84,21 @@ export const ServerBoostDialog: React.FC<{
                 )}
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="ghost" size="sm" onClick={() => setBuying(true)}>{t('Get boosts')}</ClButton>
-                <ClButton size="sm" disabled={busy || !data || data.my_available < 1} loading={busy} onClick={() => void add()}>
-                    {sure ? t('Yes, add it') : t('Add a boost')}
-                </ClButton>
+                {!data && failed ? (
+                    <ClButton size="sm" onClick={reload}>{t('Try again')}</ClButton>
+                ) : data && !data.enabled ? (
+                    <ClButton variant="ghost" size="sm" onClick={onClose}>{t('Close')}</ClButton>
+                ) : (
+                    <>
+                        {/* No spare boost: getting one is the main button, not a dead "Add a boost". */}
+                        <ClButton variant={data && data.my_available < 1 ? undefined : 'ghost'} size="sm" disabled={busy} onClick={() => setBuying(true)}>{t('Get boosts')}</ClButton>
+                        {(!data || data.my_available > 0) && (
+                            <ClButton size="sm" disabled={busy || !data} loading={busy} onClick={() => void add()}>
+                                {sure ? t('Yes, add it') : t('Add a boost')}
+                            </ClButton>
+                        )}
+                    </>
+                )}
             </DialogFooter>
             {buying && <BuyBoostsDialog token={token} onClose={() => setBuying(false)} onBought={reload} />}
             {party && <BoostCelebration moment={party} onClose={() => setParty(null)} />}

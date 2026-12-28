@@ -58,6 +58,7 @@ import { ReportBotProfileDialog } from '../apps/ReportBotProfileDialog';
 import { STATUS_CONFIG, type UserStatus, type FriendStatusEntry } from '../../hooks/useUserStatus';
 import { resolvePresence } from '../../utils/presenceState';
 import { useContextMenu } from '../../hooks/useContextMenu';
+import { copyUserIdItem } from '../copyUserId';
 import { useChannelMutes } from '../../contexts/ChannelMuteContext';
 import { buildMuteItems, MutedGlyph } from './muteMenu';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
@@ -1170,10 +1171,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             if (apps) items.push({ divider: true }, apps);
             // Copy User ID — always available, useful for support/debugging.
             items.push({ divider: true });
-            items.push({
-                icon: <LinkIcon />, label: i18n.t('Copy User ID'),
-                onSelect: () => writeToClipboard(uid).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
-            });
+            items.push(copyUserIdItem(uid, (message) => toast.push({ kind: 'error', message })));
             return items;
         },
         [canServerMute, userId, onOpenProfile, server.server_id, server.owner_user_id, myPermissions, members, onOpenModHistory, setMemberAction, serverMuteCallParticipant, participantMetadata, onReport, buildMoveToSubmenu, buildDisconnectItems, toast, botUserRows],
@@ -1627,6 +1625,7 @@ export const ServerContextPanel: React.FC<Props> = ({
         items.push(...buildVoiceModerationItems(m.user_id));
         const apps = withBotRows(null, botUserRows(m.user_id, displayName));
         if (apps) items.push({ divider: true }, apps);
+        items.push({ divider: true }, copyUserIdItem(m.user_id, (message) => toast.push({ kind: 'error', message })));
         return items;
     };
 

@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Annuleren",
  "🎁 Sent you a gift": "🎁 Heeft je een cadeau gestuurd",
  "📎 Attachment": "📎 Bijlage",
- "🔐 Shared their safety code": "🔐 Heeft zijn of haar veiligheidscode gedeeld"
+ "🔐 Shared their safety code": "🔐 Heeft zijn of haar veiligheidscode gedeeld",
+ "Not reviewed by Cipherline": "Niet gecontroleerd door Cipherline",
+ "Use it only if you trust who made it.": "Gebruik hem alleen als je de maker vertrouwt.",
+ "Websites it reaches": "Websites die hij bereikt",
+ "from {dev}": "van {dev}"
 }

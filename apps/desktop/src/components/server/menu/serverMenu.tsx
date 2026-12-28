@@ -24,8 +24,8 @@ export interface ServerMenuActions {
     onStorage?: () => void;
     /** Only when this member may create invites. */
     onInvite?: () => void;
-    /** Only when boosts are open for this server. */
-    onBoost?: () => void;
+    /** Always there, for every member of every server (owner rule 2026-12-28). Never make this conditional. */
+    onBoost: () => void;
     /** Only for people who can use the moderation screen (today: the Mod inbox). */
     onModeration?: () => void;
     /** Only for people who can open Server settings. */
@@ -71,9 +71,9 @@ export function buildServerMenuItems(a: ServerMenuActions): ContextMenuItem[] {
     return [
         ...pages,
         ...(mine.length ? [...(pages.length ? [{ divider: true as const }] : []), ...mine] : []),
-        ...(a.onInvite || a.onBoost ? [{ divider: true as const }] : []),
+        ...(pages.length || mine.length ? [{ divider: true as const }] : []),
         ...(a.onInvite ? [{ icon: <UserPlus />, label: SERVER_MENU_LABEL.invite, onSelect: a.onInvite }] : []),
-        ...(a.onBoost ? [{ icon: <Rocket />, label: SERVER_MENU_LABEL.boost, onSelect: a.onBoost }] : []),
+        { icon: <Rocket />, label: SERVER_MENU_LABEL.boost, onSelect: a.onBoost },
         ...(staff.length ? [{ divider: true as const }, ...staff] : []),
         ...leaveRow(a),
     ];

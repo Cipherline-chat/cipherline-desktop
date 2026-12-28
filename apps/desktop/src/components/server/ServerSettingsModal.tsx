@@ -57,7 +57,6 @@ import { insightsSections, serverSettingsTabVisibility, type ServerSettingsTab }
 import { ServerAppsTab } from '../apps/ServerAppsTab';
 import { ServerAppsPage } from '../../miniapps/ui/ServerAppsPage';
 import { ServerBoostsPage } from './boosts/ServerBoostsPage';
-import { useServerBoosts } from '../../hooks/useServerBoosts';
 import { useAppsUsable } from '../apps/useApps';
 import { useMiniappsUsable } from '../../miniapps/usable';
 import { WebhooksPanel } from './webhooks/WebhooksPanel';
@@ -1570,8 +1569,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
     const appsOn = useAppsUsable();
     // Apps: their own page, independent of the bot platform (the miniapps probe decides).
     const builtinAppsOn = useMiniappsUsable(token).enabled;
-    const boostsOn = useServerBoosts(server.server_id, token).data?.enabled === true;
-    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }), ...(builtinAppsOn ? {} : { miniapps: false }), ...(boostsOn ? {} : { boosts: false }), ...(appsOn ? {} : { apps: false, webhooks: false }) };
+    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }), ...(builtinAppsOn ? {} : { miniapps: false }), ...(appsOn ? {} : { apps: false, webhooks: false }) };
     // Insights & activity: which halves this viewer may use, and which one is showing (search and the Welcome note pick one).
     const insightsAccess = insightsSections(myPermissions, isOwner);
     const [insightsView, setInsightsView] = useState<InsightsView>('activity');

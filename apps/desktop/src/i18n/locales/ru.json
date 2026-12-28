@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Отмена",
  "🎁 Sent you a gift": "🎁 Отправил(а) тебе подарок",
  "📎 Attachment": "📎 Вложение",
- "🔐 Shared their safety code": "🔐 Поделился(ась) своим кодом безопасности"
+ "🔐 Shared their safety code": "🔐 Поделился(ась) своим кодом безопасности",
+ "Not reviewed by Cipherline": "Не проверено Cipherline",
+ "Use it only if you trust who made it.": "Пользуйтесь им, только если доверяете автору.",
+ "Websites it reaches": "Сайты, к которым оно обращается",
+ "from {dev}": "от {dev}"
 }

@@ -218,6 +218,7 @@ import { ReactionFailurePopover } from './ReactionFailurePopover';
 import { reactionStore, applyPendingReactions, reactionFailureTitle, type ReactionIntent, type ReactionSend } from '../utils/pendingReactions';
 import { usePendingReactions } from '../hooks/usePendingReactions';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { copyUserIdItem } from './copyUserId';
 import { ChannelTopicDialog } from './server/ChannelTopicDialog';
 import { ChannelIconRenderer } from './server/ChannelIconPicker';
 import { ServerInviteEmbed } from './server/ServerInviteEmbed';
@@ -294,7 +295,7 @@ import { channelTypeOfKind, publishPickerDirectory } from '../utils/apps/pickerD
 import { isAppRowContent, type AppRowContent } from '../utils/apps/appRowMessages';
 // ── bot reactions (claude/bot-parity-reactions, contract 9.5.b) ──
 import { botReactionsFor, botReactionsVersion, botReactorName, mergeBotReactions, subscribeBotReactions } from '../utils/apps/botReactions';
-import { appRow as appRowView, handOffReaction } from '../utils/apps/appsClient';
+import { appRow as appRowView, handOffReaction, listEphemerals, listPending } from '../utils/apps/appsClient';
 import { ReactorsTooltip, type ReactorsTip } from './ReactorsTooltip';
 import { typingLabel } from '../utils/typingLabel';
 import { useServerRoster } from '../hooks/useServerRoster';
@@ -3093,7 +3094,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     }, [activeChannel?.server_id, appDirRoster, serverChannels, serverCategories]);
     const appCommands = useCommandComposer({
         serverId: activeChannel?.server_id ?? null,
-        channelId: activeChannel?.channel_id ?? null,
+        channelId: activeChannel?.channel_id ?? (botDm ? activeChat?.id ?? null : null),
+        dm: !!botDm,
         text: inputText,
         clearText: () => setInputText(''),
         anchorEl: composerEl,
@@ -3104,7 +3106,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             setTimeout(() => inputRef.current?.setSelection(text.length), 0);
         },
         lastOwnMessageId: () => findLastOwnMessage(messages, { myUserId: user?.user_id, myDeviceIds })?.id ?? null,
-        lists: appPickerLists,
+        // In a bot DM the only people a command can name are the two in it.
+        lists: botDm ? { members: [...(user?.user_id ? [{ id: user.user_id, name: user.username ?? '' }] : []), { id: botDm.botUserId, name: botDm.name }], roles: [], channels: [] } : appPickerLists,
     });
     /** How many OTHER members a server channel has, for the "Everyone is typing"
      *  line. Server channels only (DMs and groups don't hand ChatPane a roster). */
@@ -7471,11 +7474,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const message: ContextMenuItem[] = botId && botOf(botId) && canOfferBotMessage()
             ? [{ icon: <MessageSquare />, label: i18n.t('Message'), onSelect: () => { messageIfBot(botId); } }]
             : [];
+        const copy: ContextMenuItem[] = botId ? [copyUserIdItem(botId, (message) => toast.push({ kind: 'error', message }))] : [];
         if (!item) {
-            if (message.length) msgContextMenu.open(e, message);
+            if (message.length || copy.length) msgContextMenu.open(e, [...message, ...copy]);
             return;
         }
-        const items = [...message, item];
+        const items = [...message, ...copy, item];
         msgContextMenu.open(e, items);
         void coming?.then((next) => msgContextMenu.updateItems(withAppsRow(items, item, withBotRows(next, botRows), null), items));
     };
@@ -7775,6 +7779,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // A group never starts with a divider (the menu draws one between groups).
             authorGroup.push(...(authorGroup.length ? modItems : modItems.slice(1)));
         }
+        // Last in the group about the person; bots and yourself have an ID too.
+        if (nameTargetId) authorGroup.push(copyUserIdItem(nameTargetId, (message) => toast.push({ kind: 'error', message })));
         if (authorGroup.length) groups.push(authorGroup);
 
         // Right-click on the sender's picture or name: the menu about the PERSON (Discord), with the bots' user commands.
@@ -8043,7 +8049,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // The red "!" on a message that has not been delivered (10 s unconfirmed, or
     // the queue reported a failure). Pending messages otherwise look sent.
     const isUndelivered = useUndeliveredSends(messages);
-    const privateItems = usePrivateItems(activeChannel?.channel_id ?? null);
+    // Where a bot's private replies and waiting commands show: a server channel, or the DM with that bot.
+    const appFeedId = activeChannel?.channel_id ?? (botDm ? activeChat?.id ?? null : null);
+    const privateItems = usePrivateItems(appFeedId);
+    // A command in an empty chat still needs somewhere to show "thinking" and a private reply.
+    const hasPrivateRows = !!appFeedId && (listPending(appFeedId).length > 0 || listEphemerals(appFeedId).length > 0);
     // Instant attachments: re-render as uploads move (utils/attachmentSend.ts).
     useUploadProgressVersion();
     const laneKeyHere = deliveryKey(activeChannel ? 'channel' : 'dm', activeChannel ? activeChannel.channel_id : activeChat.id);
@@ -8464,10 +8474,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     });
                                 if (onReport) items.push({ icon: <Flag />, label: i18n.t('Report bot'), danger: true, onSelect: () => onReport(botDm.botUserId, botDm.name) });
                                 items.push({ divider: true });
+                                items.push(copyUserIdItem(botDm.botUserId, (message) => toast.push({ kind: 'error', message })));
                                 items.push({ icon: <X />, label: i18n.t('Close DM'), onSelect: () => onCloseChatRequest?.() });
                             } else if (isSelfChat) {
                                 // Your own chat: no profile / friend / block / report / group-add /
                                 // notification entries — only pins (above) and closing it.
+                                if (user?.user_id) items.push(copyUserIdItem(user.user_id, (message) => toast.push({ kind: 'error', message })));
                                 items.push({
                                     icon: <X />, label: i18n.t('Close DM'),
                                     onSelect: () => onCloseChatRequest?.(),
@@ -8592,6 +8604,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         ...buildMuteItems(chatMute, activeChat.id, activeChat.type === 'group' ? 'Group' : 'Conversation'),
                                     ],
                                 });
+                                if (otherId) items.push(copyUserIdItem(otherId, (message) => toast.push({ kind: 'error', message })));
                                 items.push({ divider: true });
                                 items.push({
                                     icon: <X />, label: i18n.t('Close DM'),
@@ -8776,7 +8789,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     patches in any names that arrive after this paint, so there's
                     no correctness reason to hide content we already have just
                     because a supplementary fetch hasn't resolved yet. */}
-                {keyWait.holdList ? null : messages.length === 0 ? (
+                {keyWait.holdList ? null : messages.length === 0 && !hasPrivateRows ? (
                     (membersFetching || chatLoading || messagesFetching) ? (
                         <div className="flex-1 flex items-center justify-center">
                             <div className="w-5 h-5 border-2 border-white/20 border-t-primary rounded-full animate-spin" />
@@ -10582,7 +10595,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // Each group of private rows, with a date line wherever it starts a new day.
                         const privateEls = new Map<number, React.ReactNode>();
                         for (const [i, items] of placedPrivate) {
-                            if (!activeChannel) break;
+                            if (!appFeedId) break;
                             const rowDayBefore = i > 0 ? new Date(displayTimeMs(displayMessages[i - 1])).toDateString() : '';
                             let dayBefore = rowDayBefore;
                             const days: PrivateItem[][] = [];
@@ -10597,7 +10610,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     {days.map((group, n) => (
                                         <React.Fragment key={group[0].id}>
                                             {(n > 0 || new Date(group[0].at).toDateString() !== rowDayBefore) && dayDivider(group[0].at)}
-                                            <AppPrivateRows items={group} channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} />
+                                            <AppPrivateRows items={group} channelId={appFeedId!} serverId={activeChannel?.server_id ?? null} names={appTextNames} />
                                         </React.Fragment>
                                     ))}
                                 </React.Fragment>
@@ -10606,7 +10619,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         return (
                             <>
                                 {withHistoryGaps(rowEls, displayMessages, privateEls)}
-                                {activeChannel && <AppChannelTail channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} placed={placedIds} />}
+                                {appFeedId && <AppChannelTail channelId={appFeedId} serverId={activeChannel?.server_id ?? null} names={appTextNames} placed={placedIds} />}
                             </>
                         );
                     })()}

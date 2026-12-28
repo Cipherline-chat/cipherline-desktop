@@ -158,7 +158,7 @@ export const BillingTab: React.FC = () => {
                 pushToast({
                     kind: 'success',
                     message: cancel
-                        ? t('Canceled. You keep Pro until the end of the period you already paid for.')
+                        ? (status?.plan_tier === 'plus' ? t('Canceled. You keep Ultra until the end of the period you already paid for.') : t('Canceled. You keep Pro until the end of the period you already paid for.'))
                         : t('Welcome back — your subscription will renew as normal.'),
                 });
                 setConfirmCancel(false);

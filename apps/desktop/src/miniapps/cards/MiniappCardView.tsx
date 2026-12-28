@@ -75,6 +75,14 @@ export const MiniappCardView: React.FC<{ content: unknown; serverId: string | nu
     const played = useCardDone(miniappsIdentity()?.userId ?? null, card?.install_id ?? '', five?.day ?? 0, five?.lang ?? '');
     const form = card?.data?.kind === 'form' ? formOfPayload(card.button.payload) : null;
     const notForMe = useNotForMe(miniappsSessionToken(), card?.install_id ?? '', form);
+    // Every hook stays above the returns below: "apps are off" can arrive after a card has been drawn.
+    const outsider = !closed && !!card?.server_id && serverId !== card.server_id && !mentionsLinks()?.findApp?.(card.install_id);
+    const [, look] = useState(0);
+    useEffect(() => {
+        if (!outsider) return;
+        const id = setInterval(() => look((n) => n + 1), 1_000);
+        return () => clearInterval(id);
+    }, [outsider]);
     // A card somebody else's app put in an ordinary chat: nothing of the app, and nothing to press.
     if (closed) return <div className="mapp-card mapp-card--bad" data-testid="mapp-card-closed">{t('Apps are not available.')}</div>;
     if (!card) return <div className="mapp-card mapp-card--bad">{t('This app card could not be shown.')}</div>;
@@ -86,15 +94,8 @@ export const MiniappCardView: React.FC<{ content: unknown; serverId: string | nu
     const appId = known?.appId || card.app_id;
     const app = miniappDisplayName(appId, known?.name);
     const target = inDm ? where?.serverId ?? null : serverId;
-    const outsider = inDm && !where;
     // In the server, but the app is not in what this device holds of it: the channels are still on their way, or they can't see it.
     const myServer = outsider ? mentionsLinks()?.servers?.().find((x) => x.serverId === card.server_id) ?? null : null;
-    const [, look] = useState(0);
-    useEffect(() => {
-        if (!outsider) return;
-        const id = setInterval(() => look((n) => n + 1), 1_000);
-        return () => clearInterval(id);
-    }, [outsider]);
     const open = async () => {
         if (!target || busy || tooSoon()) return;
         setBusy(true);

@@ -13,6 +13,7 @@ import { ProfileBadgeRow } from './ProfileBadgeRow';
 import { formatUserTag, padDiscriminator } from '@cipherline/shared';
 import type { FriendStatusEntry } from '../hooks/useUserStatus';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { copyUserIdItem } from './copyUserId';
 import { AddFriendModal } from './AddFriendModal';
 import { useToast } from '../contexts/ToastContext';
 import { API_BASE } from '../constants';
@@ -391,6 +392,8 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
             { icon: <UserMinus />, label: t('Remove Friend'), danger: true, onSelect: () => handleRemoveFriend(f) },
             { icon: <Ban />, label: t('Block'), danger: true,
               onSelect: () => handleBlock(f.user_id, formatUserTag(f.username, f.discriminator)) },
+            { divider: true },
+            copyUserIdItem(f.user_id, (message) => toast.push({ kind: 'error', message })),
         ], formatUserTag(f.username, f.discriminator));
     };
 

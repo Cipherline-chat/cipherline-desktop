@@ -64,6 +64,7 @@ import { useCallServerCtx } from '../../contexts/CallServerCtx';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { buildSelfParticipantMenuItems } from './selfParticipantMenu';
+import { useToast } from '../../contexts/ToastContext';
 import { usePersistentVolume, usePersistentNsEnabled } from './VideoTile';
 import { PopoverMenu, calcPopoverPos } from './PopoverMenu';
 import { PingReadout } from './PingReadout';
@@ -121,6 +122,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
     // Self row's right-click menu — see the docblock above for exactly what
     // it does and doesn't reproduce from ServerContextPanel's self menu.
     const selfMenu = useContextMenu();
+    const toast = useToast();
 
     // Same dismissal contract as ParticipantCard / VideoTile: outside-click
     // closes AND is swallowed (so it can't fall through to the row's own
@@ -171,6 +173,8 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
         // docblock above for what's deliberately NOT reproduced (Roles).
         if (isMe) {
             selfMenu.open(e, buildSelfParticipantMenuItems({
+                userId: uid,
+                onCopyFail: (message) => toast.push({ kind: 'error', message }),
                 canChangeOwnNick: !!callServerCtx?.canChangeOwnNick,
                 // Centered, not at the click point — same convention as
                 // every other context-menu-triggered "View Profile" in the

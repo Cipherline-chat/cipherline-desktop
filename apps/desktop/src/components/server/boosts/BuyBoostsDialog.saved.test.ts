@@ -150,7 +150,7 @@ describe('boost purchase with a saved method', () => {
     it('already paying: cancel is in the dialog and says what happened', async () => {
         paying();
         await mount();
-        await click(button(/^Cancel subscription$/));
+        await click(button(/^Cancel all 3$/));
         expect(charges()[0][0]).toMatch(/\/billing\/boosts\/cancel$/);
         expect(document.body.textContent).toContain('You will not be charged again');
     });
@@ -172,6 +172,26 @@ describe('boost purchase with a saved method', () => {
         await click(button(/^Lower to 2 boosts$/));
         expect(put.mock.calls[0][1]).toMatchObject({ quantity: 2 });
         expect(document.body.textContent).toContain('credited on your next bill');
+    });
+
+    it('cancel some: 4 paid, cancel 2, keeps 2 and leaves free boosts alone', async () => {
+        paying();
+        const base = get.getMockImplementation()!;
+        get.mockImplementation(async (url: string) => {
+            const r = await base(url);
+            if (r.data.subscription) r.data.subscription.quantity = 4;
+            return r;
+        });
+        await mount();
+        expect(document.querySelector('[data-testid="boost-free-stay"]')?.textContent).toContain('10 free boosts');
+        await click(button(/^Cancel some$/));
+        expect(document.querySelector('[data-testid="boost-keep"]')?.textContent).toContain('You keep 2 boosts');
+        expect((document.querySelector('[aria-label="One more"]') as HTMLButtonElement).disabled).toBe(true);
+        await click(button(/^Cancel 2 boosts$/));
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(put.mock.calls[0][1]).toMatchObject({ quantity: 2 });
+        expect(charge).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('Canceled 2 boosts. You now pay for 2 boosts.');
     });
 
     it('with nothing saved the list shows directly', async () => {

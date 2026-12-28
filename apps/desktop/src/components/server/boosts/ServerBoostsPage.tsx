@@ -12,7 +12,7 @@ import { ServerBoostDialog } from './ServerBoostDialog';
 import { t } from '../../../i18n';
 
 export const ServerBoostsPage: React.FC<{ serverId: string; serverName: string; token: string }> = ({ serverId, serverName, token }) => {
-    const { data, reload } = useServerBoosts(serverId, token);
+    const { data, failed, reload } = useServerBoosts(serverId, token);
     const [open, setOpen] = useState(false);
     const [channels, setChannels] = useState<Array<{ channel_id: string; name: string }>>([]);
     const [error, setError] = useState<string | null>(null);
@@ -34,6 +34,14 @@ export const ServerBoostsPage: React.FC<{ serverId: string; serverName: string; 
         }
     };
 
+    if (!data && failed) {
+        return (
+            <div className="flex flex-wrap items-center gap-3" role="alert">
+                <p className="text-[13px] text-cl-muted m-0">{t('Could not load. Check your connection and try again.')}</p>
+                <ClButton size="sm" onClick={reload}>{t('Try again')}</ClButton>
+            </div>
+        );
+    }
     if (!data) return <p className="text-[13px] text-cl-muted">{t('Loading…')}</p>;
     const count = data.boost_count;
     const next = data.next_level_at;

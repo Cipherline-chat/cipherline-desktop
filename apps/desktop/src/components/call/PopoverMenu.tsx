@@ -1,7 +1,7 @@
 import { windowOf } from '../../contexts/ViewWindowContext';
 import { botOf } from '../../utils/apps/botPeople';
 import React, { useCallback, useState } from 'react';
-import { MicOff, Monitor, Eye, EyeOff, Users, AudioLines, VideoOff, MonitorOff, HeadphoneOff, Check, PencilOff, PenLine, Flag, PhoneOff, X, Music, Maximize, Minimize, SquareArrowOutUpRight, PictureInPicture2 } from 'lucide-react';
+import { MicOff, Monitor, Eye, EyeOff, Users, AudioLines, VideoOff, MonitorOff, HeadphoneOff, Check, PencilOff, PenLine, Flag, PhoneOff, X, Music, Maximize, Minimize, SquareArrowOutUpRight, PictureInPicture2 , Link as LinkIcon } from 'lucide-react';
 import { ResetSlider } from '../ResetSlider';
 import { MAX_PER_USER_VOLUME, DEFAULT_PER_USER_VOLUME, formatPerUserVolume } from '../../utils/volumeLimits';
 import { VolumeCeilingWatch } from '../moments/VolumeCeilingWatch';
@@ -16,6 +16,8 @@ import {
     selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
 import { t } from '../../i18n';
+import { copyUserId } from '../copyUserId';
+import { useToast } from '../../contexts/ToastContext';
 import { portalEventWall } from './portalEventWall';
 import { popoverFitTop, POPOVER_VIEWPORT_MARGIN } from './popoverFit';
 import type { FocusedStream } from '../../contexts/CallContext';
@@ -274,6 +276,7 @@ export const PopoverMenu = ({
     const openProfile = useOpenProfile();
     const callServerCtx = useCallServerCtx();
     const openReport = useReportOpen();
+    const toast = useToast();
     const appInFront = useAppInFront();
     const canViewProfile = !!userId && !!openProfile && !botOf(userId);
     // Per-person switch for THEIR entrance sound (listener side, this device only).
@@ -452,6 +455,14 @@ export const PopoverMenu = ({
                             onConfirm={() => { void callServerCtx!.disconnectMember!(userId!); onClose?.(); }}
                         />
                     </>
+                )}
+
+                {userId && (
+                    <ActionRow
+                        icon={<LinkIcon size={15} />}
+                        label={t('Copy User ID')}
+                        onClick={() => { copyUserId(userId, (message) => toast.push({ kind: 'error', message })); onClose?.(); }}
+                    />
                 )}
 
                 {/* Report — last and danger-styled, matching every other

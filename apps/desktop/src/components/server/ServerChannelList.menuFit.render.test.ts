@@ -92,7 +92,7 @@ describe('menu fit', () => {
         const longest = Math.max(...labels().map(l => l.length));
         expect(labels()).toContain('Leaderboard');
         expect(longest * 8 + 22 + 16 + 10 + 12 /* menu padding */).toBeLessThanOrEqual(SERVER_MENU_WIDTH);
-        const items = buildServerMenuItems({ isOwner: true, onGuide: () => {}, onRoles: () => {}, onActivity: () => {}, onNotifications: () => {}, onProfile: () => {}, onStorage: () => {}, onInvite: () => {}, onModeration: () => {}, onServerSettings: () => {} });
+        const items = buildServerMenuItems({ isOwner: true, onBoost: () => {}, onGuide: () => {}, onRoles: () => {}, onActivity: () => {}, onNotifications: () => {}, onProfile: () => {}, onStorage: () => {}, onInvite: () => {}, onModeration: () => {}, onServerSettings: () => {} });
         const all = items.map(i => ('label' in i ? i.label : '')).filter(Boolean);
         expect(Math.max(...all.map(l => l.length)) * 8 + 60).toBeLessThanOrEqual(SERVER_MENU_WIDTH);
     });

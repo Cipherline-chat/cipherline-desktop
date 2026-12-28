@@ -14,6 +14,7 @@ vi.mock('./appsClient', () => ({
     botDevices: async () => [],
     bridge: () => ({ certifiedDeviceKeys: async () => ({ keys: {} }) }),
     subscribeApps: () => () => undefined,
+    settleAnswered: () => undefined,
 }));
 vi.mock('../secureLocalStore', () => ({ secureLocalStore: { getItem: () => null, setItem: () => undefined } }));
 

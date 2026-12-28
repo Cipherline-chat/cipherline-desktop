@@ -17,7 +17,7 @@
  * Privacy: nothing here logs content; console lines carry codes only.
  */
 import { appsApi, AppsApiError } from './appsApi';
-import { appsAccess, appsSession, appsUsable, botDevices, bridge, subscribeApps } from './appsClient';
+import { appsAccess, appsSession, appsUsable, botDevices, bridge, settleAnswered, subscribeApps } from './appsClient';
 import { buildRenderBody, safeAppName, type RenderBody } from './appMessageModel';
 import { secureLocalStore } from '../secureLocalStore';
 import { parseAppImage, type AppImage } from './appImages';
@@ -52,6 +52,8 @@ export interface AppDmMessage {
     text?: string;
     /** A bot message, as sent (re-rendered on load). */
     raw?: Record<string, unknown>;
+    /** Which envelope of a bot message was opened: a different one under the same id is the bot's edit. */
+    rev?: string;
     /** Why it failed or could not be read (a code). */
     error?: string;
 }
@@ -237,6 +239,9 @@ function parseWire(v: unknown): Wire | null {
     return id && dir && sd && env ? { id, direction: dir, sender_device_id: sd, envelope_b64: env, created_at: at } : null;
 }
 
+/** The end of an envelope carries its signature, so two seals of one message never share it. */
+const revOf = (w: Wire): string => w.envelope_b64.slice(-48);
+
 /**
  * Open and check one envelope. Exported for tests. `ctx.botKeys` are the bot devices certified by the pinned root.
  * Never throws: a message that fails a check becomes 'unreadable' (shown as such, never its text).
@@ -260,7 +265,7 @@ export async function openDmEnvelope(w: Wire, ctx: { dmId: string; me: { userId:
             if (!ctx.botKeys[sd] || ctx.botKeys[sd] !== d.senderPub) throw new Error('[BOTP:BAD_SIGNATURE]');
             if (ctx.botUserId && su !== ctx.botUserId) throw new Error('[E2EE:SENDER_MISMATCH]');
             if (!c) throw new Error('[E2EE:MALFORMED]');
-            return { ...base, mine: false, state: 'ok', raw: c };
+            return { ...base, mine: false, state: 'ok', raw: c, rev: revOf(w) };
         }
         // A copy from one of this member's other devices.
         const own = await ctx.ownKeys();
@@ -385,14 +390,30 @@ export async function openAppDm(appId: string, hint?: { name?: string }): Promis
 async function syncHistory(t: AppDmThread): Promise<void> {
     const s = appsSession();
     if (!s || !t.dmId) return;
+    // Only what was already here can be called deleted: a message arriving while the page loads is not in it.
+    const before = new Set(t.messages.map((m) => m.id));
     const page = await appsApi.dmMessages(s.token, t.dmId);
-    const known = new Set([...t.messages.map((m) => m.id), ...goneIds(s.userId, t.dmId)]);
-    for (const raw of Array.isArray(page.messages) ? page.messages : []) {
-        const w = parseWire(raw);
-        if (!w || known.has(w.id)) continue;
-        merge(t, await openFor(t, w));
+    const gone = goneIds(s.userId, t.dmId);
+    const wires = (Array.isArray(page.messages) ? page.messages : []).map(parseWire).filter((w): w is Wire => !!w);
+    for (const w of wires) {
+        if (gone.has(w.id)) continue;
+        const have = t.messages.find((m) => m.id === w.id);
+        // Edited while this device was away: the same id, a new envelope.
+        if (have && !(w.direction === 'to_user' && have.rev && have.rev !== revOf(w))) continue;
+        await takeIn(t, w, !!have);
     }
+    // A bot's message missing from inside the span the server just sent was deleted by the bot.
+    const sent = new Set(wires.map((w) => w.id));
+    const from = Math.min(...wires.map((w) => Date.parse(w.created_at)).filter(Number.isFinite));
+    t.messages = t.messages.filter((m) => m.mine || !m.rev || !before.has(m.id) || sent.has(m.id) || !(Date.parse(m.at) > from));
     keep(s.userId, t);
+}
+
+/** Open a message and keep it. An edit that cannot be checked leaves the version already shown in place. */
+async function takeIn(t: AppDmThread, w: Wire, edit: boolean): Promise<void> {
+    const m = await openFor(t, w);
+    if (edit && m.state !== 'ok') return;
+    merge(t, m);
 }
 
 /** Send text to the bot. Sealed in main to the bot's certified devices and this member's other devices. */
@@ -487,6 +508,7 @@ export async function handleAppDmEvent(data: unknown, activeAppId: string | null
     const t = thread(appId);
     if (!t.dmId) t.dmId = lower(o?.channel_id);
     if (!t.messages.length && t.dmId) t.messages = loadKept(s.userId, t.dmId);
+    settleAnswered(lower(o?.interaction_id), null);
     if (t.messages.some((m) => m.id === w.id) || (t.dmId && goneIds(s.userId, t.dmId).has(w.id))) return;
     try { Object.assign(t, await profile(appId)); } catch { /* keep what we have */ }
     const msg = await openFor(t, w);
@@ -499,6 +521,33 @@ export async function handleAppDmEvent(data: unknown, activeAppId: string | null
     }
     keep(s.userId, t);
     emit();
+}
+
+/** `app:dm_message_update`: the bot changed one of its messages (a button's answer, an edited reply). */
+export async function handleAppDmUpdate(data: unknown): Promise<void> {
+    const s = appsSession();
+    const o = rec(data);
+    const appId = lower(o?.application_id);
+    const w = parseWire(data);
+    if (!s || !appId || !w || w.direction !== 'to_user' || !appDmsUsable()) return;
+    settleAnswered(lower(o?.interaction_id), w.id);
+    const t = thread(appId);
+    if (!t.dmId) t.dmId = lower(o?.channel_id);
+    if (!t.messages.length && t.dmId) t.messages = loadKept(s.userId, t.dmId);
+    const have = t.messages.find((m) => m.id === w.id);
+    if (have?.rev === revOf(w) || (t.dmId && goneIds(s.userId, t.dmId).has(w.id))) return;
+    try { Object.assign(t, await profile(appId)); } catch { /* keep what we have */ }
+    await takeIn(t, w, !!have);
+    keep(s.userId, t);
+    emit();
+}
+
+/** `app:dm_message_delete`: the bot removed one of its messages. */
+export function handleAppDmDelete(data: unknown): void {
+    const o = rec(data);
+    const appId = lower(o?.application_id);
+    const id = lower(o?.id);
+    if (appId && id) removeAppDmMessages(appId, [id]);
 }
 
 export function markAppDmRead(appId: string): void {

@@ -18,6 +18,9 @@ import { claimEggNow, eggCountNow } from '../hooks/useEasterEggs';
 import { recordEggFound } from '../utils/eggProgress';
 import { STATUS_FLAP_COOLDOWN_MS, STATUS_FLAP_EGG, STATUS_FLAP_SHOW_MS, flapLine, flapNow, flapStep } from '../utils/statusFlap';
 import * as i18n from '../i18n';
+import { copyUserIdItem } from './copyUserId';
+import { useContextMenu } from '../hooks/useContextMenu';
+import { useToast } from '../contexts/ToastContext';
 
 interface StatusPickerProps {
     myStatus: UserStatus;
@@ -83,6 +86,9 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
     onSetCustomStatus,
 }) => {
     const [open, setOpen] = useState(false);
+    // Right-click your own avatar: Copy User ID.
+    const selfMenu = useContextMenu();
+    const toast = useToast();
     const activeCurrent = activeCustom(customText, customEmoji, customExpiresAt);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -151,6 +157,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                 <button
                     type="button"
                     onClick={() => setOpen(v => !v)}
+                    onContextMenu={userId ? (e) => { setOpen(false); selfMenu.open(e, [copyUserIdItem(userId, (message) => toast.push({ kind: 'error', message }))]); } : undefined}
                     title={currentGame ? (currentGameApp ? i18n.t('In {app}', { app: currentGame }) : i18n.t('Playing {currentGame}', { currentGame })) : i18n.t('Status: {cfgLabel}', { cfgLabel: cfg.label })}
                     className="w-10 h-10 p-0 border-none rounded-full overflow-hidden bg-cl-surface has-[img]:bg-transparent cursor-pointer ring-1 ring-white/10 hover:ring-white/25 transition-[box-shadow]"
                 >
@@ -172,6 +179,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                     <StatusIcon status={myStatus} currentGame={currentGame} size={currentGame && myStatus !== 'offline' ? 12 : 10} />
                 </span>
                 {statusTipNode}
+                {selfMenu.menu}
             </div>
 
             {/* Popover panel */}

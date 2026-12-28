@@ -14,7 +14,9 @@ vi.mock('./appsApi', () => {
 });
 vi.mock('../secureLocalStore', () => ({ secureLocalStore: { getItem: () => null, setItem: () => undefined } }));
 
-import { appDmActivityAt, openDmEnvelope, type AppDmThread } from './appDms';
+import { appDmActivityAt, appDmThread, handleAppDmDelete, handleAppDmEvent, handleAppDmUpdate, openDmEnvelope, type AppDmThread } from './appDms';
+import { appsApi } from './appsApi';
+import * as apps from './appsClient';
 
 const DM = '11111111-1111-4111-8111-111111111111';
 const BOT_DEV = '22222222-2222-4222-8222-222222222222';
@@ -94,5 +96,36 @@ describe('appDmActivityAt (where a bot DM sorts in the list)', () => {
     it('takes the newest of the local message and the server time', () => {
         expect(appDmActivityAt(th({ openedAt: day(1), messages: [msg(day(2))], lastMessageAt: day(4) }))).toBe(Date.parse(day(4)));
         expect(appDmActivityAt(th({ openedAt: day(1), messages: [msg(day(5))], lastMessageAt: day(4) }))).toBe(Date.parse(day(5)));
+    });
+});
+
+describe('bot edits and deletes', () => {
+    const APP = '99999999-9999-4999-8999-999999999999';
+    const MSG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const update = (envelope_b64: string) => ({ ...wire(), envelope_b64, channel_id: DM, application_id: APP });
+
+    beforeEach(async () => {
+        const botDev = { device_id: BOT_DEV, identity_pub_b64: 'BOTKEY' };
+        vi.spyOn(apps, 'appsSession').mockReturnValue({ token: 't', ...ME } as never);
+        vi.spyOn(apps, 'appsAccess').mockReturnValue({ dm: true } as never);
+        vi.spyOn(apps, 'appsUsable').mockReturnValue(true);
+        vi.spyOn(apps, 'botDevices').mockResolvedValue([botDev] as never);
+        vi.spyOn(apps, 'bridge').mockReturnValue({ certifiedDeviceKeys: async () => ({ keys: { [BOT_DEV]: 'BOTKEY' } }) } as never);
+        Object.assign(appsApi, { dmStatus: vi.fn(async () => ({ name: 'Bot', bot_user_id: BOT_USER })) });
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('an edit replaces the message under the same id, and a delete removes it', async () => {
+        next = fromBot();
+        await handleAppDmEvent(update('Zmlyc3Q='), null);
+        next = fromBot({ contentJson: JSON.stringify({ content: 'changed' }) });
+        await handleAppDmUpdate(update('c2Vjb25k'));
+        expect(appDmThread(APP).messages).toMatchObject([{ id: MSG, raw: { content: 'changed' } }]);
+        // An edit that cannot be checked leaves what is shown.
+        next = fromBot({ senderPub: 'OTHER' });
+        await handleAppDmUpdate(update('dGhpcmQ='));
+        expect(appDmThread(APP).messages).toMatchObject([{ state: 'ok', raw: { content: 'changed' } }]);
+        handleAppDmDelete({ id: MSG, application_id: APP });
+        expect(appDmThread(APP).messages).toEqual([]);
     });
 });

@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ キャンセル",
  "🎁 Sent you a gift": "🎁 ギフトが届きました",
  "📎 Attachment": "📎 添付ファイル",
- "🔐 Shared their safety code": "🔐 安全番号を共有しました"
+ "🔐 Shared their safety code": "🔐 安全番号を共有しました",
+ "Not reviewed by Cipherline": "Cipherline未審査",
+ "Use it only if you trust who made it.": "作成者を信頼できる場合にのみ使ってください。",
+ "Websites it reaches": "接続するウェブサイト",
+ "from {dev}": "提供元:{dev}"
 }

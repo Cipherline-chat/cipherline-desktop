@@ -3,7 +3,7 @@
  */
 import React, { Suspense, useState } from 'react';
 import axios from 'axios';
-import { apiErrorMessage, boostTotalMinor, formatMoney } from '@cipherline/shared';
+import { apiErrorMessage, BOOST_MIN_PURCHASE, boostTotalMinor, formatMoney } from '@cipherline/shared';
 import { API_BASE } from '../../constants';
 import { ClButton } from '../cl';
 import { SERVER_BOOSTS_WINDOW_EVENT, useMyBoosts } from '../../hooks/useServerBoosts';
@@ -15,7 +15,7 @@ const BuyBoostsDialog = React.lazy(() => import('../server/boosts/BuyBoostsDialo
 
 export const BoostsSection: React.FC<{ token: string | null }> = ({ token }) => {
     const { data, reload } = useMyBoosts(token);
-    const [buying, setBuying] = useState(false);
+    const [buying, setBuying] = useState<false | 'change' | 'cancel'>(false);
     const [working, setWorking] = useState(false);
     const [error, setError] = useState<string | null>(null);
     if (!data?.enabled) return null;
@@ -73,17 +73,20 @@ export const BoostsSection: React.FC<{ token: string | null }> = ({ token }) => 
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
-                <ClButton size="sm" onClick={() => setBuying(true)}>{sub ? t('Change how many') : t('Get boosts')}</ClButton>
+                <ClButton size="sm" onClick={() => setBuying('change')}>{sub ? t('Change how many') : t('Get boosts')}</ClButton>
+                {sub && !sub.cancel_at_period_end && sub.quantity > BOOST_MIN_PURCHASE && (
+                    <ClButton size="sm" variant="ghost" disabled={working} onClick={() => setBuying('cancel')}>{t('Cancel some')}</ClButton>
+                )}
                 {sub && (
                     <ClButton size="sm" variant="ghost" loading={working} disabled={working} onClick={() => void setCancel(!sub.cancel_at_period_end)}>
-                        {sub.cancel_at_period_end ? t('Keep my boosts') : t('Cancel subscription')}
+                        {sub.cancel_at_period_end ? t('Keep my boosts') : t('Cancel all {count}', { count: sub.quantity })}
                     </ClButton>
                 )}
             </div>
             {error && <p className="sd-sub" role="alert" style={{ color: 'var(--cl-danger-text)' }}>{error}</p>}
             {buying && token && (
                 <Suspense fallback={null}>
-                    <BuyBoostsDialog token={token} onClose={() => setBuying(false)} onBought={reload} />
+                    <BuyBoostsDialog cancelSome={buying === 'cancel'} token={token} onClose={() => setBuying(false)} onBought={reload} />
                 </Suspense>
             )}
         </div>

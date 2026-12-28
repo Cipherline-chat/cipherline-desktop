@@ -43,6 +43,8 @@ export const appsApi = {
     /** Item 11: `channelId` lets the server hide commands that are off in that channel (older APIs ignore it). */
     palette: (token: string, serverId: string, channelId?: string | null) =>
         call<unknown>(axios.get(apiUrl`/servers/${serverId}/app-commands`, { ...auth(token), ...(channelId ? { params: { channel_id: channelId } } : {}) })),
+    /** The commands one bot offers in my DM with it (same shape as `palette`). */
+    dmPalette: (token: string, dmId: string) => call<unknown>(axios.get(apiUrl`/app-dms/${dmId}/commands`, auth(token))),
     serverApps: (token: string, serverId: string) => call<unknown[]>(axios.get(apiUrl`/servers/${serverId}/apps`, auth(token))),
     updateServerApp: (token: string, serverId: string, appId: string, body: { permissions?: string; scopes?: string[] }) =>
         call<unknown>(axios.patch(apiUrl`/servers/${serverId}/apps/${appId}`, body, auth(token))),

@@ -39,6 +39,7 @@ import { useMutuals, useSteamCard } from '../hooks/useProfileRelations';
 import { useOpenProfile } from '../contexts/ProfileOpenContext';
 import { useRolePicker } from '../contexts/RolePickerContext';
 import { useToast } from '../contexts/ToastContext';
+import { copyUserIdItem } from './copyUserId';
 import { useServerRoster } from '../hooks/useServerRoster';
 import { refreshRoster } from '../utils/serverRosterCache';
 import { sortRolesForDisplay } from './server/roles/roleOrder';
@@ -492,6 +493,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             ...(onReport ? [{ icon: <Flag />, label: t('Report User'), danger: true, onSelect: handleReport }] : []),
             // Opened inside a server: the same Warn / Time out / Kick / Ban rows as the member list (shared builder).
             ...(serverId && moderationMenu ? moderationMenu.items(serverId, userId, knownName || 'this member') : []),
+            { divider: true as const },
+            copyUserIdItem(userId, (message) => toast.push({ kind: 'error', message })),
         ];
         if (menuItems.length > 0) profileMenu.open(e, menuItems, displayName);
     };

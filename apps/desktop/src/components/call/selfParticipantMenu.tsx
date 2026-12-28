@@ -1,5 +1,6 @@
 import { User, Pencil } from 'lucide-react';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
+import { copyUserIdItem } from '../copyUserId';
 import { t } from '../../i18n';
 
 /**
@@ -25,6 +26,9 @@ import { t } from '../../i18n';
  * read-only on the profile card via ProfileModal's own lazy fetch.
  */
 export interface SelfParticipantMenuOptions {
+    /** Your own user ID, for "Copy User ID". */
+    userId: string;
+    onCopyFail?: (message: string) => void;
     /** CHANGE_NICKNAME (or ADMINISTRATOR) in the call's server. */
     canChangeOwnNick: boolean;
     /** Opens the profile card. Centered, not at the click point — a
@@ -46,5 +50,6 @@ export function buildSelfParticipantMenuItems(opts: SelfParticipantMenuOptions):
     if (opts.canChangeOwnNick) {
         items.push({ icon: <Pencil size={15} />, label: t('Change Nickname'), onSelect: opts.onChangeNickname });
     }
+    items.push(copyUserIdItem(opts.userId, opts.onCopyFail));
     return items;
 }

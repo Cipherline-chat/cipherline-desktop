@@ -288,7 +288,7 @@ export const TrustBlockedNotice: React.FC<{ code: string; onClose: () => void }>
     );
 };
 
-/** The header's pill for an open app: shown only when someone other than Cipherline stands behind it. */
+/** The header's pill for an open app another developer made and Cipherline reviewed. One nobody reviewed has the header's warning icon instead. */
 export const HeaderTrust: React.FC<{ trust: InstallTrust | null | undefined; compact?: boolean }> = ({ trust, compact }) =>
-    trust && trust.tier !== 'cipherline' ? <AppTrustBadge tier={trust.tier} compact={compact} fit /> : null;
+    trust?.tier === 'reviewed' ? <AppTrustBadge tier={trust.tier} compact={compact} fit /> : null;
 

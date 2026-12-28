@@ -16,6 +16,30 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-28
+
+### What's new
+
+- **Buttons work in bot chats.** Buttons, menus and slash commands now work in a bot's direct messages.
+- **Boost any server.** Every member can boost, and you can cancel some boosts instead of all.
+- **Copy a user ID.** Right-click yourself or anyone to copy their ID.
+- **Clearer app warnings.** An app nobody has reviewed shows a warning icon.
+- **Fewer crashes.** App cards no longer crash the app when apps close under them.
+
+### Changes
+
+- Bot direct messages support buttons, menus and slash commands, and show a bot's edits and deletes.
+- Any member of a server can boost it, and the boost button is always there.
+- Boosts can be cancelled one at a time.
+- Ultra messages name Ultra, and a payment that is still waiting or cancelled says so.
+- Apps that nobody reviewed show a warning icon beside their icon.
+- A crash in app cards is fixed.
+- Copy User ID is on every right-click menu about a person.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
 ## [0.2.8] - 2026-12-28
 
 ### What's new

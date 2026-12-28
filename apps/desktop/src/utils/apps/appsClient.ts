@@ -214,10 +214,13 @@ export function stopApps(): void {
 
 // ── palette ────────────────────────────────────────────────────────────────
 
-/** Item 11: the palette depends on the channel (command permissions can turn a command off in one channel). */
-const paletteKey = (serverId: string, channelId?: string | null) => `${serverId}|${channelId ?? ''}`;
+/**
+ * Item 11: the palette depends on the channel (command permissions can turn a command off in one channel).
+ * No server = a bot DM, where `channelId` is the DM and the commands are that one bot's.
+ */
+const paletteKey = (serverId: string | null, channelId?: string | null) => `${serverId ?? 'dm'}|${channelId ?? ''}`;
 
-export function cachedPalette(serverId: string, channelId?: string | null): PaletteApp[] | null {
+export function cachedPalette(serverId: string | null, channelId?: string | null): PaletteApp[] | null {
     return paletteCache.get(paletteKey(serverId, channelId))?.apps ?? null;
 }
 
@@ -232,17 +235,18 @@ function knownAppName(appId: string): string | null {
 
 /** `server:commands_updated` / an install change: the next palette open refetches. */
 export function invalidatePalette(serverId: string | null): void {
-    if (serverId) { for (const k of [...paletteCache.keys()]) if (k.startsWith(`${serverId}|`)) paletteCache.delete(k); } else paletteCache.clear();
+    // A bot changing its commands is announced per server, so DM palettes are read again too.
+    if (serverId) { for (const k of [...paletteCache.keys()]) if (k.startsWith(`${serverId}|`) || k.startsWith('dm|')) paletteCache.delete(k); } else paletteCache.clear();
     emit();
 }
 
-export async function loadPalette(serverId: string, force = false, channelId?: string | null): Promise<PaletteApp[]> {
-    if (!appsUsable() || !session) return [];
+export async function loadPalette(serverId: string | null, force = false, channelId?: string | null): Promise<PaletteApp[]> {
+    if (!appsUsable() || !session || (!serverId && !channelId)) return [];
     const key = paletteKey(serverId, channelId);
     const c = paletteCache.get(key);
     if (c && !force && Date.now() - c.at < PALETTE_TTL_MS) return c.apps;
     try {
-        const apps = parsePalette(await appsApi.palette(session.token, serverId, channelId));
+        const apps = parsePalette(serverId ? await appsApi.palette(session.token, serverId, channelId) : await appsApi.dmPalette(session.token, channelId!));
         paletteCache.set(key, { at: Date.now(), apps });
         emit();
         return apps;
@@ -460,8 +464,9 @@ export async function invoke(a: InvokeArgs): Promise<InvokeResult> {
     let pendingId: string | null = null;
     try {
         const devices = await botDevices(a.appId, a.appName);
-        const inbox = await ensureInbox(a.channelId);
-        if (!inbox) return { ok: false, code: 'NO_CHANNEL_KEY' };
+        // A bot DM (no server) has no channel key: the bot answers to this device's own keys, so no drop box is named.
+        const inbox = a.serverId ? await ensureInbox(a.channelId) : null;
+        if (a.serverId && !inbox) return { ok: false, code: 'NO_CHANNEL_KEY' };
         const sealed = await b.sealInvocation({
             application_id: a.appId,
             plain: { type: a.type, data: a.data, ...(a.sharedMessage ? { shared_message: a.sharedMessage } : {}) },
@@ -471,7 +476,7 @@ export async function invoke(a: InvokeArgs): Promise<InvokeResult> {
             own_devices: [],
             user_id: s.userId,
             device_id: s.deviceId,
-            inbox,
+            ...(inbox ? { inbox } : {}),
         });
         pendingId = sealed.pending_id;
         if (!sealed.sealed.length) { await b.discardPending(pendingId); return { ok: false, code: 'NO_DEVICES' }; }
@@ -528,6 +533,22 @@ export function recordFailure(a: Pick<InvokeArgs, 'appId' | 'appName' | 'channel
         messageId: a.messageId ?? null, status: 'failed', error: code, startedAt: Date.now(),
     });
     emit();
+}
+
+/**
+ * A button or command was answered by a message that arrived by itself (a post, an edit, a DM): its waiting row goes.
+ * `interactionId` names it; an edit also answers any press on that same message.
+ */
+export function settleAnswered(interactionId: string | null, editedMessageId: string | null): void {
+    if (interactionId && pending.has(interactionId)) markPending(interactionId, { status: 'done' });
+    if (!editedMessageId) return;
+    // A button or modal answered by editing its post sends no reply of its own, and an edited row still names the
+    // interaction that first made it: the edit is this press's answer.
+    for (const p of pending.values()) {
+        if (p.messageId !== editedMessageId || p.messageEphemeral) continue;
+        if (p.type !== Bots.InteractionType.MessageComponent && p.type !== Bots.InteractionType.ModalSubmit) continue;
+        if (p.status === 'waiting' || p.status === 'thinking' || p.status === 'no_response') markPending(p.id, { status: 'done' });
+    }
 }
 
 export function dismissPending(id: string): void {
@@ -997,15 +1018,8 @@ export function handleAppRowEvent(event: string, data: unknown): void {
     const row = parseAppRow(data);
     if (!row) return;
     if (row.deleted) { removeRow(row.channel_id, row.message_id, true); return; }
-    if (row.interaction_id && pending.has(row.interaction_id)) markPending(row.interaction_id, { status: 'done' });
+    settleAnswered(row.interaction_id, event === 'channel:app_message_update' ? row.message_id : null);
     if (event === 'channel:app_message_update') {
-        // A button or modal answered by editing its post sends no reply of its own, and the edited row still names
-        // the interaction that first made it: the edit is this press's answer.
-        for (const p of pending.values()) {
-            if (p.messageId !== row.message_id || p.messageEphemeral) continue;
-            if (p.type !== Bots.InteractionType.MessageComponent && p.type !== Bots.InteractionType.ModalSubmit) continue;
-            if (p.status === 'waiting' || p.status === 'thinking' || p.status === 'no_response') markPending(p.id, { status: 'done' });
-        }
         // An edit of a post this client has not loaded (another channel or server, or scrolled out of the loaded window)
         // is not decrypted: a bot that edits every 30 s would cost every member a decrypt per edit. The newest copy is
         // held as ciphertext, and a later history read of that post picks it up.

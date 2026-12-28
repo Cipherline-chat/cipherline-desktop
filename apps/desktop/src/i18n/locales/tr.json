@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ İptal",
  "🎁 Sent you a gift": "🎁 Sana bir hediye gönderdi",
  "📎 Attachment": "📎 Ek",
- "🔐 Shared their safety code": "🔐 Güvenlik kodunu paylaştı"
+ "🔐 Shared their safety code": "🔐 Güvenlik kodunu paylaştı",
+ "Not reviewed by Cipherline": "Cipherline incelemedi",
+ "Use it only if you trust who made it.": "Yalnızca yapan kişiye güveniyorsan kullan.",
+ "Websites it reaches": "Eriştiği web siteleri",
+ "from {dev}": "{dev} tarafından"
 }

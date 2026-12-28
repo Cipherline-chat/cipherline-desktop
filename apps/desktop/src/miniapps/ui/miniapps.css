@@ -100,6 +100,12 @@
   container-type:inline-size;container-name:mapphead;
 }
 .mapp-head--compact{height:44px;gap:8px;padding:0 6px 0 10px}
+.mapp-warn-btn{flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:28px;margin:0 -4px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--cl-glow-text, var(--cl-glow));cursor:pointer}
+.mapp-warn-btn:hover,.mapp-warn-btn[aria-expanded="true"]{background:rgb(var(--cl-glow-rgb) / .12)}
+.mapp-warn-btn:focus-visible{outline:2px solid var(--cl-glow);outline-offset:1px}
+.mapp-warn-panel{flex:none;max-height:40%;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding:8px 14px;font-size:12.5px;color:var(--cl-text);background:rgb(var(--cl-glow-rgb) / .06);border-bottom:1px solid rgb(var(--cl-glow-rgb) / .35);overflow-wrap:anywhere}
+.mapp-warn-title{font-weight:800;color:var(--cl-glow-text, var(--cl-glow))}
+.mapp-warn-dev{color:var(--cl-muted)}
 .mapp-head-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
 .mapp-head-title{display:flex;align-items:center;gap:6px;min-width:0}
 .mapp-head-name{

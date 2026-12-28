@@ -1,7 +1,8 @@
 /**
  * One server's boost picture (GET /servers/:id/boosts), and this account's (GET /boosts/me). Refetched when
  * useRealtime re-emits the `server:boosts_changed` push as a window event. An API without boosts (404) or an account
- * they are not open to reads as null / `enabled: false`, and every boost surface stays hidden.
+ * they are not open to reads as null / `enabled: false`. That may hide a count or a badge, never a way to boost:
+ * "Boost server" is always offered (owner rule 2026-12-28), and the dialog says what is wrong if it cannot load.
  */
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
@@ -15,7 +16,7 @@ export const BOOSTS_BUY_URL = 'https://cipherline.chat/account?boosts=1';
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 function useFetched<T>(url: string | null, token: string | null, matches: (changedServerId: string | null) => boolean) {
-    const [data, setData] = useState<{ url: string; value: T | null } | null>(null);
+    const [data, setData] = useState<{ url: string; value: T | null; failed?: boolean } | null>(null);
     const [tick, setTick] = useState(0);
     const reload = useCallback(() => setTick(n => n + 1), []);
     useEffect(() => {
@@ -23,7 +24,7 @@ function useFetched<T>(url: string | null, token: string | null, matches: (chang
         let gone = false;
         axios.get<T>(url, auth(token))
             .then(r => { if (!gone) setData({ url, value: r.data }); })
-            .catch(() => { if (!gone) setData(d => (d?.url === url ? d : { url, value: null })); });
+            .catch(() => { if (!gone) setData(d => (d?.url === url && d.value ? d : { url, value: null, failed: true })); });
         return () => { gone = true; };
     }, [url, token, tick]);
     useEffect(() => {
@@ -34,7 +35,7 @@ function useFetched<T>(url: string | null, token: string | null, matches: (chang
         window.addEventListener(SERVER_BOOSTS_WINDOW_EVENT, on);
         return () => window.removeEventListener(SERVER_BOOSTS_WINDOW_EVENT, on);
     }, [matches, reload]);
-    return { data: data && data.url === url ? data.value : null, reload };
+    return { data: data && data.url === url ? data.value : null, failed: !!data?.failed && data.url === url, reload };
 }
 
 export function useServerBoosts(serverId: string | null | undefined, token: string | null) {

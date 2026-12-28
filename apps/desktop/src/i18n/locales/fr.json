@@ -11042,5 +11042,9 @@
  "✕ Cancel": "✕ Annuler",
  "🎁 Sent you a gift": "🎁 T’a envoyé un cadeau",
  "📎 Attachment": "📎 Pièce jointe",
- "🔐 Shared their safety code": "🔐 A partagé son code de sécurité"
+ "🔐 Shared their safety code": "🔐 A partagé son code de sécurité",
+ "Not reviewed by Cipherline": "Non examinée par Cipherline",
+ "Use it only if you trust who made it.": "Utilisez-la seulement si vous faites confiance à son auteur.",
+ "Websites it reaches": "Sites web auxquels elle accède",
+ "from {dev}": "de {dev}"
 }
