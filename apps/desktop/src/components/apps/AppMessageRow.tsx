@@ -199,7 +199,8 @@ const UUIDISH = /^[0-9a-f-]{36}$/i;
  */
 const EphemeralRow: React.FC<{ e: EphemeralMessage; channelId: string; serverId: string | null; names?: AppTextNames }> = ({ e, channelId, serverId, names }) => {
     const [busyId, setBusyId] = useState<string | null>(null);
-    const directory = usePickerDirectory(e.guildId ?? serverId);
+    // A bot's direct message has no server: its member list is published under the conversation's id.
+    const directory = usePickerDirectory(e.guildId ?? serverId ?? channelId);
     // Only a private message with a server id can be clicked (an API from before 9.5.d sends none).
     const ctx: RowCtx | null = UUIDISH.test(e.id)
         ? { serverId: e.guildId ?? serverId, channelId, appId: e.appId, appName: e.appName, messageId: e.id, messageEphemeral: true }

@@ -3,7 +3,7 @@
  */
 import React, { Suspense, useState } from 'react';
 import axios from 'axios';
-import { apiErrorMessage, BOOST_MIN_PURCHASE, boostTotalMinor, formatMoney } from '@cipherline/shared';
+import { apiErrorMessage, BOOST_MIN_PURCHASE, boostPriceIncludesTax, boostTotalMinor, formatMoney } from '@cipherline/shared';
 import { API_BASE } from '../../constants';
 import { ClButton } from '../cl';
 import { SERVER_BOOSTS_WINDOW_EVENT, useMyBoosts } from '../../hooks/useServerBoosts';
@@ -20,6 +20,8 @@ export const BoostsSection: React.FC<{ token: string | null }> = ({ token }) => 
     const [error, setError] = useState<string | null>(null);
     if (!data?.enabled) return null;
     const sub = data.subscription && (data.subscription.status === 'active' || data.subscription.status === 'past_due') ? data.subscription : null;
+    const currency = sub?.currency ?? 'usd';
+    const price = sub ? formatMoney(boostTotalMinor(sub.quantity), currency) : '';
     const gifted = data.gifted ?? 0;
     const until = sub?.current_period_end ? boostEndDay(sub.current_period_end) : '';
     const setCancel = async (cancel: boolean) => {
@@ -69,7 +71,9 @@ export const BoostsSection: React.FC<{ token: string | null }> = ({ token }) => 
                 <p className="sd-sub" data-testid="boost-subscription" role="status">
                     {sub.cancel_at_period_end
                         ? t('Canceled. Your {count, plural, one {# bought boost stays} other {# bought boosts stay}} until {date}. You will not be charged again.', { count: sub.quantity, date: until })
-                        : t('You pay for {count, plural, one {# boost} other {# boosts}}: {price} a month plus tax. Renews {date}.', { count: sub.quantity, price: formatMoney(boostTotalMinor(sub.quantity), 'usd'), date: until })}
+                        : boostPriceIncludesTax(currency)
+                            ? t('You pay for {count, plural, one {# boost} other {# boosts}}: {price} a month, tax included. Renews {date}.', { count: sub.quantity, price, date: until })
+                            : t('You pay for {count, plural, one {# boost} other {# boosts}}: {price} a month plus tax. Renews {date}.', { count: sub.quantity, price, date: until })}
                 </p>
             )}
             <div className="flex flex-wrap gap-2">

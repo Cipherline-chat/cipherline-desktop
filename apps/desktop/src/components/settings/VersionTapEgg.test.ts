@@ -156,6 +156,6 @@ describe('VersionTapEgg', () => {
     it('is wired around the version chip in Advanced', () => {
         const here = dirname(fileURLToPath(import.meta.url));
         const src = readFileSync(join(here, '..', 'AdvancedSettings.tsx'), 'utf8');
-        expect(src).toMatch(/<VersionTapEgg>\s*<CopyChip text=\{buildVersionText\(APP_VERSION, BUILD_COMMIT\)\}/);
+        expect(src).toMatch(/<VersionTapEgg>\s*<CopyChip text=\{buildVersionText\(BUILD_LABEL, BUILD_COMMIT\)\}/);
     });
 });

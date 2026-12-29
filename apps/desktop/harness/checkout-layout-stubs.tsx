@@ -80,7 +80,7 @@ const PRICES: any = plans === 'regular'
 // ?saved=1: a card is already on file, so every pay place starts with the two buttons.
 const savedCard = q.get('saved') === '1' ? { type: 'card', brand: 'visa', last4: '7090' } : null;
 const route = async (url: string, body?: any, params?: any) => {
-    if (url.endsWith('/billing/boosts')) return { data: { can_buy: true, publishable_key: 'pk_test_harness', paypal: true, saved_method: savedCard } };
+    if (url.endsWith('/billing/boosts')) return { data: { can_buy: true, publishable_key: 'pk_test_harness', paypal: true, saved_method: savedCard, price: { currency: q.get('cur') ?? 'usd' } } };
     if (url.endsWith('/boosts/me')) return { data: { subscription: null, paid: 0 } };
     if (url.endsWith('/setup-intent')) return { data: { client_secret: 'seti_h', publishable_key: 'pk_test_harness' } };
     if (url.endsWith('/billing/checkout-config') && params?.plan === 'plus') return { data: { publishable_key: 'pk_test_harness', amount: 499, currency: 'usd', paypal: true, payment_method_types: ['card', 'link'] } };

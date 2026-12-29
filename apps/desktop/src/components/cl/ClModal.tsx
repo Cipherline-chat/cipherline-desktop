@@ -19,6 +19,8 @@ interface ClModalProps {
      *  focusable child is a header button: focusing it from the keyboard shows its tooltip, and that tooltip then takes the first Escape
      *  (owner, 2026-12-03, Server guide). */
     initialFocusRef?: React.RefObject<HTMLElement | null>;
+    /** Focus the dialog itself on open, so no button starts with a focus ring around it. Tab still reaches them. */
+    focusCard?: boolean;
 }
 
 const FOCUSABLE = [
@@ -39,7 +41,7 @@ const FOCUSABLE = [
  * the first focusable child on open, and restores focus to the opener on close.
  */
 export const ClModal: React.FC<ClModalProps> = ({
-    open, onClose, children, width, closeOnOverlay = true, cardClassName, cardStyle, overlayStyle, label, initialFocusRef,
+    open, onClose, children, width, closeOnOverlay = true, cardClassName, cardStyle, overlayStyle, label, initialFocusRef, focusCard = false,
 }) => {
     const [mounted, setMounted] = useState(open);
     const [shown, setShown] = useState(false);
@@ -55,7 +57,7 @@ export const ClModal: React.FC<ClModalProps> = ({
             const r = requestAnimationFrame(() => {
                 setShown(true);
                 // Auto-focus the requested element, else the first focusable element inside the dialog.
-                const first = initialFocusRef?.current ?? cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE)[0];
+                const first = initialFocusRef?.current ?? (focusCard ? cardRef.current : cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE)[0]);
                 first?.focus();
             });
             return () => cancelAnimationFrame(r);
@@ -69,7 +71,7 @@ export const ClModal: React.FC<ClModalProps> = ({
         }
         const t = setTimeout(() => setMounted(false), 260);
         return () => clearTimeout(t);
-    }, [open, initialFocusRef]);
+    }, [open, initialFocusRef, focusCard]);
 
     // Escape through the shared stack — migrated here ONCE so every ClModal
     // consumer (there are many) gets stack-owned Escape for free instead of
@@ -90,7 +92,7 @@ export const ClModal: React.FC<ClModalProps> = ({
             const last  = focusable[focusable.length - 1];
 
             if (e.shiftKey) {
-                if (document.activeElement === first) {
+                if (document.activeElement === first || document.activeElement === cardRef.current) {
                     e.preventDefault();
                     last.focus();
                 }
@@ -116,8 +118,9 @@ export const ClModal: React.FC<ClModalProps> = ({
             >
                 <div
                     ref={cardRef}
+                    {...(focusCard ? { tabIndex: -1 } : {})}
                     className={['mcard', cardClassName ?? ''].filter(Boolean).join(' ')}
-                    style={{ ...(width !== undefined ? { maxWidth: width } : null), ...cardStyle }}
+                    style={{ ...(width !== undefined ? { maxWidth: width } : null), ...(focusCard ? { outline: 'none' } : null), ...cardStyle }}
                     role="dialog"
                     aria-modal="true"
                     {...(label ? { 'aria-label': label } : {})}

@@ -63,6 +63,7 @@ const soloKick = lazyNamed(() => import('./call/SoloKickDialog').then(m => m.Sol
 const discoverPane = lazyNamed(() => import('./discover/DiscoverPane').then(m => m.DiscoverPane));
 const ageGatePane = lazyNamed(() => import('./server/AgeGatePane').then(m => m.AgeGatePane));
 const trialEndingPrompt = lazyNamed(() => import('./billing/TrialEndingPrompt').then(m => m.TrialEndingPrompt));
+const ultraPromo = lazyNamed(() => import('./billing/UltraPromo').then(m => m.UltraPromo));
 const safetyWizard = lazyNamed(() => import('./server/SafetyWizard').then(m => m.SafetyWizard));
 const discordImportHost = lazyNamed(() => import('./server/discordImport/DiscordImportHost').then(m => m.DiscordImportHost));
 const lockdownDialogHost = lazyNamed(() => import('./server/lockdown/LockdownDialogHost').then(m => m.LockdownDialogHost));
@@ -75,6 +76,7 @@ const closeChat = lazyNamed(() => import('./CloseChatDialog').then(m => m.CloseC
 export const DiscoverPane = discoverPane.Component;
 export const AgeGatePane = ageGatePane.Component;
 export const TrialEndingPrompt = trialEndingPrompt.Component;
+export const UltraPromo = ultraPromo.Component;
 export const SafetyWizard = safetyWizard.Component;
 export const DiscordImportHost = discordImportHost.Component;
 export const LockdownDialogHost = lockdownDialogHost.Component;
@@ -111,6 +113,7 @@ export const preloadCreateGroupModal = createGroup.preload;
 export const preloadDiscoverPane = discoverPane.preload;
 export const preloadAgeGatePane = ageGatePane.preload;
 export const preloadTrialEndingPrompt = trialEndingPrompt.preload;
+export const preloadUltraPromo = ultraPromo.preload;
 export const preloadSafetyWizard = safetyWizard.preload;
 export const preloadDiscordImportHost = discordImportHost.preload;
 export const preloadLockdownDialogHost = lockdownDialogHost.preload;

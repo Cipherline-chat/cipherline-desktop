@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Ваш пробний період Pro завершився",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "Відео, демонстрація екрана, файли до 2 ГБ. Оплата щомісяця до скасування.",
  "Founding price: yours for as long as you stay subscribed.": "Ціна засновника: діє, доки ви підписані.",
- "Regular price": "Звичайна ціна"
+ "Regular price": "Звичайна ціна",
+ "Only with Ultra": "Лише в Ultra",
+ "Everything in Pro": "Усе з Pro",
+ "Get Ultra": "Отримати Ultra",
+ "Yours for as long as you stay subscribed.": "Твоя, доки триває підписка.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "Оплата списується, доки ти не скасуєш. Якщо підписка закінчиться, закінчиться й ціна засновника.",
+ "or {price}": "або {price}",
+ "Introducing Ultra": "Зустрічай Ultra",
+ "Billed until you cancel.": "Оплата списується, доки ти не скасуєш.",
+ "Due today": "До сплати сьогодні",
+ "The difference": "Різниця",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra оплачується щомісяця. Невикористана частина року зараховується.",
+ "Upgrade now": "Перейти зараз",
+ "Upgrade to Ultra": "Перейти на Ultra",
+ "You’re on Ultra.": "Тепер у тебе Ultra."
 }

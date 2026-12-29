@@ -7,6 +7,7 @@ import { Loader2, RotateCcw, ShieldAlert } from 'lucide-react';
 import { appDmThread, discardFailed, renderDmBody, sendAppDm } from '../../utils/apps/appDms';
 import { chooseOptions, pressButton, type RowCtx } from './appActions';
 import { appDmErrorText } from '../../utils/apps/appDmChat';
+import { usePickerDirectory } from './useApps';
 import { AppMessageBody } from './AppMessageBody';
 import { MessageCard } from '../messageCard/MessageCard';
 import { normalizeCardStyle } from '@cipherline/shared';
@@ -17,6 +18,7 @@ import './apps.css';
 export const AppDmContent: React.FC<{ appId: string; messageId: string; state: string; cardCtx: CardRenderContext; plain?: boolean }> = ({ appId, messageId, cardCtx, plain = false }) => {
     const [busyId, setBusyId] = useState<string | null>(null);
     const th = appDmThread(appId);
+    const directory = usePickerDirectory(th?.dmId);
     const m = th?.messages.find((x) => x.id === messageId);
     if (!th || !m) return null;
     const body = !m.mine && m.state === 'ok' ? renderDmBody(m) : null;
@@ -39,9 +41,10 @@ export const AppDmContent: React.FC<{ appId: string; messageId: string; state: s
                         body={body}
                         handlers={{
                             busyId,
+                            directory,
                             disabledReason: th.blocked ? t('You blocked {bot}. It can not message you, and you can not message it.', { bot: th.name }) : null,
                             onButton: ctx ? (b) => void run(b.customId, () => pressButton(ctx, b)) : undefined,
-                            onSelect: ctx ? (s, v) => void run(s.customId, () => chooseOptions(ctx, s, v)) : undefined,
+                            onSelect: ctx ? (s, v) => void run(s.customId, () => chooseOptions(ctx, s, v, directory)) : undefined,
                         }}
                     />
                 </MessageCard>

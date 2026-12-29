@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Ваш пробный период Pro закончился",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "Видео, демонстрация экрана, файлы до 2 ГБ. Оплата ежемесячно до отмены.",
  "Founding price: yours for as long as you stay subscribed.": "Цена основателя: действует, пока вы подписаны.",
- "Regular price": "Обычная цена"
+ "Regular price": "Обычная цена",
+ "Only with Ultra": "Только в Ultra",
+ "Everything in Pro": "Всё из Pro",
+ "Get Ultra": "Получить Ultra",
+ "Yours for as long as you stay subscribed.": "Твоя, пока действует подписка.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "Списания идут, пока ты не отменишь подписку. Если она закончится, закончится и цена основателя.",
+ "or {price}": "или {price}",
+ "Introducing Ultra": "Встречайте Ultra",
+ "Billed until you cancel.": "Списания идут, пока ты не отменишь подписку.",
+ "Due today": "К оплате сегодня",
+ "The difference": "Разница",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra оплачивается помесячно. Неиспользованная часть года засчитывается.",
+ "Upgrade now": "Перейти сейчас",
+ "Upgrade to Ultra": "Перейти на Ultra",
+ "You’re on Ultra.": "Теперь у тебя Ultra."
 }

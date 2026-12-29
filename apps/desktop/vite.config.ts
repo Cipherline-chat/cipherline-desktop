@@ -28,6 +28,16 @@ const appVersion = (() => {
   return v
 })()
 
+// What the screens call this build. Electron's staging version already carries its build
+// number (x.y.z-staging.N); Next's version must stay MAJOR.MINOR.PATCH for the API, so its
+// CI passes the numbered one (x.y.z-N) separately for test builds. Display only.
+const buildLabel = (() => {
+  const v = process.env.CL_APP_BUILD_LABEL?.trim()
+  if (!v) return appVersion
+  if (!/^\d+\.\d+\.\d+(-\d+)?$/.test(v)) throw new Error(`CL_APP_BUILD_LABEL must be MAJOR.MINOR.PATCH[-BUILD], got "${v}"`)
+  return v
+})()
+
 // ── Which source tree is this build actually running? ───────────────────────
 // This repo runs many concurrent sessions, each in its own git worktree, but
 // the Tier-1 dev stack is a Docker singleton: `desktop-vite` bind-mounts
@@ -185,6 +195,7 @@ export default defineConfig({
   define: {
     // Exposed to the renderer as `import.meta.env.VITE_APP_VERSION`.
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+    'import.meta.env.VITE_BUILD_LABEL': JSON.stringify(buildLabel),
     // …and the commit it was built from, as `VITE_BUILD_COMMIT`. See
     // gitDescribe() above for why this exists.
     'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(gitCommit),

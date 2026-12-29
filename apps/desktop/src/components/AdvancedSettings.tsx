@@ -3,7 +3,7 @@ import {
     FlaskConical, AlertTriangle, ClipboardList, Copy, Trash2,
     RefreshCw, CheckCircle2, AlertCircle, Download, MonitorUp, Activity, LockOpen, Stethoscope,
 } from 'lucide-react';
-import { APP_VERSION, BUILD_COMMIT } from '../constants';
+import { APP_VERSION, BUILD_COMMIT, BUILD_LABEL } from '../constants';
 import { OPEN_WHATS_NEW_EVENT, isNextHost, notesForVersion } from '../utils/whatsNew';
 import { writeToClipboard } from '../utils/clipboard';
 import { buildVersionText } from '../utils/buildInfo';
@@ -974,7 +974,7 @@ const NextWelcomeRow: React.FC = () => (
 /** The app version, click-to-copy as "Cipherline v1.0.22 (88a0183)": what a bug report wants. */
 const BuildVersion: React.FC = () => (
     <VersionTapEgg>
-        <CopyChip text={buildVersionText(APP_VERSION, BUILD_COMMIT)} shown={`v${APP_VERSION}`} title={t('Copy version')} />
+        <CopyChip text={buildVersionText(BUILD_LABEL, BUILD_COMMIT)} shown={`v${BUILD_LABEL}`} title={t('Copy version')} />
     </VersionTapEgg>
 );
 

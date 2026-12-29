@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Pro 체험이 종료되었어요",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "영상, 화면 공유, 2 GB 파일. 취소할 때까지 매월 청구돼요.",
  "Founding price: yours for as long as you stay subscribed.": "창립 가격: 구독을 유지하는 동안 적용돼요.",
- "Regular price": "정상가"
+ "Regular price": "정상가",
+ "Only with Ultra": "Ultra에서만",
+ "Everything in Pro": "Pro의 모든 기능",
+ "Get Ultra": "Ultra 받기",
+ "Yours for as long as you stay subscribed.": "구독을 유지하는 동안 계속 적용돼요.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "해지할 때까지 청구돼요. 구독이 끝나면 창립 가격도 끝나요.",
+ "or {price}": "또는 {price}",
+ "Introducing Ultra": "Ultra를 소개합니다",
+ "Billed until you cancel.": "해지할 때까지 청구돼요.",
+ "Due today": "오늘 결제 금액",
+ "The difference": "차액",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra는 매월 청구돼요. 사용하지 않은 연간 기간은 차감돼요.",
+ "Upgrade now": "지금 업그레이드",
+ "Upgrade to Ultra": "Ultra로 업그레이드",
+ "You’re on Ultra.": "이제 Ultra를 사용해요."
 }

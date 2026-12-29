@@ -32,7 +32,7 @@ describe('Settings -> Advanced copy buttons', () => {
     });
 
     it('the version AND the commit are click-to-copy buttons with a title and visible feedback', () => {
-        expect(src).toMatch(/const BuildVersion: React\.FC = \(\) => \(\s*(?:<VersionTapEgg>\s*)?<CopyChip text=\{buildVersionText\(APP_VERSION, BUILD_COMMIT\)\}/);
+        expect(src).toMatch(/const BuildVersion: React\.FC = \(\) => \(\s*(?:<VersionTapEgg>\s*)?<CopyChip text=\{buildVersionText\(BUILD_LABEL, BUILD_COMMIT\)\}/);
         expect(src).toMatch(/const BuildCommit: React\.FC = \(\) => \(\s*<CopyChip text=\{BUILD_COMMIT\}/);
         expect(src).toMatch(/<BuildVersion \/>/);
         expect(src).toMatch(/<button\s+type="button"\s+onClick=\{copy\}/);

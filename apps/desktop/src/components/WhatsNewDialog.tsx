@@ -36,6 +36,7 @@ import {
     readSeenVersion, writeNextWelcomed, writeSeenVersion, type WhatsNewEdition,
 } from '../utils/whatsNew';
 import { noteAppsAnnounceEligibility } from '../utils/appsAnnouncement';
+import { noteUltraPromoEligibility } from '../utils/ultraPromo';
 import '../styles/whats-new.css';
 import * as i18n from '../i18n';
 
@@ -325,6 +326,7 @@ export const WhatsNewHost: React.FC<HostProps> = ({ enabled, version = APP_VERSI
             if (cancelled || decided.current) return;
             const lastSeen = readSeenVersion();
             noteAppsAnnounceEligibility(lastSeen);               // before this launch records its version
+            noteUltraPromoEligibility(lastSeen);
             const d = decideWhatsNew(version, lastSeen, undefined, nextHost ? { welcomed: readNextWelcomed() } : undefined);
             if (d.action === 'none') { decided.current = true; return; }
             if (d.action === 'record') {

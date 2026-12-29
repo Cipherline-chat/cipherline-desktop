@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ClButton } from '../cl';
-import { APP_VERSION } from '../../constants';
+import { BUILD_LABEL } from '../../constants';
 import { SeaBackdrop } from './SeaBackdrop';
 import { DepthGauge, ZONES, zoneOf, zoneLabel } from './DepthGauge';
 import { useEggCalendar } from '../../hooks/useEasterEggs';
@@ -309,7 +309,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {!windowed && <div className="sd-topbar drag-region" />}
 
                 <div className="sd-deck">
-                    <DepthGauge active={pane} onSelect={goGuarded} appVersion={APP_VERSION} />
+                    <DepthGauge active={pane} onSelect={goGuarded} appVersion={BUILD_LABEL} />
 
                     <main className={`sd-main${leaving ? ' sd-leaving' : ''}`} ref={mainRef}>
                         <div className="sd-col">

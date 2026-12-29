@@ -192,7 +192,7 @@
 .app-cmdform-x{margin-left:auto}
 .app-cmdform-fields{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr));align-content:start;gap:14px;padding:14px;overflow-y:auto}
 /* Not dragged yet: roomy from the start, even for a one-field command. */
-.app-cmdform:not([style*="height"]) .app-cmdform-fields{min-height:min(300px, 34vh);max-height:min(56vh, 520px)}
+.app-cmdform:not([data-sized]) .app-cmdform-fields{min-height:max(0px, min(300px, 34vh, var(--app-cmdform-room, 100vh) - 140px));max-height:min(56vh, 520px)}
 .app-cmdform-field{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0}
 .app-cmdform-label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;min-width:0}
 .app-cmdform-oname{font-weight:800;color:var(--cl-text);overflow-wrap:anywhere}

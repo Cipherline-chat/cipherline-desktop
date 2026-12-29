@@ -150,6 +150,27 @@ export function boostWithdrawalDisclosure(): WithdrawalDisclosure {
     };
 }
 
+export const GIFT_WITHDRAWAL_DISCLOSURE_VERSION = 'wd-gift-2026-12-28';
+
+/** The same information for a gift. Both apps and the website show exactly these strings and the API records their hash. */
+export function giftWithdrawalDisclosure(): WithdrawalDisclosure {
+    const heading = 'Your right to withdraw';
+    const body =
+        `You can withdraw within ${WITHDRAWAL_PERIOD_DAYS} days of buying, without giving a reason, by writing to ` +
+        `hello@cipherline.chat. If your friend has not opened the gift, you get everything back. If they have, you pay ` +
+        `only for the days they used. We refund you within 14 days to your original payment method.`;
+    const consentLabel =
+        `I ask for my friend to be able to use the gift immediately, during the ${WITHDRAWAL_PERIOD_DAYS}-day withdrawal ` +
+        `period, and I understand that if I withdraw I will pay for the days they have used.`;
+    return {
+        version: GIFT_WITHDRAWAL_DISCLOSURE_VERSION,
+        heading,
+        body,
+        consentLabel,
+        text: [heading, body, consentLabel].join('\n'),
+    };
+}
+
 /** What a checkout sends alongside `consent` for an EEA/UK buyer. */
 export interface WithdrawalConsentPayload {
     /** Literally true: the buyer ticked the (initially unchecked) box. */

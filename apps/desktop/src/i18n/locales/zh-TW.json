@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "你的 Pro 試用已結束",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "視訊、螢幕分享、2 GB 檔案。按月扣款，直到取消。",
  "Founding price: yours for as long as you stay subscribed.": "創始價：持續訂閱期間適用。",
- "Regular price": "原價"
+ "Regular price": "原價",
+ "Only with Ultra": "僅限 Ultra",
+ "Everything in Pro": "包含 Pro 的全部功能",
+ "Get Ultra": "取得 Ultra",
+ "Yours for as long as you stay subscribed.": "只要持續訂閱，這個價格就一直有效。",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "取消前會持續扣款。訂閱一旦終止，創始價也隨之失效。",
+ "or {price}": "或 {price}",
+ "Introducing Ultra": "全新 Ultra 登場",
+ "Billed until you cancel.": "取消前會持續扣款。",
+ "Due today": "今日應付",
+ "The difference": "差額",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra 按月計費。你年度訂閱中未使用的部分會折抵。",
+ "Upgrade now": "立即升級",
+ "Upgrade to Ultra": "升級到 Ultra",
+ "You’re on Ultra.": "你已升級到 Ultra。"
 }

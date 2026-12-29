@@ -264,6 +264,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_christmas_2026_dismissed',   match: 'exact',  include: false, why: 'A "Not now" on the Christmas claim card on this device; the claim itself is server-side' },
     { pattern: 'cipherline_whats_new_seen',             match: 'exact',  include: false, why: 'Last app version whose What’s new was shown — describes this install, never travels' },
     { pattern: 'cipherline_apps_announce',              match: 'exact',  include: false, why: 'Whether the one-time apps and bots pop-up is still owed on this install — describes this install, never travels' },
+    { pattern: 'cipherline_ultra_promo',                match: 'exact',  include: false, why: 'Whether the one-time Introducing Ultra pop-up is still owed on this install — describes this install, never travels' },
     { pattern: 'cipherline_next_welcome_seen',          match: 'exact',  include: false, why: 'The Cipherline Next welcome was shown on this install — describes this install, never travels' },
     // Crash / issue reporter (utils/diagnostics/autoSend.ts). Per account (the
     // report is linked to the account that sends it) but EXCLUDED: consent to

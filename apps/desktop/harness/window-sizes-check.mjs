@@ -113,6 +113,14 @@ const CASES = {
             await p.waitForSelector('[data-testid="fake-payment-element"]', { timeout: 20000 });
             await settle(p, 600);
         } },
+        { id: 'payment-eur', url: 'scene=giftpick&pre=1&cur=eur', prep: async (p) => {
+            await p.locator('[data-testid="gift-lengths"] [role="radio"]').last().click();
+            await settle(p, 200);
+            await p.locator('.gft-m-foot button').first().click();
+            await p.waitForSelector('[data-testid="fake-payment-element"]', { timeout: 20000 });
+            await p.locator('[data-testid="gift-withdrawal"]').scrollIntoViewIfNeeded();
+            await settle(p, 600);
+        } },
         { id: 'success', url: 'scene=giftsuccess&card=sent' },
         { id: 'success-long', url: 'scene=giftsuccess&card=sent&long=1' },
         { id: 'success-failed-long', url: 'scene=giftsuccess&card=failed&long=1' },

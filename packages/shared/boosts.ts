@@ -34,7 +34,12 @@ export function boostTotalMinor(quantity: number): number {
 export function boostSavingsMinor(quantity: number): number {
     return quantity * BOOST_PRICE_MINOR - boostTotalMinor(quantity);
 }
+/** What an app that does not ask for local prices is quoted and charged in. The numbers are the same in GBP and EUR. */
 export const BOOST_PRICE_CURRENCY = 'usd';
+/** GBP and EUR prices already include tax; USD has it added on top. */
+export function boostPriceIncludesTax(currency: string): boolean {
+    return currency.toLowerCase() !== 'usd';
+}
 /** Free boosts a paying Ultra subscriber holds (owner 2026-12-26: Pro has none). `pro_free` on MyBoosts keeps
  *  its name so older apps still read it. */
 export const PLUS_FREE_BOOSTS = 2;
@@ -43,7 +48,7 @@ export const BOOST_MAX_PER_ACCOUNT = 100;
 /** Boosts needed for level 1, 2, 3. */
 export const BOOST_LEVEL_THRESHOLDS = [2, 6, 10] as const;
 /** In-chat apps a server may run at levels 0..3. null = no boost limit (the server-wide technical cap still applies). */
-export const BOOST_APP_LIMITS: ReadonlyArray<number | null> = [2, 4, 6, null];
+export const BOOST_APP_LIMITS: ReadonlyArray<number | null> = [2, 4, 8, null];
 /** Saved storage added at levels 0..3. */
 export const BOOST_STORAGE_BONUS: readonly number[] = [0, 750 * MB, 4 * GB, 10 * GB];
 
@@ -108,7 +113,9 @@ export interface MyBoosts {
     allocations: Array<{ server_id: string; server_name: string; count: number; movable: number; next_movable_at: string | null;
         /** Cancelled here: still counting until `ends_at`, then free again. */
         ending: number; ends_at: string | null }>;
-    subscription: null | { status: string; quantity: number; cancel_at_period_end: boolean; current_period_end: string | null };
+    subscription: null | { status: string; quantity: number; cancel_at_period_end: boolean; current_period_end: string | null;
+        /** Absent from older APIs, which bill in USD. */
+        currency?: string };
 }
 
 /** `POST /v1/billing/boosts/quote`: what `quantity` boosts would cost, tax included. */
@@ -152,9 +159,11 @@ export interface ServerBoosts {
 
 /** What the website shows and the server records at boost checkout. */
 export const BOOST_DISCLOSURE_VERSION = '2026-12-27a';
-export function boostDisclosure(quantity: number): string {
-    const total = (boostTotalMinor(quantity) / 100).toFixed(2);
-    return `$${total} USD per month (plus any tax) for ${quantity} server boost${quantity === 1 ? '' : 's'}. ` +
+/** The USD text is what released apps show and hash: never change it without a new version. */
+export function boostDisclosure(quantity: number, currency: string = BOOST_PRICE_CURRENCY): string {
+    const code = currency.toUpperCase();
+    const total = `${{ GBP: '£', EUR: '€' }[code] ?? '$'}${(boostTotalMinor(quantity) / 100).toFixed(2)} ${code}`;
+    return `${total} per month (${boostPriceIncludesTax(currency) ? 'tax included' : 'plus any tax'}) for ${quantity} server boost${quantity === 1 ? '' : 's'}. ` +
         'It renews every month until you cancel. You can cancel any time in your account and keep the boosts until the month ends. ' +
         'Boosts start right away. A boost stays on the server you add it to, month after month. If you cancel it there, it stays until that month ends and then you can use it on another server. If a server loses boosts, apps over its limit stop working and are removed with their data after 30 days, ' +
         'and saved items over its storage limit can be deleted after 30 days, oldest first. Pinned messages are never deleted this way.';

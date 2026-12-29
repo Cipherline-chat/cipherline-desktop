@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Uji coba Pro kamu sudah berakhir",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "Video, berbagi layar, file 2 GB. Ditagih bulanan sampai kamu batalkan.",
  "Founding price: yours for as long as you stay subscribed.": "Harga pendiri: milikmu selama tetap berlangganan.",
- "Regular price": "Harga normal"
+ "Regular price": "Harga normal",
+ "Only with Ultra": "Hanya di Ultra",
+ "Everything in Pro": "Semua yang ada di Pro",
+ "Get Ultra": "Dapatkan Ultra",
+ "Yours for as long as you stay subscribed.": "Tetap milikmu selama kamu berlangganan.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "Ditagih sampai kamu membatalkan. Jika langgananmu berakhir, harga pendiri juga berakhir.",
+ "or {price}": "atau {price}",
+ "Introducing Ultra": "Memperkenalkan Ultra",
+ "Billed until you cancel.": "Ditagih sampai kamu membatalkan.",
+ "Due today": "Dibayar hari ini",
+ "The difference": "Selisihnya",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra ditagih bulanan. Sisa tahunmu yang belum terpakai diperhitungkan.",
+ "Upgrade now": "Upgrade sekarang",
+ "Upgrade to Ultra": "Upgrade ke Ultra",
+ "You’re on Ultra.": "Kamu sekarang memakai Ultra."
 }

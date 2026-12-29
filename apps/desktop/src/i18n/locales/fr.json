@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Ton essai Pro est terminé",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "Vidéo, partage d’écran, fichiers de 2 Go. Facturé chaque mois jusqu’à résiliation.",
  "Founding price: yours for as long as you stay subscribed.": "Prix fondateur : à toi tant que tu restes abonné.",
- "Regular price": "Prix normal"
+ "Regular price": "Prix normal",
+ "Only with Ultra": "Uniquement avec Ultra",
+ "Everything in Pro": "Tout ce qu’offre Pro",
+ "Get Ultra": "Obtenir Ultra",
+ "Yours for as long as you stay subscribed.": "Il reste le tien tant que tu es abonné.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "Facturé jusqu’à ce que tu résilies. Si ton abonnement prend fin, le prix fondateur aussi.",
+ "or {price}": "ou {price}",
+ "Introducing Ultra": "Voici Ultra",
+ "Billed until you cancel.": "Facturé jusqu’à ce que tu résilies.",
+ "Due today": "À payer aujourd’hui",
+ "The difference": "La différence",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra est facturé chaque mois. La partie non utilisée de ton année est déduite.",
+ "Upgrade now": "Passer à Ultra maintenant",
+ "Upgrade to Ultra": "Passer à Ultra",
+ "You’re on Ultra.": "Tu as maintenant Ultra."
 }

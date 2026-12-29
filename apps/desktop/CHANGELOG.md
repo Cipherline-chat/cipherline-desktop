@@ -16,6 +16,31 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-29
+
+### What's new
+
+- **Offline bots look offline.** The member list now shows when a bot is not running.
+- **Pay in euros or pounds.** Boosts and gifts can be bought in your own money.
+- **More apps with boosts.** A server with 6 boosts can now have 8 apps.
+- **Meet Ultra.** A one-time window shows what Ultra gives you.
+- **Settings stays put.** Opening Settings over an app no longer shrinks it to a small window.
+
+### Changes
+
+- Bots that are not running show as offline in the member list and the bot chat panel.
+- Menus in a bot's private replies load in direct messages, and Enter runs a command whose first option is a list.
+- People menus work in bot direct messages, and the command box fits a narrow chat panel.
+- Adding someone who has friend requests off now says so, and Add Friend works in direct and group message menus.
+- A server with 6 boosts can have 8 apps (was 6).
+- Boosts and gifts can be bought in euros and pounds, and prices show in your currency.
+- After updating, a one-time window introduces Ultra, and Pro members can upgrade from it.
+- Opening Settings over an open app no longer starts picture-in-picture.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
 ## [0.2.9] - 2026-12-28
 
 ### What's new

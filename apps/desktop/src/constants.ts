@@ -49,6 +49,9 @@ export const MAX_TEXT_MESSAGE_LENGTH = 100_000;
 // URL as `?version=...`. The server's MIN_CLIENT_VERSION gate compares it.
 export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string) || '0.0.0';
 
+/** APP_VERSION as shown on screen: a Next test build adds its build number. Never send it to the server. */
+export const BUILD_LABEL: string = (import.meta.env.VITE_BUILD_LABEL as string) || APP_VERSION;
+
 /**
  * Short git SHA the running bundle was compiled from ('unknown' when the build
  * had no git available; suffixed `-dirty` when the tree had uncommitted tracked

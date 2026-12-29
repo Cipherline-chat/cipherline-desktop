@@ -3,7 +3,7 @@
  * top edge for height, the top-right corner for height and width. Arrow keys work on both, double-click goes back to the default.
  * The size is a look-only preference kept on this device.
  */
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { secureLocalStore } from '../../utils/secureLocalStore';
 
@@ -32,6 +32,31 @@ export function clampFormSize(s: Size, maxH: number, maxW: number): Size {
     return { h: fit(s.h, MIN_H, maxH), w: fit(s.w, MIN_W, maxW) };
 }
 
+/**
+ * How tall the form may be in THIS chat column: from under the header down to what sits below the form. The window's
+ * height alone says nothing when the column is narrow or a call takes part of it (tester L49: the top was cut off).
+ * null = no chat column around it.
+ */
+export function formRoom(form: HTMLElement): { column: HTMLElement; room: number } | null {
+    for (let column = form.parentElement, inside: HTMLElement = form; column; inside = column, column = column.parentElement) {
+        const feed = column.querySelector<HTMLElement>('[data-chat-feed]');
+        if (!feed) continue;
+        let top: HTMLElement = feed;
+        while (top.parentElement && top.parentElement !== column) top = top.parentElement;
+        // Heights, not positions: a column that already overflows has its header pushed out of sight.
+        let above = 0;
+        for (let el = top.previousElementSibling as HTMLElement | null; el; el = el.previousElementSibling as HTMLElement | null) {
+            const { position } = getComputedStyle(el); // drop overlays and popups take no room
+            if (position !== 'absolute' && position !== 'fixed') above += el.offsetHeight;
+        }
+        above += parseFloat(getComputedStyle(feed).paddingTop) + parseFloat(getComputedStyle(feed).paddingBottom) || 0;
+        const around = inside.offsetHeight - form.offsetHeight;
+        const margin = 16;
+        return { column, room: Math.max(140, Math.floor(column.clientHeight - above - around - margin)) };
+    }
+    return null;
+}
+
 export function useCommandFormSize(rootRef: React.RefObject<HTMLDivElement | null>): { style: React.CSSProperties; grips: React.ReactNode } {
     const [size, setSize] = useState<Size>(load);
     const drag = useRef<{ x: number; y: number; w: number; h: number; both: boolean } | null>(null);
@@ -41,6 +66,21 @@ export function useCommandFormSize(rootRef: React.RefObject<HTMLDivElement | nul
         const c = clampFormSize(next, window.innerHeight - CHROME, maxW);
         setSize(c);
         save(c);
+    }, [rootRef]);
+
+    const [room, setRoom] = useState<number | null>(null);
+    useLayoutEffect(() => {
+        const form = rootRef.current;
+        const first = form && formRoom(form);
+        if (!form || !first) return;
+        const measure = () => setRoom(formRoom(form)?.room ?? null);
+        measure();
+        if (typeof ResizeObserver === 'undefined') return;
+        const seen = new ResizeObserver(measure);
+        seen.observe(first.column);
+        // Lines around the form (files, hints, the reply bar) change what is left without resizing the column.
+        for (let el = form.parentElement; el && el !== first.column; el = el.parentElement) seen.observe(el);
+        return () => seen.disconnect();
     }, [rootRef]);
 
     const current = () => {
@@ -77,7 +117,10 @@ export function useCommandFormSize(rootRef: React.RefObject<HTMLDivElement | nul
     });
 
     return {
-        style: { ...(size.h ? { height: size.h } : undefined), ...(size.w ? { width: size.w } : undefined) },
+        style: {
+            ...(size.h ? { height: size.h } : undefined), ...(size.w ? { width: size.w } : undefined),
+            ...(room !== null ? { maxHeight: room, '--app-cmdform-room': `${room}px` } as React.CSSProperties : undefined),
+        },
         grips: (
             <>
                 <div {...grip(false)} className="app-cmdform-grip" aria-label={t('Resize height')} title={t('Drag to resize. Double-click to reset.')} />

@@ -71,7 +71,10 @@ export interface GiftConfig {
     offers: Array<{ months: GiftMonths; amount: number | null; currency: string | null }>;
     /** Ultra gift prices. Absent or empty when Ultra gifts are not sold. */
     plus_offers?: Array<{ months: GiftMonths; amount: number | null; currency: string | null }>;
+    /** Tax is added on top of the offers. False when they already include it (GBP, EUR). */
     automatic_tax: boolean;
+    /** An EEA/UK buyer: show the 14-day withdrawal box (giftWithdrawalDisclosure) and send the answer. */
+    withdrawal_consent?: boolean;
     /** null on the website: whatever the Stripe Dashboard enables. Card + Link on desktop. */
     payment_method_types: string[] | null;
     /** The website can offer PayPal for a gift. Absent on an older API. */

@@ -1,6 +1,7 @@
 /** Bot platform T8: React's view of the apps client store (utils/apps/appsClient.ts). */
-import { useEffect, useSyncExternalStore } from 'react';
-import { appsUsable, appsVersion, listEphemerals, listPending, subscribeApps, type EphemeralMessage, type PendingInteraction } from '../../utils/apps/appsClient';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { appsApi } from '../../utils/apps/appsApi';
+import { appsSession, appsUsable, appsVersion, listEphemerals, listPending, subscribeApps, type EphemeralMessage, type PendingInteraction } from '../../utils/apps/appsClient';
 import { ensureServerBots, peekServerBots, serverBotsVersion, subscribeServerBots, type ServerBot } from '../../utils/apps/serverBots';
 import { pickerDirectory, pickerDirectoryVersion, subscribePickerDirectory, type PickerDirectory } from '../../utils/apps/pickerDirectory';
 import { activeAppDmId, appDmsVersion, subscribeAppDms } from '../../utils/apps/appDms';
@@ -24,7 +25,7 @@ export function usePickerDirectory(serverId: string | null | undefined): PickerD
 
 /**
  * Bot status line + bio (contract 9.5.f): the bots of a server keyed by bot user id (null until read, or when bots are
- * off here). Re-reads the server app list while mounted once the copy is older than 3 minutes (utils/apps/serverBots).
+ * off here). Re-reads the server app list while mounted once the copy is older than 45 seconds (utils/apps/serverBots).
  */
 export function useServerBots(serverId: string | null | undefined): Map<string, ServerBot> | null {
     const usable = useAppsUsable();
@@ -33,10 +34,31 @@ export function useServerBots(serverId: string | null | undefined): Map<string, 
     useEffect(() => { if (usable && serverId) ensureServerBots(serverId); }, [serverId, usable, v]);
     useEffect(() => {
         if (!usable || !serverId) return;
-        const id = setInterval(() => ensureServerBots(serverId), 60_000);
+        const id = setInterval(() => { if (!document.hidden) ensureServerBots(serverId); }, 30_000);
         return () => clearInterval(id);
     }, [serverId, usable]);
     return usable ? peekServerBots(serverId) : null;
+}
+
+/** True once the server says this bot's program is not connected. Asked every 30 s while on screen (a bot chat). */
+export function useBotOffline(appId: string | null | undefined): boolean {
+    const [offline, setOffline] = useState<{ appId: string; value: boolean } | null>(null);
+    useEffect(() => {
+        if (!appId) return;
+        let live = true;
+        const read = async () => {
+            const token = appsSession()?.token;
+            if (!token || document.hidden) return;
+            try {
+                const p = await appsApi.publicProfile(token, appId);
+                if (live) setOffline({ appId, value: p.online === false });
+            } catch { /* keep the last answer */ }
+        };
+        void read();
+        const id = setInterval(() => void read(), 30_000);
+        return () => { live = false; clearInterval(id); };
+    }, [appId]);
+    return !!appId && offline?.appId === appId && offline.value;
 }
 
 /** Re-renders on any bot DM change (list, messages, block state, which DM is open). */

@@ -43,6 +43,18 @@ export function subscribePickerDirectory(l: () => void): () => void {
     return () => { listeners.delete(l); };
 }
 
+/** A bot DM's lists (published under the DM's id): the two people in it. No roles, no channels, nothing to load. */
+export function botDmDirectory(dmId: string, me: { id: string; name: string } | null, bot: { id: string | null; name: string }): PickerDirectory {
+    const people = [me, bot.id ? { id: bot.id, name: bot.name } : null];
+    return {
+        serverId: dmId,
+        members: people.filter((p): p is { id: string; name: string } => !!p).map((p) => ({ id: p.id, username: p.name, nick: null, roleIds: [] })),
+        roles: [],
+        channels: [],
+        loading: false,
+    };
+}
+
 /** Cipherline channel kinds → Discord channel types (the API's guild snapshot uses the same mapping). */
 export function channelTypeOfKind(kind: string): number {
     if (kind === 'voice' || kind === 'huddle') return 2;

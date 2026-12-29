@@ -685,13 +685,13 @@ export interface FounderStatus extends FounderPricingPublic {
 export const REGULAR_PRICE_AFTER_FOUNDERS_MINOR = 499;
 export const REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY = 'usd';
 
-/** "$4.99/mo + tax" (tax-exclusive, like every other price we show). */
-export function regularPriceAfterFoundersLabel(opts: FormatPlanPriceOptions = {}): string {
+/** "$4.99/mo + tax", or the same number in the member's own currency ("€4.99/mo incl. VAT"). */
+export function regularPriceAfterFoundersLabel(opts: FormatPlanPriceOptions = {}, currency?: string | null): string {
     // A yearly period gets the regular YEARLY price ($49.99/yr), not 4.99 + "/yr".
     const yearly = opts.period === 'yr' || opts.period === 'year';
     return formatPlanPrice(
         yearly ? REGULAR_YEARLY_PRICE_MINOR : REGULAR_PRICE_AFTER_FOUNDERS_MINOR,
-        REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY,
+        currency || REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY,
         opts,
     );
 }
@@ -758,11 +758,11 @@ export const FOUNDER_LOCK_ENDS_SENTENCE =
     + 'and neither does a card that\'s being retried.';
 
 /** What this account's plan costs someone without a founding lock, as shown in the founder copy. */
-function regularLabelFor(tier: PlanTier | undefined, period: 'mo' | 'month' | 'yr' | 'year'): string {
+function regularLabelFor(tier: PlanTier | undefined, period: 'mo' | 'month' | 'yr' | 'year', currency?: string | null): string {
     const yearly = period === 'yr' || period === 'year';
     return tier === 'plus'
-        ? formatPlanPrice(yearly ? PLUS_YEARLY_PRICE_MINOR : PLUS_PRICE_MINOR, REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY, { period })
-        : regularPriceAfterFoundersLabel({ period });
+        ? formatPlanPrice(yearly ? PLUS_YEARLY_PRICE_MINOR : PLUS_PRICE_MINOR, currency || REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY, { period })
+        : regularPriceAfterFoundersLabel({ period }, currency);
 }
 
 export function founderPanel(
@@ -773,7 +773,7 @@ export function founderPanel(
     if (!founder) return null;
     const period = intervalPeriod(plan.interval);
     const price = formatPlanPrice(plan.amount, plan.currency, { period });
-    const regular = regularLabelFor(plan.tier, period);
+    const regular = regularLabelFor(plan.tier, period, plan.currency);
     const name = plan.tier === 'plus' ? 'Ultra' : 'Pro';
     if (founderLockActive(founder)) {
         return {
@@ -851,7 +851,7 @@ export function founderCancelPrompt(
     if (!founder || !founderLockActive(founder)) return null;
     const period = intervalPeriod(plan.interval);
     const now = formatPlanPrice(plan.amount, plan.currency, { period });
-    const later = regularLabelFor(plan.tier, period);
+    const later = regularLabelFor(plan.tier, period, plan.currency);
     return {
         title: 'Canceling ends your founding price for good',
         warning: `Your ${now} is a founding price. It lasts only while your subscription stays active, and once it ends it can't be claimed again: `

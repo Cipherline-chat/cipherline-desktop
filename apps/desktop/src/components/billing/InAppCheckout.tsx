@@ -82,6 +82,7 @@ import {
     WITHDRAWAL_CONSENT_REQUIRED_CODE,
     WITHDRAWAL_CONSENT_STALE_CODE,
     intervalPeriod,
+    priceIncludesTax,
     type BillingInterval,
     type CheckoutConfig,
     type CheckoutPreview,
@@ -451,6 +452,7 @@ const CheckoutForm: React.FC<{
         () => (preview ? formatPlanPrice(preview.amount_total, preview.currency, { period, tax: false }) : formatPlanPrice(amount, currency, { period })),
         [preview, amount, currency, period],
     );
+    const fineAmount = formatPlanPrice(amount, currency, { period: interval === 'year' ? 'year' : undefined, tax: false });
     // "Everything unlocks the moment this goes through." is no longer one of the
     // rotating lines: it is a fixed line in the summary (CheckoutSummary).
     const readyBubbles = useMemo(() => [
@@ -911,7 +913,9 @@ const CheckoutForm: React.FC<{
                 /* Older API (no consent support): the pre-consent fine print, unchanged. */
                 <>
                     <p className="ckt-fine">
-                        {(interval === 'year' ? i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { period: 'year', tax: false }) }) : i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { tax: false }) }))}</p>
+                        {priceIncludesTax(currency)
+                            ? i18n.t('Recurring subscription — your payment method is charged {amount}, tax included, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: fineAmount })
+                            : i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: fineAmount })}</p>
                     <p className="ckt-fine" style={{ marginTop: 4 }}>
                         {i18n.t('By subscribing you agree to the Terms of Service and ask for access to begin immediately.')}</p>
                 </>

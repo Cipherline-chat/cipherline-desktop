@@ -1,4 +1,5 @@
 import { isRingFresh, callKnownEnded } from '../utils/incomingCallRing';
+import { sendFriendRequestToUser, friendRequestErrorText } from '../utils/sendFriendRequestToUser';
 import { channelLabel } from '../utils/appChatRules';
 import { voiceStateBus } from '../utils/liveEventStore';
 import { DmTypingOrPreview } from './DmTypingOrPreview';
@@ -178,7 +179,7 @@ import { appIconSource } from './apps/useAppImage';
 import { appDmErrorText } from '../utils/apps/appDmChat';
 import { botOf, messageIfBot } from '../utils/apps/botPeople';
 import { botChatMessages, botChatOf, botSharedMessages, type BotDmApp } from '../utils/apps/appDmChat';
-import { useActiveAppDm, useAppDmsVersion } from './apps/useApps';
+import { useActiveAppDm, useAppDmsVersion, useBotOffline } from './apps/useApps';
 import {
     OPEN_APP_DM_EVENT, setActiveAppDm, requestOpenAppDm, appDmThread, appDmsUsable, closeAppDm, listAppDmThreads, markAppDmRead,
     openAppDm, pruneAppDm, refreshAppDms, sendAppDm, setAppDmArrivalHandler, activeAppDmId, appDmActivityAt, removeAppDmMessages, setAppDmBlocked,
@@ -225,7 +226,7 @@ import { FirstFriendCelebration } from './FirstFriendCelebration';
 import { DeviceStorageSetupModal } from './DeviceStorageSetupModal';
 import { useDeviceStorageSetup } from '../hooks/useDeviceStorageSetup';
 import { TrialBanner } from './billing/TrialBanner';
-import { TrialEndingPrompt } from './lazyScreens';
+import { TrialEndingPrompt, UltraPromo } from './lazyScreens';
 import { AgeDeclarePrompt } from './AgeDeclarePrompt';
 import { ServerStorageBanner } from './server/ServerStorageBanner';
 import type { StorageSettingsTarget } from './server/storageGraceActions';
@@ -2981,6 +2982,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         [activeTab, activeAppDm, appDmsRev], // eslint-disable-line react-hooks/exhaustive-deps -- the store version is the change signal
     );
     const panelChat: (NonNullable<typeof activeChat> & { botApp?: BotDmApp }) | null = botChat ?? activeChat;
+    const botOffline = useBotOffline(panelChat?.botApp?.appId);
     useEffect(() => {
         if (!activeAppDm) return;
         setPinnedSidebarExpanded(false);
@@ -3345,7 +3347,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         .filter(c => c.kind === 'app' && appRunsOnDesktop((c as AppChannelRowData).miniapp_platforms)).map(c => c.channel_id))), [serverChannels]);
     const chatlessIds = useMemo(() => Object.values(serverChannels).flatMap(list => list.filter(c => c.kind === 'app' && !(c as AppChannelRowData).miniapp_chat).map(c => c.channel_id)), [serverChannels]);
     // The app on the stage of the server in front, not hidden: looked at, like the open channel (contract §25.4).
-    const lookedStage = activeTab === 'servers' && miniappsUi.stage && !miniappsUi.floating && activeServerView?.serverId === miniappsUi.stage.serverId ? miniappsUi.stage : null;
+    const lookedStage = activeTab === 'servers' && !settingsOpen && miniappsUi.stage && !miniappsUi.floating && activeServerView?.serverId === miniappsUi.stage.serverId ? miniappsUi.stage : null;
     const lookedView = lookedStage ? miniappsUi.views[lookedStage.installId] : undefined;
     const lookedChannelId = lookedStage && lookedView && lookedView.hiddenSince === null ? lookedStage.channelId : null;
     const { unread: channelUnreadCounts, mentions: channelMentionCounts } = useMemo(
@@ -11574,9 +11576,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // The owner's "channel new members land in" (mark 10): armed after a join and after the join questions' Done. Never overrides a member's own pick.
     // Verification: a member who still has to do the check finds it open when they enter the server (miniapps/verify/gate.ts).
     const gateServerId = activeTab === 'servers' ? activeServerView?.serverId ?? null : null;
-    // In-chat apps: a room left behind (another server, a DM, Home, Settings) goes on in a small floating window
-    // (miniapps/mini, contract §23).
-    useLayoutEffect(() => { miniappsStore.setFrontServer(settingsOpen ? null : gateServerId); }, [gateServerId, settingsOpen]);
+    // In-chat apps: a room left behind (another server, a DM, Home) goes on in a small floating window
+    // (miniapps/mini, contract §23). Settings is not leaving: it draws over the app (and over that window) as it is.
+    useLayoutEffect(() => { miniappsStore.setFrontServer(gateServerId); }, [gateServerId]);
     useVerifyGate({ token, userId, serverId: gateServerId, channels: gateServerId ? serverChannels[gateServerId] : undefined });
     const { openLanding, markAuto: markLandingAuto } = useLandingChannel({ token, serverChannels, activeChannelId: activeChannel?.channel_id ?? null, select: handleSelectChannel });
     // Auto-select a channel when entering a server.
@@ -16807,6 +16809,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         icon={panelChat.botApp.icon}
                                                         banner={panelChat.botApp.banner}
                                                         description={panelChat.botApp.description}
+                                                        offline={botOffline}
                                                         sub={i18n.t('Encrypted between you and {bot}. Its developer can read what you send here.', { bot: panelChat.botApp.name })}
                                                     />
                                                 </div>
@@ -17128,7 +17131,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                     { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
                                                                     ...(sentFriendRequests.has(m.user_id)
                                                                         ? [{ icon: <UserPlus size={14} />, label: i18n.t('Friend Request Sent'), disabled: true, onSelect: () => {} }]
-                                                                        : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
+                                                                        : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await sendFriendRequestToUser(m.user_id, token!); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch (e) { toast.push({ kind: 'error', title: i18n.t('Friend request failed'), message: friendRequestErrorText(e) || i18n.t('Could not send friend request.') }); } } }]
                                                                     ),
                                                                     { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
                                                                     { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
@@ -17208,7 +17211,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                             { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
                                                                             ...(sentFriendRequests.has(m.user_id)
                                                                                 ? [{ icon: <UserPlus size={14} />, label: i18n.t('Friend Request Sent'), disabled: true, onSelect: () => {} }]
-                                                                                : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
+                                                                                : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await sendFriendRequestToUser(m.user_id, token!); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch (e) { toast.push({ kind: 'error', title: i18n.t('Friend request failed'), message: friendRequestErrorText(e) || i18n.t('Could not send friend request.') }); } } }]
                                                                             ),
                                                                             { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
                                                                             { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
@@ -19378,6 +19381,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 token={token}
                 enabled={appHydrated && !screenLock.isLocked && !activeCall && !callPaneActive && !globalIncomingCall && !onboarding.active
                     && !settingsOpen && !spotlightBusy && deviceStorage.status === 'done' && !showProWelcome && !firstFriendCelebration}
+            />
+            {/* "Introducing Ultra": once, for people who updated and
+                can get it or switch to it (billing/ultraPromoRule.ts). */}
+            <UltraPromo
+                enabled={appHydrated && !screenLock.isLocked && !activeCall && !callPaneActive && !activeVoiceChannelId && !activeHuddleCallId
+                    && !globalIncomingCall && !onboarding.active && !settingsOpen && !showServerSettings && !spotlightBusy
+                    && deviceStorage.status === 'done' && !showProWelcome && !firstFriendCelebration}
+                blocked={screenLock.isLocked || callPaneActive || !!activeCall || !!globalIncomingCall || onboarding.active || showProWelcome}
             />
             {/* First-week nudges + the "want a ping?" ask: at most one small in-app
                 card at a time, only while you're actively here. Renders nothing

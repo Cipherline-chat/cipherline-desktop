@@ -28,7 +28,7 @@
  * Price is still $2.50.
  */
 import {
-    formatPlanPrice, founderOfferApplies, regularPriceAfterFoundersLabel,
+    formatPlanPrice, founderOfferApplies, priceIncludesTax, PLAN_TAX_INCLUDED_SUFFIX, PLAN_TAX_SUFFIX, regularPriceAfterFoundersLabel,
     REGULAR_PRICE_AFTER_FOUNDERS_MINOR, REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY, FALLBACK_PLAN_AMOUNT_MINOR,
     FOUNDER_BADGE_NAME, type FounderStatus, type PlanIntervalStatus,
 } from '@cipherline/shared';
@@ -151,7 +151,7 @@ export interface TrialPromptCopy {
     title: string;
     /** The price this account would be billed, without "+ tax" (the label beside it says it). */
     priceAmount: string;
-    /** "/mo + tax" */
+    /** "/mo + tax", or "/mo incl. VAT" in euros and pounds */
     priceSuffix: string;
     /** Under the price. */
     priceNote: string;
@@ -213,7 +213,7 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
         eyebrow: t('{days, plural, one {Pro trial · last day} other {Pro trial · # days left}}', { days }),
         title: t('Your Pro trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
         priceAmount: bare,
-        priceSuffix: '/mo + tax',
+        priceSuffix: `/mo ${s.plan_amount != null && priceIncludesTax(s.plan_currency) ? PLAN_TAX_INCLUDED_SUFFIX : PLAN_TAX_SUFFIX}`,
         ...(ended ? { eyebrow: t('Pro trial ended'), title: t('Your Pro trial has ended') } : {}),
         secondaryLabel: 'Maybe later',
         footnote: ended
@@ -227,9 +227,9 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
             eyebrow: ended ? common.eyebrow : t('Founding offer · trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
             headline: founderHeadline(s),
             qualifier: 'for as long as you stay subscribed',
-            wasPrice: regularPriceAfterFoundersLabel({ period: null, tax: false }),
+            wasPrice: regularPriceAfterFoundersLabel({ period: null, tax: false }, s.plan_currency),
             priceNote: 'If your subscription ever ends, so does the founding price.',
-            riseNote: `After the first 10,000 subscribers, Pro goes up to ${regularPriceAfterFoundersLabel({ period: 'mo' })}.`,
+            riseNote: `After the first 10,000 subscribers, Pro goes up to ${regularPriceAfterFoundersLabel({ period: 'mo' }, s.plan_currency)}.`,
             perks: [`The ${FOUNDER_BADGE_NAME} on your profile`, 'Video calls and screen share', '2 GB uploads and bigger server storage', 'Custom #number tags'],
             primaryLabel: `Lock in ${perMonth}`,
         };

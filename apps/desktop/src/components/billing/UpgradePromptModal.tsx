@@ -127,7 +127,7 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
     };
 
     return (
-        <ClModal open={open} onClose={onClose} width={offers ? 580 : 400} label={title}>
+        <ClModal focusCard={!!offers} open={open} onClose={onClose} width={offers ? 580 : 400} label={title}>
             <motion.div className="p-6" variants={container} initial="hidden" animate="show">
                 <motion.div variants={rise} className="flex items-start gap-3 mb-5">
                     <motion.div

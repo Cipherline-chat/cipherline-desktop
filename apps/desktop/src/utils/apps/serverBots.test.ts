@@ -38,14 +38,14 @@ describe('parseServerBots', () => {
 describe('store', () => {
     beforeEach(() => { invalidateServerBots(null); serverApps.mockReset(); usable = true; });
 
-    it('reads once, then not again inside the 3 minute window', async () => {
+    it('reads once, then not again inside the window', async () => {
         serverApps.mockResolvedValue([ROW]);
         expect(peekServerBots('s1')).toBeNull();
         expect(ensureServerBots('s1', 1_000)).toBe(true);
         expect(ensureServerBots('s1', 1_000)).toBe(false); // already loading
         await flush();
         expect(peekServerBots('s1')!.get('b1-user')!.name).toBe('Ticketbot');
-        expect(ensureServerBots('s1', Date.now() + 60_000)).toBe(false);
+        expect(ensureServerBots('s1', Date.now() + 20_000)).toBe(false);
         expect(ensureServerBots('s1', Date.now() + SERVER_BOTS_TTL_MS + 5_000)).toBe(true);
         await flush();
         expect(serverApps).toHaveBeenCalledTimes(2);

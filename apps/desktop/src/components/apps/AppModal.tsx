@@ -26,7 +26,7 @@ export const AppModal: React.FC<{ req: ModalRequest }> = ({ req }) => {
     const parsed = useMemo(() => parseModal(req.modal), [req.modal]);
     const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries((parsed?.fields ?? []).map((f) => [f.customId, f.value])));
     // ── Select menus in forms (contract 9.5.d) ──
-    const directory = usePickerDirectory(req.guildId);
+    const directory = usePickerDirectory(req.guildId ?? req.channelId); // a bot DM's lists are under its id
     const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries((parsed?.selects ?? []).map((f) => [f.customId, f.select.selectType === 3 ? f.select.options.filter((o) => o.isDefault).map((o) => o.value).slice(0, f.select.max) : defaultPicks(f.select)])));
     const [touched, setTouched] = useState(false);
     const [sending, setSending] = useState(false);

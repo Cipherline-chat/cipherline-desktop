@@ -21,7 +21,7 @@ export const boxes = (selector: string, keep: (el: Element, r: DOMRect) => boole
 export const visible = (el: Element): boolean => (typeof el.checkVisibility === 'function' ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true);
 
 export const popups = (): Box[] => boxes(STAND_BEHIND, (el, r) => {
-    // Settings is a place the window stays over, not a dialog; so is the window's own choice.
+    // Settings draws over the whole window (z-index), so it is no popup to make room for; the window's own choice is not either.
     if (el.closest(FLOATING) || el.matches('.sd-root, .sd-veil') || !visible(el)) return false;
     // A list that is part of a page (not a popup over it) does not count.
     return el.getAttribute('role') !== 'listbox' || (r.height <= window.innerHeight * 0.6 && /absolute|fixed/.test(getComputedStyle(el).position));

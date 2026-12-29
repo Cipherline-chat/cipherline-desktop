@@ -98,7 +98,9 @@ export const MiniappsRoot: React.FC<{
     const latest = useRef({ token, deviceId, onNotice, enabled: usable.enabled });
     useEffect(() => { latest.current = { token, deviceId, onNotice, enabled: usable.enabled }; });
     useEffect(() => {
-        const judge = (installId: string, n: NoticeAbout) => verdict(installId, appInFront(miniappsStore.get(), installId, document.hasFocus()), n);
+        // Under Settings an app is still open but nobody sees it: its notices come through.
+        const inSight = () => document.hasFocus() && !document.querySelector('.sd-root');
+        const judge = (installId: string, n: NoticeAbout) => verdict(installId, appInFront(miniappsStore.get(), installId, inSight()), n);
         const raise = (n: NoticeShown) => latest.current.onNotice({
             ...n,
             open: () => {
@@ -136,7 +138,7 @@ export const MiniappsRoot: React.FC<{
             show: ({ installId, serverId, channelId, appName, reminder }) => {
                 box.onClick(channelId, { installId, serverId, payload: reminder.open === undefined ? null : JSON.stringify(reminder.open) });
                 // On screen but the app cannot say what page it is on: shown, without a sound.
-                const view = appInFront(miniappsStore.get(), installId, document.hasFocus());
+                const view = appInFront(miniappsStore.get(), installId, inSight());
                 const quiet = view && !lookingAt(installId, view.sessionId) ? { quiet: true as const } : {};
                 raise({ installId, serverId, channelId, appName, senderUserId: '', senderName: '', text: reminder.text, direct: true, ...quiet });
             },

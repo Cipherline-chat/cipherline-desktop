@@ -12,6 +12,7 @@ import { trialPromptCopy } from '../src/components/billing/trialEndingPromptRule
 import { BillingTab } from '../src/components/billing/BillingTab';
 import { UpgradePromptModal } from '../src/components/billing/UpgradePromptModal';
 import { ultraOffers } from '../src/components/billing/planBoxCopy';
+import { UltraPromoView } from '../src/components/billing/UltraPromo';
 import { TrialBanner } from '../src/components/billing/TrialBanner';
 
 /**
@@ -21,6 +22,7 @@ import { TrialBanner } from '../src/components/billing/TrialBanner';
  *
  * ?scene=prompt&founder=open|closed&days=3|2|1
  * ?scene=billing&who=founder|trial|trial-closed|former
+ * ?scene=promo ("Introducing Ultra", shown after an update; &who=pro, &step=confirm)
  * ?scene=prompt|upgrade|billing|banner ... &ultra=founder|regular (Ultra on sale)
  */
 const q = new URLSearchParams(location.search);
@@ -87,7 +89,19 @@ const AppBehind: React.FC = () => (
 );
 
 let el: React.ReactNode;
-if (scene === 'billing') {
+if (scene === 'promo') {
+    // &who=pro (&step=confirm): a Pro subscriber who can switch in place.
+    const who = q.get('who');
+    const price = { amount: 499, currency: 'usd', founder: true, year: 5999 };
+    el = (<>
+        <AppBehind />
+        <UltraPromoView
+            open offer={{ kind: who === 'pro' ? 'upgrade' : 'get', price }}
+            confirming={q.get('step') === 'confirm' ? { plan: 'plus', interval: 'month', amount_due_now: 249, new_price: 499, currency: 'usd' } : null}
+            consentRequired onGet={() => {}} onLater={() => {}}
+        />
+    </>);
+} else if (scene === 'billing') {
     (window as any).__sub = statuses[q.get('who') ?? 'founder'];
     el = <Settings />;
 } else if (scene === 'banner') {

@@ -285,7 +285,7 @@ const AcList: React.FC<{ anchor: HTMLElement; children: React.ReactNode }> = ({ 
 
 // ── form ───────────────────────────────────────────────────────────────────
 
-const CommandForm: React.FC<{
+export const CommandForm: React.FC<{
     entry: CommandEntry; serverId: string | null; channelId: string; lists: PickerLists;
     initial: CommandInputs; onClose: () => void; onRun: (data: Record<string, unknown>, inputs: CommandInputs) => void;
 }> = ({ entry, serverId, channelId, lists, initial, onClose, onRun }) => {
@@ -297,10 +297,14 @@ const CommandForm: React.FC<{
     const [ac, setAc] = useState<{ name: string; choices: { name: string; value: string | number }[]; loading: boolean } | null>(null);
     const acTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const acSeq = useRef(0);
-    const firstRef = useRef<HTMLInputElement | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
     const resize = useCommandFormSize(rootRef);
-    useEffect(() => { firstRef.current?.focus(); }, []);
+    // Focus goes into the box, whatever its first field is (a drop-down too), so Enter works as the hint says.
+    useEffect(() => {
+        const box = rootRef.current;
+        (box?.querySelector<HTMLElement>('.app-cmdform-fields :is(input, textarea, button[aria-haspopup])')
+            ?? box?.querySelector<HTMLElement>('.app-cmdform-run'))?.focus();
+    }, []);
     useEffect(() => () => { if (acTimer.current) clearTimeout(acTimer.current); }, []);
 
     const { filled, errors, missing } = checkAll(entry, inputs);
@@ -341,7 +345,20 @@ const CommandForm: React.FC<{
         onRun(buildCommandData(entry, filled, resolved), inputs);
     };
 
+    // A drop-down's menu is drawn on <body>, and React still bubbles its keys here: they belong to the menu.
+    const fromBox = (e: React.KeyboardEvent) => !!rootRef.current?.contains(e.target as Node);
+
+    // Capture phase: a closed drop-down would otherwise take Enter to open itself. It still opens with Space or the
+    // arrows, and with Enter while the command cannot run yet.
+    const onKeyDownCapture = (e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter' || e.shiftKey || e.repeat || !canRun || !fromBox(e)) return;
+        if (!(e.target as HTMLElement).matches('button[aria-haspopup="listbox"][aria-expanded="false"]')) return;
+        e.preventDefault(); e.stopPropagation();
+        submit();
+    };
+
     const onKeyDown = (e: React.KeyboardEvent) => {
+        if (!fromBox(e)) return;
         if (e.key === 'Escape') {
             e.preventDefault(); e.stopPropagation();
             if (ac && ac.name === focus) { if (acTimer.current) clearTimeout(acTimer.current); acSeq.current++; setAc(null); } else onClose();
@@ -358,7 +375,7 @@ const CommandForm: React.FC<{
     };
 
     return (
-        <div ref={rootRef} className="app-cmdform" style={resize.style} role="group" aria-label={t('Run /{name}', { name: entry.fullName })} onKeyDown={onKeyDown}>
+        <div ref={rootRef} className="app-cmdform" data-sized={resize.style.height ? '' : undefined} style={resize.style} role="group" aria-label={t('Run /{name}', { name: entry.fullName })} onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown}>
             {resize.grips}
             <div className="app-cmdform-head">
                 <AppAvatar id={entry.app.id} name={entry.app.name} size={22} image={entry.app.icon} source={appIconSource(entry.app.id)} />
@@ -368,7 +385,7 @@ const CommandForm: React.FC<{
                 <button type="button" className="app-icon-btn app-cmdform-x" aria-label={t('Close')} title={t('Close (Esc)')} onClick={onClose}><X size={15} /></button>
             </div>
             <div className="app-cmdform-fields">
-                {options.map((o, i) => {
+                {options.map((o) => {
                     const id = `app-opt-${o.name}`;
                     const inp = inputs[o.name];
                     const err = touched ? (errors[o.name] ?? (missing.includes(o.name) ? t('Required') : null)) : (inp && inp.raw !== '' ? errors[o.name] ?? null : null);
@@ -386,7 +403,6 @@ const CommandForm: React.FC<{
                     } else {
                         control = (
                             <ClInput
-                                ref={i === 0 ? firstRef : undefined}
                                 id={id}
                                 className="app-cmdform-input"
                                 value={inp?.raw ?? ''}
@@ -435,7 +451,7 @@ const CommandForm: React.FC<{
             <div className="app-cmdform-foot">
                 <span className="app-cmdform-hint">{t('Only {app} sees what you enter. Enter runs, Esc closes.', { app: entry.app.name })}</span>
                 <ClButton size="sm" variant="ghost" onClick={onClose}>{t('Cancel')}</ClButton>
-                <ClButton size="sm" disabled={touched && !canRun} onClick={submit}><Play size={13} /> {t('Run')}</ClButton>
+                <ClButton size="sm" className="app-cmdform-run" disabled={touched && !canRun} onClick={submit}><Play size={13} /> {t('Run')}</ClButton>
             </div>
         </div>
     );

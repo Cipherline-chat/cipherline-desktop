@@ -15,7 +15,7 @@ import type { Stripe, StripeElementsOptions } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { Minus, Plus, Rocket } from 'lucide-react';
 import {
-    apiErrorMessage, boostDisclosure, boostWithdrawalDisclosure, prepareOneStepSubscription,
+    apiErrorMessage, boostDisclosure, boostPriceIncludesTax, boostWithdrawalDisclosure, prepareOneStepSubscription,
     BOOST_DISCLOSURE_VERSION, BOOST_MAX_PER_ACCOUNT, BOOST_MIN_PURCHASE, BOOST_PRICE_CURRENCY, BOOST_PRICE_MINOR,
     boostEachMinor, boostSavingsMinor, boostTotalMinor, formatMoney,
     WITHDRAWAL_CONSENT_REQUIRED_CODE, WITHDRAWAL_CONSENT_STALE_CODE,
@@ -49,9 +49,11 @@ interface Loaded {
     /** `null` = every method; missing (older API) = card + Link. */
     methods?: string[] | null;
     stripe: Stripe | null;
+    currency: string;
 }
 
-const money = (minor: number) => `$${(minor / 100).toFixed(2)}`;
+/** An API without `prices=local` sells in USD only and refuses the field. */
+const inCurrency = (currency: string) => (currency === BOOST_PRICE_CURRENCY ? {} : { currency });
 const boosts = (count: number) => t('{count, plural, one {# boost} other {# boosts}}', { count });
 
 /** `cancelSome` opens it at "how many do you want to cancel?". */
@@ -76,14 +78,14 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
             try {
                 const auth = { headers: { Authorization: `Bearer ${token}` } };
                 const [info, mine] = await Promise.all([
-                    axios.get<{ can_buy: boolean; publishable_key?: string | null; paypal?: boolean; tax?: boolean; saved_method?: BoostSavedMethod | null; payment_method_types?: string[] | null }>(`${API_BASE}/billing/boosts`, { headers: { ...auth.headers, ...PAY_METHODS_HEADERS } }),
+                    axios.get<{ can_buy: boolean; price?: { currency: string }; publishable_key?: string | null; paypal?: boolean; tax?: boolean; saved_method?: BoostSavedMethod | null; payment_method_types?: string[] | null }>(`${API_BASE}/billing/boosts`, { params: { prices: 'local' }, headers: { ...auth.headers, ...PAY_METHODS_HEADERS } }),
                     axios.get<MyBoosts>(`${API_BASE}/boosts/me`, auth),
                 ]);
                 const running = mine.data.subscription?.status === 'active' || mine.data.subscription?.status === 'past_due';
                 // Stripe.js is only fetched when a card form will actually show.
                 const stripe = !running && info.data.can_buy && info.data.publishable_key
                     ? await loadStripe(info.data.publishable_key) : null;
-                if (!gone) setLoaded({ mine: mine.data, canBuy: info.data.can_buy && (running || !!stripe), paypal: info.data.paypal === true, saved: info.data.saved_method ?? null, tax: info.data.tax === true, methods: info.data.payment_method_types, stripe });
+                if (!gone) setLoaded({ mine: mine.data, canBuy: info.data.can_buy && (running || !!stripe), paypal: info.data.paypal === true, saved: info.data.saved_method ?? null, tax: info.data.tax === true, methods: info.data.payment_method_types, stripe, currency: mine.data.subscription?.currency ?? info.data.price?.currency ?? BOOST_PRICE_CURRENCY });
             } catch {
                 if (!gone) setFailed(true);
             }
@@ -103,6 +105,8 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
     const min = BOOST_MIN_PURCHASE;
     const saved = boostSavingsMinor(picked);
     const gifted = loaded?.mine.gifted ?? 0;
+    const currency = loaded?.currency ?? BOOST_PRICE_CURRENCY;
+    const money = (minor: number) => formatMoney(minor, currency);
 
     const stepper = (
         <>
@@ -124,11 +128,11 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
         </>
     );
 
-    const shared = { token, headers, count: picked, stepper, onClose: requestClose, setBusy, onBought };
+    const shared = { token, headers, count: picked, currency, stepper, onClose: requestClose, setBusy, onBought };
     const options: StripeElementsOptions = {
         mode: 'subscription',
         amount: boostTotalMinor(picked),
-        currency: BOOST_PRICE_CURRENCY.toLowerCase(),
+        currency,
         ...desktopPaymentMethodTypes(loaded?.methods),
         appearance: stripeAppearanceFor(getTheme()),
         fonts: STRIPE_FONTS,
@@ -139,7 +143,7 @@ export const BuyBoostsDialog: React.FC<{ token: string; onClose: () => void; onB
             <DialogHeader
                 icon={<Rocket size={18} strokeWidth={2.2} />}
                 title={running ? t('Your boosts') : t('Get boosts')}
-                subtitle={t('{price} a month each, less when you buy more', { price: money(BOOST_PRICE_MINOR) })}
+                subtitle={loaded ? t('{price} a month each, less when you buy more', { price: money(BOOST_PRICE_MINOR) }) : undefined}
             />
             {gifted > 0 && (
                 <p className="boost-buy-given" data-testid="boost-given">{t('{count, plural, one {# boost was given to you. It costs nothing, and anything you buy is added on top.} other {# boosts were given to you. They cost nothing, and anything you buy is added on top.}}', { count: gifted })}</p>
@@ -173,6 +177,7 @@ interface FormProps {
     token: string;
     headers: { Authorization: string };
     count: number;
+    currency: string;
     stepper: React.ReactNode;
     onClose: () => void;
     setBusy: (busy: boolean) => void;
@@ -180,7 +185,7 @@ interface FormProps {
 }
 
 /** The terms for `total` boosts a month, with the EEA/UK box when the server asks for it. */
-function useConsent(total: number) {
+function useConsent(total: number, currency: string) {
     const [accepted, setAccepted] = useState(false);
     const [withdrawalShown, setWithdrawalShown] = useState(false);
     const [withdrawal, setWithdrawal] = useState(false);
@@ -204,8 +209,8 @@ function useConsent(total: number) {
             <>
                 {/* The price and "until you cancel" stay on screen; the full wording opens. */}
                 <details className="boost-buy-fold">
-                    <summary>{t('{price} a month until you cancel.', { price: money(boostTotalMinor(total)) })} <span>{t('Terms')}</span></summary>
-                    <p className="boost-buy-terms">{boostDisclosure(total)}</p>
+                    <summary>{t('{price} a month until you cancel.', { price: formatMoney(boostTotalMinor(total), currency) })} <span>{t('Terms')}</span></summary>
+                    <p className="boost-buy-terms">{boostDisclosure(total, currency)}</p>
                 </details>
                 <label className="boost-buy-check">
                     <ClCheck data-testid="boost-consent" checked={accepted} disabled={locked} onChange={e => setAccepted(e.target.checked)} />
@@ -226,7 +231,7 @@ function useConsent(total: number) {
 }
 
 /** What the server says `quantity` boosts cost, tax included: the one confirm button names it. */
-function useQuote(headers: { Authorization: string }, quantity: number, wanted: boolean, paidNow: number) {
+function useQuote(headers: { Authorization: string }, quantity: number, currency: string, wanted: boolean, paidNow: number) {
     const [quote, setQuote] = useState<BoostQuote | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [round, setRound] = useState(0);
@@ -237,14 +242,14 @@ function useQuote(headers: { Authorization: string }, quantity: number, wanted: 
         let gone = false;
         (async () => {
             try {
-                const res = await axios.post<BoostQuote>(`${API_BASE}/billing/boosts/quote`, { quantity }, { headers: { Authorization: auth } });
+                const res = await axios.post<BoostQuote>(`${API_BASE}/billing/boosts/quote`, { quantity, ...inCurrency(currency) }, { headers: { Authorization: auth } });
                 if (!gone) setQuote(res.data);
             } catch (e) {
                 if (!gone) setError(apiErrorMessage(e, t('That did not work. Try again.')));
             }
         })();
         return () => { gone = true; };
-    }, [auth, quantity, wanted, paidNow, round]);
+    }, [auth, quantity, currency, wanted, paidNow, round]);
     return { quote: quote?.quantity === quantity ? quote : null, setQuote, error, retry: () => setRound(n => n + 1) };
 }
 
@@ -283,18 +288,18 @@ const Celebrate: React.FC<{ count: number }> = ({ count }) => {
 const announce = () => window.dispatchEvent(new CustomEvent(SERVER_BOOSTS_WINDOW_EVENT, { detail: {} }));
 
 /** A first purchase on the payment method already saved for Pro/Ultra: nothing to type again. */
-const SavedPurchase: React.FC<FormProps & { saved: BoostSavedMethod; onAnother: (why?: string) => void }> = ({ headers, count, stepper, onClose, setBusy, onBought, saved, onAnother }) => {
-    const consent = useConsent(count);
+const SavedPurchase: React.FC<FormProps & { saved: BoostSavedMethod; onAnother: (why?: string) => void }> = ({ headers, count, currency, stepper, onClose, setBusy, onBought, saved, onAnother }) => {
+    const consent = useConsent(count, currency);
     const [working, setWorking] = useState(false);
     const [done, setDone] = useState<'paid' | 'pending' | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const { quote, setQuote, error: quoteError, retry } = useQuote(headers, count, true, 0);
+    const { quote, setQuote, error: quoteError, retry } = useQuote(headers, count, currency, true, 0);
 
     const buy = async () => {
         if (!consent.ok || !quote || working) return;
         setWorking(true); setBusy(true); setError(null);
         try {
-            const res = await axios.post<{ status: 'paid' | 'pending' }>(`${API_BASE}/billing/boosts/subscribe-saved`, { quantity: count, ...consent.body, expected_total_minor: quote.due_now_minor }, { headers });
+            const res = await axios.post<{ status: 'paid' | 'pending' }>(`${API_BASE}/billing/boosts/subscribe-saved`, { quantity: count, ...inCurrency(currency), ...consent.body, expected_total_minor: quote.due_now_minor }, { headers });
             announce();
             onBought?.();
             setDone(res.data.status);
@@ -325,7 +330,7 @@ const SavedPurchase: React.FC<FormProps & { saved: BoostSavedMethod; onAnother: 
                     {error && <Shown><DialogError>{error}</DialogError></Shown>}
                     {quoteError && <Shown><DialogError>{quoteError}</DialogError><ClButton variant="ghost" size="sm" onClick={retry}>{t('Try again')}</ClButton></Shown>}
                     {quote && quote.monthly_tax_minor > 0 && (
-                        <p className="m-0 text-sm" data-testid="boost-total">{t('{price} plus {tax} tax.', { price: formatMoney(quote.monthly_minor - quote.monthly_tax_minor, quote.currency), tax: formatMoney(quote.monthly_tax_minor, quote.currency) })}</p>
+                        <p className="m-0 text-sm" data-testid="boost-total">{boostPriceIncludesTax(quote.currency) ? t('Tax included.') : t('{price} plus {tax} tax.', { price: formatMoney(quote.monthly_minor - quote.monthly_tax_minor, quote.currency), tax: formatMoney(quote.monthly_tax_minor, quote.currency) })}</p>
                     )}
                     <SavedOrOther
                         saved={saved}
@@ -346,10 +351,10 @@ const SavedPurchase: React.FC<FormProps & { saved: BoostSavedMethod; onAnother: 
 };
 
 /** A first purchase: card form, then the tax-inclusive total if it differs, then the charge. */
-const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boolean; refused: string | null }> = ({ token, headers, count, stepper, onClose, setBusy, onBought, had, paypal, tax, refused }) => {
+const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boolean; refused: string | null }> = ({ token, headers, count, currency, stepper, onClose, setBusy, onBought, had, paypal, tax, refused }) => {
     const stripe = useStripe();
     const elements = useElements();
-    const consent = useConsent(count);
+    const consent = useConsent(count, currency);
     const [phase, setPhase] = useState<'form' | 'working' | 'confirm' | 'done' | 'late'>('form');
     const [quote, setQuote] = useState<SubscribeResult | null>(null);
     /** Bumped on a press with the box unticked, so the reason scrolls into view every time. */
@@ -403,10 +408,10 @@ const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boo
             createToken: () => stripe.createConfirmationToken({ elements }),
             subscribe: async id => (await axios.post<SubscribeResult>(
                 `${API_BASE}/billing/boosts/subscribe`,
-                { confirmation_token_id: id, quantity: count, ...consent.body },
+                { confirmation_token_id: id, quantity: count, ...inCurrency(currency), ...consent.body },
                 { headers: { ...headers, ...PAY_METHODS_HEADERS } },
             )).data,
-        }, { amount: boostTotalMinor(count), currency: BOOST_PRICE_CURRENCY.toLowerCase() });
+        }, { amount: boostTotalMinor(count), currency });
         if (out.kind === 'error') {
             setBusy(false); setPhase('form');
             consent.askedFor(out.code);
@@ -431,8 +436,8 @@ const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boo
                                 token={token} api={`${API_BASE}/billing/boosts/paypal`} mode="subscribe"
                                 onBlocked={consent.ok ? undefined : () => { setError(t('Tick the box below first, then click PayPal again.')); setNudged(n => n + 1); }}
                                 quoteMinor={boostTotalMinor(count)}
-                                formatTotal={money}
-                                request={() => ({ quantity: count, ...consent.body })}
+                                formatTotal={formatMoney}
+                                request={() => ({ quantity: count, ...inCurrency(currency), ...consent.body })}
                                 onBusyChange={setBusy}
                                 onWithdrawalRequired={() => consent.askedFor(WITHDRAWAL_CONSENT_REQUIRED_CODE)}
                                 onDone={() => void finish()}
@@ -458,7 +463,7 @@ const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boo
                     }}>
                     {phase === 'confirm' && quote
                         ? t('Pay {price} per month', { price: formatMoney(quote.amount_total, quote.currency) })
-                        : tax ? t('Continue') : t('Pay {price} per month', { price: money(boostTotalMinor(count)) })}
+                        : tax ? t('Continue') : t('Pay {price} per month', { price: formatMoney(boostTotalMinor(count), currency) })}
                 </ClButton>
             </DialogFooter>
         </>
@@ -468,7 +473,7 @@ const NewPurchase: React.FC<FormProps & { had: number; paypal: boolean; tax: boo
 /** Someone who already buys boosts: a different number of them on the card they used before, or none. */
 const ChangeCount: React.FC<FormProps & {
     sub: NonNullable<MyBoosts['subscription']>; onChanged: () => void; setCount: (n: number | null) => void; cancelSome: boolean; free: number;
-}> = ({ headers, count, stepper, onClose, setBusy, onBought, onChanged, sub, setCount, cancelSome, free }) => {
+}> = ({ headers, count, currency, stepper, onClose, setBusy, onBought, onChanged, sub, setCount, cancelSome, free }) => {
     const paid = sub.quantity;
     const added = count - paid;
     const ending = sub.cancel_at_period_end;
@@ -476,7 +481,7 @@ const ChangeCount: React.FC<FormProps & {
     /** Counting boosts to cancel instead of boosts to keep. */
     const [cancelling, setCancelling] = useState(cancelSome && !ending && cancelMost > 0);
     const picking = cancelling && added < 0;
-    const consent = useConsent(count);
+    const consent = useConsent(count, currency);
     const [working, setWorking] = useState<'buy' | 'portal' | 'cancel' | null>(null);
     const [done, setDone] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -486,7 +491,7 @@ const ChangeCount: React.FC<FormProps & {
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
     useEffect(() => { if (cancelling) startCancelling(); }, []);
     const [nudged, setNudged] = useState(0);
-    const { quote, setQuote, error: quoteError, retry } = useQuote(headers, count, added !== 0 && !(added > 0 && ending), paid);
+    const { quote, setQuote, error: quoteError, retry } = useQuote(headers, count, currency, added !== 0 && !(added > 0 && ending), paid);
 
     const change = async () => {
         if (!quote || working) return;
@@ -571,7 +576,7 @@ const ChangeCount: React.FC<FormProps & {
                                     <ClButton variant="ghost" size="sm" ariaLabel={t('One more')} disabled={working !== null || -added >= cancelMost} onClick={() => setCount(count - 1)}><Plus size={14} /></ClButton>
                                 </span>
                             </div>
-                            <p className="m-0 text-sm" data-testid="boost-keep">{t('You keep {boosts} for {price} a month.', { boosts: boosts(count), price: money(boostTotalMinor(count)) })}</p>
+                            <p className="m-0 text-sm" data-testid="boost-keep">{t('You keep {boosts} for {price} a month.', { boosts: boosts(count), price: formatMoney(boostTotalMinor(count), currency) })}</p>
                         </>
                     ) : stepper}
                     {quoteError && <Shown><DialogError>{quoteError}</DialogError><ClButton variant="ghost" size="sm" onClick={retry}>{t('Try again')}</ClButton></Shown>}

@@ -192,10 +192,12 @@ const giftViews: Record<string, GiftView> = {
     [G.refunded]: gbase({ gift_id: G.refunded, status: 'void', ended_reason: 'refunded' }),
     [G.expired]: gbase({ gift_id: G.expired, status: 'void', ended_reason: 'expired' }),
 };
+// ?cur=eur|gbp: an EEA/UK buyer (tax included, 14-day box).
+const cur = q.get('cur') ?? 'usd';
 const giftConfig: GiftConfig = {
     enabled: true, refund_after_days: 90, publishable_key: 'pk_test_harness',
-    offers: [{ months: 1, amount: 499, currency: 'usd' }, { months: 12, amount: 4999, currency: 'usd' }],
-    automatic_tax: true, payment_method_types: ['card', 'link'],
+    offers: [{ months: 1, amount: 499, currency: cur }, { months: 12, amount: 4999, currency: cur }],
+    automatic_tax: cur === 'usd', withdrawal_consent: cur !== 'usd', payment_method_types: ['card', 'link'],
 };
 
 const ok = (config: any, data: unknown) => Promise.resolve({ data, status: 200, statusText: 'OK', headers: {}, config } as any);

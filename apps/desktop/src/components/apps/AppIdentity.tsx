@@ -156,8 +156,10 @@ export const AppProfileCard: React.FC<{
     sub?: React.ReactNode;
     description?: string | null;
     status?: Bots.BotStatus | null;
+    /** The bot's program is not connected: says so in place of its status line. */
+    offline?: boolean;
     children?: React.ReactNode;
-}> = ({ appId, name, verified, icon, banner, sub, description, status, children }) => (
+}> = ({ appId, name, verified, icon, banner, sub, description, status, offline, children }) => (
     <div className="app-profile">
         <AppBanner appId={appId} image={banner} />
         <div className="app-profile-body">
@@ -165,7 +167,11 @@ export const AppProfileCard: React.FC<{
                 <AppAvatar id={appId} name={name} size={64} image={icon} source={icon ? appIconSource(appId) : null} />
             </div>
             <div className="app-card-title"><span className="app-card-name">{name}</span><AppTag kind="app" verified={verified} /></div>
-            <BotStatusLine status={status} className="app-profile-status" />
+            {offline ? (
+                <div className="app-profile-status flex items-center gap-1.5 text-[12px] text-cl-faint">
+                    <span aria-hidden className="w-2 h-2 rounded-full border-2 border-current" />{t('Offline')}
+                </div>
+            ) : <BotStatusLine status={status} className="app-profile-status" />}
             {sub && <div className="app-card-sub">{sub}</div>}
             {description && (
                 <>

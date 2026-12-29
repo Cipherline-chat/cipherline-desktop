@@ -1418,8 +1418,9 @@ export const ServerContextPanel: React.FC<Props> = ({
         const allOffline:   ServerMember[] = [];
 
         for (const m of listMembers) {
-            // 9.5.f: a bot has no presence; it is listed with the members who are here, not under Offline.
-            const isOffline = liveStatus(m) === 'offline' && !serverBots?.has(m.user_id.toLowerCase());
+            // A bot has no presence of its own: it is offline only when the server says its program is not connected.
+            const bot = serverBots?.get(m.user_id.toLowerCase());
+            const isOffline = bot ? !bot.online : liveStatus(m) === 'offline';
             if (isOffline) { allOffline.push(m); continue; }
             const top = getTopHoistedRole(m.role_ids ?? [], serverRoles);
             if (top) {
@@ -1642,10 +1643,11 @@ export const ServerContextPanel: React.FC<Props> = ({
         const isOwner = m.user_id === server.owner_user_id;
         // 9.5.f: a bot has no presence; it shows the BOT tag and its developer-set status line instead.
         const bot = serverBots?.get(m.user_id.toLowerCase()) ?? null;
-        const status = liveStatus(m);
+        const status: UserStatus = bot ? (bot.online ? 'online' : 'offline') : liveStatus(m);
+        const offline = status === 'offline';
         const onMobile = liveOnMobile(m);
-        const game = liveGame(m);
-        const showController = !!game && status !== 'offline';
+        const game = bot ? null : liveGame(m);
+        const showController = !!game && !offline;
         // Always show a real name — never the raw user_id. The members fetch
         // populates username for every active member; the "Unknown User"
         // fallback only kicks in for the brief gap between channel-load and
@@ -1687,7 +1689,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             >
                 {(playing) => (<>
                 {/* Avatar + status dot — dim entire block when offline */}
-                <div className={`relative w-8 h-8 shrink-0 transition-opacity ${status === 'offline' && !bot ? 'opacity-35' : ''}`}>
+                <div className={`relative w-8 h-8 shrink-0 transition-opacity ${offline ? 'opacity-35' : ''}`}>
                     <div className="w-full h-full rounded-full overflow-hidden">
                         {bot ? (
                             <AppAvatar id={bot.appId} name={bot.name} size={32} image={bot.icon} source={bot.icon ? appIconSource(bot.appId) : null} />
@@ -1703,7 +1705,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                         />
                         )}
                     </div>
-                    {bot ? null : showController ? (
+                    {bot && !offline ? null : showController ? (
                         /* Controller badge — no ring needed, icon reads on its own */
                         <span className="absolute -bottom-1 -right-1 flex items-center justify-center">
                             <GameControllerIcon
@@ -1722,11 +1724,11 @@ export const ServerContextPanel: React.FC<Props> = ({
                 {/* Name + activity */}
                 <div className="flex-1 min-w-0">
                     {/* div (not p) so overflow:hidden doesn't clip the Crown tooltip */}
-                    <div className={`flex items-center gap-1.5 font-semibold leading-tight min-w-0 ${showController ? 'text-[13px]' : 'text-[14px]'}`} style={{ color: status === 'offline' && !bot ? 'rgb(var(--cl-bright-rgb) / var(--cl-offline-name-alpha, 0.30))' : (readableNameColor(memberRoleColors[m.user_id]) ?? 'rgb(var(--cl-bright-rgb) / 0.88)') }}>
+                    <div className={`flex items-center gap-1.5 font-semibold leading-tight min-w-0 ${showController ? 'text-[13px]' : 'text-[14px]'}`} style={{ color: offline ? 'rgb(var(--cl-bright-rgb) / var(--cl-offline-name-alpha, 0.30))' : (readableNameColor(memberRoleColors[m.user_id]) ?? 'rgb(var(--cl-bright-rgb) / 0.88)') }}>
                         {(() => {
                             // Gradient on the NAME only (offline rows stay the dimmed solid).
                             const decor = memberRoleDecor[m.user_id];
-                            const ns = status !== 'offline' && decor?.secondary
+                            const ns = !offline && decor?.secondary
                                 ? roleNameStyle(memberRoleColors[m.user_id], decor.secondary, 'rgb(var(--cl-bright-rgb) / 0.88)')
                                 : null;
                             return (
@@ -1737,7 +1739,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                             icon={decor.icon}
                                             token={token}
                                             size={showController ? 14 : 16}
-                                            className={status === 'offline' && !bot ? 'opacity-40' : undefined}
+                                            className={offline ? 'opacity-40' : undefined}
                                         />
                                     )}
                                 </>
@@ -1753,7 +1755,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                         {isMe && <span className="text-[10px] text-cl-faint font-normal shrink-0">{i18n.t('(you)')}</span>}
                         {bot && <span className="shrink-0 inline-flex"><AppTag kind="app" verified={bot.verified} /></span>}
                     </div>
-                    {bot ? <BotStatusLine status={bot.status} className="app-member-status" /> : status !== 'offline' && (
+                    {bot ? !offline && <BotStatusLine status={bot.status} className="app-member-status" /> : !offline && (
                         <StatusLine
                             entry={isMe
                                 ? { status, custom_status_text: myCustom?.text ?? null, custom_status_emoji: myCustom?.emoji ?? null, custom_status_expires_at: myCustom?.expiresAt ?? null, current_game: game }

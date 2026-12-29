@@ -4,10 +4,11 @@
  *
  * Source: the server app list `GET /v1/servers/:sid/apps` (every member may read it; it carries `description` and
  * `cl_status` since 9.5.f). How a status change reaches members (deliberately cheap, no new WS fan-out):
- *   - this list is re-read when a server's member list is shown and the copy is older than 3 minutes,
+ *   - this list is re-read when a server's member list is shown and the copy is older than 45 seconds (it also says
+ *     whether each bot is online),
  *   - immediately on `server:app_installed` / `server:app_removed` (AppsHost calls invalidateServerBots),
  *   - a bot's profile card re-reads its public profile when opened if its copy is older than 3 minutes.
- * So a new status shows within ~3 minutes, at once on profile open. A bot changes its status at most 10 times a minute
+ * So a new status shows within about a minute, at once on profile open. A bot changes its status at most 10 times a minute
  * (bucket botProfile), and members never poll in the background: reads happen only while the list is on screen.
  *
  * Everything here is public developer text; it is rendered as plain text, never markup.
@@ -26,11 +27,14 @@ export interface ServerBot {
     status: Bots.BotStatus | null;
     bio: string;
     quarantined: boolean;
+    /** False = the bot's program is not connected. An older server says nothing, which reads as online. */
+    online: boolean;
     /** Cipherline runs this bot (docs/plans/apps/hosting.md §4): what is sent to it can be read there. */
     hosted: boolean;
 }
 
-export const SERVER_BOTS_TTL_MS = 3 * 60_000;
+/** Short, so a bot that goes offline (or comes back) shows within about a minute. */
+export const SERVER_BOTS_TTL_MS = 45_000;
 
 interface Entry { at: number; bots: Map<string, ServerBot>; loading: Promise<void> | null }
 const cache = new Map<string, Entry>();
@@ -64,6 +68,7 @@ export function parseServerBots(raw: unknown): Map<string, ServerBot> {
             status: Bots.parseBotStatus(o.cl_status),
             bio: typeof o.description === 'string' ? Bots.cleanBotProfileText(o.description, 'block').slice(0, Bots.BOT_BIO_MAX) : '',
             quarantined: o.quarantined === true,
+            online: o.online !== false,
             hosted: isHostedByCipherline(o),
         });
     }

@@ -26,7 +26,12 @@ import { apiUrl } from '../../../utils/apiPath';
 import { useAuth } from '../../../contexts/AuthContext';
 import { t } from '../../../i18n';
 
-export interface GiftPurchaseBody {
+interface WithdrawalAnswer {
+    /** EEA/UK buyers only: the ticked 14-day withdrawal box. */
+    withdrawal_consent?: { accepted: boolean; disclosure_version: string };
+}
+
+export interface GiftPurchaseBody extends WithdrawalAnswer {
     recipient_user_id: string;
     months: GiftMonths;
     /** 'plus' = an Ultra gift; absent = Pro. */
@@ -37,7 +42,7 @@ export interface GiftPurchaseBody {
 /** Older servers omit `saved_method`: the pay step then goes straight to the full list. */
 export type DesktopGiftConfig = GiftConfig & { saved_method?: SavedMethod | null };
 
-export interface GiftSavedBody {
+export interface GiftSavedBody extends WithdrawalAnswer {
     recipient_user_id: string;
     months: GiftMonths;
     plan?: 'plus';
@@ -76,12 +81,12 @@ export function createGiftsApi(token: string | null | undefined): GiftsApi {
         get: async (id) => (await axios.get<GiftView>(giftPath(id), { headers })).data,
         purchase: async (body) => (await axios.post<GiftPurchaseResult>(
             `${API_BASE}/billing/gifts`,
-            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), confirmation_token_id: body.confirmation_token_id, platform: 'desktop' },
+            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), confirmation_token_id: body.confirmation_token_id, ...(body.withdrawal_consent ? { withdrawal_consent: body.withdrawal_consent } : {}), platform: 'desktop' },
             { headers: { ...headers, ...PAY_METHODS_HEADERS } },
         )).data,
         paySaved: async (body) => (await axios.post<GiftSavedResult>(
             `${API_BASE}/billing/gifts/saved`,
-            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), expected_total_minor: body.expected_total_minor, platform: 'desktop' },
+            { recipient_user_id: body.recipient_user_id, months: body.months, ...(body.plan ? { plan: body.plan } : {}), expected_total_minor: body.expected_total_minor, ...(body.withdrawal_consent ? { withdrawal_consent: body.withdrawal_consent } : {}), platform: 'desktop' },
             { headers },
         )).data,
         confirm: async (id) => (await axios.post<GiftView>(giftPath(id, '/confirm'), {}, { headers })).data,

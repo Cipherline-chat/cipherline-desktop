@@ -58,7 +58,7 @@ export const TrialEndingPromptView: React.FC<{
         const proPrice = formatPlanPrice(offers.pro.amount, offers.pro.currency);
         const proRegular = regularPrice(offers.pro, REGULAR_PRICE_AFTER_FOUNDERS_MINOR);
         return (
-            <ClModal open={open} onClose={onLater} width={480} label={copy.title}>
+            <ClModal focusCard open={open} onClose={onLater} width={480} label={copy.title}>
                 <motion.div
                     data-testid="trial-ending-prompt"
                     data-variant={copy.variant}

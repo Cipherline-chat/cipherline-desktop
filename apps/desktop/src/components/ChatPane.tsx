@@ -1,4 +1,5 @@
 import { rememberInviteSecretFromUrl } from '../utils/inviteKeySecret';
+import { sendFriendRequestToUser, friendRequestErrorText } from '../utils/sendFriendRequestToUser';
 import type { Miniapps } from '@cipherline/shared';
 import { appChatFiles, appChatOffText, appChatOfChannel, channelLabel } from '../utils/appChatRules';
 import { AppChatHeaderContext } from '../miniapps/appChat';
@@ -291,7 +292,7 @@ import { usePrivateItems, type PrivateItem } from './apps/useApps';
 import { placePrivate } from '../utils/apps/privatePlacement';
 import { useCommandComposer } from './apps/CommandComposer';
 import type { AppTextNames } from './apps/AppText';
-import { channelTypeOfKind, publishPickerDirectory } from '../utils/apps/pickerDirectory';
+import { botDmDirectory, channelTypeOfKind, publishPickerDirectory } from '../utils/apps/pickerDirectory';
 import { isAppRowContent, type AppRowContent } from '../utils/apps/appRowMessages';
 // ── bot reactions (claude/bot-parity-reactions, contract 9.5.b) ──
 import { botReactionsFor, botReactionsVersion, botReactorName, mergeBotReactions, subscribeBotReactions } from '../utils/apps/botReactions';
@@ -3092,6 +3093,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             ],
         });
     }, [activeChannel?.server_id, appDirRoster, serverChannels, serverCategories]);
+    // The same menus on a bot's message or form in its DM: the two people in it, under the DM's id (tester B28).
+    const botDmId = botDm ? activeChat?.id ?? null : null;
+    useEffect(() => {
+        if (!botDmId || !botDm) return;
+        publishPickerDirectory(botDmId, botDmDirectory(botDmId, user?.user_id ? { id: user.user_id, name: user.username ?? '' } : null, { id: botDm.botUserId, name: botDm.name }));
+    }, [botDmId, botDm?.botUserId, botDm?.name, user?.user_id, user?.username]);
     const appCommands = useCommandComposer({
         serverId: activeChannel?.server_id ?? null,
         channelId: activeChannel?.channel_id ?? (botDm ? activeChat?.id ?? null : null),
@@ -8535,11 +8542,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 if (!otherId) return;
                                                 try {
                                                     await axios.post(`${API_BASE}/friends/unblock`, { target_id: otherId }, { headers: { Authorization: `Bearer ${token}` } });
-                                                    await axios.post(`${API_BASE}/friends/request`, { target_username: activeChat.title || 'user' }, { headers: { Authorization: `Bearer ${token}` } });
+                                                    await sendFriendRequestToUser(otherId, token!);
                                                     nudges.notify({ kind: 'friend_request_sent' });
                                                     setSentFriendRequests(prev => new Set(prev).add(otherId));
                                                     setFriendStatus('pending');
-                                                } catch { /* non-fatal */ }
+                                                } catch (e) { toast.push({ kind: 'error', title: i18n.t('Friend request failed'), message: friendRequestErrorText(e) || i18n.t('Could not send friend request.') }); }
                                             },
                                         });
                                     }
@@ -8551,11 +8558,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         onSelect: async () => {
                                             if (!otherId) return;
                                             try {
-                                                await axios.post(`${API_BASE}/friends/request`, { target_username: activeChat.title || 'user' }, { headers: { Authorization: `Bearer ${token}` } });
+                                                await sendFriendRequestToUser(otherId, token!);
                                                 nudges.notify({ kind: 'friend_request_sent' });
                                                 setSentFriendRequests(prev => new Set(prev).add(otherId));
                                                 setFriendStatus('pending');
-                                            } catch { /* non-fatal */ }
+                                            } catch (e) { toast.push({ kind: 'error', title: i18n.t('Friend request failed'), message: friendRequestErrorText(e) || i18n.t('Could not send friend request.') }); }
                                         },
                                     });
                                 }

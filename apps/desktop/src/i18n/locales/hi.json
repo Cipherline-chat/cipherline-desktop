@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "आपका Pro ट्रायल खत्म हो गया है",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "वीडियो, स्क्रीन शेयर, 2 GB फ़ाइलें। रद्द करने तक हर महीने बिल।",
  "Founding price: yours for as long as you stay subscribed.": "संस्थापक कीमत: जब तक सदस्यता रहे, आपकी।",
- "Regular price": "सामान्य कीमत"
+ "Regular price": "सामान्य कीमत",
+ "Only with Ultra": "सिर्फ़ Ultra के साथ",
+ "Everything in Pro": "Pro की हर चीज़",
+ "Get Ultra": "Ultra लें",
+ "Yours for as long as you stay subscribed.": "जब तक आपकी सदस्यता चालू है, यह कीमत आपकी है।",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "रद्द करने तक बिल होता रहेगा। सदस्यता खत्म होने पर संस्थापक कीमत भी खत्म हो जाती है।",
+ "or {price}": "या {price}",
+ "Introducing Ultra": "पेश है Ultra",
+ "Billed until you cancel.": "रद्द करने तक बिल होता रहेगा।",
+ "Due today": "आज देय",
+ "The difference": "अंतर की राशि",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra का बिल हर महीने बनता है। आपके साल का बचा हुआ हिस्सा इसमें जुड़ जाता है।",
+ "Upgrade now": "अभी अपग्रेड करें",
+ "Upgrade to Ultra": "Ultra में अपग्रेड करें",
+ "You’re on Ultra.": "अब आप Ultra पर हैं।"
 }

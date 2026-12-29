@@ -1,0 +1,70 @@
+/* The "Introducing Ultra" pop-up (UltraPromo.tsx). A dark island in every theme; violet and pink
+   are the Ultra gem's own colours. Has to fit the 1000x720 minimum window; scrolls if it can't. */
+.mcard.ultra-promo-card {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(var(--cl-deep), var(--cl-deep)) padding-box,
+    linear-gradient(150deg, #A78BFA, #EC4899 48%, rgba(103, 232, 249, 0.55)) border-box;
+  box-shadow: 0 30px 90px -24px rgba(139, 92, 246, 0.55);
+}
+.ultra-promo { display: flex; flex-direction: column; gap: 14px; padding: 0 32px 18px; color: var(--cl-text); }
+.ultra-promo-hero {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  margin: 0 -32px; padding: 20px 32px 4px;
+  background: radial-gradient(75% 100% at 50% 0%, rgba(139, 92, 246, 0.36), rgba(236, 72, 153, 0.1) 55%, transparent 100%);
+}
+.ultra-promo-stage { position: relative; display: block; width: 92px; height: 85px; }
+.ultra-promo-gem { display: block; width: 100%; height: 100%; filter: drop-shadow(0 10px 22px rgba(168, 85, 247, 0.55)); }
+/* A ring of light as the gem lands (not rendered under reduced motion). */
+.ultra-promo-burst { position: absolute; inset: -18px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(245, 208, 254, 0.85), rgba(167, 139, 250, 0.45) 55%, transparent); }
+.ultra-promo-gem svg, .ultra-promo-mark svg { width: 100%; height: 100%; display: block; }
+.ultra-promo-eyebrow {
+  margin-top: 6px; padding: 3px 12px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+  color: #E9D5FF; background: rgba(167, 139, 250, 0.16); border: 1px solid rgba(167, 139, 250, 0.42);
+}
+/* Two classes: the kit's `.mcard p` rule must not restyle these. */
+.ultra-promo .ultra-promo-hero h2 { margin: 6px 0 0; font: 600 28px/1.15 var(--cl-font-display); color: var(--cl-text); }
+.ultra-promo-price { display: flex; align-items: baseline; gap: 6px; }
+.ultra-promo-price strong { font: 600 48px/1.05 var(--cl-font-display); color: #F5D0FE; }
+.ultra-promo-price span { font-size: 15px; font-weight: 800; color: var(--cl-text); }
+.ultra-promo-regular { font-size: 13.5px; font-weight: 700; color: var(--cl-muted); }
+.ultra-promo-regular s { text-decoration-color: rgb(var(--cl-flash-rgb, 255 107 107) / .85); text-decoration-thickness: 2px; }
+.ultra-promo-yearly { font-size: 13.5px; font-weight: 700; color: var(--cl-muted); }
+.ultra-promo .ultra-promo-kept { margin: 2px 0 0; font-size: 14px; font-weight: 800; color: #E9D5FF; }
+.ultra-promo-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ultra-promo-list { min-width: 0; padding: 12px 16px; border-radius: 18px; border: 1px solid var(--cl-border); background: var(--cl-surface); }
+.ultra-promo-list--ultra { border-color: rgba(167, 139, 250, 0.55); background: linear-gradient(160deg, rgba(139, 92, 246, 0.2), rgba(236, 72, 153, 0.08)), var(--cl-surface); }
+.ultra-promo .ultra-promo-list h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 600 16px/1.25 var(--cl-font-display); color: var(--cl-text); }
+.ultra-promo-mark { flex: none; width: 20px; height: 18px; }
+.ultra-promo-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ultra-promo-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.ultra-promo-list li > svg { flex: none; margin-top: 2px; color: var(--cl-lume-text, var(--cl-lume)); }
+.ultra-promo-list--ultra li > svg { color: #C4B5FD; }
+.ultra-promo-list li span { min-width: 0; overflow-wrap: anywhere; }
+.ultra-promo-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; margin: 0 auto; }
+.ultra-promo .ultra-promo-foot { margin: 0; font-size: 12px; line-height: 1.4; color: var(--cl-muted); text-align: center; }
+/* The confirm step: what you pay, the renewal consent, then the button. */
+.ultra-promo--confirming .ultra-promo-hero { gap: 2px; padding-top: 14px; }
+.ultra-promo--confirming .ultra-promo-stage { width: 56px; height: 52px; }
+.ultra-promo--confirming .ultra-promo-price strong { font-size: 34px; }
+.ultra-promo--confirming .ultra-promo-kept { display: none; }
+.ultra-promo .plan-confirm { margin: 0 auto; width: 100%; max-width: 520px; flex: none; }
+.ultra-promo .plan-confirm p { margin-bottom: 0; }
+.ultra-promo .ultra-promo-error { margin: 0 auto; max-width: 520px; font-size: 13px; font-weight: 700; color: var(--cl-flash-text, #FF9B9B); text-align: center; }
+/* Short windows: a smaller gem and price keep the buttons on screen. */
+@media (max-height: 760px) {
+  .ultra-promo { gap: 10px; padding-bottom: 14px; }
+  .ultra-promo-hero { padding-top: 14px; gap: 2px; }
+  .ultra-promo-stage { width: 62px; height: 57px; }
+  .ultra-promo--confirming .ultra-promo-stage { width: 44px; height: 41px; }
+  .ultra-promo .ultra-promo-hero h2 { font-size: 24px; }
+  .ultra-promo-price strong { font-size: 40px; }
+}
+/* "Get Ultra" in Ultra's violet: the kit button, re-tinted through its own tokens (white text ~5.7:1). */
+.ultra-promo-get { display: block; --lume: #7C3AED; --lume-hi: #8B5CF6; --lume-press: #6D28D9; --lume-deep: #4C1D95; --on-lume: #FFFFFF; }
+/* The renewal terms line under the tick needs the box's own inset (it sits in a <details>). */
+.ultra-promo .plan-confirm .ckt-terms { margin: 0; padding: 0 16px 14px; }

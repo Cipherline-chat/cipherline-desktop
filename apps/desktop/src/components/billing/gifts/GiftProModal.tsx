@@ -39,6 +39,7 @@ import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-
 import { AlertTriangle, Check, Gift, Loader2, Lock, RefreshCw, Search, Send, ShieldCheck, X } from 'lucide-react';
 import {
     TAX_LOCATION_REQUIRED_CODE,
+    WITHDRAWAL_CONSENT_REQUIRED_CODE,
     apiErrorCode,
     apiErrorMessage,
     formatMoney,
@@ -62,6 +63,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useGiftsApi, type DesktopGiftConfig, type GiftsApi } from './giftsApi';
 import { awaitGiftPaid, prepareGiftPurchase } from './giftPurchase';
 import { PlanMark } from '../PlanBoxes';
+import { GiftWithdrawalBox, useGiftWithdrawal, type GiftWithdrawalState } from './GiftWithdrawal';
 import { API_BASE } from '../../../constants';
 import {
     avatarInitial,
@@ -162,6 +164,9 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
     }, [offers, months]);
     const offer = offers.find((o) => o.months === months) ?? null;
     const automaticTax = config?.automatic_tax !== false;
+    const withdrawal = useGiftWithdrawal(config?.withdrawal_consent);
+    /** Pay was pressed before the box was ticked. */
+    const [told, setTold] = useState(0);
 
     const recipientFriend = friends.find((f) => f.user_id === recipientId) ?? null;
     const recipient: Recipient | null = recipientId
@@ -225,6 +230,7 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
                 automaticTax={automaticTax}
                 recipient={recipient}
                 api={api}
+                withdrawal={withdrawal}
                 onBack={() => setStep('pick')}
                 onOther={(why) => setOther({ why: why ?? null })}
                 onBusyChange={onBusyChange}
@@ -243,19 +249,24 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
                 automaticTax={automaticTax}
                 recipient={recipient}
                 api={api}
+                withdrawal={withdrawal}
                 onBack={() => setStep('pick')}
                 onBusyChange={onBusyChange}
                 onEscape={requestClose}
                 onPaid={(giftId) => { void handlePaid(giftId, recipient, offer.months, offer.plan); }}
                 onSlow={() => { if (alive.current) setStep('slow'); }}
                 notice={other?.why ?? null}
+                told={told}
+                onBlocked={() => setTold((n) => n + 1)}
                 paypal={config?.paypal && canPayPalInApp() ? (
                     <PayPalAppButton
                         token={token} api={`${API_BASE}/billing/gifts/paypal`} mode="subscribe"
                         confirmBody={(order) => ({ order_id: order })}
                         quoteMinor={offer.amount}
                         formatTotal={formatMoney}
-                        request={() => ({ recipient_user_id: recipient.userId, months: offer.months, ...(offer.plan ? { plan: offer.plan } : {}) })}
+                        request={() => ({ recipient_user_id: recipient.userId, months: offer.months, ...(offer.plan ? { plan: offer.plan } : {}), ...withdrawal.body })}
+                        onBlocked={withdrawal.blocked ? () => setTold((n) => n + 1) : undefined}
+                        onWithdrawalRequired={() => { withdrawal.askedFor(WITHDRAWAL_CONSENT_REQUIRED_CODE); }}
                         onBusyChange={onBusyChange}
                         onDone={(status, reply) => {
                             if (status === 'paid' && reply.gift_id) void handlePaid(reply.gift_id, recipient, offer.months, offer.plan);
@@ -486,6 +497,9 @@ interface PayStepProps {
     onSlow: (giftId: string) => void;
     /** Why the saved method could not be used. */
     notice: string | null;
+    withdrawal: GiftWithdrawalState;
+    told: number;
+    onBlocked: () => void;
 }
 
 const PaySummary: React.FC<{ offer: GiftOffer; automaticTax: boolean; recipient: Recipient; locked: boolean; onBack: () => void }> = ({ offer, automaticTax, recipient, locked, onBack }) => (
@@ -507,6 +521,7 @@ interface SavedPayStepProps {
     automaticTax: boolean;
     recipient: Recipient;
     api: GiftsApi;
+    withdrawal: GiftWithdrawalState;
     onBack: () => void;
     onOther: (why?: string) => void;
     onBusyChange: (busy: boolean) => void;
@@ -516,7 +531,7 @@ interface SavedPayStepProps {
 
 interface SavedTotal { amount_subtotal: number; amount_tax: number; amount_total: number; currency: string }
 
-const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax, recipient, api, onBack, onOther, onBusyChange, onPaid, onSlow }) => {
+const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax, recipient, api, withdrawal, onBack, onOther, onBusyChange, onPaid, onSlow }) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     /** The exact total, when tax makes it differ from the price. Nothing is charged until it is accepted. */
@@ -539,6 +554,7 @@ const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax,
                 months: offer.months,
                 plan: offer.plan,
                 expected_total_minor: quote?.amount_total ?? offer.amount,
+                ...withdrawal.body,
             });
             const giftId = res.gift_id;
             if (!giftId) { onSlow(''); return; }
@@ -556,7 +572,7 @@ const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax,
             const data = (err as { response?: { data?: Partial<SavedTotal> } })?.response?.data;
             if (code === 'SAVED_METHOD_UNUSABLE') onOther(apiErrorMessage(err, t('That did not work. Try again.')));
             else if (code === 'gift_total_confirm' && typeof data?.amount_total === 'number' && data.currency) setQuote(data as SavedTotal);
-            else setError(apiErrorMessage(err, t('Could not start the payment. Please try again.')));
+            else { withdrawal.askedFor(code); setError(apiErrorMessage(err, t('Could not start the payment. Please try again.'))); }
         } finally {
             inFlight.current = false;
             setBusy(false);
@@ -584,8 +600,10 @@ const SavedPayStep: React.FC<SavedPayStepProps> = ({ saved, offer, automaticTax,
                         <b>{formatMoney(quote.amount_total, quote.currency)}</b>
                     </div>
                 )}
+                <GiftWithdrawalBox state={withdrawal} disabled={busy} />
                 <SavedOrOther
                     saved={saved}
+                    blocked={withdrawal.blocked}
                     price={quote ? formatMoney(quote.amount_total, quote.currency) : offerPriceLabel(offer, automaticTax)}
                     busy={busy}
                     onPay={() => { void pay(); }}
@@ -642,7 +660,7 @@ const PayStep: React.FC<PayStepProps> = (props) => {
 
 type PayPhase = 'ready' | 'preparing' | 'confirm' | 'processing' | 'finishing' | 'error';
 
-const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, onBack, onBusyChange, onEscape, onPaid, onSlow, notice, paypal }) => {
+const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, onBack, onBusyChange, onEscape, onPaid, onSlow, notice, paypal, withdrawal, told, onBlocked }) => {
     const stripe = useStripe();
     const elements = useElements();
     const [phase, setPhase] = useState<PayPhase>('ready');
@@ -696,13 +714,14 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
 
     const submit = useCallback(async () => {
         if (!stripe || !elements || busy) return;
+        if (withdrawal.blocked) { onBlocked(); return; }
         setPhase('preparing');
         setErrorMsg(null);
         setTaxMsg(null);
         const out = await prepareGiftPurchase({
             submit: () => elements.submit(),
             createToken: () => stripe.createConfirmationToken({ elements }),
-            purchase: (tokenId) => api.purchase({ recipient_user_id: recipient.userId, months: offer.months, plan: offer.plan, confirmation_token_id: tokenId }),
+            purchase: (tokenId) => api.purchase({ recipient_user_id: recipient.userId, months: offer.months, plan: offer.plan, confirmation_token_id: tokenId, ...withdrawal.body }),
         }, { amount: offer.amount, currency: offer.currency });
         if (closed.current) return;
         if (out.kind === 'error') {
@@ -710,6 +729,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                 setTaxMsg(out.message);
                 setPhase('ready');
             } else {
+                withdrawal.askedFor(out.code);
                 fail(out.message);
             }
             return;
@@ -717,7 +737,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         setPrepared(out.result);
         if (out.needsConfirm) { setPhase('confirm'); return; }
         await charge(out.result);
-    }, [stripe, elements, busy, api, recipient.userId, offer, charge, fail]);
+    }, [stripe, elements, busy, api, recipient.userId, offer, charge, fail, withdrawal, onBlocked]);
 
     const confirmTotal = useCallback(async () => {
         if (!prepared || !elements) return;
@@ -767,6 +787,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                                 <AlertTriangle size={14} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden /> {taxMsg}
                             </div>
                         )}
+                        <GiftWithdrawalBox state={withdrawal} disabled={locked} told={told} />
                     </>
                 )}
             </div>

@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Proトライアルは終了しました",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "ビデオ、画面共有、2 GBファイル。解約するまで毎月請求されます。",
  "Founding price: yours for as long as you stay subscribed.": "創設者価格: 登録を続ける限り適用されます。",
- "Regular price": "通常価格"
+ "Regular price": "通常価格",
+ "Only with Ultra": "Ultraだけの機能",
+ "Everything in Pro": "Proのすべての機能",
+ "Get Ultra": "Ultraを入手",
+ "Yours for as long as you stay subscribed.": "登録を続けている限り、この価格のままです。",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "解約するまで請求されます。登録が終了すると、創設者価格も終了します。",
+ "or {price}": "または{price}",
+ "Introducing Ultra": "Ultraが登場",
+ "Billed until you cancel.": "解約するまで請求されます。",
+ "Due today": "本日のお支払い",
+ "The difference": "差額",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultraは月払いです。年払いの未使用分は差し引かれます。",
+ "Upgrade now": "今すぐアップグレード",
+ "Upgrade to Ultra": "Ultraにアップグレード",
+ "You’re on Ultra.": "Ultraになりました。"
 }

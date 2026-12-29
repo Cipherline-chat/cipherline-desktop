@@ -11051,5 +11051,19 @@
  "Your Pro trial has ended": "Pro denemen sona erdi",
  "Video, screen share, 2 GB files. Billed monthly until you cancel.": "Video, ekran paylaşımı, 2 GB dosyalar. İptal edene kadar aylık ücretlendirilir.",
  "Founding price: yours for as long as you stay subscribed.": "Kurucu fiyatı: abone kaldığın sürece senin.",
- "Regular price": "Normal fiyat"
+ "Regular price": "Normal fiyat",
+ "Only with Ultra": "Yalnızca Ultra’da",
+ "Everything in Pro": "Pro’daki her şey",
+ "Get Ultra": "Ultra al",
+ "Yours for as long as you stay subscribed.": "Aboneliğin sürdüğü sürece senin.",
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": "İptal edene kadar ücret alınır. Aboneliğin sona ererse kurucu fiyatı da sona erer.",
+ "or {price}": "veya {price}",
+ "Introducing Ultra": "Karşınızda Ultra",
+ "Billed until you cancel.": "İptal edene kadar ücret alınır.",
+ "Due today": "Bugün ödenecek",
+ "The difference": "Aradaki fark",
+ "Ultra is billed monthly. The unused part of your year counts toward it.": "Ultra aylık faturalandırılır. Yılının kullanılmayan kısmı bundan düşülür.",
+ "Upgrade now": "Şimdi yükselt",
+ "Upgrade to Ultra": "Ultra’ya yükselt",
+ "You’re on Ultra.": "Artık Ultra kullanıyorsun."
 }

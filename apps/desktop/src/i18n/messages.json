@@ -7118,6 +7118,16 @@
    "src/utils/formatting/messageSize.ts"
   ]
  },
+ "Billed until you cancel.": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
+  ]
+ },
+ "Billed until you cancel. If your subscription ever ends, so does the founding price.": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
+  ]
+ },
  "Billing interval": {
   "files": [
    "src/components/billing/IntervalPicker.tsx",
@@ -12750,6 +12760,7 @@
   "files": [
    "src/components/billing/IntervalSwitch.tsx",
    "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/contexts/SubscriptionContext.tsx"
   ]
  },
@@ -16283,7 +16294,8 @@
  },
  "Due today": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Duplicate": {
@@ -17753,6 +17765,11 @@
  "Everything here is also in Server Settings, under Automations, with its run log.": {
   "files": [
    "src/miniapps/automations/AutomationSheet.tsx"
+  ]
+ },
+ "Everything in Pro": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Everything in Pro, and:": {
@@ -19297,6 +19314,7 @@
   "files": [
    "src/components/billing/PlanPlusCard.tsx",
    "src/components/billing/TrialEndingPrompt.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/components/billing/planBoxCopy.ts"
   ]
  },
@@ -19973,6 +19991,7 @@
  "Get Ultra": {
   "files": [
    "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/components/billing/planBoxCopy.ts"
   ]
  },
@@ -22604,6 +22623,11 @@
   "files": [
    "src/components/discover/discoveryApi.ts",
    "src/utils/reportCategories.ts"
+  ]
+ },
+ "Introducing Ultra": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Invalid avatar": {
@@ -27105,6 +27129,7 @@
  "Maybe later": {
   "files": [
    "src/components/appsAnnouncement/AppsAnnouncementDialog.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/components/billing/UpgradePromptModal.tsx"
   ]
  },
@@ -33404,6 +33429,11 @@
    "src/components/server/community/automationBuilderModel.ts"
   ]
  },
+ "Only with Ultra": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
+  ]
+ },
  "Only with an invite": {
   "files": [
    "src/miniapps/cards/RoomInviteCard.tsx"
@@ -37925,6 +37955,11 @@
    "src/components/billing/InAppCheckout.tsx"
   ]
  },
+ "Recurring subscription — your payment method is charged {amount}, tax included, and renews automatically until you cancel. Cancel anytime in Settings → Billing.": {
+  "files": [
+   "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
  "Red": {
   "files": [
    "src/components/messageCard/infoCardModel.ts"
@@ -38082,6 +38117,7 @@
  },
  "Regular price": {
   "files": [
+   "src/components/billing/UltraPromo.tsx",
    "src/components/billing/planBoxCopy.ts"
   ]
  },
@@ -47552,7 +47588,7 @@
    "src/components/billing/BillingTab.tsx",
    "src/components/billing/IntervalSwitch.tsx",
    "src/components/billing/PlanPlusCard.tsx",
-   "src/contexts/SubscriptionContext.tsx"
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "That doesn't match the code on the new device. Check the digits and try again.": {
@@ -48671,7 +48707,8 @@
  },
  "The difference": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "The door spins both ways.": {
@@ -49998,9 +50035,9 @@
  "Then": {
   "files": [
    "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx",
-   "src/components/server/community/automationBuilder/BuilderTree.tsx",
-   "src/components/server/kit/ModKit.tsx"
+   "src/components/server/community/automationBuilder/BuilderTree.tsx"
   ]
  },
  "Then <span>one after another. An If does different things in different cases.</span>": {
@@ -52201,6 +52238,7 @@
  },
  "Tick the box above first.": {
   "files": [
+   "src/components/billing/gifts/GiftWithdrawal.tsx",
    "src/components/server/boosts/BuyBoostsDialog.tsx"
   ]
  },
@@ -53576,7 +53614,8 @@
  },
  "Ultra is billed monthly. The unused part of your year counts toward it.": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Ultra isn’t available while your account is complimentary.": {
@@ -54390,7 +54429,8 @@
  },
  "Upgrade now": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Upgrade to Cipherline Pro": {
@@ -54405,7 +54445,8 @@
  },
  "Upgrade to Ultra": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "Upgrade — {plan_amount}": {
@@ -59102,6 +59143,11 @@
    "src/components/billing/BoostsSection.tsx"
   ]
  },
+ "You pay for {count, plural, one {# boost} other {# boosts}}: {price} a month, tax included. Renews {date}.": {
+  "files": [
+   "src/components/billing/BoostsSection.tsx"
+  ]
+ },
  "You pick them in a Cipherline window. {app} only learns how many were picked.": {
   "files": [
    "src/miniapps/abilities/words.ts"
@@ -60755,6 +60801,11 @@
    "src/components/settings/panes/ActivityStylePane.tsx"
   ]
  },
+ "Yours for as long as you stay subscribed.": {
+  "files": [
+   "src/components/billing/UltraPromo.tsx"
+  ]
+ },
  "Yours is already stronger than “{to}”, so it stays": {
   "files": [
    "src/utils/blueprint/changeTree.ts"
@@ -60943,7 +60994,8 @@
  },
  "You’re on Ultra.": {
   "files": [
-   "src/components/billing/PlanPlusCard.tsx"
+   "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx"
   ]
  },
  "You’re on hold during the lockdown": {
@@ -63116,6 +63168,7 @@
  "or {price}": {
   "files": [
    "src/components/billing/PlanPlusCard.tsx",
+   "src/components/billing/UltraPromo.tsx",
    "src/components/billing/planBoxCopy.ts"
   ]
  },
